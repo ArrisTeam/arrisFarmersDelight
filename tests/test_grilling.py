@@ -6,7 +6,8 @@
   1. 表照旧是第一来源，下游追加的马上生效；没有引擎口时只认表（和以前一样）
   2. 口准备好了：表里没有的问营火配方（GetRecipesByInput(名字, "campfire", aux, 1)），按 (名字, aux) 缓存，没有配方的（[]）也记着；
      口没准备好（客户端进世界之前）只认表、不问；两个口按 SIDES 的先后挨个问，第一个不是 None 的答案算数（单机时引擎只在自己那一端的
-     线程里答得出，另一端的口给 None，2026-11-26 实机）；口出错当答不了；都答不了当没有配方、不记
+     线程里答得出，另一端的口给 None，2026-11-26 实机）；口出错当答不了；都答不了当没有配方、不记；
+     哪一端在这个线程里答得出记着、下次先问它（客户端线程里问服务端的口，引擎每次往日志里记两行 ERROR，2026-11-28 实机）
   3. 配方的形状：3.10 实机两端是 [{"input": 原料名, "output": 产物名}]（2026-11-26 量的）；别的写法也认（留给别的版本）：
      output / result、字符串 "名字" / "名字:aux"、dict 的名字键、列表、整份配方 JSON；认不出来当没有配方，不抛
   4. 煎锅 / 炉灶站点（PanStation / GrillStation）、EnginePort.campfireRecipes 都走这里
@@ -45,9 +46,18 @@ class RecipePort(object):
         return self.recipes.get(itemName, []) if self.answers else None
 
 
+REAL_THREAD = Grilling._thread
+
+
 def _reset():
+    Grilling._thread = REAL_THREAD
     for side in Grilling.SIDES:
         Grilling.setPort(side, None)
+
+
+def _onThread(name):
+    """之后的问话算在名叫 name 的线程里（Grilling 按线程记"哪一端答得出"；离线只有一个线程，用名字顶替线程号）。"""
+    Grilling._thread = lambda: name
 
 
 def testTheTableComesFirstAndAloneWithoutAPort():
@@ -125,17 +135,59 @@ def testEachThreadGetsItsOwnSidesAnswer():
     client = RecipePort({RAW: [{"input": RAW, "output": STEAK}]})
     Grilling.setPort("server", server)
     Grilling.setPort("client", client)
+    _onThread("client")
     assert Grilling.resultOf(RAW) == STEAK and Grilling._cache[(RAW, 0)] == STEAK
+    _onThread("server")
     server.answers = True                                  # 服务端线程：服务端的口答得出，读到的是记着的产物
     assert Grilling.resultOf(RAW) == STEAK and server.calls == 1 and client.calls == 1
     assert Grilling.resultOf("minecraft:dirt") is None and server.calls == 2, "服务端的口给 []：没有配方"
     assert Grilling._cache[("minecraft:dirt", 0)] is None
     server.answers = client.answers = False
     assert Grilling.resultOf("minecraft:stick") is None and ("minecraft:stick", 0) not in Grilling._cache, "都答不了：不记"
+    _onThread("client")
     client.answers = True
     client.recipes["minecraft:stick"] = [{"output": "mymod:charcoal_stick"}]
     assert Grilling.resultOf("minecraft:stick") == "mymod:charcoal_stick", "换个线程问，答得出的那个口就算数"
     _reset()
+
+
+def testAThreadRemembersWhichSideAnswersThere():
+    """2026-11-28 实机（单机）：客户端线程里去问服务端的口，引擎给 None 之外还往日志里记两行 ERROR（"Not on server thread" /
+    "get_client_recipes_by_input error: level is null"），每问一种表里没有的东西两行。哪一端在这个线程里答得出记着，下次在这个线程里先问它：
+    客户端线程一局里至多白问服务端的口一次（[] 也是答案，不再往下问）；服务端线程先问自己的口、不碰客户端的；记着的那一端后来答不了了
+    照旧挨个问；换了口（setPort）记着的全丢。"""
+    _reset()
+    server = RecipePort({}, answers=False)                 # 客户端线程里的服务端口：什么都给 None
+    client = RecipePort({RAW: [{"output": STEAK}], "mymod:fish": [{"output": "mymod:cooked_fish"}]})
+    Grilling.setPort("server", server)
+    Grilling.setPort("client", client)
+    _onThread("client")
+    assert Grilling.resultOf(RAW) == STEAK and (server.calls, client.calls) == (1, 1), "头一回照 SIDES 挨个问：服务端的口白问一次"
+    assert Grilling.resultOf("mymod:fish") == "mymod:cooked_fish" and Grilling.resultOf("minecraft:dirt") is None
+    assert (server.calls, client.calls) == (1, 3), "之后在这个线程里只问客户端的口"
+    _onThread("server")
+    server.answers = True                                  # 服务端线程里服务端的口答得出
+    server.recipes["mymod:meat"] = [{"output": "mymod:cooked_meat"}]
+    assert Grilling.resultOf("mymod:meat") == "mymod:cooked_meat" and (server.calls, client.calls) == (2, 3), "服务端线程先问自己的口"
+    assert Grilling.resultOf("mymod:leaf") is None and (server.calls, client.calls) == (3, 3), "不碰客户端的口"
+    _onThread("client")
+    client.answers = False
+    server.recipes["mymod:late"] = [{"output": "mymod:late_done"}]
+    assert Grilling.resultOf("mymod:late") == "mymod:late_done" and (server.calls, client.calls) == (4, 4), "记着的那一端答不了了：照旧挨个问"
+    Grilling.setPort("client", client)                     # 换了口：记着的全丢，照 SIDES 从头问
+    client.answers, server.answers = True, False
+    assert Grilling.resultOf(RAW) == STEAK and (server.calls, client.calls) == (5, 5)
+    _reset()
+
+
+def testTheRealThreadIdentityTellsThreadsApart():
+    import threading
+    seen = []
+    worker = threading.Thread(target=lambda: seen.append(Grilling._thread()))
+    worker.start()
+    worker.join()
+    here = Grilling._thread()
+    assert here is not None and here == Grilling._thread() and seen and seen[0] is not None and seen[0] != here
 
 
 def testTheShapeMeasuredInGame():

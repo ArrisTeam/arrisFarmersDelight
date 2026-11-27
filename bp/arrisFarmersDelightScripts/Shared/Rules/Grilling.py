@@ -15,6 +15,10 @@ fdprobe:tomato 只靠营火配方能烤：客户端线程里服务端的口给 N
 所以问的时候按 SIDES 的先后挨个问，第一个不是 None 的答案算数（None：这个口在这个线程里答不了；[]：没有配方，是有效答案）；
 都答 None 时当没有配方、也不记（换个线程问也许答得出）。标签那几个接口（LookupItemsByItemTag / GetItemTags / LookupBlocksByBlockTag /
 GetBlockTags）跨线程照常答，ItemTags 照旧用排在前面的口。
+哪一端在这个线程里答得出，记着（_answers：线程 -> 端），下次在这个线程里先问它：客户端线程里去问服务端的口，引擎除了给 None 还往日志里
+记两行 ERROR（"Not on server thread" / "get_client_recipes_by_input error: level is null"；2026-11-28 前置包那边的会话实机：每问一种表里
+没有的东西两行，玩家看不见、不费时间，只是日志脏）。记着以后一个线程一局里至多白问那一次；记着的那一端后来答不了了（None）照旧挨个问。
+换了口（setPort）记着的全丢。
 "准备好没有"照旧看排在前面的那个口（单机是服务端的：它探的是标签反查，跨线程也答得对）：没有口（离线、沙箱）或者没准备好（客户端
 进世界之前：配方随进世界才到，和标签同一个时候）时只认表，和以前一样；准备好的那一刻缓存清空。
 返回值的形状（3.10 实机，2026-11-26，两端一样）：一个列表，每条是带 input / output 两个字符串键的 dict，output 是产物名——
@@ -24,15 +28,18 @@ GetRecipesByInput("minecraft:beef", "campfire", 0, 1) → [{'input': 'minecraft:
 产物只取名字（aux 照各处原来的写法）。
 食谱书、JEI 里"列出全部能煎烤的东西"的地方照旧只列表里的（StationBooks、Compat/Jei）。
 """
+import threading
+
 from ..Data.Cooking import CanCookedFoodDict
 
-SIDES = ("server", "client")          # 问的先后；"准备好没有"看排在前面的那个
+SIDES = ("server", "client")          # 问的先后（这个线程里还不知道哪一端答得出时）；"准备好没有"看排在前面的那个
 RECIPE_TAG = "campfire"
 _TEXT = (type(""), type(u""))
 _NAME_KEYS = ("item", "itemName", "newItemName", "fullItemName", "name")
 _ports = {}                           # 端 -> 口
 _state = {"ready": False}
 _cache = {}                           # (名字, aux) -> 产物名或 None：只在口准备好、有口答得出时写
+_answers = {}                         # 线程 -> 上次在这个线程里答得出的那一端：下次先问它（见模块说明）
 
 
 def setPort(side, port):
@@ -45,6 +52,7 @@ def setPort(side, port):
         _ports[side] = port
     _state["ready"] = False
     _cache.clear()
+    _answers.clear()
 
 
 def refresh():
@@ -73,12 +81,28 @@ def _ready():
     return ok
 
 
+def _thread():
+    """现在是哪个线程（记"这个线程里哪一端答得出"用）。"""
+    return threading.current_thread().ident
+
+
+def _order(thread):
+    """这个线程里按什么先后问：上次在这里答得出的那一端排最前，别的照 SIDES；没记着照 SIDES。"""
+    first = _answers.get(thread)
+    if first not in _ports:
+        return SIDES
+    return (first,) + tuple(side for side in SIDES if side != first)
+
+
 def _recipesOf(itemName, aux):
-    """按 SIDES 的先后挨个问装着的口，第一个不是 None 的答案算数（None：这个口在这个线程里答不了；[]：没有配方）；都答 None 是 None。"""
-    for side in SIDES:
+    """挨个问装着的口（先后见 _order），第一个不是 None 的答案算数（None：这个口在这个线程里答不了；[]：没有配方），并记下是哪一端答的；
+    都答 None 是 None。"""
+    thread = _thread()
+    for side in _order(thread):
         port = _ports.get(side)
         found = _ask(port, "campfireRecipes", itemName, aux) if port is not None else None
         if found is not None:
+            _answers[thread] = side
             return found
     return None
 
