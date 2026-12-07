@@ -7,6 +7,7 @@
 """
 import random
 
+from . import FarmlandKeep
 from .EventRegistry import registerHandler
 from .FarmWorld import FarmWorld
 from .Helpers import Deeds
@@ -56,14 +57,20 @@ def _setBlock(pos, name, dimensionId, handling=0):
 
 @registerHandler("BlockNeighborChangedServerEvent", match=cropsDict)
 def OnCropNeighborChanged(args):
-    # 下方不再是耕地 / 草方块（稻米：泥土类 / 耕地，水下的草方块会退化成泥土；绳上的番茄藤：番茄或者另一节藤）时作物掉落
+    # 下方不再是耕地 / 草方块（稻米：泥土类 / 耕地，水下的草方块会退化成泥土；绳上的番茄藤：番茄或者另一节藤）时作物掉落；
+    # 脚下的原版耕地变成泥土的先不拆：等引擎说是干掉的（放回耕地，作物留着）还是踩坏的（照旧拆），见 FarmlandKeep
     if _below(args) != (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"]):
         return
     name, below = args["blockName"], args["toBlockName"]
     if name in TomatoVine.VINES:
         holds = TomatoVine.holds(below)
+    elif name in _RICE_STAGES:
+        holds = below in _RICE_GROUND
+    elif FarmlandKeep.turnsToDirt(args):
+        FarmlandKeep.wait(args, _CROP_GROUND)
+        return
     else:
-        holds = below in (_RICE_GROUND if name in _RICE_STAGES else _CROP_GROUND)
+        holds = below in _CROP_GROUND
     if not holds:
         _setBlock((args["posX"], args["posY"], args["posZ"]), "minecraft:air", args["dimensionId"], handling=1)
 
