@@ -53,7 +53,7 @@ def testEachToolSoundsOnItsOwnBeforeTheLastStroke():
 
 def testTheStrokeKindIsReadFromTheToolWhenTheEventDoesNotSayIt():
     _near(_stroke("minecraft:iron_axe", "minecraft:oak_log", yields=["minecraft:stripped_oak_log"]), [("use.wood", 0.8, 0.95)])
-    _near(_stroke("minecraft:iron_pickaxe", "minecraft:stone"), [("hit.stone", 0.6, 0.95)])
+    _near(_stroke("minecraft:iron_pickaxe", "minecraft:stone", block=True), [("hit.stone", 0.6, 0.95)])     # 石头是方块物品：它自己的材质
     _near(_stroke("minecraft:iron_pickaxe", "x:thing"), [("hit.wood", 0.6, 0.95)])         # 认不出材质的东西按木头算：JE 的 material() 缺省
 
 
@@ -67,10 +67,11 @@ def testTheLastStrokeIsFarmersDelightsOwnCutSoundThenTheBreakThenThePickup():
     _near(_stroke("minecraft:iron_pickaxe", "minecraft:brick_block", Cutting.TOOL_SMASH, done=True, block=True), [("dig.stone", 1.0, 0.8), pickup])
     _near(_stroke("minecraft:iron_hoe", "minecraft:oak_chest_boat", Cutting.TOOL_PRY, done=True, block=False),
           [("dig.wood", 1.0, 0.8), ("dig.wood", 0.8, 0.95), pickup])
-    _near(_stroke("minecraft:iron_shovel", "minecraft:clay", Cutting.TOOL_DIG, done=True, block=False),
-          [("dig.wood", 1.0, 0.8), ("dig.gravel", 0.8, 0.95), pickup])
-    _near(_stroke("minecraft:iron_pickaxe", "minecraft:stone", Cutting.TOOL_SMASH, done=True, block=False, rng=HIGH),
-          [("dig.wood", 1.0, 0.8), ("dig.stone", 0.8, 1.05), pickup])
+    # 不是方块物品：材质破坏声的材质看切出来的第一件方块物品（JE material()，矿车本身跳过）；矿车的 FD 切声是配方自带的 block.metal.break
+    _near(_stroke("minecraft:iron_hoe", "minecraft:hopper_minecart", Cutting.TOOL_PRY, done=True, block=False,
+                  yields=["minecraft:minecart", "minecraft:hopper"]), [("dig.stone", 1.0, 1.0), ("dig.stone", 0.8, 0.95), pickup])
+    _near(_stroke("minecraft:iron_hoe", "minecraft:tnt_minecart", Cutting.TOOL_PRY, done=True, block=False, rng=HIGH,
+                  yields=["minecraft:minecart", "minecraft:tnt"]), [("dig.stone", 1.0, 1.0), ("dig.grass", 0.8, 1.05), pickup])
 
 
 def testTheLastStrokeOfStrippingALogPlaysTheRecipesOwnSoundNotTheBlocksBreakSound():
@@ -95,11 +96,12 @@ def testADoorOrASignIsABlockItemInJavaSoTheLastStrokeHasNoSecondBreakSound():
     """JE 的"再来一声材质破坏声"问 instanceof BlockItem：门、告示牌、悬挂式告示牌是 BlockItem，只有 FD 那一声（1.0 / 0.8）；基岩版它们的物品类型
     不是 block（3.10 实机：wooden_door / oak_sign / oak_hanging_sign 都是 ''），原来因此多响一声 0.8 的 dig.wood。船、矿车不是 BlockItem，照旧多一声。"""
     pickup = ("random.pop", 0.35, 1.3)
-    for name in ("minecraft:oak_door", "minecraft:wooden_door", "minecraft:bamboo_door", "minecraft:oak_sign", "minecraft:acacia_hanging_sign",
-                 "minecraft:bamboo_hanging_sign"):
-        _near(_chopLast(name, "minecraft:iron_axe", Cutting.TOOL_CHOP, False), [("dig.wood", 1.0, 0.8), pickup])
-    for name in ("minecraft:oak_boat", "minecraft:oak_chest_boat", "minecraft:chest_minecart"):
-        _near(_chopLast(name, "minecraft:iron_hoe", Cutting.TOOL_PRY, False), [("dig.wood", 1.0, 0.8), ("dig.wood", 0.8, 0.95), pickup])
+    for name, sound in (("minecraft:oak_door", "dig.wood"), ("minecraft:wooden_door", "dig.wood"), ("minecraft:bamboo_door", "break.bamboo_wood"),
+                        ("minecraft:oak_sign", "dig.wood"), ("minecraft:acacia_hanging_sign", "break.hanging_sign"),
+                        ("minecraft:bamboo_hanging_sign", "break.bamboo_wood_hanging_sign")):
+        _near(_chopLast(name, "minecraft:iron_axe", Cutting.TOOL_CHOP, False), [(sound, 1.0, 0.8), pickup])          # 它自己的方块的破坏声
+    for name, first in (("minecraft:oak_boat", "dig.wood"), ("minecraft:oak_chest_boat", "dig.wood"), ("minecraft:chest_minecart", "dig.stone")):
+        _near(_chopLast(name, "minecraft:iron_hoe", Cutting.TOOL_PRY, False), [(first, 1.0, 0.8 if first == "dig.wood" else 1.0), ("dig.wood", 0.8, 0.95), pickup])
     for name in ("minecraft:oak_fence", "minecraft:wooden_button", "minecraft:oak_log", "minecraft:stone"):
         assert len(_chopLast(name, "minecraft:iron_axe", Cutting.TOOL_CHOP, True)) == 2, "物品类型是 block 的：本来就没有第二声（%s）" % name
 
@@ -118,16 +120,21 @@ def testTheBlockItemsBedrockDoesNotCallBlockAreExactlyTheDoorsAndSignsOfTheCutti
     assert Sounds.isBlockItem("minecraft:oak_log", True) and not Sounds.isBlockItem("minecraft:oak_boat", False) and not Sounds.isBlockItem(None, False)
 
 
-def testTheMaterialOfWhatIsCutComesFromItsNameThenFromWhatItYields():
+def testTheMaterialOfABlockItemIsItsOwnAndOfAnythingElseTheFirstBlockItYields():
+    """JE 的 material()（BoardBehavior:1489-1500）：方块物品看它自己的方块（名字认得出的照认，认不出是木头），不看产物；不是方块物品才看
+    切出来的第一件方块物品。竹篮原来被产物里的帆布认成了布（C-230），现在是它自己的竹木（JE 的 BAMBOO_BASKET 是 BAMBOO_WOOD）。"""
     expect = {"minecraft:stone": "stone", "minecraft:cobblestone": "stone", "minecraft:brick_block": "stone", "minecraft:sandstone": "stone",
               "minecraft:gravel": "gravel", "minecraft:clay": "gravel", "minecraft:sand": "sand", "minecraft:snow": "snow",
               "minecraft:leather_boots": "cloth", "minecraft:saddle": "cloth", "arris:wild_rice": "grass", "minecraft:melon_block": "grass",
-              "minecraft:oak_log": "wood", "minecraft:oak_planks": "wood", "arris:basket": "wood", "minecraft:oak_chest_boat": "wood",
+              "minecraft:oak_log": "wood", "minecraft:oak_planks": "wood", "arris:basket": "bamboo_wood", "arris:wooden_basket": "wood",
+              "minecraft:oak_chest_boat": "wood", "minecraft:deepslate": "deepslate", "minecraft:amethyst_block": "amethyst_block",
+              "minecraft:nether_brick": "nether_brick", "minecraft:cherry_fence": "cherry_wood", "minecraft:warped_hanging_sign": "nether_wood_hanging_sign",
               "": "wood", "x:something": "wood"}
     for name, material in expect.items():
         assert Sounds.materialOf(name) == material, (name, Sounds.materialOf(name))
-    assert Sounds.materialOf("x:thing", ["minecraft:gravel"]) == "gravel", "自己认不出，按切出来的东西认"
-    assert Sounds.materialOf("minecraft:stone", ["minecraft:gravel"]) == "stone", "自己认得出，切出来的不管"
+    assert Sounds.materialOf("arris:basket", ["arris:canvas", "minecraft:bamboo"], True) == "bamboo_wood", "方块物品：产物不管"
+    assert Sounds.materialOf("x:thing", ["minecraft:gravel"], False) == "gravel", "不是方块物品：按切出来的第一件方块物品认"
+    assert Sounds.materialOf("x:thing", ["minecraft:gravel"], True) == "wood", "是方块物品、名字认不出：木头（JE 缺省）"
 
 
 def testPlacedGetsHigherWithEveryLayerAndEveryoneHearsTheSameOne():

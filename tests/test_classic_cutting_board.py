@@ -218,6 +218,25 @@ def testEachCutPlaysFarmersDelightsChain():
         _near(_heard(), [(name, volume, pitch, CENTER)])
 
 
+def testTheCutSoundIsTheRecipesOwnOrTheBlocksOwnBreakSoundLikeJava():
+    """FD 的 playProcessingSound：拆运输 / 漏斗 / TNT 矿车的配方自带 block.metal.break（JE 用的就是 dig/stone1-4 的采样）1.0 / 1.0，原来落到木头的破坏声；
+    方块物品是它自己的方块的破坏声 1.0 / 0.8：竹篮是竹木（原来被产物里的帆布认成了布）、竹 / 樱花 / 下界木的家具和橱柜各有各的、悬挂式告示牌、
+    紫水晶块、深板岩、下界砖块各有各的（原来都按名字猜成了木头或石头）。门、悬挂式告示牌在基岩版的物品类型不是 block，JE 里是方块物品。"""
+    TYPES.update({"arris:basket": "block", "arris:wooden_basket": "block", "arris:cherry_cabinet": "block", "minecraft:amethyst_block": "block",
+                  "minecraft:deepslate": "block", "minecraft:nether_brick": "block", "minecraft:bamboo_door": "", "minecraft:crimson_hanging_sign": "",
+                  "minecraft:chest_minecart": ""})
+    axe, pickaxe, hoe = "minecraft:iron_axe", "minecraft:iron_pickaxe", "minecraft:iron_hoe"
+    cases = ((hoe, "minecraft:chest_minecart", ("dig.stone", 1.0, 1.0)),
+             (axe, "arris:basket", ("break.bamboo_wood", 1.0, 0.8)), (axe, "arris:wooden_basket", ("dig.wood", 1.0, 0.8)),
+             (axe, "minecraft:bamboo_door", ("break.bamboo_wood", 1.0, 0.8)), (axe, "minecraft:crimson_hanging_sign", ("break.nether_wood_hanging_sign", 1.0, 0.8)),
+             (axe, "arris:cherry_cabinet", ("break.cherry_wood", 1.0, 0.8)), (pickaxe, "minecraft:amethyst_block", ("break.amethyst_block", 1.0, 0.8)),
+             (pickaxe, "minecraft:deepslate", ("dig.deepslate", 1.0, 0.8)), (pickaxe, "minecraft:nether_brick", ("dig.nether_brick", 1.0, 0.8)))
+    for tool, item, (name, volume, pitch) in cases:
+        _setUp(hand=_item(tool, 1), board=_item(item, 1))
+        _use()
+        _near(_heard(), [(name, volume, pitch, CENTER)])
+
+
 def testTheKnifeSoundIsGivenToTheEngineWithItsOwnVolumeDividedOut():
     _setUp(hand=_item("arris:iron_knife", 1), board=_item("arris:cabbage", 1))
     _use()
