@@ -5,6 +5,8 @@
 
 假引擎照 2026-12-07 实机量到的样子：箱子设了战利品表以后，下面放上漏斗才生成——发 OnContainerFillLoottableServerEvent（原版掷出的两样），
 交回来的物品一件一件分进箱子的格子（实机见过一叠被分成好几格），漏斗再从箱子里抽走一件；物品字典带的 enchantData / modEnchantData 原样留着。
+引擎按物品类型验魔咒：刀（sword 型）带挖掘类魔咒（效率、精准采集、时运）时 SpawnItemToPlayerInv 返回 False、什么也不生成，
+进箱子的这种刀魔咒被丢掉（实机）。
 """
 from __future__ import print_function
 
@@ -17,6 +19,7 @@ ENGINE = fdtest.SCRIPTS + ".Server.Helpers.Engine"
 PLAYER = "p1"
 FOOT = (20.5, 64.0, 30.5)
 AIR = "minecraft:air"
+DIGGING = (15, 16, 18)            # 效率、精准采集、时运：挖掘类魔咒，引擎不让剑类物品带
 
 
 class World(object):
@@ -26,12 +29,20 @@ class World(object):
         self.inventory = {}       # 背包格子 -> 物品字典
         self.loot = {}            # 坐标 -> 设好的战利品表
         self.dropMod = False      # 真时引擎存物品时丢掉 modEnchantData（用来看自检报不报得出来）
+        self.diggingOnSwords = False   # 真时引擎放开了：刀也能带挖掘类魔咒
+
+    def refuses(self, itemDict):
+        """实机：刀（sword 型）带挖掘类魔咒，引擎不认这件物品。"""
+        return not self.diggingOnSwords and itemDict["newItemName"].endswith("_knife") and any(
+            entry[0] in DIGGING for entry in itemDict.get("enchantData") or ())
 
     def stored(self, itemDict):
         item = dict((key, [list(entry) for entry in value] if key in ("enchantData", "modEnchantData") else value)
                     for key, value in itemDict.items())
         if self.dropMod:
             item.pop("modEnchantData", None)
+        if self.refuses(item):
+            item["enchantData"] = [entry for entry in item["enchantData"] if entry[0] not in DIGGING]     # 进箱子的：魔咒被丢掉
         return item
 
     def fill(self, pos):
@@ -58,6 +69,8 @@ class ItemComp(object):
 
     def SpawnItemToPlayerInv(self, itemDict, playerId, slotPos=-1):
         assert playerId == PLAYER and slotPos not in WORLD.inventory, slotPos
+        if WORLD.refuses(itemDict):
+            return False                                   # 实机：返回 False，物品没生成
         WORLD.inventory[slotPos] = WORLD.stored(itemDict)
         return True
 
@@ -140,9 +153,22 @@ def testEveryKnifeComesBackWithItsEnchantments():
         WORLD.inventory[slot] = {"newItemName": "minecraft:stone", "newAuxValue": 0, "count": 5}
     result = SelfTest.mcdk_test_chest_knives()
     assert result["ok"] is True and result["slot"] == 34 and result["slotClearedAfter"] is True, result
-    assert len(result["rows"]) == len(Data.KNIFE_ENCHANTS) + 1 and all(row["same"] and row["spawned"] for row in result["rows"]), result
+    assert len(result["rows"]) == len(Data.KNIFE_ENCHANTS) + 1 == 11 and all(row["same"] and row["spawned"] for row in result["rows"]), result
     assert result["rows"][-1]["got"] == (((9, 5),), (("arris:backstabbing", 3),)), "最后一把两种附魔都带"
+    refused = result["engineRefuses"]
+    assert result["engineRefusesAll"] is True and [row["picked"] for row in refused] == [[(15, 5)], [(16, 1)], [(18, 3)]], refused
+    assert all(row["spawned"] is False and row["name"] is None for row in refused), refused
     assert sorted(WORLD.inventory) == [0, 1, 2, 3, 4, 5, 35], "只动了那一个空格，用完清掉"
+
+
+def testIfTheEngineStartsTakingDiggingEnchantmentsOnSwordsTheSelfTestSaysSo():
+    # 引擎哪天放开了：引擎不认的那一段不过，提醒把效率、精准采集加回池里（时运照旧不加：JE 的刀明确不许）
+    _fresh()
+    WORLD.diggingOnSwords = True
+    result = SelfTest.mcdk_test_chest_knives()
+    assert result["ok"] is False and result["engineRefusesAll"] is False, result
+    assert all(row["same"] for row in result["rows"]) and all(row["spawned"] for row in result["engineRefuses"]), result
+    assert result["slotClearedAfter"] is True and not WORLD.inventory, "发出来了也清掉"
 
 
 def testAnEngineThatDropsModEnchantDataIsCaught():

@@ -27,16 +27,17 @@ def _pool(rolls, *entries):
 
 # 菜刀的附魔池。JE 表里刀的 enchant_randomly 没列 enchantments：从注册表里 isDiscoverable、canEnchant(这把刀) 的魔咒里均匀抽一个。
 # Forge 1.20.1 的 canEnchant 走 KnifeItem.canApplyAtEnchantingTable：明确许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，明确不许时运，
-# 别的看魔咒的类别——刀是 DiggerItem（挖掘、可损坏、可消失），背刺的类别就是刀——于是还有效率、精准采集、耐久、经验修补、消失诅咒、背刺。
+# 别的看魔咒的类别——刀是 DiggerItem（挖掘、可损坏、可消失），背刺的类别就是刀——于是还有效率、精准采集、耐久、经验修补、消失诅咒、背刺：JE 是 12 种。
+# 这里少了效率、精准采集，是引擎的限制：我们的刀是 netease:weapon 的 sword 型，引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒
+# （2026-12-07 实机：带这两种的刀 SpawnItemToPlayerInv 发不出来，战利品箱里魔咒被丢掉、是一把白刀；JE 的刀抽出来一定带一种，留着只会开出白刀）。
 # 末地城的 enchant_with_levels 写了 treasure: true，宝藏魔咒（经验修补、消失诅咒）也在，用的是同一个池。
 # (魔咒, 最高等级)：魔咒是基岩版的附魔编号（ModAPI 的 EnchantType）就写进物品的 enchantData，是名字（自定义魔咒）就写进 modEnchantData：
-# 9 锋利、10 亡灵杀手、11 节肢杀手、12 击退、13 火焰附加、14 抢夺、15 效率、16 精准采集、17 耐久、26 经验修补、28 消失诅咒、
+# 9 锋利、10 亡灵杀手、11 节肢杀手、12 击退、13 火焰附加、14 抢夺、17 耐久、26 经验修补、28 消失诅咒、
 # arris:backstabbing 背刺（netease_enchants/arris_backstabbing.json，Shared/Rules/Backstabbing）
-KNIFE_ENCHANTS = ((9, 5), (10, 5), (11, 5), (12, 2), (13, 2), (14, 3), (15, 5), (16, 1), (17, 3), (26, 1), (28, 1),
-                  ("arris:backstabbing", 3))
-# 互斥的魔咒（JE 的 checkCompatibility）：一组里一把刀上最多一种。锋利 / 亡灵杀手 / 节肢杀手（DamageEnchantment），
-# 抢夺 / 精准采集（LootBonusEnchantment 不和精准采集同时出）；"levels" 一次抽几种时用
-KNIFE_EXCLUSIVE = ((9, 10, 11), (14, 16))
+KNIFE_ENCHANTS = ((9, 5), (10, 5), (11, 5), (12, 2), (13, 2), (14, 3), (17, 3), (26, 1), (28, 1), ("arris:backstabbing", 3))
+# 互斥的魔咒（JE 的 checkCompatibility）：一组里一把刀上最多一种。池里碰得到的只有锋利 / 亡灵杀手 / 节肢杀手（DamageEnchantment）；
+# JE 的抢夺 / 精准采集互斥，精准采集不在池里用不着。"levels" 一次抽几种时用
+KNIFE_EXCLUSIVE = ((9, 10, 11),)
 
 CHEST_LOOT = {
     "chests/abandoned_mineshaft": [

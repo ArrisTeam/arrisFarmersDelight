@@ -763,12 +763,15 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 - 箱子里刀的附魔照 JE（`Shared/Data/ChestLoot.KNIFE_ENCHANTS`，编号对着 ModAPI 的 `EnchantType`）：JE 表里刀的 `enchant_randomly` 没列魔咒，
   就从注册表里 `isDiscoverable`、`canEnchant(这把刀)` 的魔咒里均匀抽一个、等级在 1 到最高之间均匀取；Forge 1.20.1 的 `canEnchant` 走
   `KnifeItem.canApplyAtEnchantingTable`：明确许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，明确不许时运，别的看魔咒的类别（刀是 `DiggerItem`：
-  挖掘、可损坏、可消失；背刺的类别就是刀），所以是 12 种——上面六种加效率、精准采集、耐久、经验修补、消失诅咒、背刺。背刺是自定义魔咒，写进物品的
-  `modEnchantData`（`Rules.ChestLoot.enchantFields`），原版的进 `enchantData`。末地城的 `enchant_with_levels`（20–39 级、`treasure: true`）是近似，
-  见「和 JE 的出入」：同一个池子（宝藏魔咒也在），一次抽一到三种，抽到一种就把和它互斥的拿掉（JE 的 `checkCompatibility`：锋利 / 亡灵杀手 / 节肢杀手三选一，
-  抢夺和精准采集不同时出，`KNIFE_EXCLUSIVE`）。原来的池子是效率、精准采集、时运、耐久、经验修补、消失诅咒，箱子里会出带时运的刀（拆作物照样多掉）。
-  测试 `tests/test_chest_loot.py`（池子照 JE 的魔咒表和 `KnifeItem` 的规则推一遍；`.refs` 在场时对着 `KnifeItem.java`、`ModEnchantments.java`、JE 的箱子表核）、
-  `tests/test_chest_loot_selftest.py`；游戏内自检 `Server/Debug/McdkChestLootTest.py`（池里每一种各做一把刀发进背包再读回来；放箱子、设表、放漏斗走一遍整条路）。
+  挖掘、可损坏、可消失；背刺的类别就是刀），JE 是 12 种——上面六种加效率、精准采集、耐久、经验修补、消失诅咒、背刺。我们的池子是其中 10 种：
+  **效率、精准采集上不了我们的刀**（引擎限制，见「和 JE 的出入」：刀是 `netease:weapon` 的 sword 型，引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒）。
+  背刺是自定义魔咒，写进物品的 `modEnchantData`（`Rules.ChestLoot.enchantFields`），原版的进 `enchantData`。末地城的 `enchant_with_levels`
+  （20–39 级、`treasure: true`）是近似，见「和 JE 的出入」：同一个池子（宝藏魔咒也在），一次抽一到三种，抽到一种就把和它互斥的拿掉
+  （JE 的 `checkCompatibility`：池里碰得到的只有锋利 / 亡灵杀手 / 节肢杀手三选一，`KNIFE_EXCLUSIVE`；JE 的抢夺 / 精准采集互斥，精准采集不在池里）。
+  原来的池子是效率、精准采集、时运、耐久、经验修补、消失诅咒，前三种引擎都上不了刀：抽到就是一把白刀，开出来的刀一半不带魔咒（2026-12-07 实机）。
+  测试 `tests/test_chest_loot.py`（池子 = 照 JE 的魔咒表和 `KnifeItem` 的规则推出来的 12 种减去引擎上不了剑类的两种；`.refs` 在场时对着 `KnifeItem.java`、
+  `ModEnchantments.java`、JE 的箱子表核）、`tests/test_chest_loot_selftest.py`；游戏内自检 `Server/Debug/McdkChestLootTest.py`（池里每一种各做一把刀发进背包
+  再读回来，引擎不让刀带的效率、精准采集、时运各发一把、该发不出来——哪天引擎放开了它会报出来；放箱子、设表、放漏斗走一遍整条路）。
 - 离线测试服务端模块：`tests/fakeengine.py` 把 `Server/Helpers/Engine.py` 换成假的，真正的 Helpers 和玩法模块跑在它上面。
 
 待实机验证（写完这一版时没进过游戏）：
@@ -1177,14 +1180,18 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
 - 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示；六种盛宴的物品是方块物品，没有物品 JSON 可写 `netease:customtips`。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
+- 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀是 `netease:weapon` 的 sword 型，
+  引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
+  铁镐带效率可以；战利品箱里追加的这种刀进了箱、魔咒被丢掉，是一把白刀）。留在池里只会开出白刀（JE 抽出来的刀一定带一种），所以池子是另外 10 种
+  （见「战利品、刀与喂养」）；游戏内自检 `McdkChestLootTest.mcdk_test_chest_knives` 每次都把这三种各发一把，哪天发得出来了就是引擎放开了。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
 - 村庄结构（同上一节的限制以外，JE 的五种村庄房子也没搬）。
 - 物品和方块的英文名（英文客户端里是中文）：等做英文版时一起补。
 - 末地城宝箱里的刀（JE `enchant_with_levels`，20–39 级、`treasure: true`）：附魔台的算法（按刀的附魔能力和魔咒的稀有度挑、再出一种的概率随等级变、
-  等级按花费区间取）没搬，近似成一到三种、等级取上半（`Shared/Rules/ChestLoot.enchantments`）；能出哪些魔咒、哪些互斥照 JE（见「战利品、刀与喂养」，
-  2026-12-07 定的：保持近似）。
+  等级按花费区间取）没搬，近似成一到三种、等级取上半（`Shared/Rules/ChestLoot.enchantments`）；能出哪些魔咒照 JE（除了上一节说的效率、精准采集）、
+  哪些互斥照 JE（见「战利品、刀与喂养」，2026-12-07 定的：保持近似）。
 - 别的模组的工作台配方用到农夫乐事的东西时不还合成剩余物（2026-11-26，森罗的盖饭认农夫乐事的米饭以后，TAGS.md「森罗也认农夫乐事的东西」）：
   JE 里剩余物是物品自带的，农夫乐事的米饭（`bowlFoodItem`）做森罗的盖饭会还一个碗；这边的碗是脚本补的（`Server/CraftReturns.py` 按本包生成的无序配方表
   `Shared/Data/CraftReturns.py` 里的成品名查），别的模组配方的成品不在表里，所以不还。照代码读出来的，没在游戏里做过；要还就得改成按引擎里的配方读，这次没做。

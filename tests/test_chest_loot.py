@@ -5,7 +5,8 @@
 JE 的 FDChestLoot 给 14 张原版箱子表各追加一张表（add_loot_table 修饰器）。基岩版没有战利品修饰器，也不能只加一个池
 （同路径文件整份替换原版），所以在箱子第一次被打开时由脚本追加；这里守住：表名对得上基岩版原版的文件、
 每张表的池数 / 次数 / 数量 / 权重照 JE、追加时原版掷出的物品原样保留；
-刀的随机附魔从 JE 的刀能上的那些魔咒里抽（没有时运；背刺写进 modEnchantData），"levels" 不出 JE 里互斥的组合（.refs 在场时对着 JE 的源码和箱子表核）。
+刀的随机附魔从 JE 的刀能上的那些魔咒里抽、去掉引擎不让上剑类物品的效率和精准采集（没有时运；背刺写进 modEnchantData），
+"levels" 不出 JE 里互斥的组合（.refs 在场时对着 JE 的源码和箱子表核）。
 （表名是不是基岩版原版真有的文件，在 tests/test_vanilla_overrides.py 里对本机原版行为包查。）
 """
 from __future__ import print_function
@@ -232,6 +233,10 @@ BEDROCK = {"sharpness": 9, "smite": 10, "bane_of_arthropods": 11, "knockback": 1
 # JE 的 checkCompatibility 里会在刀上碰到的几对（isCompatibleWith 要两边都同意）：伤害类三种互斥（DamageEnchantment），
 # 抢夺不和精准采集同时出（LootBonusEnchantment）。别的互斥（保护类、冰霜行者 / 深海探索者、无限 / 经验修补、弩、三叉戟、时运 / 精准采集）在刀上碰不到
 JE_EXCLUSIVE = (("sharpness", "smite"), ("sharpness", "bane_of_arthropods"), ("smite", "bane_of_arthropods"), ("looting", "silk_touch"))
+# JE 的那 12 种里引擎不让上我们的刀的：刀是 netease:weapon 的 sword 型，引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒（时运本来就不在 JE 的池里）。
+# 2026-12-07 实机：SpawnItemToPlayerInv 发不出来（返回 False、物品没生成），战利品箱里追加的这种刀进了箱、魔咒被丢掉（一把白刀）；
+# 留在池里只会抽出白刀，JE 的 enchant_randomly 抽出来的刀一定带一种
+ENGINE_REFUSES_ON_SWORDS = ("efficiency", "silk_touch")
 JAVA_NAMES = {"SHARPNESS": "sharpness", "SMITE": "smite", "BANE_OF_ARTHROPODS": "bane_of_arthropods", "KNOCKBACK": "knockback",
               "FIRE_ASPECT": "fire_aspect", "MOB_LOOTING": "looting", "BLOCK_FORTUNE": "fortune"}
 ENCHANTED_TABLES = ("chests/bastion_hoglin_stable", "chests/bastion_treasure", "chests/ruined_portal", "chests/end_city_treasure")
@@ -248,10 +253,14 @@ def _jeKnifePool():
     return pool
 
 
-def testTheKnifePoolIsWhatJeLetsAKnifeHave():
-    pool = _jeKnifePool()
+def testTheKnifePoolIsWhatJeLetsAKnifeHaveMinusWhatTheEngineRefusesOnSwords():
+    je = _jeKnifePool()
+    assert len(je) == 12, je
+    refused = [BEDROCK[name] for name in ENGINE_REFUSES_ON_SWORDS]
+    assert all(enchant in je for enchant in refused), "引擎上不了的那两种本来在 JE 的池里"
+    pool = dict((enchant, level) for enchant, level in je.items() if enchant not in refused)
     assert dict(Data.KNIFE_ENCHANTS) == pool, (Data.KNIFE_ENCHANTS, pool)
-    assert len(Data.KNIFE_ENCHANTS) == len(pool) == 12, "一种只写一次"
+    assert len(Data.KNIFE_ENCHANTS) == len(pool) == 10, "一种只写一次"
 
 
 def testKnivesNeverCarryFortune():
@@ -287,8 +296,10 @@ def _pairs(groups):
 
 
 def testLevelsNeverGivesTwoEnchantmentsJeSaysCannotGoTogether():
-    exclusive = set(frozenset((BEDROCK[a], BEDROCK[b])) for a, b in JE_EXCLUSIVE)
+    pool = dict(Data.KNIFE_ENCHANTS)
+    exclusive = set(frozenset((BEDROCK[a], BEDROCK[b])) for a, b in JE_EXCLUSIVE if BEDROCK[a] in pool and BEDROCK[b] in pool)
     assert _pairs(Data.KNIFE_EXCLUSIVE) == exclusive, Data.KNIFE_EXCLUSIVE
+    assert all(enchant in pool for group in Data.KNIFE_EXCLUSIVE for enchant in group), "互斥表里只写池里有的（不留死数据）"
     rand = random.Random(13)
     seen = set()
     for _ in range(6000):

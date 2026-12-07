@@ -10,6 +10,9 @@
    锋利 V 和背刺 III 的；附魔键都由 Shared/Rules/ChestLoot.enchantFields 写（原版魔咒进 enchantData、背刺进 modEnchantData）。
    一把一把发进第一个玩家背包里的同一个空格（SpawnItemToPlayerInv 指定格子），GetPlayerItem(INVENTORY, 格子, True) 读回来，
    看 enchantData / modEnchantData 和发进去的一样不一样（rows 里每一把的 same），读完 SetInvItemNum(格子, 0) 清掉。背包没有空格时报错、什么也不做。
+   另一段 engineRefuses：效率 V、精准采集 I、时运 III 各一把（挖掘类魔咒：刀是 sword 型，2026-12-07 实机引擎不让带，所以不在池里），
+   该是 spawned False、格子里什么也没有；三把都发不出来 engineRefusesAll 才是 True。哪天引擎放开了这里会报出来：效率、精准采集可以加回池里
+   （时运照旧不加：JE 的刀明确不许）。
 2. mcdk_test_chest_fill_start / collect：在第一个玩家脚下往 -x 6 / -z 7 放一个箱子，CreateBlockInfo(levelId).SetChestLootTable(箱子, 维度,
    TABLE, False)，再在箱子下面放一个漏斗（直接 GetContainerItem 读不触发生成，漏斗一抽就触发：2026-12-07 实机）。
    start 把 Server/ChestLoot.rollTable 换成一层：照常掷，这张表掷到带背刺的刀为止（最多 ROLL_TRIES 次），掷到的东西照常交给箱子，
@@ -28,6 +31,8 @@ from ...Shared.Rules import Backstabbing
 from ...Shared.Rules import ChestLoot as Rules
 
 KNIFE = "arris:diamond_knife"
+# 引擎不让刀（sword 型）带的挖掘类魔咒：效率、精准采集（JE 的刀能上，引擎限制才不在池里）、时运（JE 的刀也不许）
+ENGINE_REFUSES = ((15, 5), (16, 1), (18, 3))
 TABLE = "loot_tables/chests/bastion_hoglin_stable.json"
 ROLL_TRIES = 400
 CHEST_OFFSET = (-6, -7)                 # 离第一个玩家的 (x, z)：和别的自检错开
@@ -56,8 +61,18 @@ def _emptySlot(itemComp):
     return None
 
 
+def _sendKnife(itemComp, playerId, slot, picked):
+    """发一把带 picked 这几种魔咒的刀进 slot、读回来、清掉那一格；返回一行结果。"""
+    sent = dict({"newItemName": KNIFE, "newAuxValue": 0, "count": 1}, **Rules.enchantFields(picked))
+    spawned = itemComp.SpawnItemToPlayerInv(sent, playerId, slot)
+    got = itemComp.GetPlayerItem(ItemPosType.INVENTORY, slot, True) or {}
+    itemComp.SetInvItemNum(slot, 0)
+    return {"picked": picked, "spawned": spawned, "got": _enchants(got), "name": got.get("newItemName"),
+            "same": got.get("newItemName") == KNIFE and _enchants(got) == _enchants(sent)}
+
+
 def mcdk_test_chest_knives():
-    """测试函数：池里每一种魔咒各做一把刀，发进背包再读回来。"""
+    """测试函数：池里每一种魔咒各做一把刀，发进背包再读回来；引擎不让刀带的三种各发一把，该发不出来。"""
     playerId = _player()
     if playerId is None:
         return {"case": "chest_knives", "ok": False, "error": "no player"}
@@ -66,17 +81,12 @@ def mcdk_test_chest_knives():
     if slot is None:
         return {"case": "chest_knives", "ok": False, "error": "背包没有空格"}
     sets = [[entry] for entry in Data.KNIFE_ENCHANTS] + [[(9, 5), (Backstabbing.ENCHANT, Backstabbing.MAX_LEVEL)]]
-    rows = []
-    for picked in sets:
-        sent = dict({"newItemName": KNIFE, "newAuxValue": 0, "count": 1}, **Rules.enchantFields(picked))
-        spawned = itemComp.SpawnItemToPlayerInv(sent, playerId, slot)
-        got = itemComp.GetPlayerItem(ItemPosType.INVENTORY, slot, True) or {}
-        itemComp.SetInvItemNum(slot, 0)
-        rows.append({"picked": picked, "spawned": spawned, "got": _enchants(got), "name": got.get("newItemName"),
-                     "same": got.get("newItemName") == KNIFE and _enchants(got) == _enchants(sent)})
+    rows = [_sendKnife(itemComp, playerId, slot, picked) for picked in sets]
+    refused = [_sendKnife(itemComp, playerId, slot, [entry]) for entry in ENGINE_REFUSES]
+    refusedAll = all(row["spawned"] is False and row["name"] is None for row in refused)
     left = itemComp.GetPlayerItem(ItemPosType.INVENTORY, slot, True)
-    return {"case": "chest_knives", "ok": all(row["same"] for row in rows) and not left, "slot": slot, "rows": rows,
-            "slotClearedAfter": not left}
+    return {"case": "chest_knives", "ok": all(row["same"] for row in rows) and refusedAll and not left, "slot": slot, "rows": rows,
+            "engineRefuses": refused, "engineRefusesAll": refusedAll, "slotClearedAfter": not left}
 
 
 def _copy(items):
