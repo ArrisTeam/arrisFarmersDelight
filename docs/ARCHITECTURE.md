@@ -758,6 +758,17 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
   沃土上的原版作物照基岩原版作物的时运——2026-11-26 实机量的，不是 JE 的公式：小麦种子、甜菜种子每级多掷 1 次，胡萝卜、土豆每级多掷 2 次，每次 8/15。
 - 战利品箱：JE 的 `add_loot_table` 在基岩版没有对应物，同路径文件又是整份替换，所以 `ChestLoot.py` 在 `OnContainerFillLoottableServerEvent` 里追加；
   表名是基岩版原版文件名（`shipwrecksupply` 不是 `shipwreck_supply`）。JE 里菜刀和煎锅的 `set_damage` 没搬（掉出来是满耐久）。
+  2026-12-07 用疣猪兽厩那张表在游戏里核过：箱子第一次被打开或被漏斗抽时才生成（`GetContainerItem` 读不触发），事件给的 `loottable` 是
+  `loot_tables/chests/bastion_hoglin_stable.json`（`Rules.ChestLoot.tableKey` 抹成键），追加的物品进了箱子，物品字典带的 `enchantData`、`modEnchantData` 都留着。
+- 箱子里刀的附魔照 JE（`Shared/Data/ChestLoot.KNIFE_ENCHANTS`，编号对着 ModAPI 的 `EnchantType`）：JE 表里刀的 `enchant_randomly` 没列魔咒，
+  就从注册表里 `isDiscoverable`、`canEnchant(这把刀)` 的魔咒里均匀抽一个、等级在 1 到最高之间均匀取；Forge 1.20.1 的 `canEnchant` 走
+  `KnifeItem.canApplyAtEnchantingTable`：明确许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，明确不许时运，别的看魔咒的类别（刀是 `DiggerItem`：
+  挖掘、可损坏、可消失；背刺的类别就是刀），所以是 12 种——上面六种加效率、精准采集、耐久、经验修补、消失诅咒、背刺。背刺是自定义魔咒，写进物品的
+  `modEnchantData`（`Rules.ChestLoot.enchantFields`），原版的进 `enchantData`。末地城的 `enchant_with_levels`（20–39 级、`treasure: true`）是近似，
+  见「和 JE 的出入」：同一个池子（宝藏魔咒也在），一次抽一到三种，抽到一种就把和它互斥的拿掉（JE 的 `checkCompatibility`：锋利 / 亡灵杀手 / 节肢杀手三选一，
+  抢夺和精准采集不同时出，`KNIFE_EXCLUSIVE`）。原来的池子是效率、精准采集、时运、耐久、经验修补、消失诅咒，箱子里会出带时运的刀（拆作物照样多掉）。
+  测试 `tests/test_chest_loot.py`（池子照 JE 的魔咒表和 `KnifeItem` 的规则推一遍；`.refs` 在场时对着 `KnifeItem.java`、`ModEnchantments.java`、JE 的箱子表核）、
+  `tests/test_chest_loot_selftest.py`；游戏内自检 `Server/Debug/McdkChestLootTest.py`（池里每一种各做一把刀发进背包再读回来；放箱子、设表、放漏斗走一遍整条路）。
 - 离线测试服务端模块：`tests/fakeengine.py` 把 `Server/Helpers/Engine.py` 换成假的，真正的 Helpers 和玩法模块跑在它上面。
 
 待实机验证（写完这一版时没进过游戏）：
@@ -766,10 +777,9 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
    对着驯服的狼右键时玩家不会开始吃狗粮（`bribeable` 记号是否让引擎当作"可用"，按钮写"喂食"）。不行的话右键事件根本不来，需要换记号组件。
 2. 用刀右键原版蛋糕：不再吃蛋糕、掉一片蛋糕片，`bite_counter` 读写正常；插蜡烛的蛋糕变成少一片的蛋糕并掉出蜡烛。用刀拆派 / 蛋糕 / 南瓜掉的切片数。
 3. 用刀杀着火的猪 / 疣猪兽掉烟熏火腿；抢夺等级是否读得到。
-4. `OnContainerFillLoottableServerEvent` 的 `loottable` 字符串长什么样（`Rules.ChestLoot.tableKey` 兼容几种写法）、追加的物品进了箱子。
-5. 引擎采用了两张交易表（农民收洋葱、流浪商人卖种子）。（六种动物运行时加的组件 2026-11-26 用 `Server/Debug/McdkAnimalsTest.py` 实机核过，
-   读现值合并、只带外来物品的 tempt 那一例第十一轮也跑过、两家都在，见上面"原版动物"那一条。）
-6. 南瓜派：对着方块（含潜行）按住右键拿原版南瓜派，只放下一个、不开始吃（`ServerItemUseOnEvent` 的 `ret` 压不压得住"吃"；压不住要再在
+4. 引擎采用了两张交易表（农民收洋葱、流浪商人卖种子）。（六种动物运行时加的组件 2026-11-26 用 `Server/Debug/McdkAnimalsTest.py` 实机核过，
+   读现值合并、只带外来物品的 tempt 那一例第十一轮也跑过、两家都在，见上面"原版动物"那一条。战利品箱的 `loottable` 和追加 2026-12-07 核过，见上面"战利品箱"。）
+5. 南瓜派：对着方块（含潜行）按住右键拿原版南瓜派，只放下一个、不开始吃（`ServerItemUseOnEvent` 的 `ret` 压不压得住"吃"；压不住要再在
    `ServerItemTryUseEvent` / `ClientItemTryUseEvent` 里拦）；对着空气右键照常吃。放下的方块图集、四口动画、拿刀切 / 拆掉的切片数、饥饿值满时点派没反应、
    创造模式中键拾取给什么（JE 是原版南瓜派，这边多半给 `arris:pumpkin_pie` 方块物品）。
 
@@ -1172,6 +1182,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
 - 村庄结构（同上一节的限制以外，JE 的五种村庄房子也没搬）。
 - 物品和方块的英文名（英文客户端里是中文）：等做英文版时一起补。
+- 末地城宝箱里的刀（JE `enchant_with_levels`，20–39 级、`treasure: true`）：附魔台的算法（按刀的附魔能力和魔咒的稀有度挑、再出一种的概率随等级变、
+  等级按花费区间取）没搬，近似成一到三种、等级取上半（`Shared/Rules/ChestLoot.enchantments`）；能出哪些魔咒、哪些互斥照 JE（见「战利品、刀与喂养」，
+  2026-12-07 定的：保持近似）。
 - 别的模组的工作台配方用到农夫乐事的东西时不还合成剩余物（2026-11-26，森罗的盖饭认农夫乐事的米饭以后，TAGS.md「森罗也认农夫乐事的东西」）：
   JE 里剩余物是物品自带的，农夫乐事的米饭（`bowlFoodItem`）做森罗的盖饭会还一个碗；这边的碗是脚本补的（`Server/CraftReturns.py` 按本包生成的无序配方表
   `Shared/Data/CraftReturns.py` 里的成品名查），别的模组配方的成品不在表里，所以不还。照代码读出来的，没在游戏里做过；要还就得改成按引擎里的配方读，这次没做。

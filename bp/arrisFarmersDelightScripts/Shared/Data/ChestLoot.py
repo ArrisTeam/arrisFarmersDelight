@@ -7,8 +7,9 @@ shipwreck_supply 在基岩版叫 shipwrecksupply）。原版的表一个字不�
 
 池：{"rolls": (最少, 最多), "entries": [...]}，每次抽一个条目，次数在区间里均匀取（含两端，同 JE 的 UniformGenerator）。
 条目：{"item": 物品名或 None（空条目）, "weight": 权重, "count": (最少, 最多) 或 None（1 个）, "enchant": 附魔方式或 None}。
-附魔方式："random" 是 JE 的 enchant_randomly（随机一种、随机等级），"levels" 是 enchant_with_levels 20 到 39 级（可出宝藏附魔，
-一到三种）。JE 里这几件还带 set_damage（只剩 15% 到 80% 耐久），这里掉出来的是满耐久。
+附魔方式："random" 是 JE 的 enchant_randomly（KNIFE_ENCHANTS 里均匀抽一种、等级在 1 到最高之间均匀取），"levels" 是 enchant_with_levels
+20 到 39 级、treasure: true（附魔台的公式没搬：近似成一到三种互不排斥的、等级取上半，Shared/Rules/ChestLoot.enchantments）。
+JE 里这几件还带 set_damage（只剩 15% 到 80% 耐久），这里掉出来的是满耐久。
 """
 
 
@@ -24,9 +25,18 @@ def _pool(rolls, *entries):
     return {"rolls": rolls, "entries": list(entries)}
 
 
-# 菜刀的"随机适用附魔"：JE 里 FD 的刀是挖掘类工具，适用的是效率、精准采集、时运、耐久、经验修补、消失诅咒
-# (基岩版的附魔编号, 最高等级)：15 效率、16 精准采集、18 时运、17 耐久、26 经验修补、28 消失诅咒
-KNIFE_ENCHANTS = ((15, 5), (16, 1), (18, 3), (17, 3), (26, 1), (28, 1))
+# 菜刀的附魔池。JE 表里刀的 enchant_randomly 没列 enchantments：从注册表里 isDiscoverable、canEnchant(这把刀) 的魔咒里均匀抽一个。
+# Forge 1.20.1 的 canEnchant 走 KnifeItem.canApplyAtEnchantingTable：明确许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，明确不许时运，
+# 别的看魔咒的类别——刀是 DiggerItem（挖掘、可损坏、可消失），背刺的类别就是刀——于是还有效率、精准采集、耐久、经验修补、消失诅咒、背刺。
+# 末地城的 enchant_with_levels 写了 treasure: true，宝藏魔咒（经验修补、消失诅咒）也在，用的是同一个池。
+# (魔咒, 最高等级)：魔咒是基岩版的附魔编号（ModAPI 的 EnchantType）就写进物品的 enchantData，是名字（自定义魔咒）就写进 modEnchantData：
+# 9 锋利、10 亡灵杀手、11 节肢杀手、12 击退、13 火焰附加、14 抢夺、15 效率、16 精准采集、17 耐久、26 经验修补、28 消失诅咒、
+# arris:backstabbing 背刺（netease_enchants/arris_backstabbing.json，Shared/Rules/Backstabbing）
+KNIFE_ENCHANTS = ((9, 5), (10, 5), (11, 5), (12, 2), (13, 2), (14, 3), (15, 5), (16, 1), (17, 3), (26, 1), (28, 1),
+                  ("arris:backstabbing", 3))
+# 互斥的魔咒（JE 的 checkCompatibility）：一组里一把刀上最多一种。锋利 / 亡灵杀手 / 节肢杀手（DamageEnchantment），
+# 抢夺 / 精准采集（LootBonusEnchantment 不和精准采集同时出）；"levels" 一次抽几种时用
+KNIFE_EXCLUSIVE = ((9, 10, 11), (14, 16))
 
 CHEST_LOOT = {
     "chests/abandoned_mineshaft": [

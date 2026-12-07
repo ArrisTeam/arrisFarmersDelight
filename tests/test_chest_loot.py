@@ -4,7 +4,8 @@
 
 JE 的 FDChestLoot 给 14 张原版箱子表各追加一张表（add_loot_table 修饰器）。基岩版没有战利品修饰器，也不能只加一个池
 （同路径文件整份替换原版），所以在箱子第一次被打开时由脚本追加；这里守住：表名对得上基岩版原版的文件、
-每张表的池数 / 次数 / 数量 / 权重照 JE、追加时原版掷出的物品原样保留。
+每张表的池数 / 次数 / 数量 / 权重照 JE、追加时原版掷出的物品原样保留；
+刀的随机附魔从 JE 的刀能上的那些魔咒里抽（没有时运；背刺写进 modEnchantData），"levels" 不出 JE 里互斥的组合（.refs 在场时对着 JE 的源码和箱子表核）。
 （表名是不是基岩版原版真有的文件，在 tests/test_vanilla_overrides.py 里对本机原版行为包查。）
 """
 from __future__ import print_function
@@ -14,6 +15,7 @@ import io
 import json
 import os
 import random
+import re
 
 import fakeengine
 import fdtest
@@ -23,6 +25,9 @@ Data = fdtest.load("Shared.Data.ChestLoot")
 Rules = fdtest.load("Shared.Rules.ChestLoot")
 Registry = fdtest.load("Server.EventRegistry")
 ChestLoot = fdtest.load("Server.ChestLoot")
+Backstab = fdtest.load("Shared.Rules.Backstabbing")
+JE_JAVA = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "java", "vectorwing", "farmersdelight", "common")
+JE_CHESTS = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "generated", "resources", "data", "farmersdelight", "loot_tables", "chests")
 
 # JE FDChestLoot 的 14 张表对应的基岩版原版战利品表（JE 的 shipwreck_supply 在基岩版叫 shipwrecksupply）
 BEDROCK_TABLES = [
@@ -142,8 +147,8 @@ def testBastionTreasureIsThreeQuartersEmpty():
     assert abs(full / 4000.0 - 0.25) < 0.03, full
     knives = [items[0] for items in runs if items]
     assert all(knife["newItemName"] == "arris:diamond_knife" for knife in knives)
-    enchanted = sum(1 for knife in knives if knife.get("enchantData"))
-    assert abs(enchanted / float(len(knives)) - 0.5) < 0.06       # 两个条目一半带随机附魔
+    enchanted = sum(1 for knife in knives if knife.get("enchantData") or knife.get("modEnchantData"))
+    assert abs(enchanted / float(len(knives)) - 0.5) < 0.06       # 两个条目一半带随机附魔（背刺在 modEnchantData 里）
 
 
 def testAbandonedMineshaftPoolsAndRanges():
@@ -187,6 +192,190 @@ def testButcherChestHasKnivesAndMeat():
 
 def testUnknownTablesRollNothing():
     assert Rules.rollTable("chests/spawn_bonus_chest") == [] and Rules.rollTable("") == []
+
+
+# ---- 刀的附魔：JE 的刀能抽到哪些（对照表 C-154） ----
+
+# 原版 1.20.1 注册的魔咒（Enchantments.java 的注册名）：(EnchantmentCategory, 最高等级, isDiscoverable, isTreasureOnly)，
+# 抄自反编译源码 net/minecraft/world/item/enchantment/*.java（类别在各个构造函数里，抢夺 / 时运 / 海之眷顾的写在 Enchantments.java）
+JE_ENCHANTMENTS = {
+    "protection": ("ARMOR", 4, True, False), "fire_protection": ("ARMOR", 4, True, False),
+    "feather_falling": ("ARMOR_FEET", 4, True, False), "blast_protection": ("ARMOR", 4, True, False),
+    "projectile_protection": ("ARMOR", 4, True, False), "respiration": ("ARMOR_HEAD", 3, True, False),
+    "aqua_affinity": ("ARMOR_HEAD", 1, True, False), "thorns": ("ARMOR_CHEST", 3, True, False),
+    "depth_strider": ("ARMOR_FEET", 3, True, False), "frost_walker": ("ARMOR_FEET", 2, True, True),
+    "binding_curse": ("WEARABLE", 1, True, True), "soul_speed": ("ARMOR_FEET", 3, False, True),
+    "swift_sneak": ("ARMOR_LEGS", 3, False, True), "sharpness": ("WEAPON", 5, True, False),
+    "smite": ("WEAPON", 5, True, False), "bane_of_arthropods": ("WEAPON", 5, True, False),
+    "knockback": ("WEAPON", 2, True, False), "fire_aspect": ("WEAPON", 2, True, False),
+    "looting": ("WEAPON", 3, True, False), "sweeping": ("WEAPON", 3, True, False),
+    "efficiency": ("DIGGER", 5, True, False), "silk_touch": ("DIGGER", 1, True, False),
+    "unbreaking": ("BREAKABLE", 3, True, False), "fortune": ("DIGGER", 3, True, False),
+    "power": ("BOW", 5, True, False), "punch": ("BOW", 2, True, False), "flame": ("BOW", 1, True, False),
+    "infinity": ("BOW", 1, True, False), "luck_of_the_sea": ("FISHING_ROD", 3, True, False),
+    "lure": ("FISHING_ROD", 3, True, False), "loyalty": ("TRIDENT", 3, True, False), "impaling": ("TRIDENT", 5, True, False),
+    "riptide": ("TRIDENT", 3, True, False), "channeling": ("TRIDENT", 1, True, False), "multishot": ("CROSSBOW", 1, True, False),
+    "quick_charge": ("CROSSBOW", 3, True, False), "piercing": ("CROSSBOW", 4, True, False),
+    "mending": ("BREAKABLE", 1, True, True), "vanishing_curse": ("VANISHABLE", 1, True, True),
+}
+FD_ENCHANTMENTS = {"backstabbing": ("KNIFE", 3, True, False)}         # BackstabbingEnchantment：类别是 FD 自己的"刀"
+# KnifeItem.canApplyAtEnchantingTable（Forge 1.20.1 的 Enchantment.canEnchant 也走它）：明确许的六种、明确不许的时运，别的看魔咒的类别
+KNIFE_ALLOWED = ("sharpness", "smite", "bane_of_arthropods", "knockback", "fire_aspect", "looting")
+KNIFE_DENIED = ("fortune",)
+# 刀是 KnifeItem extends DiggerItem（有耐久；DiggerItem 实现 Vanishable）：这几个类别的 canEnchant(刀) 为真，KNIFE 是 instanceof KnifeItem。
+# 盔甲类、WEAPON（要 SwordItem）、弓、弩、三叉戟、钓竿、WEARABLE 都不是刀。几个魔咒的 canEnchant 另有特例（斧子、剪刀、盔甲、可损坏、盾牌），对刀都不改结果
+KNIFE_CATEGORIES = ("DIGGER", "BREAKABLE", "VANISHABLE", "KNIFE")
+# 基岩版的附魔编号（ModAPI 枚举 EnchantType）；背刺是自定义魔咒，写它的名字
+BEDROCK = {"sharpness": 9, "smite": 10, "bane_of_arthropods": 11, "knockback": 12, "fire_aspect": 13, "looting": 14,
+           "efficiency": 15, "silk_touch": 16, "unbreaking": 17, "fortune": 18, "mending": 26, "vanishing_curse": 28,
+           "backstabbing": "arris:backstabbing"}
+# JE 的 checkCompatibility 里会在刀上碰到的几对（isCompatibleWith 要两边都同意）：伤害类三种互斥（DamageEnchantment），
+# 抢夺不和精准采集同时出（LootBonusEnchantment）。别的互斥（保护类、冰霜行者 / 深海探索者、无限 / 经验修补、弩、三叉戟、时运 / 精准采集）在刀上碰不到
+JE_EXCLUSIVE = (("sharpness", "smite"), ("sharpness", "bane_of_arthropods"), ("smite", "bane_of_arthropods"), ("looting", "silk_touch"))
+JAVA_NAMES = {"SHARPNESS": "sharpness", "SMITE": "smite", "BANE_OF_ARTHROPODS": "bane_of_arthropods", "KNOCKBACK": "knockback",
+              "FIRE_ASPECT": "fire_aspect", "MOB_LOOTING": "looting", "BLOCK_FORTUNE": "fortune"}
+ENCHANTED_TABLES = ("chests/bastion_hoglin_stable", "chests/bastion_treasure", "chests/ruined_portal", "chests/end_city_treasure")
+
+
+def _jeKnifePool():
+    """JE 的刀能抽到的魔咒 -> 最高等级，换成基岩版的写法。enchant_randomly：isDiscoverable 且 canEnchant(刀)，不看 treasure；
+    末地城的 enchant_with_levels 写了 treasure: true，宝藏魔咒也在——两种是同一个池。"""
+    pool = {}
+    for name, (category, maxLevel, discoverable, _treasure) in list(JE_ENCHANTMENTS.items()) + list(FD_ENCHANTMENTS.items()):
+        applies = name in KNIFE_ALLOWED or (name not in KNIFE_DENIED and category in KNIFE_CATEGORIES)
+        if applies and discoverable:
+            pool[BEDROCK[name]] = maxLevel
+    return pool
+
+
+def testTheKnifePoolIsWhatJeLetsAKnifeHave():
+    pool = _jeKnifePool()
+    assert dict(Data.KNIFE_ENCHANTS) == pool, (Data.KNIFE_ENCHANTS, pool)
+    assert len(Data.KNIFE_ENCHANTS) == len(pool) == 12, "一种只写一次"
+
+
+def testKnivesNeverCarryFortune():
+    assert BEDROCK["fortune"] not in dict(Data.KNIFE_ENCHANTS), "JE 的刀明确不能上时运（KnifeItem 的 DENIED_ENCHANTMENTS）"
+    rand = random.Random(3)
+    for kind in ("random", "levels"):
+        for _ in range(2000):
+            assert all(enchant != BEDROCK["fortune"] for enchant, _level in Rules.enchantments(kind, rand)), kind
+
+
+def testBackstabbingIsTheEnchantmentTheGameKnows():
+    assert dict(Data.KNIFE_ENCHANTS)[Backstab.ENCHANT] == Backstab.MAX_LEVEL == 3
+    with io.open(os.path.join(fdtest.BP, "netease_enchants", "arris_backstabbing.json"), encoding="utf-8") as handle:
+        definition = json.load(handle)["netease:enchant"]
+    assert definition["identifier"] == Backstab.ENCHANT and definition["max_level"] == Backstab.MAX_LEVEL
+
+
+def testBackstabbingGoesIntoModEnchantDataAndTheVanillaOnesIntoEnchantData():
+    names = [enchant for enchant, _level in Data.KNIFE_ENCHANTS]
+    pool = Data._pool((1, 1), Data._item("arris:golden_knife", enchant="random"))
+    # 次数 1；点数 1 落在刀上；附魔抽池里的第几个、等级几
+    backstab = Rules.rollPool(pool, Scripted([1, 1, names.index("arris:backstabbing"), 2]))
+    assert backstab == [{"newItemName": "arris:golden_knife", "newAuxValue": 0, "count": 1, "modEnchantData": [("arris:backstabbing", 2)]}], backstab
+    sharp = Rules.rollPool(pool, Scripted([1, 1, names.index(BEDROCK["sharpness"]), 5]))
+    assert sharp == [{"newItemName": "arris:golden_knife", "newAuxValue": 0, "count": 1, "enchantData": [(9, 5)]}], sharp
+    assert Rules.enchantFields([(9, 3), ("arris:backstabbing", 1), (17, 2)]) == {"enchantData": [(9, 3), (17, 2)],
+                                                                                "modEnchantData": [("arris:backstabbing", 1)]}
+    assert Rules.enchantFields([]) == {}
+
+
+def _pairs(groups):
+    return set(frozenset((a, b)) for group in groups for a in group for b in group if a != b)
+
+
+def testLevelsNeverGivesTwoEnchantmentsJeSaysCannotGoTogether():
+    exclusive = set(frozenset((BEDROCK[a], BEDROCK[b])) for a, b in JE_EXCLUSIVE)
+    assert _pairs(Data.KNIFE_EXCLUSIVE) == exclusive, Data.KNIFE_EXCLUSIVE
+    rand = random.Random(13)
+    seen = set()
+    for _ in range(6000):
+        picked = [enchant for enchant, _level in Rules.enchantments("levels", rand)]
+        assert not [pair for pair in _pairs([picked]) if pair in exclusive], picked
+        seen.update(picked)
+    assert seen == set(dict(Data.KNIFE_ENCHANTS)), "末地城那张表 treasure: true：经验修补、消失诅咒也出"
+
+
+def testKnivesFromChestsCarryOnlyThePoolEachInItsOwnField():
+    pool = dict(Data.KNIFE_ENCHANTS)
+    rand = random.Random(17)
+    knives = 0
+    for key in ENCHANTED_TABLES:
+        for _ in range(1500):
+            for item in Rules.rollTable(key, rand):
+                if not item["newItemName"].endswith("_knife"):
+                    continue
+                knives += 1
+                for field, vanilla in (("enchantData", True), ("modEnchantData", False)):
+                    assert field not in item or item[field], "没有就不写这个键：%r" % item
+                    for enchant, level in item.get(field, ()):
+                        assert isinstance(enchant, int) is vanilla and 1 <= level <= pool[enchant], item
+    assert knives > 1000, knives
+
+
+def _read(*parts):
+    with io.open(os.path.join(*parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _javaSet(source, name):
+    found = re.search(name + r" = Sets\.newHashSet\(([^)]*)\)", source)
+    assert found, name
+    return sorted(JAVA_NAMES[part.strip().split(".")[-1]] for part in found.group(1).split(","))
+
+
+def testTheJavaSourcesSayTheSame():
+    if not os.path.isdir(JE_JAVA):
+        print("跳过：没有 .refs 里 JE 的源码")
+        return
+    knife = _read(JE_JAVA, "item", "KnifeItem.java")
+    assert "public class KnifeItem extends DiggerItem" in knife
+    assert _javaSet(knife, "ALLOWED_ENCHANTMENTS") == sorted(KNIFE_ALLOWED)
+    assert _javaSet(knife, "DENIED_ENCHANTMENTS") == sorted(KNIFE_DENIED)
+    assert "return enchantment.category.canEnchant(stack.getItem());" in knife
+    registry = _read(JE_JAVA, "registry", "ModEnchantments.java")
+    assert 'EnchantmentCategory.create("knife", item -> item instanceof KnifeItem)' in registry
+    assert "new BackstabbingEnchantment(Enchantment.Rarity.UNCOMMON, KNIFE, EquipmentSlot.MAINHAND)" in registry
+    backstab = _read(JE_JAVA, "item", "enchantment", "BackstabbingEnchantment.java")
+    assert re.search(r"getMaxLevel\(\) \{\s*return 3;", backstab)
+    assert "checkCompatibility" not in backstab and "isTreasureOnly" not in backstab, "背刺和谁都相容、不是宝藏魔咒"
+
+
+def _jeKnives(name):
+    """JE 一张箱子表里的刀：[(物品名换成 arris:, 附魔方式)]。enchant_randomly（没列 enchantments）是 "random"，
+    enchant_with_levels（20-39 级、treasure）是 "levels"，没有附魔是 "-"。"""
+    table = json.loads(_read(JE_CHESTS, name + ".json"))
+    found = []
+    for pool in table["pools"]:
+        for entry in pool["entries"]:
+            if entry["type"] != "minecraft:item" or not entry["name"].endswith("_knife"):
+                continue
+            kind = "-"
+            for function in entry.get("functions", ()):
+                if function["function"] == "minecraft:enchant_randomly":
+                    assert "enchantments" not in function, "没列 enchantments：从对这把刀适用的魔咒里抽"
+                    kind = "random"
+                elif function["function"] == "minecraft:enchant_with_levels":
+                    assert function["treasure"] is True and function["levels"] == {"type": "minecraft:uniform", "min": 20.0, "max": 39.0}, function
+                    kind = "levels"
+            found.append(("arris:" + entry["name"].split(":")[1], kind))
+    return sorted(found)
+
+
+def testTheKnivesInJeChestsAreEnchantedTheSameWay():
+    if not os.path.isdir(JE_CHESTS):
+        print("跳过：没有 .refs 里 JE 的箱子表")
+        return
+    for je, ours in (("fd_bastion_hoglin_stable", "chests/bastion_hoglin_stable"), ("fd_bastion_treasure", "chests/bastion_treasure"),
+                     ("fd_end_city_treasure", "chests/end_city_treasure"), ("fd_ruined_portal", "chests/ruined_portal"),
+                     ("fd_village_butcher", "chests/village/village_butcher")):
+        mine = sorted((entry["item"], entry["enchant"] or "-") for pool in Data.CHEST_LOOT[ours] for entry in pool["entries"]
+                      if entry["item"] and entry["item"].endswith("_knife"))
+        assert mine == _jeKnives(je), (je, mine)
+    assert sorted(name[:-len(".json")] for name in os.listdir(JE_CHESTS) if "knife" in _read(JE_CHESTS, name)) == [
+        "fd_bastion_hoglin_stable", "fd_bastion_treasure", "fd_end_city_treasure", "fd_ruined_portal", "fd_village_butcher"]
 
 
 # ---- 服务端 ----

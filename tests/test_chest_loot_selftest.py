@@ -1,0 +1,189 @@
+# -*- coding: utf-8 -*-
+# runner: both
+"""宝箱里刀的附魔的游戏内自检（Server/Debug/McdkChestLootTest）离线跑一遍：不是测掷骰本身（那在 test_chest_loot.py），
+是保证自检代码没有拼写错误、返回里的字段名和判定对得上文件头写的。
+
+假引擎照 2026-12-07 实机量到的样子：箱子设了战利品表以后，下面放上漏斗才生成——发 OnContainerFillLoottableServerEvent（原版掷出的两样），
+交回来的物品一件一件分进箱子的格子（实机见过一叠被分成好几格），漏斗再从箱子里抽走一件；物品字典带的 enchantData / modEnchantData 原样留着。
+"""
+from __future__ import print_function
+
+import sys
+import types
+
+import fdtest
+
+ENGINE = fdtest.SCRIPTS + ".Server.Helpers.Engine"
+PLAYER = "p1"
+FOOT = (20.5, 64.0, 30.5)
+AIR = "minecraft:air"
+
+
+class World(object):
+    def __init__(self):
+        self.blocks = {}          # 坐标 -> {"name", "aux"}
+        self.containers = {}      # 坐标 -> {格子: 物品字典}
+        self.inventory = {}       # 背包格子 -> 物品字典
+        self.loot = {}            # 坐标 -> 设好的战利品表
+        self.dropMod = False      # 真时引擎存物品时丢掉 modEnchantData（用来看自检报不报得出来）
+
+    def stored(self, itemDict):
+        item = dict((key, [list(entry) for entry in value] if key in ("enchantData", "modEnchantData") else value)
+                    for key, value in itemDict.items())
+        if self.dropMod:
+            item.pop("modEnchantData", None)
+        return item
+
+    def fill(self, pos):
+        """漏斗一抽：按设好的表生成（脚本追加的也在），一件一件分进格子，漏斗再抽走第一格的那一件。"""
+        args = {"loottable": self.loot.pop(pos), "playerId": "-1", "dirty": False,
+                "itemList": [{"newItemName": "minecraft:arrow", "newAuxValue": 0, "count": 3},
+                             {"newItemName": "minecraft:soul_sand", "newAuxValue": 0, "count": 2}]}
+        Registry.dispatch("OnContainerFillLoottableServerEvent", args)
+        slots = self.containers.setdefault(pos, {})
+        for itemDict in args["itemList"]:
+            for _ in range(itemDict["count"]):
+                slots[len(slots)] = dict(self.stored(itemDict), count=1)
+        below = (pos[0], pos[1] - 1, pos[2])
+        self.containers.setdefault(below, {})[0] = slots.pop(0)
+
+
+WORLD = World()
+
+
+class ItemComp(object):
+    def GetPlayerAllItems(self, posType, getUserData=False):
+        assert posType == 0
+        return [WORLD.inventory.get(slot) for slot in range(36)]
+
+    def SpawnItemToPlayerInv(self, itemDict, playerId, slotPos=-1):
+        assert playerId == PLAYER and slotPos not in WORLD.inventory, slotPos
+        WORLD.inventory[slotPos] = WORLD.stored(itemDict)
+        return True
+
+    def GetPlayerItem(self, posType, slotPos, getUserData=False):
+        assert posType == 0 and getUserData is True
+        item = WORLD.inventory.get(slotPos)
+        return dict(item) if item else None
+
+    def SetInvItemNum(self, slotPos, num):
+        assert num == 0
+        WORLD.inventory.pop(slotPos, None)
+        return True
+
+    def GetContainerItem(self, pos, slotPos, dimensionId=0, getUserData=False):
+        item = WORLD.containers.get(tuple(pos), {}).get(slotPos)
+        return dict(item) if item else None
+
+    def SpawnItemToContainer(self, itemDict, slotPos, pos, dimensionId=0):
+        slots = WORLD.containers.setdefault(tuple(pos), {})
+        if itemDict["newItemName"] == AIR or not itemDict["count"]:
+            slots.pop(slotPos, None)
+        else:
+            slots[slotPos] = WORLD.stored(itemDict)
+        return True
+
+
+class BlockInfo(object):
+    def GetBlockNew(self, pos, dimensionId=0):
+        return dict(WORLD.blocks.get(tuple(pos), {"name": AIR, "aux": 0}))
+
+    def SetBlockNew(self, pos, blockDict, oldBlockHandling=0, dimensionId=0):
+        WORLD.blocks[tuple(pos)] = {"name": blockDict["name"], "aux": blockDict.get("aux", 0)}
+        above = (pos[0], pos[1] + 1, pos[2])
+        if blockDict["name"] == "minecraft:hopper" and above in WORLD.loot:
+            WORLD.fill(above)
+        return True
+
+    def SetChestLootTable(self, pos, dimensionId, lootTable, isIgnoreSpilt=False):
+        assert WORLD.blocks[tuple(pos)]["name"] == "minecraft:chest"
+        WORLD.loot[tuple(pos)] = lootTable
+        return True
+
+
+class Factory(object):
+    def CreateItem(self, target):
+        return ItemComp()
+
+    def CreateBlockInfo(self, target):
+        return BlockInfo()
+
+    def CreatePos(self, target):
+        return type("Pos", (object,), {"GetFootPos": staticmethod(lambda: FOOT)})()
+
+    def CreateDimension(self, target):
+        return type("Dim", (object,), {"GetEntityDimensionId": staticmethod(lambda: 0)})()
+
+
+_engine = types.ModuleType(ENGINE)
+_engine.compFactory = Factory()
+_engine.levelId = "level"
+_engine.serverApi = type("Api", (object,), {"GetPlayerList": staticmethod(lambda: [PLAYER])})()
+_engine.ItemPosType = type("ItemPosType", (object,), {"INVENTORY": 0})
+sys.modules[ENGINE] = _engine
+
+Registry = fdtest.load("Server.EventRegistry")
+ServerChestLoot = fdtest.load("Server.ChestLoot")
+Rules = fdtest.load("Shared.Rules.ChestLoot")
+Data = fdtest.load("Shared.Data.ChestLoot")
+SelfTest = fdtest.load("Server.Debug.McdkChestLootTest")
+
+
+def _fresh():
+    WORLD.__init__()
+    SelfTest._run.clear()
+
+
+def testEveryKnifeComesBackWithItsEnchantments():
+    _fresh()
+    for slot in list(range(6)) + [35]:
+        WORLD.inventory[slot] = {"newItemName": "minecraft:stone", "newAuxValue": 0, "count": 5}
+    result = SelfTest.mcdk_test_chest_knives()
+    assert result["ok"] is True and result["slot"] == 34 and result["slotClearedAfter"] is True, result
+    assert len(result["rows"]) == len(Data.KNIFE_ENCHANTS) + 1 and all(row["same"] and row["spawned"] for row in result["rows"]), result
+    assert result["rows"][-1]["got"] == (((9, 5),), (("arris:backstabbing", 3),)), "最后一把两种附魔都带"
+    assert sorted(WORLD.inventory) == [0, 1, 2, 3, 4, 5, 35], "只动了那一个空格，用完清掉"
+
+
+def testAnEngineThatDropsModEnchantDataIsCaught():
+    _fresh()
+    WORLD.dropMod = True
+    result = SelfTest.mcdk_test_chest_knives()
+    failed = [row["picked"] for row in result["rows"] if not row["same"]]
+    assert result["ok"] is False and failed == [[("arris:backstabbing", 3)], [(9, 5), ("arris:backstabbing", 3)]], failed
+
+
+def testAFullInventoryIsLeftAlone():
+    _fresh()
+    for slot in range(36):
+        WORLD.inventory[slot] = {"newItemName": "minecraft:stone", "newAuxValue": 0, "count": 1}
+    result = SelfTest.mcdk_test_chest_knives()
+    assert result["ok"] is False and result["error"] and len(WORLD.inventory) == 36
+
+
+def testTheFillPathFindsEveryAppendedThingAndTheKnifeEnchantments():
+    _fresh()
+    started = SelfTest.mcdk_test_chest_fill_start()
+    assert started["ok"] is True and started["lootTableSet"] is True, started
+    assert ServerChestLoot.rollTable is SelfTest._rollForTheTest, "start 到 collect 之间掷骰换成自检那一层"
+    collected = SelfTest.mcdk_test_chest_fill_collect()
+    assert collected["ok"] is True and all(collected["checks"].values()), collected
+    assert any(name.endswith("_knife") and enchants[1] for name, _count, enchants in collected["handed"]), collected["handed"]
+    assert ServerChestLoot.rollTable is Rules.rollTable, "rollTable 还原了"
+    chest = (int(FOOT[0]) + SelfTest.CHEST_OFFSET[0], int(FOOT[1]), int(FOOT[2]) + SelfTest.CHEST_OFFSET[1])
+    for pos in (chest, (chest[0], chest[1] - 1, chest[2])):
+        assert WORLD.blocks[pos]["name"] == AIR and not WORLD.containers.get(pos), pos
+    assert SelfTest.mcdk_test_chest_fill_collect()["error"] == "not started"
+
+
+def testALostKnifeEnchantmentInTheChestIsCaught():
+    _fresh()
+    WORLD.dropMod = True
+    SelfTest.mcdk_test_chest_fill_start()
+    collected = SelfTest.mcdk_test_chest_fill_collect()
+    assert collected["ok"] is False and collected["checks"]["knife_enchants_kept"] is False, collected
+    assert collected["checks"]["every_appended_item_arrived"] is True and collected["checks"]["vanilla_items_kept"] is True, collected
+
+
+if __name__ == "__main__":
+    raise SystemExit(fdtest.run(globals()))
