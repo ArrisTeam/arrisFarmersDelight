@@ -46,6 +46,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         FoodEffects（吃喝之后的追加结算：牛奶瓶 / 热可可 / 西瓜汁 / 冰棒 / 原版汤；只返回动作，Server/FoodEffects 执行）
                         BlockDisplay（砧板 / 煎锅 / 炉灶上的物品怎么摆） ItemPose（客户端掉落物姿态换算，实机标定）
                         BoardSupport（砧板下面撑不撑得住：JE 的 canSurvive，下面那格的顶面要盖住正中 2x2 像素——按引擎给的碰撞盒判，包围盒说不准的按名字）
+                        PistonPush（活塞推不动、粘性活塞拉不走的方块：JE 里带方块实体的那些，名单用各自现成的表，见「活塞推不动带方块实体的方块」）
                         MobLoot（刀杀死生物的额外掉落、洋葱掉落的概率结算） Slicing（刀切派 / 蛋糕 / 南瓜：剩几片、切片单） Eating（吃一份食物的饥饿 / 饱和度）
                         Livestock（马饲料 / 狗粮喂给谁、有什么效果） ChestLoot（战利品箱追加物品的掷骰）
                         AnimalFood（原版六种动物认本包的食物：生效的实体定义 -> 每个组件每个出处追加以后的 JSON、换组的事件、定义栈折成现在该下发哪几个、
@@ -82,7 +83,7 @@ Api/
                         RecipeIds（配方 ID 的规矩、旧接口追加的配方的 legacy: 派生 ID）+ RecipeFiles（行为包里 farmersdelight_recipes/ 的文件定 ID、登记）；
                         Registries（registerKnife / HeatSource / Stove / Compostable 和 ext.tags）
 Server/                 服务端
-  ModServer.py          导入全部玩法模块；37 个引擎事件各只挂一次 @Listen，转给 EventRegistry
+  ModServer.py          导入全部玩法模块；38 个引擎事件各只挂一次监听（一张事件表加一个循环），转给 EventRegistry
   ExtensionReady        LoadServerAddonScriptsAfter：发新联动接口的服务端 ready 事件（ExtensionSystem 是广播用的系统，要广播时才注册），
                         再读全部行为包里的 farmersdelight_recipes/（Helpers/PackJson 跨包读文件），最后调一次 onRecipesChanged 的处理函数
   EventRegistry.py      registerHandler / dispatch：按方块 / 物品名匹配、优先级、短路、异常隔离
@@ -123,6 +124,7 @@ Server/                 服务端
   Backstabbing          背刺魔咒：玩家从背后打中目标时在 DamageEvent 里加伤害
   TatamiMats            长榻榻米垫两格一起放、一起拆（只掉一个）、长短垫脚下没了方块就碎；RopeFences  绳栅栏门右键开关
   TatamiPairs           榻榻米方块两两配对：放下（EntityPlaceBlockAfterServerEvent）时写两块的方块态，另一半没了拆开；样子全在方块 JSON 的 permutations 里
+  Pistons               活塞推 / 拉厨锅、煎锅、炉灶、砧板、橱柜、篮子时取消 PistonActionServerEvent（名单在 Shared/Rules/PistonPush，见「活塞推不动带方块实体的方块」）
 Client/                 客户端
   ModClient.py          入口：query 变量、指南书界面
   ExtensionReady.py     LoadClientAddonScriptsAfter：发新联动接口的客户端 ready 事件（ExtensionSystem.py 是广播用的系统）
@@ -193,7 +195,11 @@ Compat/
 
 ## 服务端事件
 
-每个引擎事件只在 `Server/ModServer.py` 里挂一次 `@Listen`，玩法模块这样登记：
+每个引擎事件只在 `Server/ModServer.py` 里挂一次监听：`_EVENTS` 一行一个事件（事件名，匹配键从参数里怎么取：键名、函数，或者没有），
+下面的循环给每一行造一个只把参数字典原样连同匹配键交给 `EventRegistry.dispatch` 的监听挂上（`LoadServerAddonScriptsAfter` 单独一个 `@Listen`：引擎可能不给参数）。
+监听函数名各不相同（`"_on" + 事件名`）：QuModLibs 的 `Listen` 按"模块.函数名"去重，重名的只挂第一个。加事件就加一行，
+`tests/test_mod_server_events.py` 把每个事件和它的匹配键钉着（`tests/modserverkit.py` 把 ModServer 照着跑一遍：假的 `Listen` / `dispatch`，别的模块给空壳）。
+玩法模块这样登记：
 
 ```python
 from .EventRegistry import registerHandler
@@ -209,6 +215,30 @@ def OnServerSkilletBlockUse(args):
 - `ServerItemUseOnEvent` 与 `DamageEvent` 的处理函数靠顺序区分谁来处理，优先级写在 `ModServer.py` 的模块说明里，新增处理函数要按那张表选值。
 - 同一次点击会同时触发 `ServerItemUseOnEvent` 与 `ServerBlockUseEvent`，按住右键时引擎每 tick 重发。
   所有交互处理共用 `Helpers.Player.SetPlayerUsedCD` 的 0.2 秒冷却：先处理的一方认领这次点击，其余在冷却内直接 return。
+
+## 活塞推不动带方块实体的方块（对照 JE）
+
+JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEntity()`（方块是 `EntityBlock` 就推不动）：伸出时这样的方块挡住整个推（`PistonStructureResolver`），
+粘性活塞缩回时只收回活塞头、方块留在原地（`triggerEvent`）。农夫乐事里是 `EntityBlock` 的：炉灶、厨锅、煎锅、竹篮和木篮、砧板、11 种橱柜
+（红树木那种 `ModBlockEntityTypes` 漏写了，可它是 `CabinetBlock`，照样推不动），还有帆布告示牌（这边没做）。
+基岩版的引擎照推：`netease:block_entity` 的 `movable: false` 只管得住拉（粘性活塞缩回时煎锅、炉灶不在 `blockList` 里），管不住推。原来被推走的厨锅、煎锅原地还掉出一口锅 / 一把煎锅
+（推一次多一个，等于被推走时脚本当成了拆掉）；厨锅原来那道"那一格是 `moving_block` 就不算拆"的判断没拦住（为什么没追），删了。
+
+这边（规则 `Shared/Rules/PistonPush.py`，服务端 `Server/Pistons.py`）：
+- 名单不另抄，用各自现成的表：厨锅 `PotItem.POT`、煎锅 `SkilletRules.SKILLET_BLOCK`、炉灶 `GrillBlocks.isGrill`（联动表 `StoveList` 里点着的，加上熄着的孪生方块）、
+  砧板 `CuttingStation.BOARD_BLOCKS`、橱柜联动表 `cabinetList`、篮子 `Data/Blocks.basketList`（JE 的竹篮是这边的 `arris:basket`）；下游往这些表里追加的方块一样推不动。
+- `PistonActionServerEvent`（`ModServer` 转，没有匹配键）在方块挪动之前来，这时 `blockList` 那几格上还是原来的方块：有一个在名单里就把 `cancel` 置真，
+  伸出、缩回一样。只看 `blockList`（`breakBlockList` 是被推碎的），只读那几格的名字、碰到第一个就停。
+- 实机（3.10.0.467018，2026-12-07）：伸出时取消，活塞不伸、方块原地不动、什么都不掉（厨锅、煎锅、点着 / 熄着的炉灶、砧板、橡木橱柜、竹篮、木篮都量过；
+  对照：石头照推、黑曜石推不动、不在名单里的苹果派照推）；粘性活塞缩回时取消，活塞自己缩回去、方块留在原地（厨锅、竹篮量过）；煎锅、炉灶的缩回事件
+  `blockList` 本来就是空的（引擎不拉 `movable: false` 的方块）；砧板在缩回的活塞头上会因为脚下没了支撑自己掉下来（`BoardSupport`，和 JE 一样）。
+- 被取消的活塞只要还通着电就一直重试：每个被挡住的活塞每秒约 10 次事件（JE 被挡住的活塞只在邻居变了时再试，`checkIfExtend`），所以处理函数要便宜。
+- 和 JE 不一样的：粘液块带着走的方块里挨着这些方块时，JE 把它们留下、别的照推；这边引擎把它们也算进 `blockList`，事件只能整个取消，整个活塞都推不动
+  （2026-12-07 实机，游戏内自检的 `slime` 一项：`blockList` 是粘液块和厨锅，取消以后两个都没动；蜂蜜块没量；见「和 JE 的出入」）。
+- 测试：`tests/test_piston_push.py`（本包全部方块里推不动的正好是这 18 个；有 `.refs` 时从 JE 源码再推一遍对账；下游追加的也算）、`tests/test_pistons_server.py`
+  （假引擎 + 真注册表：伸出 / 缩回 × 名单里的 / 外的 / 混着的 / 空的）、`tests/test_pot_item.py` / `test_pot_break.py`（移除事件来了就掉锅、弹经验）、
+  `tests/test_piston_selftest.py`（游戏内自检离线整条跑一遍，粗略模拟活塞）；接线在 `test_mod_server_events.py`、`test_event_wiring.py`。
+- 游戏内自检：`Server/Debug/McdkPistonTest.py`（`mcdk_test_piston_start()`，约 6 秒后 `mcdk_test_piston_collect()`，各项的意思写在文件开头）。
 
 ## 联动契约与客户端的表（下游追加的内容怎么到站点客户端）
 
@@ -496,7 +526,7 @@ def OnServerSkilletBlockUse(args):
 2. `ENGINE_CONTAINER` 在 `netease:block_container` 上：放、拿、Shift、双击、数字键；烹饪 tick 改格子时界面跟得上（成品最多晚 1 秒到）。
 3. 去掉 `netease:listen_block_remove` 后方块和物品图标照常画，拆厨锅时 `OnCookingPotRemove` 照常把预览格里的成品掉出来。
 4. 热源、进度箭头、预览框随烹饪变化；写法每秒轮换、"添加食材"（食材或空格不够时什么都不动）。食谱的搜索、选中 2026-11-26 在游戏里核过（见下面的自检）。
-5. 携带版（压暗的背景、物品栏两个格子区的 Shift 与双击）与手柄焦点；活塞推动的厨锅、`/setblock` 出来的厨锅、断热源、成品格满了。
+5. 携带版（压暗的背景、物品栏两个格子区的 Shift 与双击）与手柄焦点；`/setblock` 出来的厨锅、断热源、成品格满了。
 6. 2026-11-22 照旧界面重做之后（只在 Strata 里出过图）：食谱格选中的底格（2026-11-26 第十一轮的截图里认得出高亮的那一格；脚本换底格对带九宫格说明的
    `recipe_book_*` 贴图是不是照样九宫格没细看）、滚动条压在侧栏边框上的样子、标题折成两行时的高度、`rotate_angle` 转的箭头、触屏下食谱格的滑动；
    携带版里拿放时飞的那一下（0.3 秒）会不会被别的格子的图标盖住：库的携带版根把物品飞行渲染器放在第 12 层（经典版 21），
@@ -521,14 +551,14 @@ JE 的厨锅拆下来菜还在锅里：战利品表的 `copy_meal` 把"盛出格
 
 - 方块的战利品表是空的（`air_loot.json`），厨锅物品由脚本在 `BlockRemoveServerEvent` 里掉：预览槽里煮好还没装碗的那叠菜记进物品字典的 `extraId`
   （`arris_pot_meal|物品名|aux|份数`），悬停文字写进 `customTips`（JE 的"装有 N 份:" + 菜名，冒号换成了英文的（见「引擎坑」），前面留着 `%name%%category%…` 那几个占位符）。
-  玩家是创造模式时（`ServerPlayerTryDestroyBlockEvent` 记一笔）不掉；那一格这时是移动中的方块（活塞推着走）不算拆。
+  玩家是创造模式时（`ServerPlayerTryDestroyBlockEvent` 记一笔）不掉。活塞推不动厨锅（见「活塞推不动带方块实体的方块」），方块没了就是拆了。
   和煎锅一样，命令 / 脚本把厨锅换掉也会掉一口锅（方块没了的事件里分不出是谁拆的）。
 - 拆锅时煮过几份还没领的经验在锅心（方块中心）弹出来（`OnCookingPotRemove` -> `PotContainer.awardExperience`，FD 的 `onRemove` 里 `getUsedRecipesAndPopExperience`）：
-  不看是谁拆的，创造模式拆也弹；那一格是移动中的方块（活塞推着走）不算拆，记着的份数留着。
+  不看是谁拆的，创造模式拆也弹。
 - 放置：引擎放方块的时候看不到物品，所以放置前（`ServerEntityTryPlaceBlockEvent`，`ModServer` 新挂的监听）读手里那口锅的 `extraId` 记一笔，
   方块实体建好（`ServerPlaceBlockEntityEvent`）时写进预览槽；记录按位置、5 秒过期（放置被取消就作废）。
 - 实机核对过（3.10）：装着 3 份番茄酱的厨锅拆掉，背包里是一口带 `extraId` 和"装有3份:番茄酱"的厨锅，没有散落的番茄酱、没有多掉一口锅；
-  右键放回去预览槽里还是 3 份。没核对的：活塞推厨锅（脚本摆的活塞没伸出来，没测成）、爆炸、悬停文字在界面里的样子。
+  右键放回去预览槽里还是 3 份。没核对的：爆炸、悬停文字在界面里的样子。活塞推厨锅原来是复制（被推走的同时原地多掉一口锅），现在推不动了（「活塞推不动带方块实体的方块」）。
 - 没做：JE 的 `FoodServingRecipe`（带着菜的厨锅和碗一起放进合成格直接盛出一份）——基岩版的合成结果由客户端按配方 JSON 算，按物品数据变的配方写不出来；
   物品上的份数条（`isBarVisible`）；空锅的悬停文字"空"（方块物品没有地方写缺省的悬停文字）。
 
@@ -604,7 +634,7 @@ JE 的 `CookingPotBlock` 有方块状态 `support`：`none` / `tray` / `handle`�
 - **状态**存在方块实体数据：`handleEnable`（1.0 挂着 / 0.0 没挂；没有这个键 = 没有吊把手：`/setblock`、结构放出的锅没有放置事件）和 `shelfEnable`（托盘，`Helpers/Heat.RefreshHeat` 按正下方和 `handleEnable` 算，
   挂着时恒为 0）。没有新的方块状态，方块 JSON 没动。
 - **放置**：`ServerEntityTryPlaceBlockEvent` 的 `face`（`Facing.Down` = 0 = 点的是方块的下面）在放置前由 `OnTryPlacePotAgainst` 按位置记一笔（5 秒过期；同一格放置失败又换个面再放，用最后一次的），
-  方块实体建好（`ServerPlaceBlockEntityEvent`，`CookingPot.OnServerCookingPotCreate`）时 `PotSupport.attach` 取走；没有记录的（活塞推来的带着旗，别的方式放的没有）不改已有的旗。
+  方块实体建好（`ServerPlaceBlockEntityEvent`，`CookingPot.OnServerCookingPotCreate`）时 `PotSupport.attach` 取走；没有记录的（不是玩家放下的）不改数据里已有的旗，没有这个键就是没有吊把手（活塞推不动厨锅，不会带着旗挪过来）。
 - **切换**：`Server/CookingPotHost.use`（dolorContainer 方块宿主，库在 `ServerBlockUseEvent` 里先问宿主）：潜行时调 `PotSupport.toggle`，主手副手都空着才切（库的缺省规则 `sneakPasses` 已经把主手有东西的放过，
   副手有东西的 JE 也不调 `use`，这里返回放过）；共用 0.2 秒的交互冷却（JE 按住右键也是每 4 刻一次），创造模式也切。
 - **模型**（`rp/models/entity/cooking_pot.geo.json` 的 `handle` 骨骼）：FD 的 `cooking_pot_handle.json` 那一组（hoop、两片侧面、顶上一条，贴图 `cooking_pot_handle.png` 贴在 `cooking_pot.png` 的 (0, 40) 起 16 x 16 处），
@@ -1000,13 +1030,13 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   炉灶站点登记了（`GrillClientLink` 这一步调 `StoveFlame.muteItemSmoke`，和 `StoveScenes.enable` 同一处）就不放灶上东西的烟，火口的火星和噼啪照放（`animateTick` HoD 不碰）；粒子离玩家超过 32 格不放（JE 的 `addParticleInternal`）。
   粒子是自带的 `arris:stove_flame` / `arris:stove_smoke`（`rp/particles`，照原版 `basic_flame` / `basic_smoke` 的外观，改成放一次出一颗）。
   JE 的 `animateTick` 离得近的方块每秒大约被轮到两三次，引擎的 `trigger_rate` 最高 1.0 时官方文档说 16 格内"几乎每秒触发一次"，所以火口的火星和噼啪的频率可能比 JE 低，实机看了再定（要加密只能一次事件放几对，`trigger_rate` 已经是上限）。
-- 外加 `tests/test_event_wiring.py`：服务端每个 `registerHandler` 的事件在 `ModServer.py` 里都要有 `@Listen`；需要触发组件的事件，方块 JSON 里要带那个组件。
+- 外加 `tests/test_event_wiring.py`：服务端每个 `registerHandler` 的事件在 `ModServer.py` 里都要有人监听（把 ModServer 照着跑一遍看，`tests/modserverkit.py`）；需要触发组件的事件，方块 JSON 里要带那个组件。
 
 待实机验证（写完这一版时没进过游戏）：
 
 1. 篮子：扔进篮子的掉落物被吸进 0 号格、附魔 / 命名物品数据不丢；同种补满再进下一格；两个篮子上下叠放时一个掉落物只进一个；
    接红石（拉杆贴着篮子，或旁边放红石块）停吸、断开 0.2 秒内恢复；篮子上面一格里的掉落物（比如放块地毯 / 半砖挡着让它浮在那）被轮询吸走；
-   27 格满堆不吸；只剩一格半堆时吸一半、剩下的原地留一个掉落物；活塞 / `/setblock` 出来的篮子也吸；`GetBlockPoweredState` 对非实心的篮子是否如实回答。
+   27 格满堆不吸；只剩一格半堆时吸一半、剩下的原地留一个掉落物；`/setblock` 出来的篮子也吸（活塞推不动篮子，见「活塞推不动带方块实体的方块」）；`GetBlockPoweredState` 对非实心的篮子是否如实回答。
 2. 卷绳子：潜行空手右键绳子卷掉最下面一节、背包 +1、不掉落、有拆绳子的声音；点中间一节也是拆最下面；背包满了什么都不发生；创造模式不给；冒险模式不行；不潜行空手敲钟，手里拿东西不敲；
    潜行时 `ServerBlockUseEvent` 是否照来（原版容器潜行空手能开，绳子应同理）。
 3. 安全网：从 10 / 30 格落下不掉血、弹起约落差的三分之一（玩家）；潜行落下照常摔且不弹；牛 / 掉落物也弹（掉落物更高）；
@@ -1184,6 +1214,11 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
   铁镐带效率可以；战利品箱里追加的这种刀进了箱、魔咒被丢掉，是一把白刀）。留在池里只会开出白刀（JE 抽出来的刀一定带一种），所以池子是另外 10 种
   （见「战利品、刀与喂养」）；游戏内自检 `McdkChestLootTest.mcdk_test_chest_knives` 每次都把这三种各发一把，哪天发得出来了就是引擎放开了。
+- 粘液块带着走的方块里挨着厨锅、煎锅、炉灶、砧板、橱柜、篮子时（JE 的 `PistonStructureResolver.addBranchingBlocks`：粘着的方块推不动就留下、别的照推）：
+  引擎把挨着的这些方块也算进 `blockList`，`PistonActionServerEvent` 只能整个取消（官方文档里能写回的只有 `cancel`），所以整个活塞都推不动
+  （2026-12-07 实机，3.10.0.467018，游戏内自检的 `slime` 一项：朝上的活塞推粘液块、粘液块旁边挨着一口厨锅，事件的 `blockList` 是粘液块和厨锅，
+  取消以后粘液块、厨锅都没动；蜂蜜块没量）。见「活塞推不动带方块实体的方块」。另外被挡住的活塞通着电每秒重试约 10 次（JE 只在邻居变了时再试），
+  重试时出不出声音没量过。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
@@ -1358,8 +1393,11 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）。
 - 篮子 / 绳子 / 安全网 / 炉灶（对照 JE，期望值抄自 JE 代码）：`test_basket_rules.py`（收集区、塞的次序、冷却）、`test_basket_server.py`（接线：事件与轮询两条路、红石、
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
-  `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有 `@Listen`，触发组件在方块 JSON 里）。
+  `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有人监听，触发组件在方块 JSON 里）。
   `RopeAndNet` 导入了离线导入不了的 `QuModLibs.Server`，这几个测试先往 `sys.modules` 里塞一个只有两个装饰器的替身。
+- 服务端入口的接线：`modserverkit.py`（把 `Server/ModServer.py` 原样执行一遍，相对导入全换成假的：`Listen` 记下挂了什么、`dispatch` 记下转了什么、别的模块给空壳，不碰 `sys.modules`）、
+  `test_mod_server_events.py`（每个事件只挂一个监听、转出去的是同一个参数字典和原来的匹配键、监听函数不重名）。活塞：`test_piston_push.py`、`test_pistons_server.py`、
+  `test_piston_selftest.py`（见「活塞推不动带方块实体的方块」）。
 - dolorContainer：`test_dolor_vendor.py`（库文件与编译产物的哈希、界面文件登记、导入闭包；随库装入，不手改）、`test_rpc_caller_id.py`
   （客户端可调的服务端端点只用注入的玩家 ID；随库装入）、`test_cooking_pot_book.py` / `test_cooking_pot_menu.py`（厨锅经典界面的食谱规则与
   界面模型，用库的纯逻辑部分在内存里跑，py2 与 py3 都跑：食谱格按搜索过滤与选中的底格、写法按注入的钟轮换、添加食材挑写法的先后与三种拒绝、
@@ -1380,7 +1418,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
 - 游戏内自检：`Server/Debug/McdkSelfTest.py`（`mcdk_test_run()` / 约 15 秒后 `mcdk_test_collect()`），含切菜板站点用例
   （直接驱动前置包的 Manager，与客户端点击走同一条校验路径；前置没装时跳过）。同目录还有 `McdkDishTest`（砧板摆盘、一桶水揉一叠面团）、
   `McdkBookTest`（食谱书放料）、`McdkPotTest` / `McdkPanTest` / `McdkGrillTest`（三个站点的烹饪；`McdkGrillTest` 还有炉灶四个朝向的自检：服务端读 direction 状态 / aux /
-  站点朝向钩子，客户端 `Client/Debug/McdkGrillTest` 读同一格的 aux 和客户端的钩子，在游戏里对起来）、`McdkStoveFireTest`（点火 / 灭火换方块：记下引擎事件到的先后、核对东西带过去，`start` / `collect`）、`McdkCraftTest`（工作台合成：摆格子、
+  站点朝向钩子，客户端 `Client/Debug/McdkGrillTest` 读同一格的 aux 和客户端的钩子，在游戏里对起来）、`McdkStoveFireTest`（点火 / 灭火换方块：记下引擎事件到的先后、核对东西带过去，`start` / `collect`）、`McdkPistonTest`（活塞推 / 拉带方块实体的方块：两排活塞，`start` / `collect`）、`McdkCraftTest`（工作台合成：摆格子、
   点结果格、核对剩余物和拦截，要用 mc_input 点）、`McdkBackstabTest`（背刺），调用方法写在各文件头。几个自检别同时跑（共用玩家脚边的位置）。
   `McdkTableSyncTest`（服务端 `Server/Debug/` 照下游的写法追加石剑当刀、黏土球的切菜配方、木棍 / 圆石煮钻石的厨锅配方、胡萝卜可煎烤，再补发；客户端 `Client/Debug/` 用
   `is_client` 为真的 `execute_code` 看本端的表和站点判断认不认得）。
