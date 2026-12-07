@@ -261,19 +261,30 @@ def testFullInventoryDropsTheResultAtTheFeet():
     assert world.spawnedNames() == [("minecraft:cooked_beef", 1)] and world.spawned[0][2] == (0.5, 64.0, 0.5)
 
 
-def testSizzleSoundIsPlayedOnlyToTheCook():
-    # JE onUseTick 的 playLocalSound 只有自己听得到：不用 Call("*") 广播，只发给这个玩家
+def _sizzles(roll):
+    """按住煎一步、骰子定成 roll（0 = 一定响）：Fx 发出去的 [(发给谁, 端点, 载荷)]。"""
     _setUp()
     heard = []
-    original = SkilletHand.Call
-    SkilletHand.Call = lambda target, endpoint, data=None: heard.append((target, endpoint, data["soundName"]))
-    dice.value = 0.0
+    Fx = fdtest.load("Server.Helpers.Fx")
+    original = Fx.Call
+    Fx.Call = lambda target, endpoint, data=None: heard.append((target, endpoint, data))
+    dice.value = roll
     try:
         _press()
         _advance(1)
     finally:
-        SkilletHand.Call = original
-    assert heard == [("p1", "OnPlaySound", "ambient.skillet.sizzle")]
+        Fx.Call = original
+    return heard
+
+
+def testSizzleSoundIsPlayedOnlyToTheCookAtJavasVolumeAndPitch():
+    """JE SkilletItem.onUseTick（java:179-186）：playLocalSound(x + 0.5, y, z + 0.5, BLOCK_SKILLET_SIZZLE, 0.4, nextFloat() * 0.2 + 0.9)，
+    只有自己听得到：只发给这个玩家；经 Fx 把定义自带的 20 倍除掉（原来绕过 Fx 直接 Call，按定义的 20 倍放）。"""
+    heard = _sizzles(0.0)
+    assert [(target, endpoint) for target, endpoint, data in heard] == [("p1", "OnPlaySound")]
+    payload = heard[0][2]
+    assert payload["soundName"] == "ambient.skillet.sizzle" and payload["pos"] == (1.0, 64.0, 1.0), "玩家 (0.5, 64, 0.5) 脚下，x、z 各加 0.5"
+    assert abs(payload["volume"] * 20.0 - 0.4) < 1e-9 and abs(payload["pitch"] - 0.9) < 1e-9, "听到的 = 交给引擎的 × 定义自带的 20：0.4；骰子 0 = 音调 0.9"
     dice.value = 0.99
     _setUp()
     _press()
@@ -303,8 +314,11 @@ def testAClickOfTheLeftButtonWhileCookingFlipsThirteenTicksLaterWithTheAddFoodSo
         world.runTimers()
     finally:
         Fx.Call = original
-    assert [(target, endpoint) for target, endpoint, data in heard] == [("*", "OnPlaySound")], "Call(*)：每个客户端按维度过滤、引擎按距离衰减"
-    payload = heard[0][2]
+    flips = [(target, endpoint, data) for target, endpoint, data in heard if data["soundName"] == "ambient.skillet.addfood"]
+    assert [(target, endpoint) for target, endpoint, data in flips] == [("*", "OnPlaySound")], "Call(*)：每个客户端按维度过滤、引擎按距离衰减"
+    assert [data["soundName"] for target, endpoint, data in heard if target != "*"] in ([], ["ambient.skillet.sizzle"]), \
+        "同一步里骰子 0 也让滋滋响了：那一声只发给本人（经 Fx 的 ToPlayerPlaySound）"
+    payload = flips[0][2]
     assert payload["soundName"] == "ambient.skillet.addfood" and payload["pos"] == (1.0, 64.0, 1.0), "玩家 (0.5, 64, 0.5) 脚下，x、z 各加 0.5（FD 原样）"
     assert abs(payload["volume"] - 0.4 / 2.0) < 1e-9 and abs(payload["pitch"] - 0.9) < 1e-9, "定义里每个采样自带 2 倍音量，除回去：听到的是 0.4；骰子 0 = 音调 0.9"
     assert not SkilletHand._sessions["p1"].flipping, "翻完了：又能点"

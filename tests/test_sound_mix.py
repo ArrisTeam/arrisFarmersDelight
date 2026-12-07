@@ -91,6 +91,23 @@ def testTheServerSendsOnlyWhatWasAskedFor():
     assert lantern["volume"] == 0.5 and lantern["pitch"] == 1.0 / 1.1, "只给了音量：音调按 1"
 
 
+def testASoundForOnePlayerGoesOnlyToThatPlayerWithTheSameMixing():
+    """JE 的 playLocalSound（手持煎锅的嗞嗞）只有本人听得到：ToPlayerPlaySound 只发给他，音量音调和广播的一样经 SoundMix。"""
+    heard = []
+    original = Fx.Call
+    Fx.Call = lambda target, endpoint, data=None: heard.append((target, endpoint, data))
+    try:
+        Fx.ToPlayerPlaySound("p7", 0, (1.5, 64.0, 2.5), "ambient.skillet.sizzle", 0.4, 0.95)
+        Fx.ToPlayerPlaySound("p7", 0, (1.5, 64.0, 2.5), "random.pop")
+    finally:
+        Fx.Call = original
+    (target, endpoint, mixed), (_t, _e, plain) = heard
+    assert (target, endpoint) == ("p7", "OnPlaySound") and _t == "p7"
+    assert mixed["soundName"] == "ambient.skillet.sizzle" and mixed["pos"] == (1.5, 64.0, 2.5) and mixed["dimensionId"] == 0
+    assert abs(mixed["volume"] - 0.4 / 20.0) < 1e-12 and abs(mixed["pitch"] - 0.95) < 1e-12, "定义自带 20 倍：交给引擎 0.4 / 20"
+    assert plain == {"soundName": "random.pop", "pos": (1.5, 64.0, 2.5), "dimensionId": 0}
+
+
 def testTheClientPlaysItAtTheVolumeAndPitchItIsGiven():
     engine.reset()
     Endpoints.OnPlaySound({"soundName": "dig.wood", "pos": (1.5, 2.5, 3.5), "dimensionId": 0, "volume": 0.4, "pitch": 0.8})

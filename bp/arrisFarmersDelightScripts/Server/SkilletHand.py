@@ -22,8 +22,8 @@ import random
 import time
 
 from .Helpers import Deeds
-from .Helpers.Engine import compFactory, levelId, Call, ItemPosType, GetCarriedItem, ShowTip
-from .Helpers.Fx import ToAllPlayerPlaySound
+from .Helpers.Engine import compFactory, levelId, ItemPosType, GetCarriedItem, ShowTip
+from .Helpers.Fx import ToAllPlayerPlaySound, ToPlayerPlaySound
 from .Helpers.Heat import IsNearHeat
 from .Helpers.Player import GiveOrDropItem
 from ..Shared.Data import Tips
@@ -141,8 +141,10 @@ def _step(playerId):
 
 
 def _sizzle(playerId):
+    """JE onUseTick 的滋滋：只发给本人（playLocalSound），音量 0.4、音调 0.9 ~ 1.1，经 Fx 把定义自带的 20 倍除掉。"""
     dimensionId = compFactory.CreateDimension(playerId).GetEntityDimensionId()
-    Call(playerId, "OnPlaySound", {"soundName": SIZZLE_SOUND, "pos": compFactory.CreatePos(playerId).GetFootPos(), "dimensionId": dimensionId})
+    ToPlayerPlaySound(playerId, dimensionId, Hand.soundSpot(compFactory.CreatePos(playerId).GetFootPos()), SIZZLE_SOUND,
+                      Hand.SIZZLE_VOLUME, Hand.sizzlePitch(random.random()))
 
 
 def _finish(playerId, session):

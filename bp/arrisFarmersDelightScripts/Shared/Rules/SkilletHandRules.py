@@ -13,8 +13,10 @@ JE 的手持烹饪靠"按住使用"（startUsingItem，用满 getUseDuration 刻
 TICKS_PER_SECOND = 20
 HOLD_BEAT = 0.2
 HOLD_TIMEOUT = 0.8
-# JE onUseTick：每刻 1/50 的概率播一声滋滋
+# JE onUseTick：每刻 1/50 的概率播一声滋滋（SkilletItem.java:184-185：BLOCK_SKILLET_SIZZLE，音量 0.4，音调 0.9 ~ 1.1，playLocalSound 只有自己听得到）
 SIZZLE_PER_TICK = 1.0 / 50
+SIZZLE_VOLUME = 0.4
+SIZZLE_PITCH = (0.9, 0.2)
 # JE 的翻面（SkilletItem.FLIP_TIME = 12，ModNetworking.FlipSkilletMessage 记 FlipTimeStamp，onUseTick 里 gameTime - 记号 > 12 才翻）：点一下左键，过 13 刻（0.65 秒）
 # 翻一次、响一声下料（BLOCK_SKILLET_ADD_FOOD，音量 0.4，音调 0.9 ~ 1.1），翻的过程中再点不算
 FLIP_SECONDS = 13.0 / TICKS_PER_SECOND
@@ -42,6 +44,16 @@ def cooksInsteadOfEating(mainName, offName, skilletName, cookable, nearHeat):
 def flipPitch(roll):
     """翻面那一声下料的音调：roll 是 [0, 1) 的随机数（JE 的 random.nextFloat() * 0.2F + 0.9F）。"""
     return FLIP_PITCH[0] + roll * FLIP_PITCH[1]
+
+
+def sizzlePitch(roll):
+    """按住煎的时候那一声滋滋的音调：roll 是 [0, 1) 的随机数（JE 的 level.random.nextFloat() * 0.2F + 0.9F）。"""
+    return SIZZLE_PITCH[0] + roll * SIZZLE_PITCH[1]
+
+
+def soundSpot(footPos):
+    """手持煎锅的声音在哪放：玩家脚下 x、z 各加 0.5（SkilletItem.onUseTick:180-183 的 position() + 0.5，滋滋和翻面的下料同一处）。"""
+    return (footPos[0] + 0.5, footPos[1], footPos[2] + 0.5)
 
 
 def sizzleChance(seconds):

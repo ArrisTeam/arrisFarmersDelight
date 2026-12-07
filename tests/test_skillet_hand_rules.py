@@ -46,6 +46,13 @@ def testSizzleChanceAccumulatesTheJePerTickChance():
     assert abs(Hand.sizzleChance(0.25) - (1 - 0.98 ** 5)) < 1e-9
 
 
+def testTheSizzleIsJavasPointFourWithAPitchBetweenPointNineAndOnePointOneAtTheFeetPlusHalfABlock():
+    """SkilletItem.onUseTick（java:179-186）：playLocalSound(position().x + 0.5, y, z + 0.5, BLOCK_SKILLET_SIZZLE, 0.4F, nextFloat() * 0.2F + 0.9F)。"""
+    assert Hand.SIZZLE_VOLUME == 0.4
+    assert abs(Hand.sizzlePitch(0.0) - 0.9) < 1e-12 and abs(Hand.sizzlePitch(0.5) - 1.0) < 1e-12 and abs(Hand.sizzlePitch(0.999999) - 1.1) < 1e-5
+    assert Hand.soundSpot((3.25, 64.0, -2.5)) == (3.75, 64.0, -2.0)
+
+
 def testReporterSendsHeldWhileTheSkilletIsInHandAndTheButtonIsDown():
     reporter = Hand.HoldReporter()
     assert reporter.press(0.0, carrying=False) is None and reporter.down is False       # 拿别的东西右键：不报

@@ -2,19 +2,29 @@
 """Fx - 声音、粒子、方块实体 molang 的广播（服务端 → 全体客户端）
 
 都是单次 Call("*") 广播，由客户端按维度过滤（见 Client/Endpoints.py）：
-比在服务端给每个玩家建一次维度组件查询要便宜。
+比在服务端给每个玩家建一次维度组件查询要便宜。只给一个人听的声音（JE 的 playLocalSound）走 ToPlayerPlaySound。
+发给客户端的 OnPlaySound 只经这里（tests/test_sound_call_sites.py 守着）：本包自带音量的声音不给 JE 的数就按定义的原值放。
 """
 from .Engine import Call
 from ...Shared.Rules import SoundMix
 
 
-def ToAllPlayerPlaySound(dimensionId, pos, soundName, volume=None, pitch=None):
-    """在 pos 放一声。不给 volume / pitch 就按声音定义原样；给了的是 JE 里这一声的数，定义里自带音量 / 音调的声音（Shared/Rules/SoundMix）
-    在这里除掉那一份，各客户端听到的就是 JE 的数。"""
+def _payload(dimensionId, pos, soundName, volume, pitch):
     payload = {"soundName": soundName, "pos": pos, "dimensionId": dimensionId}
     if volume is not None or pitch is not None:
         payload["volume"], payload["pitch"] = SoundMix.engineArgs(soundName, 1.0 if volume is None else volume, 1.0 if pitch is None else pitch)
-    Call("*", "OnPlaySound", payload)
+    return payload
+
+
+def ToAllPlayerPlaySound(dimensionId, pos, soundName, volume=None, pitch=None):
+    """在 pos 放一声。不给 volume / pitch 就按声音定义原样；给了的是 JE 里这一声的数，定义里自带音量 / 音调的声音（Shared/Rules/SoundMix）
+    在这里除掉那一份，各客户端听到的就是 JE 的数。"""
+    Call("*", "OnPlaySound", _payload(dimensionId, pos, soundName, volume, pitch))
+
+
+def ToPlayerPlaySound(playerId, dimensionId, pos, soundName, volume=None, pitch=None):
+    """只有 playerId 一个人听得到的一声（JE 的 playLocalSound：本人的客户端自己放，别人听不到），音量音调和 ToAllPlayerPlaySound 一样经 SoundMix。"""
+    Call(playerId, "OnPlaySound", _payload(dimensionId, pos, soundName, volume, pitch))
 
 
 def ToAllPlayerCrumbs(dimensionId, blockPos, itemName):
