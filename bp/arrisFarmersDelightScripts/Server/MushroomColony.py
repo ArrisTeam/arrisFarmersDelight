@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
-"""MushroomColony - 蘑菇菌落：在沃土上随机刻生长，沃土把放着的蘑菇变成菌落（服务端）
+"""MushroomColony - 蘑菇菌落：放下菌落物品是满龄，在沃土上随机刻生长，沃土把放着的蘑菇变成菌落（服务端）
 
 年龄 / 状态的对应与概率见 Shared/Rules/ColonyRules.py（JE 年龄 0-3，每次随机刻 25%，只在沃土上长：名单 GROWABLE_ON ∪ 方块标签
 farmersdelight:mushroom_colony_growable_on）。
+放下菌落物品照 MushroomColonyItem：满龄。引擎放下的是方块的缺省状态（growth 0，物品的 aux 不管用，3.10 实机），
+EntityPlaceBlockAfterServerEvent（实体拿方块物品放下方块之后）里改成满龄；脚本 SetBlockNew、/setblock、世界生成放的不发这个事件。
 掉落（年龄 0-3 掉 2/3/4/5 个蘑菇，剪刀剪满龄的菌落掉菌落本身）写在 loot_tables/arris_*_mushroom_colony*.json 里。
 右键收获照 MushroomColonyBlock.use：剪刀剪一个蘑菇、年龄 -1；刀割下全部蘑菇、年龄清零。
 """
@@ -24,6 +26,13 @@ def PlaceColony(world, pos, colonyName):
     """在 pos 放一个新菌落：JE 的菌落年龄 0，对应贴图正好是 stage0 的 growth 2。"""
     world.apply([FarmEdits.block(pos, colonyName),
                  FarmEdits.states(pos, {ColonyRules.GROWTH_STATE: ColonyRules.GROWTH_OF_AGE[0]})])
+
+
+@registerHandler("EntityPlaceBlockAfterServerEvent", match=ColonyRules.COLONY_BLOCKS)
+def OnMushroomColonyPlaced(args):
+    # 拿菌落物品放下的（剪刀剪下的满龄菌落、创造栏拿的）：JE 放下就是满龄
+    pos = (args["x"], args["y"], args["z"])
+    FarmWorld(args["dimensionId"]).apply([FarmEdits.states(pos, {ColonyRules.GROWTH_STATE: ColonyRules.PLACED_GROWTH})])
 
 
 @registerHandler("BlockRandomTickServerEvent", match=ColonyRules.COLONY_BLOCKS)

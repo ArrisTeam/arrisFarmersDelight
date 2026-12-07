@@ -7,6 +7,9 @@ straw_from_* 战利品修改器。
 """
 from __future__ import print_function
 
+import io
+import json
+import os
 import random
 
 import fdtest
@@ -176,6 +179,28 @@ def testColonyMushroomsBecomeColoniesOnRichSoilOnly():
     assert Colony.MUSHROOM_TO_COLONY["minecraft:brown_mushroom"] == "arris:brown_mushroom_colony"
     assert Colony.MUSHROOM_TO_COLONY["minecraft:red_mushroom"] == "arris:red_mushroom_colony"
     assert Colony.GROWABLE_ON == ("arris:rich_soil",)
+
+
+def testAPlacedColonyItemIsFullyGrown():
+    # JE MushroomColonyItem.getPlacementState：COLONY_AGE 3（满龄）
+    assert Colony.PLACED_GROWTH == Colony.GROWTH_OF_AGE[Colony.MAX_AGE] == 7
+    assert Colony.ageOfGrowth(Colony.PLACED_GROWTH) == Colony.MAX_AGE == 3
+
+
+def testWorldGenerationPlacesEveryJeAgeEquallyAndNeverTheSproutLook():
+    # JE configured_feature/patch_*_mushroom_colony：age 在 0..3 里均匀取（randomized_int_state_provider）；
+    # 我们的 netease_features/*_mushroom_colony_feature.json 按权重放 growth 2..7：四个年龄各占四分之一，没有单个蘑菇的样子（growth 0-1）
+    for color in ("brown", "red"):
+        path = os.path.join(fdtest.BP, "netease_features", "%s_mushroom_colony_feature.json" % color)
+        with io.open(path, encoding="utf-8") as handle:
+            feature = json.load(handle)["minecraft:single_block_feature"]
+        weights = [0] * (Colony.MAX_AGE + 1)
+        for entry in feature["places_block"]:
+            block = entry["block"]
+            growth = block["states"][Colony.GROWTH_STATE]
+            assert block["name"] == "arris:%s_mushroom_colony" % color and growth not in Colony.SPROUT_GROWTH, entry
+            weights[Colony.ageOfGrowth(growth)] += entry["weight"]
+        assert len(set(weights)) == 1 and weights[0] > 0, (color, weights)
 
 
 # ---------------- 稻草 ----------------

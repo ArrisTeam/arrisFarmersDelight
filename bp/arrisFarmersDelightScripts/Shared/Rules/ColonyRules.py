@@ -4,14 +4,18 @@
 JE 的 MushroomColonyBlock 有 4 个年龄（0-3，贴图 stage0-3），只在沃土上长：每次随机刻 25%（random.nextInt(4) == 0）；
 年龄 0-3 掉 2/3/4/5 个蘑菇，剪刀剪满龄的掉菌落本身（loot_tables/blocks/*_mushroom_colony.json）。
 Bedrock 方块的 arris:growth 有 0-7，贴图、掉落（netease_blocks/*_mushroom_colony.json 里每个 growth 一个排列）是：
-    growth 0-1  单个蘑菇的贴图（刚放下的，JE 没有）   掉 1 个蘑菇   arris_*_mushroom_colony_sprout
+    growth 0-1  单个蘑菇的贴图（JE 没有）   掉 1 个蘑菇   arris_*_mushroom_colony_sprout
     growth 2-3  colony_stage0   JE 年龄 0   掉 2 个   colony0
     growth 4-5  colony_stage1   JE 年龄 1   掉 3 个   colony1
     growth 6    colony_stage2   JE 年龄 2   掉 4 个   colony2
     growth 7    colony_stage3   JE 年龄 3   掉 5 个（剪刀剪掉菌落本身）  colony3
-外观是单个蘑菇的 growth 0-1 掉 1 个（和打掉一株蘑菇一样），生长上算年龄 0。每个年龄取一个"标准状态"
-GROWTH_OF_AGE（正好是 JE 那 4 张贴图），自然生长与骨粉都在标准状态之间跳；growth 1、3、5 只在旧存档里出现，
-growth 0-1 在第一次随机刻（脚下是沃土时）换成年龄 0 的外观。
+每个年龄取一个"标准状态" GROWTH_OF_AGE（正好是 JE 那 4 张贴图），自然生长、骨粉、收获都落在标准状态上。菌落从哪来、是几：
+    放下菌落物品（剪刀剪下的、创造栏拿的）   PLACED_GROWTH = 7，满龄（JE MushroomColonyItem；Server/MushroomColony 在放置事件里改）
+    沃土把蘑菇变成菌落、蘑菇放到沃土 / 有机肥上   年龄 0 = growth 2（Server/MushroomColony.PlaceColony）
+    世界生成（netease_features/*_mushroom_colony_feature.json）   growth 2-7，四个年龄各占四分之一（JE 是 0-3 均匀取）
+growth 0-1 是方块的缺省状态：只在旧存档里（2026-12-07 以前放下的菌落物品都是它）和不带状态的 /setblock、/fill 放出来的；
+外观是单个蘑菇、掉 1 个（和打掉一株蘑菇一样），生长上算年龄 0，脚下是沃土时第一次随机刻换成年龄 0 的外观。
+growth 3、5 只有世界生成放（还有旧存档），照所在的年龄走。
 """
 from .GrowthRates import COLONY_CHANCE, bedrockChance
 
@@ -21,6 +25,8 @@ MAX_AGE = 3
 AGE_OF_GROWTH = (0, 0, 0, 0, 1, 1, 2, 3)
 GROWTH_OF_AGE = (2, 4, 6, 7)
 SPROUT_GROWTH = (0, 1)
+# 放下菌落物品以后的 arris:growth（JE MushroomColonyItem.getPlacementState：放下就是 COLONY_AGE 3）
+PLACED_GROWTH = GROWTH_OF_AGE[MAX_AGE]
 # 只有这些地面上的菌落才会长（tags/blocks/mushroom_colony_growable_on：只有沃土）
 GROWABLE_ON = ("arris:rich_soil",)
 # 放在沃土上的蘑菇在随机刻变成哪种菌落（RichSoilBlock.convertMushroomToColony）

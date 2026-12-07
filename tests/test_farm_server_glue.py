@@ -320,6 +320,40 @@ def testSproutColonyTurnsIntoAgeZeroLook():
     assert level.statesAt((0, 1, 0))["arris:growth"] == 2
 
 
+def _placed(name, pos, aux=0, player="p1"):
+    """EntityPlaceBlockAfterServerEvent：实体拿方块物品放下方块之后（3.10 实机的字段；ModServer 拿 fullName 当匹配键）。"""
+    args = {"fullName": name, "blockName": name, "auxData": aux, "x": pos[0], "y": pos[1], "z": pos[2], "dimensionId": 0,
+            "entityId": player, "face": 1}
+    Registry.dispatch("EntityPlaceBlockAfterServerEvent", args, name)
+
+
+def testAPlacedColonyItemIsAMatureColonyWhateverItsAux():
+    # JE MushroomColonyItem.getPlacementState：放下就是年龄 3。引擎放下的是方块的缺省状态 growth 0（物品 aux 0 和 7 都一样，3.10 实机）
+    for colony in ("arris:brown_mushroom_colony", "arris:red_mushroom_colony"):
+        for aux in (0, 7):
+            level = _fresh().put((0, 0, 0), "minecraft:mycelium").put((0, 1, 0), colony)
+            assert level.statesAt((0, 1, 0))["arris:growth"] == 0
+            _placed(colony, (0, 1, 0), aux)
+            assert level.statesAt((0, 1, 0))["arris:growth"] == 7, (colony, aux)
+            assert level.nameAt((0, 1, 0)) == colony and level.setCalls == [], "只改状态，不换方块"
+    level = _fresh().put((0, 1, 0), "minecraft:brown_mushroom")
+    _placed("minecraft:brown_mushroom", (0, 1, 0))
+    assert level.statesAt((0, 1, 0)) is None, "放下的是原版蘑菇：不管"
+
+
+def testAMushroomPutOnRichSoilOrCompostIsStillAnAgeZeroColony():
+    # 玩家拿蘑菇点沃土 / 有机肥的顶面：Crops 在 ServerItemUseOnEvent 里当场用 PlaceColony 放成年龄 0（growth 2），脚本放的不发放置事件
+    for ground in ("arris:rich_soil", "arris:organic_compost_stage0"):
+        for mushroom, colony in (("minecraft:brown_mushroom", "arris:brown_mushroom_colony"),
+                                 ("minecraft:red_mushroom", "arris:red_mushroom_colony")):
+            level = _fresh().put((0, 0, 0), ground)
+            _hold(level, "p1", mushroom)
+            args = {"itemDict": dict(level.hands["p1"]), "blockName": ground, "x": 0, "y": 0, "z": 0, "face": 1,
+                    "dimensionId": 0, "entityId": "p1", "ret": False}
+            Registry.dispatch("ServerItemUseOnEvent", args, ground)
+            assert level.nameAt((0, 1, 0)) == colony and level.statesAt((0, 1, 0))["arris:growth"] == 2, (ground, mushroom)
+
+
 # ---------------- 刀收稻草 ----------------
 
 def _destroy(name, pos=(0, 1, 0), aux=0, player="p1", drops=()):

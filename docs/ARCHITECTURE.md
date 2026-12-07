@@ -685,6 +685,22 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
   的配方都认，物品写在前、标签写在后的写法没出问题。带前置包时 36 例被拦（砧板菜：料都在、合成事件来了一次、被取消），标签格换成探针包番茄的照常做出来，
   就是「和 JE 的出入」里留着的那个口子。
 
+## 蘑菇菌落（对照 JE）
+
+JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 `arris:growth` 有 0–7，对应写在 `Shared/Rules/ColonyRules.py` 的文件头：growth 2–3、4–5、6、7 是 JE 的
+年龄 0、1、2、3（每个年龄的"标准状态" `GROWTH_OF_AGE` = 2 / 4 / 6 / 7，生长、骨粉、收获都落在它上面），growth 0–1 是 JE 没有的一档：单个蘑菇的样子、打掉掉 1 个。
+菌落从哪来、是几龄：
+- 放下菌落物品（剪刀剪下的满龄菌落、创造栏拿的）：满龄，growth 7（JE `MushroomColonyItem.getPlacementState`）。引擎放下的是方块的缺省状态 growth 0，物品的 aux 不管用
+  （3.10 实机：aux 0 和 7 放下都是 0，剪刀剪下的菌落物品 aux 是 0），`Server/MushroomColony.OnMushroomColonyPlaced` 在 `EntityPlaceBlockAfterServerEvent`
+  （实体拿方块物品放下方块之后来，`fullName` 是菌落；3.10 实机：玩家放下时来，脚本 `SetBlockNew` 放的不来）里把那一格改成 `ColonyRules.PLACED_GROWTH`。
+- 沃土把上面的蘑菇变成菌落（沃土的随机刻）、玩家拿蘑菇点沃土 / 有机肥的顶面（`Server/Crops`）：`PlaceColony`，年龄 0（growth 2）。都是脚本放的，不会被改成满龄。
+- 世界生成（`bp/netease_features/*_mushroom_colony_feature.json`）：growth 2–7 按权重放，四个年龄各占四分之一（JE 是 0–3 均匀取）。
+- growth 0–1 只剩旧存档里放下的（改成满龄以前放下的菌落物品都是它）和不带状态的 `/setblock`、`/fill` 放出来的：脚下是沃土时第一次随机刻换成年龄 0 的样子，
+  别的地面上不长、一直是单个蘑菇（骨粉催得动）。
+测试：`tests/test_farm_server_glue.py`（放置事件 → growth 7，两种菌落、物品 aux 0 / 7；拿蘑菇点沃土 / 有机肥仍是 growth 2；沃土的随机刻、生长、收获）、
+`tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
+游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
+
 ## 战利品、刀与喂养（对照 JE）
 
 - 刀杀死生物的额外掉落、玩家杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
