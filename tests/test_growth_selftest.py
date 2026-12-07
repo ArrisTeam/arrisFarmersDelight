@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""作物生长的游戏内自检（Server/Debug/McdkGrowthTest）离线跑一遍：不是测规则本身（那在 test_raw_light.py、test_farm_server_glue.py……），
+"""作物生长的游戏内自检（Server/Debug/McdkGrowthTest）离线跑一遍：不是测规则本身（那在 test_raw_light.py、test_crop_light.py……），
 是保证自检代码没有拼写错误、返回里的字段名和判定对得上文件头写的。假引擎是 tests/farmengine.py，再补上自检多用的几个接口。
+
+PlayerUseItemToPos 照 test_colony_selftest 的样子模拟：先发 ServerItemUseOnEvent（处理函数置 ret 就不种），没拦下时引擎在点的那一面外面那一格种下
+种子的作物（物品 JSON 的 crop_result）。亮度：light 里没写的格子按 15，石盒里写 0。
 """
 from __future__ import print_function
 
@@ -9,9 +12,17 @@ import fdtest
 import farmengine
 
 LEVEL = farmengine.Level()
-ENGINE, _FX, _ITEMS, _PLAYER = farmengine.install(LEVEL)
+ENGINE, _FX, _ITEMS, PLAYER = farmengine.install(LEVEL)
 FOOT = [20.5, 64.0, -30.5]
 WORLD = {"dim": 0}
+ENTITIES = {}
+COMMANDS = []
+PLANTS = {"arris:cabbage_seeds": "arris:cabbages_stage0"}
+
+
+class _Enum(object):
+    class ItemPosType(object):
+        CARRIED = 2
 
 
 class _ServerApi(object):
@@ -19,20 +30,68 @@ class _ServerApi(object):
     def GetPlayerList():
         return ["p1"]
 
+    @staticmethod
+    def GetEngineActor():
+        return dict((entityId, {"identifier": info[0], "dimensionId": info[1]}) for entityId, info in ENTITIES.items())
 
-ENGINE.compFactory.CreatePos = lambda target: type("Pos", (object,), {"GetFootPos": staticmethod(lambda: tuple(FOOT))})()
+
+def _setCarried(playerId, itemDict):
+    LEVEL.hands[playerId] = dict(itemDict) if itemDict and itemDict.get("count", 0) > 0 else None
+    return True
+
+
+class _ActingBlockInfo(object):
+    """CreateBlockInfo(玩家 id)：比 farmengine 的多一个 PlayerUseItemToPos。"""
+
+    def __init__(self, base, playerId):
+        self.base, self.playerId = base, playerId
+
+    def __getattr__(self, name):
+        return getattr(self.base, name)
+
+    def PlayerUseItemToPos(self, pos, posType, slotPos, facing):
+        assert posType == 2 and slotPos == 0 and facing == 1, (posType, slotPos, facing)
+        item = LEVEL.hands.get(self.playerId)
+        ground = LEVEL.nameAt(pos, WORLD["dim"])
+        args = {"itemDict": dict(item), "blockName": ground, "x": pos[0], "y": pos[1], "z": pos[2], "face": facing,
+                "dimensionId": WORLD["dim"], "entityId": self.playerId, "ret": False}
+        Registry.dispatch("ServerItemUseOnEvent", args, ground)
+        cell = (pos[0], pos[1] + 1, pos[2])
+        if not args["ret"] and item["newItemName"] in PLANTS and LEVEL.nameAt(cell, WORLD["dim"]) == farmengine.AIR:
+            LEVEL.put(cell, PLANTS[item["newItemName"]], WORLD["dim"])
+        return True
+
+
+_baseInfo = ENGINE.compFactory.CreateBlockInfo
+ENGINE.compFactory.CreateBlockInfo = lambda target: _ActingBlockInfo(_baseInfo(target), target) if target == "p1" else _baseInfo(target)
+ENGINE.compFactory.CreatePos = lambda target: type("Pos", (object,), {"GetFootPos": staticmethod(
+    lambda: tuple(FOOT) if target == "p1" else ENTITIES[target][2])})()
 ENGINE.compFactory.CreateDimension = lambda target: type("Dim", (object,), {"GetEntityDimensionId": staticmethod(lambda: WORLD["dim"])})()
+ENGINE.compFactory.CreateCommand = lambda levelId: type("Cmd", (object,), {
+    "SetCommand": staticmethod(lambda command, *rest: COMMANDS.append(command) or True)})()
+ENGINE.compFactory.CreateItem = lambda target: type("Item", (object,), {
+    "GetDroppedItem": staticmethod(lambda entityId, userData=False: dict(ENTITIES[entityId][3]))})()
 ENGINE.serverApi = _ServerApi()
+ENGINE.ItemPosType = _Enum.ItemPosType
+ENGINE.SetCarriedItem = _setCarried
+ENGINE.DestroyEntity = lambda entityId: ENTITIES.pop(entityId, None) is not None
+PLAYER.ResetPlayerUsedCD = lambda playerId: None
 
+Registry = fdtest.load("Server.EventRegistry")
+Crops = fdtest.load("Server.Crops")                   # 种子的处理函数（ServerItemUseOnEvent）、随机刻的（CropTicks 由它导入）在这里登记
 SelfTest = fdtest.load("Server.Debug.McdkGrowthTest")
 
 
 def _fresh(dim=0):
     LEVEL.__init__()
+    ENTITIES.clear()
+    del COMMANDS[:]
     WORLD["dim"] = dim
     LEVEL.put((20, 63, -31), "minecraft:grass_block", dim)        # 玩家脚下那一列最高的方块：上面一格露天
     return LEVEL
 
+
+# ---------------- 夜里的亮度 ----------------
 
 def testTheLightCheckPassesWhenTheReadingPlusTheDarkeningIsFifteen():
     level = _fresh()
@@ -65,6 +124,85 @@ def testNoDarkeningInTheNether():
     level.light[(1, 20, 64, -31)] = 4
     result = SelfTest.mcdk_test_growth_light()
     assert result["ok"] is True and result["raw"] == 4 and result["sky_light"] is False, result
+
+
+# ---------------- 种下和存活要有光 ----------------
+
+def _darkBox(level):
+    """石盒里（盒里 3×3、上面两格）的亮度写 0：自检摆的盒子封死了。返回盒子的西北角。"""
+    x0, y, z0 = 18, 67, -29                                       # 脚下 (20, 64, -31) 往西 2、往上 3、往南 2
+    for dx in range(1, 4):
+        for dz in range(1, 4):
+            for up in (0, 1, 2):
+                level.light[(0, x0 + dx, y + up, z0 + dz)] = 0
+    return x0, y, z0
+
+
+def _spawnSeedWhereACropWasDropped(level, before):
+    for pos, name, dim, handling, _neighbors in level.setCalls[before:]:
+        if handling == 1 and name == farmengine.AIR:
+            ENTITIES["e%d" % (len(ENTITIES) + 1)] = ("minecraft:item", dim, (pos[0] + 0.5, pos[1], pos[2] + 0.5),
+                                                     {"newItemName": "arris:cabbage_seeds", "count": 1})
+
+
+def testInDaylightTheBoxRefusesSeedsAndDropsItsCrops():
+    level = _fresh()
+    x0, y, z0 = _darkBox(level)
+    calls = len(level.setCalls)
+    start = SelfTest.mcdk_test_growth_dark_start()
+    assert start["ok"] is True and start["expect_dark"] is True and start["inside_reading"] == 0, start
+    assert start["seen"]["refused_inside"] is True and start["seen"]["refused_outside"] is False, start
+    assert start["seen"]["dark_tick_after"] == farmengine.AIR and start["seen"]["open_tick_after"].startswith("arris:cabbages_stage"), start
+    assert start["seen"]["real_inside"] == [True, farmengine.AIR], start
+    assert start["seen"]["real_outside"] == [True, "arris:cabbages_stage0"], start
+    assert COMMANDS == ["/gamerule randomtickspeed 40"] and LEVEL.hands.get("p1") is None
+    _spawnSeedWhereACropWasDropped(level, calls)
+    wait = (x0 + 3, y + 1, z0 + 1)                               # 真的随机刻来了：盒里另一株也掉了
+    before = len(level.setCalls)
+    Registry.dispatch("BlockRandomTickServerEvent", {"fullName": "arris:cabbages_stage3", "blockName": "arris:cabbages_stage3",
+                                                     "posX": wait[0], "posY": wait[1], "posZ": wait[2], "dimensionId": 0,
+                                                     "brightness": 0, "auxValue": 0}, "arris:cabbages_stage3")
+    _spawnSeedWhereACropWasDropped(level, before)
+    result = SelfTest.mcdk_test_growth_dark_collect()
+    assert result["ok"] is True and result["seeds"] == 2 and result["items_removed"] == 2, result
+    assert COMMANDS[-1] == "/gamerule randomtickspeed 1" and not ENTITIES
+    assert level.nameAt(wait) == farmengine.AIR and level.nameAt((x0, y - 1, z0)) == farmengine.AIR, "场景换回原来的（空气）"
+
+
+def testAtNightTheBoxIsEstimatedTooBrightAndThatIsExpected():
+    level = _fresh()
+    _darkBox(level)
+    level.time = 18000
+    start = SelfTest.mcdk_test_growth_dark_start()
+    assert start["ok"] is True and start["expect_dark"] is False, start
+    assert start["seen"]["refused_inside"] is False and start["seen"]["dark_tick_after"] == "arris:cabbages_stage3", start
+    result = SelfTest.mcdk_test_growth_dark_collect()
+    assert result["ok"] is True and result["dark_wait_after"] == "arris:cabbages_stage3", result
+
+
+def testTheDarkCheckIsReportedWhenTheBoxIsNotPlaced():
+    level = _fresh()
+    real = ENGINE.compFactory.CreateBlockInfo
+
+    class _Lossy(object):
+        def __init__(self, base):
+            self.base = base
+
+        def __getattr__(self, name):
+            return getattr(self.base, name)
+
+        def SetBlockNew(self, pos, blockDict, *rest):
+            if blockDict["name"] == "minecraft:stone":
+                return False
+            return self.base.SetBlockNew(pos, blockDict, *rest)
+    ENGINE.compFactory.CreateBlockInfo = lambda target: _Lossy(real(target))
+    try:
+        result = SelfTest.mcdk_test_growth_dark_start()
+    finally:
+        ENGINE.compFactory.CreateBlockInfo = real
+    assert result["ok"] is False and result["error"] == "not_placed", result
+    assert SelfTest.mcdk_test_growth_dark_collect()["error"] == "not started"
+    assert all(name == farmengine.AIR for key, name in level.blocks.items() if key[2] > 64), "摆了一半的收回去"
 
 
 if __name__ == "__main__":

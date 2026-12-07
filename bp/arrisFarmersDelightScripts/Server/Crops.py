@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Crops - 作物：下方没了就掉落、种水稻、蘑菇放上有机肥 / 沃土、采摘番茄（服务端）
+"""Crops - 作物：下方没了就掉落、种水稻、黑处不让种、蘑菇放上有机肥 / 沃土、采摘番茄（服务端）
 
 随机刻生长见 Server/CropTicks.py，骨粉见 Server/BoneMeal.py，沃土 / 沃土耕地见 Server/RichSoil.py，
 蘑菇菌落见 Server/MushroomColony.py，野生作物见 Server/WildCrops.py。随机刻生长、有机肥（OrganicCompost）、
@@ -18,8 +18,9 @@ from .BoneMeal import ApplyBoneMeal
 from .MushroomColony import PlaceColony
 from ..Shared.Data import Tips
 from ..Shared.Data.Farming import cropsDict
-from ..Shared.Rules import TomatoVine
+from ..Shared.Rules import CropTick, TomatoVine
 from ..Shared.Rules.ColonyRules import COLONY_BLOCKS
+from ..Shared.Rules.CropGrowth import splitStage
 from ..Shared.Rules.Ticks import probability
 
 # 成熟的番茄右键采摘，不让手里的物品在它们上面生效（JE 只有番茄能右键采摘；卷心菜和别的作物一样打掉收获）
@@ -36,6 +37,10 @@ _MUSHROOM_GROUND = ("arris:organic_compost_stage0", "arris:organic_compost_stage
                     "arris:organic_compost_stage3", "arris:rich_soil")
 # 采摘成熟番茄时额外掉一个烂番茄的概率（TomatoBlock.use：nextFloat() < 0.05）
 ROTTEN_TOMATO_PERCENT = 5
+# 引擎替种子种下的作物（物品 JSON 的 minecraft:seed：crop_result、plant_at，tests/test_crop_light.py 对着物品 JSON 核）
+SEED_CROPS = {"arris:cabbage_seeds": "arris:cabbages_stage0", "arris:tomato_seeds": "arris:budding_tomatoes_stage0",
+              "arris:onion": "arris:onions_stage0"}
+SEED_GROUND = ("minecraft:farmland", "arris:rich_soil_farmland_moist", "arris:rich_soil_farmland")
 
 
 def _below(args):
@@ -131,6 +136,8 @@ def OnServerItemUse(args):
         if SetPlayerUsedCD(playerId) is True:
             return
         _plantRice(playerId, itemDict, blockName, face, (x, y, z), dimensionId)
+    elif itemName in SEED_CROPS:
+        _refuseInTheDark(args, SEED_CROPS[itemName], blockName, face, (x, y, z), dimensionId)
     elif itemName == "minecraft:bone_meal":
         if blockName in _HARVESTABLE and not _sneaking(playerId):
             return                       # JE TomatoBlock.use：熟了的番茄右键是摘（方块的 use 先于骨粉），交给 OnTomatoUse
@@ -146,6 +153,17 @@ def OnServerItemUse(args):
         colony = "arris:brown_mushroom_colony" if itemName == "minecraft:brown_mushroom" else "arris:red_mushroom_colony"
         PlaceColony(FarmWorld(dimensionId), (x, y + 1, z), colony)
         Deeds.done(playerId, Deeds.PLACED_BLOCK, colony)
+
+
+def _refuseInTheDark(args, cropName, blockName, face, pos, dimensionId):
+    """引擎拿种子种作物之前（JE 的 BlockItem.place → canSurvive）：要种的那一格原始亮度确定不到 8 就取消这次使用，引擎不种、种子不扣。
+    只管引擎会种的那一下：点种得下的地面的顶面、上面是空气。"""
+    above = (pos[0], pos[1] + 1, pos[2])
+    if face != 1 or blockName not in SEED_GROUND or GetBlockName(above, dimensionId) != "minecraft:air":
+        return
+    prefix, stage = splitStage(cropName)
+    if CropTick.tooDark(prefix, stage, FarmWorld(dimensionId).rawLightAt(above)):
+        args["ret"] = True
 
 
 def _plantRice(playerId, itemDict, blockName, face, pos, dimensionId):

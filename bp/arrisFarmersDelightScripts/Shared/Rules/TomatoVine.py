@@ -3,7 +3,7 @@
 
 照 JE 的 HangingTomatoBlock / TomatoBlock（FD 1.3.4）：
 - canSurvive：下面是番茄（TOMATO_CROP：这边是地上那株第 3 级起，CropGrowth 的 climbFrom）或者另一节藤才撑得住
-  （JE 另外要亮度 ≥ 8 或者看得见天，这里不管）；撑不住就碎掉，照常掉东西；
+  （JE 另外要原始亮度 ≥ 8 或者看得见天：这里不管，在随机刻里判，CropTick.tooDark）；撑不住就碎掉，照常掉东西；
 - onRemove / onDestroyedByPlayer：藤没了（不是换成另一节藤：长一级、摘果子都是换方块）就在原地放回一根绳子
   （配置 enableTomatoRopePermanence 缺省开）。这边只在那一格变成了空气或者水时放（被挖、被炸、下面没了、被水冲掉）；
   JE 连 /setblock 换上去的方块也拿绳子盖掉，它的说明里自己叫"技术限制"，不照搬。

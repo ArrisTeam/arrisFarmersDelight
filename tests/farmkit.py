@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """farmkit - 种植规则测试的公共小工具（不是测试本身，跑器只收 test_*.py）
 
-FakeWorld   用字典摆方块的假世界，实现 CropTick / BoneMealRules / WildSpread 要的 nameAt / moistureAt / growthAt，
-            并能把规则返回的修改（FarmEdits）落到字典里
+FakeWorld   用字典摆方块的假世界，实现 CropTick / BoneMealRules / WildSpread 要的 nameAt / moistureAt / growthAt / rawLightAt
+            （light 里没写的格子按 15），并能把规则返回的修改（FarmEdits）落到字典里
 ScriptRng   按剧本回答 random() / randint() 的随机数：测边界和每个分支，不靠碰运气
 """
 from __future__ import print_function
@@ -21,6 +21,8 @@ class FakeWorld(object):
         self.growth = {}
         self.drops = []
         self.tops = {}
+        self.light = {}
+        self.destroyed = []
 
     def put(self, pos, name, moisture=None, growth=None):
         self.blocks[tuple(pos)] = name
@@ -46,6 +48,9 @@ class FakeWorld(object):
     def growthAt(self, pos):
         return self.growth.get(tuple(pos), 0)
 
+    def rawLightAt(self, pos):
+        return self.light.get(tuple(pos), 15)
+
     def apply(self, edits):
         for edit in edits:
             if edit[0] == FarmEdits.BLOCK:
@@ -54,6 +59,9 @@ class FakeWorld(object):
                 self.growth[edit[1]] = edit[2].get("arris:growth", self.growth.get(edit[1], 0))
             elif edit[0] == FarmEdits.DROP:
                 self.drops.append(edit[1:])
+            elif edit[0] == FarmEdits.DESTROY:
+                self.blocks[edit[1]] = AIR
+                self.destroyed.append(edit[1])
         return self
 
 

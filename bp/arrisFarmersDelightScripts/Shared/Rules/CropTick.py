@@ -5,6 +5,9 @@ world 是个只读接口（引擎里是 Server/FarmWorld.py，测试里是假世
     nameAt(pos)      方块名（没加载按空气）
     moistureAt(pos)  原版耕地 minecraft:farmland 的湿润度 0-7
 概率的来龙去脉见 GrowthRates、阶段表见 CropGrowth；randomTick 返回要做的修改（FarmEdits）。
+light 是这一族作物看的那一格 JE 的原始亮度（服务端从引擎给的亮度估回来，Shared/Rules/RawLight：会估高、不会估低）。
+活不住（tooDark：JE 的 canSurvive 要原始亮度 ≥ 8）的在随机刻里带掉落打掉；JE 是在邻居更新时判（updateShape → canSurvive），
+这边没有每次邻居更新都读光，挪到随机刻。种下时也判（Server/Crops、RichSoil）。
 """
 from . import FarmEdits
 from .CropGrowth import FAMILIES, SOIL, splitStage, stageName, lastStage, isFamilyBlock
@@ -16,7 +19,8 @@ RICH_FARMLAND_MOIST = "arris:rich_soil_farmland_moist"
 ROPE = "arris:rope"
 RICE_PREFIX = "arris:rice_stage"
 RICE_SUPPORTING = "arris:rice_supporting"
-PANICLE_FIRST = "arris:rice_upper_crop_stage0"
+PANICLE_PREFIX = "arris:rice_upper_crop_stage"
+PANICLE_FIRST = PANICLE_PREFIX + "0"
 VINE_PREFIX = "arris:tomatoes_vine_stage"
 VINE_FIRST = VINE_PREFIX + "0"
 # 地上那株往上最多挂 3 节藤：TomatoBlock.climbRopeAbove 的 vineHeight（这节藤下面连着几节藤再加 1，地上那株算 1）要 < 3 才再长
@@ -109,9 +113,21 @@ def climbEdit(world, pos, isVineBlock):
     return None
 
 
-def _riceHead(world, pos, rnd):
-    """稻苗长到头以后每次随机刻有机会长出稻穗：上面是空气时下半变成 rice_supporting。"""
-    if world.nameAt(FarmEdits.above(pos)) != FarmEdits.AIR:
+def tooDark(prefix, stage, light):
+    """JE 的 canSurvive 看光的那一半：原始亮度 < 8 活不住、种不下（看得到天时原始亮度是 15，不用另看）。
+    稻苗不看光（RiceBlock.canSurvive 只看脚下和水）；开了花的火把花（JE 是另一种方块 TORCHFLOWER）不看。"""
+    spec = FAMILIES[prefix]
+    survive = spec.get("survive")
+    if survive is None or light >= survive:
+        return False
+    stages = spec.get("surviveStages")
+    return stages is None or stage in stages
+
+
+def _riceHead(world, pos, light, rnd):
+    """稻苗长到头以后每次随机刻有机会长出稻穗（RiceBlock.tick）：上面是空气、稻穗在那一格活得住（light 是上面那一格的原始亮度）时，
+    下半变成 rice_supporting。"""
+    if world.nameAt(FarmEdits.above(pos)) != FarmEdits.AIR or tooDark(PANICLE_PREFIX, 0, light):
         return []
     if rnd.random() >= bedrockChance(RICE_CHANCE):
         return []
@@ -119,15 +135,17 @@ def _riceHead(world, pos, rnd):
 
 
 def randomTick(world, blockName, pos, light, rnd):
-    """一次随机刻：返回要做的修改。不认识的方块、光照不够、已经长到头的什么都不做。"""
+    """一次随机刻：返回要做的修改。活不住的打掉；不认识的方块、光照不够、已经长到头的什么都不做。"""
     prefix, stage = splitStage(blockName)
     if prefix is None:
         return []
+    if tooDark(prefix, stage, light):
+        return [FarmEdits.destroy(pos)]
     spec = FAMILIES[prefix]
     if light < spec["light"]:
         return []
     if spec["kind"] == "rice" and stage == lastStage(prefix):
-        return _riceHead(world, pos, rnd)
+        return _riceHead(world, pos, light, rnd)
     edits = []
     chance = growChance(world, prefix, stage, pos)
     if chance > 0 and rnd.random() < chance:

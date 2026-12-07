@@ -32,6 +32,9 @@ RICH_SOIL_BOOST_CHANCE = 0.2          # 沃土每次随机刻催熟上方作物�
 # 光照下限（JE 的 getRawBrightness）：作物 9，稻苗 6
 CROP_LIGHT = 9
 RICE_LIGHT = 6
+# 活得住、种得下（CropBlock / BuddingBushBlock / TomatoBlock / RicePaniclesBlock 的 canSurvive）：原始亮度 ≥ 8 或者看得到天
+# （看得到天是天空光满 15，那时原始亮度也是 15，所以就是原始亮度 ≥ 8）
+SURVIVE_LIGHT = 8
 
 
 def vanillaChance(speed):

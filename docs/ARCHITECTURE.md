@@ -763,6 +763,17 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   看上面一格，读那一格的 `GetBlockLightLevel` 再估（`CropGrowth` 里稻苗那一族的 `lightAbove`）。估法的边界：天空光占上风的格子（露天、玻璃顶、树叶顶下面、屋檐下）正好；
   变暗量是 0（白天、不下雨）时就是引擎给的数；别的格子会估高、最多高出变暗量，不会估低——夜里完全黑的格子估成 11、只有火把照着的地窖估成 15，
   这些格子里的作物夜里照长（JE 不长），见「和 JE 的出入」。天气刚变的几秒里引擎的雨量是渐变的，`IsRaining` / `IsThunder` 只有真假，变暗量可能差一两级。
+- 种下和存活要有光（对照表 A-005、A-044、A-050、A-062、A-064；`Shared/Rules/CropTick.tooDark`）：JE 的 `CropBlock`（卷心菜、洋葱、沃土耕地上的原版作物、
+  地上那株番茄）、`BuddingBushBlock`（番茄苗）、`TomatoBlock` / `HangingTomatoBlock`（绳上的番茄藤）、`RicePaniclesBlock`（稻穗）的 `canSurvive` 要
+  "原始亮度 ≥ 8 或者看得到天"——看得到天是天空光满 15，那时原始亮度也是 15，所以就是原始亮度 ≥ 8（`GrowthRates.SURVIVE_LIGHT`，`CropGrowth` 每族的 `survive`）；
+  `RiceBlock`（稻苗）不看光，开了花的火把花（JE 的 `TORCHFLOWER` 是 `FlowerBlock`）不看光（`surviveStages`）。这边：
+  种下时——引擎拿种子种的（卷心菜种子、番茄种子、洋葱：物品 JSON 的 `minecraft:seed`，`Crops.SEED_CROPS`）在 `ServerItemUseOnEvent` 里（`Crops.OnServerItemUse`）、
+  沃土耕地上的原版种子在 `RichSoil.OnPlantOnRichFarmland` 里，要种的那一格估出来不到 8 就不种（前者置 `ret` 取消这次使用，种子都不扣）；
+  活着时——随机刻里估出来不到 8 就带掉落打掉（`FarmEdits.destroy`：`SetBlockNew` 空气、旧方块处理 1、通知邻居，上面的藤、下面撑着的稻苗跟着变）；
+  稻苗长穗、骨粉催出稻穗（`CropTick._riceHead`、`BoneMealRules._rice`）要稻穗那一格（稻苗上面一格）估出来 ≥ 8，不然不长（骨粉照扣）。
+  估法只会估高（见上一条），所以只在确定不够时才判不行；夜里只有方块光（或者完全黑）的格子估得太高，那里的作物夜里种得下、活得住，
+  要等白天的随机刻才掉。和 JE 不一样的地方：JE 在种下时和邻居更新时判（`updateShape` → `canSurvive`），这边是种下时和随机刻里判，
+  所以熟了不再开随机刻的作物（卷心菜第 7 级，方块 JSON 里 `netease:random_tick` 关着）不会因为暗掉；下游往 `cropsDict` 里登记的作物不判光（见「和 JE 的出入」）。
 - 干耕地（对照表 A-008，`Server/FarmlandKeep.py`）：JE（Forge 的 `FarmBlock.randomTick` / `shouldMaintainFarmland`）湿度到 0 时上面有作物就保持耕地，
   只是长得慢；生物踩坏（`fallOn` → `turnToDirt`）照样变泥土，作物跟着掉。引擎不把自定义作物当作"上面有作物"，干透的原版耕地照样退成泥土，
   原来 `Crops.OnCropNeighborChanged` 见脚下不是耕地就把作物拆了（2026-12-07 实机：干耕地上 64 株卷心菜 6 分钟全没，原版小麦全在）。
@@ -779,6 +790,9 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   干耕地：`tests/test_farmland_keep.py`（假引擎照实测的先后：自然干掉、踩坏、没有事件、晚来的事件、两格两个维度、下游的作物、稻苗），
   `test_tomato_vine.py`（别的地面变化照旧当场拆）；游戏内自检 `Server/Debug/McdkFarmlandTest.py`（干耕地放 60 秒、猪从 5 格高掉下来踩；场景工具 `Debug/GrowthScene.py`，
   `tests/test_farmland_selftest.py` 离线跑一遍）。
+  种下和存活要有光：`tests/test_crop_light.py`（每族哪几级看光、有 `.refs` 时对着 JE 源码核哪些类的 `canSurvive` 看光、随机刻打掉、夜里估高不掉、
+  稻苗长穗和骨粉要稻穗那一格的光、种子和沃土耕地上的种下、种子表对着物品 JSON）；游戏内自检 `McdkGrowthTest.mcdk_test_growth_dark_start` / `_collect`
+  （封死的石盒和盒顶的对照，白天调；`tests/test_growth_selftest.py` 离线跑一遍）。
 
 ## 蘑菇菌落（对照 JE）
 
@@ -1074,7 +1088,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   不潜行就照引擎原样；潜行时 JE 本来就不调方块的 `use`。认了的时候引擎自己那一格（点到的面外侧）一律取消；放下响 `dig.cloth`。
 - 绳上的番茄藤（`Crops.OnCropNeighborChanged` / `OnVineRemoved`，`Shared/Rules/TomatoVine.py`），照 HangingTomatoBlock：下面是地上那株第 3 级起或另一节藤才撑得住；
   藤没了在原地放回绳子——四个藤方块带 `netease:listen_block_remove`，`BlockRemoveServerEvent` 来了下一刻看那一格，空气 / 水才放（长一级、摘果子是换成另一节藤，不放）。
-  JE 的亮度条件（亮度 ≥ 8 或看得见天）没做。
+  JE 的亮度条件（原始亮度 ≥ 8 或看得见天）在随机刻里判（`CropTick.tooDark`，见「作物生长与耕地」）。
 - 安全网（`RopeAndNet.OnFallOnSafetyNet`，`Shared/Rules/NetBounce.py`），照 SafetyNetBlock：不潜行时 `causeFallDamage(fallDistance, 0.0F)`，没有任何摔落伤害；
   竖直速度反过来：生物（LivingEntity，`IsLiving` 看 `EntityType.Mob`）乘 0.6，其它实体（掉落物、船、矿车……）乘 0.8；潜行（`isSuppressingBounce`）照常摔、不弹。
   引擎事件只给摔落距离，撞上去的速度用自由落体推回来（每刻先按当前速度走一步，再 v = (v + 0.08) × 0.98，末速度 3.92 格/刻；10 格落差约 1.14 格/刻），
@@ -1299,7 +1313,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   平均要等 JE 的 1.28 倍（对照表 A-039、A-124、A-141）。
 - 夜里看不到天的格子亮度估高（对照表 A-003 的边界）：JE 的作物看不随昼夜变的原始亮度，引擎只给带昼夜的亮度、没有单独读天空光的接口，
   这边估成 min(15, 引擎给的 + 变暗量)（见「作物生长与耕地」）。天空光占上风的格子是准的；夜里只有方块光（或者什么光都没有）的格子估高，
-  最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长（JE 不长），白天才看得出不够。
+  最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长、种得下、活得住（JE 都不行），白天的随机刻才掉、白天才种不下。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
@@ -1311,6 +1325,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 别的模组的工作台配方用到农夫乐事的东西时不还合成剩余物（2026-11-26，森罗的盖饭认农夫乐事的米饭以后，TAGS.md「森罗也认农夫乐事的东西」）：
   JE 里剩余物是物品自带的，农夫乐事的米饭（`bowlFoodItem`）做森罗的盖饭会还一个碗；这边的碗是脚本补的（`Server/CraftReturns.py` 按本包生成的无序配方表
   `Shared/Data/CraftReturns.py` 里的成品名查），别的模组配方的成品不在表里，所以不还。照代码读出来的，没在游戏里做过；要还就得改成按引擎里的配方读，这次没做。
+- 作物暗了掉不掉（对照表 A-005 等，2026-12-07 主会话定的做法）：JE 在种下时和邻居更新时判 `canSurvive`（变暗以后要等旁边有方块变了才掉，
+  没有邻居更新就一直留着、只是不长），这边在种下时和随机刻里判（见「作物生长与耕地」）：暗处的作物迟早会掉，熟了不再开随机刻的（卷心菜第 7 级）不会；
+  下游往 `cropsDict` 里登记的作物照旧不判光（不知道它们在 JE 里看不看光）。
 
 用户定了的：
 - 熔岩炼药锅 / 热源按方块状态判（2026-11-26，用户："热源标签可以支持一下方块状态判定"）：JE 的 `heat_sources` 里有 `minecraft:lava_cauldron`，

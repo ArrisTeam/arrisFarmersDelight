@@ -15,7 +15,8 @@ from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import GetItemType
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem, SetCarriedDurability
 from .MushroomColony import PlaceColony
-from ..Shared.Rules import ColonyRules, FarmEdits, RichSoilRules
+from ..Shared.Rules import ColonyRules, CropTick, FarmEdits, RichSoilRules
+from ..Shared.Rules.CropGrowth import splitStage
 
 RICH_SOIL = "arris:rich_soil"
 FARMLAND = "arris:rich_soil_farmland"
@@ -104,6 +105,9 @@ def OnPlantOnRichFarmland(args):
         return
     cropBlock = SEEDS.get(itemDict["newItemName"])
     if cropBlock:
+        prefix, stage = splitStage(cropBlock)
+        if CropTick.tooDark(prefix, stage, FarmWorld(dimensionId).rawLightAt((x, y + 1, z))):
+            return                       # JE 的 canSurvive：那一格原始亮度确定不到 8，种不下（种子不扣）
         _setBlock((x, y + 1, z), cropBlock, dimensionId)
         ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 1, z + 0.5), "dig.grass")
         SetNotCreateItem(playerId, itemDict)

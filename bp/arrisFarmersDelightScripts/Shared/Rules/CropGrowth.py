@@ -10,8 +10,10 @@ rates[a] 是 JE 年龄 a → a+1 那次转变每次随机刻的概率（JE 的�
     浮点数    固定概率（稻苗、番茄）
     "soil"    CropBlock 公式，由脚下 3×3 的耕地算出（见 CropTick.cropSpeed）
     ("soil", f)  同上再乘 f（甜菜根、火把花苗）
+survive 是活得住、种得下要的原始亮度（JE 的 canSurvive，见 CropTick.tooDark）；稻苗没有（RiceBlock.canSurvive 不看光），
+surviveStages 限定哪几级看光（开了花的火把花在 JE 是另一种方块 TORCHFLOWER，FlowerBlock，不看光）。
 """
-from .GrowthRates import CROP_LIGHT, RICE_LIGHT, RICE_CHANCE, TOMATO_CHANCE, SLOW_CROP_FACTOR
+from .GrowthRates import CROP_LIGHT, RICE_LIGHT, SURVIVE_LIGHT, RICE_CHANCE, TOMATO_CHANCE, SLOW_CROP_FACTOR
 
 SOIL = "soil"
 _FAST8 = (0, 1, 2, 3, 4, 5, 6, 7)
@@ -21,33 +23,33 @@ _SLOW_SOIL = (SOIL, SLOW_CROP_FACTOR)
 # 方块名前缀（去掉末尾阶段数字）→ 怎么长。kind：crop 普通作物，tomatoBase 番茄地上的一株（budding 阶段接番茄阶段），
 # tomatoVine 绳上的番茄，rice 稻苗，panicle 稻穗。bone：骨粉怎么算（BoneMealRules）。
 FAMILIES = {
-    "arris:cabbages_stage": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
+    "arris:cabbages_stage": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
                              "rates": (SOIL,) * 7},
-    "arris:onions_stage": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
+    "arris:onions_stage": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
                            "rates": (SOIL,) * 7},
     # 年龄轴把 JE 的 budding 年龄 0-3 接上番茄年龄 0-3：0-2 是 budding，3（成长到头的 budding）与 4 之间的转变
     # 合进第 2 级，所以第 3 级起是番茄 0-3 级。前 4 次转变走 CropBlock 公式，后 3 次是番茄的 1/6
     "arris:budding_tomatoes_stage": {"starts": (0, 1, 2, 4, 5, 6, 7), "kind": "tomatoBase", "bone": "tomatoBase",
-                                     "light": CROP_LIGHT, "rates": (SOIL,) * 4 + (TOMATO_CHANCE,) * 3,
+                                     "light": CROP_LIGHT, "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 4 + (TOMATO_CHANCE,) * 3,
                                      "rowStages": (0, 1, 2), "climbFrom": 3},
     "arris:tomatoes_vine_stage": {"starts": (0, 1, 2, 3), "kind": "tomatoVine", "bone": "tomatoVine",
-                                  "light": CROP_LIGHT, "rates": (TOMATO_CHANCE,) * 3, "climbFrom": 0},
-    "arris:rich_soil_wheat": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
+                                  "light": CROP_LIGHT, "survive": SURVIVE_LIGHT, "rates": (TOMATO_CHANCE,) * 3, "climbFrom": 0},
+    "arris:rich_soil_wheat": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
                               "rates": (SOIL,) * 7},
     "arris:rich_soil_beetroot": {"starts": (0, 1, 2, 3), "kind": "crop", "bone": "slowAge", "light": CROP_LIGHT,
-                                 "rates": (_SLOW_SOIL,) * 3},
+                                 "survive": SURVIVE_LIGHT, "rates": (_SLOW_SOIL,) * 3},
     "arris:rich_soil_carrots": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
-                                "rates": (SOIL,) * 7},
+                                "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 7},
     "arris:rich_soil_potatoes": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
-                                 "rates": (SOIL,) * 7},
+                                 "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 7},
     # 火把花苗只有 2 个年龄，长到第 3 级就是开花的火把花
     "arris:rich_soil_torchflower": {"starts": (0, 1, 2), "kind": "crop", "bone": "oneAge", "light": CROP_LIGHT,
-                                    "rates": (_SLOW_SOIL,) * 2},
+                                    "survive": SURVIVE_LIGHT, "surviveStages": (0, 1), "rates": (_SLOW_SOIL,) * 2},
     # 稻苗泡在水里，光照看上面一格（RiceBlock.tick：getRawBrightness(pos.above(), 0) >= 6）
     "arris:rice_stage": {"starts": (0, 1, 2, 3), "kind": "rice", "bone": "rice", "light": RICE_LIGHT, "lightAbove": True,
                          "rates": (RICE_CHANCE,) * 3},
     "arris:rice_upper_crop_stage": {"starts": (0, 1, 2, 3), "kind": "panicle", "bone": "panicle", "light": CROP_LIGHT,
-                                    "rates": (SOIL,) * 3, "speed": "rice"},
+                                    "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 3, "speed": "rice"},
 }
 
 # 方块名前缀 → 最大阶段（历史接口：旧催熟表就是这张）

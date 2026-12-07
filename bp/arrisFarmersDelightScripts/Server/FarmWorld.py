@@ -68,7 +68,7 @@ class FarmWorld(object):
     # ---- 写 ----
 
     def apply(self, edits):
-        """把 FarmEdits 的修改依次写进世界（换方块不通知邻居，和作物生长一贯的写法一致）。"""
+        """把 FarmEdits 的修改依次写进世界（换方块不通知邻居，和作物生长一贯的写法一致；打掉的通知邻居）。"""
         for edit in edits:
             kind, pos = edit[0], edit[1]
             if kind == FarmEdits.BLOCK:
@@ -80,3 +80,6 @@ class FarmWorld(object):
             elif kind == FarmEdits.DROP:
                 dropPos = (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5)
                 System.CreateEngineItemEntity({"itemName": edit[2], "count": edit[3], "auxValue": 0}, self.dimensionId, dropPos)
+            elif kind == FarmEdits.DESTROY:
+                # 旧方块处理 1 = 销毁：照战利品表掉东西；通知邻居（上面挂着的藤、下面撑着的稻苗跟着变）
+                compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": FarmEdits.AIR}, 1, self.dimensionId)

@@ -4,17 +4,17 @@
 boneMeal(world, name, pos, rnd) → (valid, edits)
     valid  JE 的 isValidBonemealTarget：为真骨粉就用掉（isBonemealSuccess 没过也一样）；沃土的"催熟"同样走这里
     edits  要做的修改（FarmEdits），读的是修改前的世界
-world 接口：nameAt(pos)、growthAt(pos)（蘑菇菌落的 arris:growth）；rnd 要有 randint / random。
+world 接口：nameAt(pos)、growthAt(pos)（蘑菇菌落的 arris:growth）、rawLightAt(pos)（JE 的原始亮度，估的）；rnd 要有 randint / random。
 
 作物的增量（CropBlock.getBonemealAgeIncrease 是 nextInt(2, 5)）按 JE 年龄算，再按 CropGrowth.FAMILIES 换回 Bedrock 的方块：
     卷心菜 / 洋葱 / 小麦 / 胡萝卜 / 土豆   +2~5 个年龄；甜菜根、稻穗  nextInt(2, 5) / 3；火把花苗  +1
     budding 番茄    年龄轴 0-7（budding 0-3 接番茄 0-3）+1~4；地上和绳上的番茄  nextInt(2, 5) / 2，长不下就催上面的藤
-    稻苗            年龄 +1~4，超过 3 就催上面的稻穗，没有稻穗就长出来
+    稻苗            年龄 +1~4，超过 3 就催上面的稻穗，没有稻穗、稻穗在那一格活得住（原始亮度 ≥ 8）就长出来
 """
 from . import FarmEdits
 from .ColonyRules import COLONY_BLOCKS, GROWTH_STATE, boneMealGrowth
 from .CropGrowth import FAMILIES, maxAge, ageRange, stageOfAge, stageName, lastStage, splitStage
-from .CropTick import ROPE, VINE_PREFIX, climbEdit, isVine
+from .CropTick import ROPE, VINE_PREFIX, climbEdit, isVine, tooDark
 from .WildSpread import WILD_CROPS, WILD_RICE, SANDY_SHRUB, wildBoneMeal
 
 BASE_PREFIX = "arris:budding_tomatoes_stage"
@@ -125,7 +125,8 @@ def _panicleEdits(name, pos, rnd):
 
 
 def _rice(world, name, pos, rnd):
-    """RiceBlock：上面的稻穗已经熟了就不是合法目标；年龄 +1~4，超出的部分去催稻穗，还没有稻穗就长一个出来。"""
+    """RiceBlock：上面的稻穗已经熟了就不是合法目标；年龄 +1~4，超出的部分去催稻穗，还没有稻穗就长一个出来——
+    要上面是空气、稻穗在那一格活得住（RiceBlock.performBonemeal 的 canSurvive）；长不出来骨粉照扣、什么都不变。"""
     upPos = FarmEdits.above(pos)
     upName = world.nameAt(upPos)
     hasPanicle = splitStage(upName)[0] == PANICLE_PREFIX
@@ -137,7 +138,7 @@ def _rice(world, name, pos, rnd):
         return True, [FarmEdits.block(pos, stageName(RICE_PREFIX, growth))]
     if hasPanicle:
         return True, _panicleEdits(upName, upPos, rnd)
-    if upName == FarmEdits.AIR:
+    if upName == FarmEdits.AIR and not tooDark(PANICLE_PREFIX, 0, world.rawLightAt(upPos)):
         remaining = growth - lastStage(RICE_PREFIX) - 1
         return True, [FarmEdits.block(pos, RICE_SUPPORTING), FarmEdits.block(upPos, stageName(PANICLE_PREFIX, remaining))]
     return True, []
