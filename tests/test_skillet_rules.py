@@ -79,6 +79,14 @@ def testAttackClockBoundaryAndPerPlayer():
     assert clock.sound("q", 10.1) == Rules.SOUND_STRONG               # 各玩家各记各的
 
 
+def testAttackSoundsAreJavasNumbers():
+    """SkilletItem.playSkilletAttackSound（java:94-104）：重击 ITEM_SKILLET_ATTACK_STRONG 1.0、音调 0.9F + nextFloat() * 0.2F，轻击 ATTACK_WEAK 0.8 / 0.9。"""
+    assert Rules.attackSound(Rules.SOUND_WEAK, 0.7) == (Rules.SOUND_WEAK, 0.8, 0.9)
+    name, volume, pitch = Rules.attackSound(Rules.SOUND_STRONG, 0.0)
+    assert (name, volume) == (Rules.SOUND_STRONG, 1.0) and abs(pitch - 0.9) < 1e-12
+    assert abs(Rules.attackSound(Rules.SOUND_STRONG, 0.999999)[2] - 1.1) < 1e-5
+
+
 def testWearIsCappedAtOnePointPerHit():
     assert Rules.wearAfter(250, 248) == 249          # 引擎磨损 2 点 -> 按 1 点
     assert Rules.wearAfter(250, 249) == 249

@@ -26,5 +26,6 @@ PUMPKIN = "minecraft:pumpkin"
 PUMPKIN_SLICE = "arris:pumpkin_slice"
 PUMPKIN_SLICES = 4
 
-# 刀切的声音（砧板用的同一个）
-SLICE_SOUND = "ambient.cutting_board.knife"
+# 刀切下一片派 / 蛋糕的声音 (声音名, 音量, 音调)：FD 的 block.food.slice 就是原版羊毛的破坏声（sounds.json；采样 dig/cloth1-4，基岩版 dig.cloth 同），
+# 0.8 / 0.8（PieBlock.cutSlice java:170、KnifeItem.onCakeInteraction java:100 / 117），在方块中心放。原来放的是砧板的刀声（定义自带 1.5 倍）
+SLICE_SOUND = ("dig.cloth", 0.8, 0.8)

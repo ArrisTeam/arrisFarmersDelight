@@ -2,7 +2,7 @@
 """Tools - 刀与洋葱的战利品、煎锅打人的音效、扔烂番茄（服务端）
 
 刀的额外掉落和洋葱掉落照 JE 的战利品修饰器，概率与掉落表在 Shared/Data/MobLoot.py，结算在 Shared/Rules/MobLoot.py。
-煎锅打人的音效照 JE 的 playSkilletAttackSound（重击 / 轻击，挑法在 Shared/Rules/SkilletRules.AttackClock）。
+煎锅打人的音效照 JE 的 playSkilletAttackSound（重击 / 轻击，挑法在 Shared/Rules/SkilletRules.AttackClock，音量音调 attackSound）。
 烂番茄扔出去、砸中东西的声音照 JE 的 RottenTomatoItem / RottenTomatoEntity（Shared/Rules/RottenTomato.py）。
 """
 import random
@@ -15,7 +15,7 @@ from .Helpers.Items import IsKnife
 from .Helpers.Player import SetNotCreateItem
 from ..Shared.Data.MobLoot import KNIFE_HAM, PROJECTILES
 from ..Shared.Rules import MobLoot, RottenTomato
-from ..Shared.Rules.SkilletRules import SKILLET_ITEM, AttackClock, wearAfter
+from ..Shared.Rules.SkilletRules import SKILLET_ITEM, AttackClock, attackSound, wearAfter
 
 PLAYER = "minecraft:player"
 _swings = AttackClock()
@@ -63,7 +63,8 @@ def OnSkilletAttack(args):
     itemDict = GetCarriedItem(playerId)
     if itemDict and itemDict["newItemName"] == SKILLET_ITEM:
         dimensionId = compFactory.CreateDimension(playerId).GetEntityDimensionId()
-        ToAllPlayerPlaySound(dimensionId, compFactory.CreatePos(playerId).GetFootPos(), _swings.sound(playerId, time.time()))
+        ToAllPlayerPlaySound(dimensionId, compFactory.CreatePos(playerId).GetFootPos(),
+                             *attackSound(_swings.sound(playerId, time.time()), random.random()))
 
 
 @registerHandler("ItemDurabilityChangedServerEvent", match=IsKnife)

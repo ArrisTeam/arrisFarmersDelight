@@ -106,6 +106,14 @@ class AttackClock(object):
         return SOUND_STRONG if strong else SOUND_WEAK
 
 
+def attackSound(name, roll):
+    """打人那一声的 (声音名, 音量, 音调)（JE playSkilletAttackSound，SkilletItem.java:94-104）：重击 1.0、音调 0.9 + nextFloat() * 0.2
+    （roll 是 [0, 1) 的随机数），轻击 0.8 / 0.9。交给 Server/Helpers/Fx 放，定义自带的 2.0 / 1.6、0.9 在那里经 SoundMix 除掉。"""
+    if name == SOUND_WEAK:
+        return (SOUND_WEAK, 0.8, 0.9)
+    return (SOUND_STRONG, 1.0, 0.9 + 0.2 * roll)
+
+
 # ---- 耐久 ----
 
 def wearAfter(durabilityBefore, durability):

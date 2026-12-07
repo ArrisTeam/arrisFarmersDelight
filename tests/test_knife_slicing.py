@@ -83,7 +83,18 @@ def testKnifeOnCakeCutsASliceInsteadOfEating():
     assert args["cancel"] is True
     assert world.blocks[(0,) + POS]["states"] == {"bite_counter": 1}
     assert world.spawnedNames() == [(CAKE_SLICE, 1)]
-    assert ("ambient.cutting_board.knife", POS) in world.sounds
+
+
+def testTheCakeSliceSoundIsWoolBreakingAtPointEightInTheMiddleOfTheBlock():
+    """JE KnifeItem.onCakeInteraction（java:100、117）：level.playSound(null, pos, BLOCK_FOOD_SLICE, 0.8, 0.8)：原版羊毛的破坏声（基岩版 dig.cloth），
+    方块中心。原来放的是砧板的刀声（定义自带 1.5 倍）、不给音量音调、在方块的角上。插蜡烛的蛋糕也一样。"""
+    for blockName in ("minecraft:cake", "minecraft:red_candle_cake"):
+        _setUp()
+        world.soundArgs[:] = []
+        world.setBlock(POS[0], POS[1], POS[2], blockName, states={"bite_counter": 0})
+        _use(blockName)
+        call, = world.soundArgs
+        assert (call["soundName"], call["pos"], call["volume"], call["pitch"]) == ("dig.cloth", (3.5, 64.5, 3.5), 0.8, 0.8), (blockName, call)
 
 
 def testLastSliceRemovesTheCake():

@@ -86,32 +86,72 @@
          "sounds" : [
             {
                "is3D" : true,
-               "name" : "sounds/cooking_pot/boil_soup1",
-               "volume" : 20,
-               "weight" : 10
-            },
-            {
-               "is3D" : true,
-               "name" : "sounds/cooking_pot/boil_soup2",
-               "volume" : 20,
-               "weight" : 10
-            },
-            {
-               "is3D" : true,
-               "name" : "sounds/cooking_pot/boil_soup3",
-               "volume" : 20,
+               "name" : "sounds/cooking_pot/boil_water1",
+               "pitch" : 0.92,
+               "volume" : 0.5,
                "weight" : 10
             },
             {
                "is3D" : true,
                "name" : "sounds/cooking_pot/boil_water1",
-               "volume" : 20,
+               "pitch" : 0.96,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water1",
+               "pitch" : 1.0,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water1",
+               "pitch" : 1.04,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water1",
+               "pitch" : 1.08,
+               "volume" : 0.5,
                "weight" : 10
             },
             {
                "is3D" : true,
                "name" : "sounds/cooking_pot/boil_water2",
-               "volume" : 20,
+               "pitch" : 0.92,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water2",
+               "pitch" : 0.96,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water2",
+               "pitch" : 1.0,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water2",
+               "pitch" : 1.04,
+               "volume" : 0.5,
+               "weight" : 10
+            },
+            {
+               "is3D" : true,
+               "name" : "sounds/cooking_pot/boil_water2",
+               "pitch" : 1.08,
+               "volume" : 0.5,
                "weight" : 10
             }
          ]
@@ -134,23 +174,6 @@
             {
                "is3D" : true,
                "name" : "sounds/cooking_pot/boil_soup3",
-               "volume" : 20,
-               "weight" : 10
-            }
-         ]
-      },
-      "ambient.cooking_pot.boil_water" : {
-         "category" : "ambient",
-         "sounds" : [
-            {
-               "is3D" : true,
-               "name" : "sounds/cooking_pot/boil_water1",
-               "volume" : 20,
-               "weight" : 10
-            },
-            {
-               "is3D" : true,
-               "name" : "sounds/cooking_pot/boil_water2",
                "volume" : 20,
                "weight" : 10
             }

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""烧着的厨锅的沸腾声归谁放（rp/entity/cooking_pot.json 的 boil / boil_water、rp/sounds 的定义、PotModel.food、场景的 boil）：
-JE 的 CookingPotBlockMixin 只在场景显示着、锅里有东西时才取消农夫乐事自己的声音，空锅烧着照响；场景自己的沸腾声只放"汤"那几条，不混水沸声。"""
+"""烧着的厨锅的沸腾声归谁放（rp/entity/cooking_pot.json 的 boil、rp/sounds 的定义、PotModel.food、场景的 boil）：
+JE 的 CookingPotBlockMixin 只在场景显示着、锅里有东西时才取消农夫乐事自己的声音，空锅烧着照响；场景自己的沸腾声只放"汤"那几条，不混水沸声。
+模型自己那一声的音量、音调、节拍对 JE 的核对在 tests/test_pot_model_sound.py。"""
 from __future__ import print_function
 
 import io
@@ -42,28 +43,28 @@ def _gate(animation):
     return None
 
 
-def testTheSoupAndTheWaterBoilHaveTheirOwnDefinitionsAndTheOldOneIsBoth():
+def testTheModelsBoilIsTheWaterOneAndTheScenesIsTheSoupOne():
+    """FD 的 sounds.json：block.cooking_pot.boil 只有两段水沸声，boil_soup 三段汤沸声。模型的那条照前者（原来五段混着），
+    场景的照后者、和原来一样自带 20 倍（PotSceneFx.SOUNDS 里写死的 0.05 除回去：站点听到的不变）。"""
     soup = ["sounds/cooking_pot/boil_soup%d" % index for index in (1, 2, 3)]
     water = ["sounds/cooking_pot/boil_water%d" % index for index in (1, 2)]
     assert _files("ambient.cooking_pot.boil_soup") == soup
-    assert _files("ambient.cooking_pot.boil_water") == water
-    assert _files("ambient.cooking_pot.boil") == sorted(soup + water), "模型自带的那条（不知道锅里有没有菜）还是两种混着"
+    assert sorted(set(_files("ambient.cooking_pot.boil"))) == water
+    assert "ambient.cooking_pot.boil_water" not in DEFINITIONS, "场景里空锅的那一声和没有场景时是同一条（合并了）"
     for name in soup + water:
         assert os.path.isfile(os.path.join(RP, name + ".ogg")), name
-    volumes = set(sound["volume"] for key in ("boil", "boil_soup", "boil_water") for sound in DEFINITIONS["ambient.cooking_pot." + key]["sounds"])
-    assert volumes == set([20]), "和原有的一样自带 20 倍，场景那边除回去"
+    assert set(sound["volume"] for sound in DEFINITIONS["ambient.cooking_pot.boil_soup"]["sounds"]) == set([20])
+    assert SceneFx.SOUNDS["boil"] == ("ambient.cooking_pot.boil_soup", 0.05)
 
 
 def testTheModelKeepsItsWaterBoilWhenTheSceneShowsAnEmptyHeatedPot():
     assert "variable.mod_food = 0.0;" in ENTITY["scripts"]["initialize"]
-    assert _gate("boil") == "variable.mod_heat == 1.0 && variable.mod_open < 0.5", "没有场景（离得远）：和原来一样"
-    water = _gate("boil_water")
-    assert "variable.mod_heat == 1.0" in water and "variable.mod_open >= 0.5" in water and "variable.mod_food < 0.5" in water, water
-    assert ENTITY["animations"]["boil_water"] == "animation.cooking_pot.boil_water"
-    assert ENTITY["sound_effects"]["boil_water"] == "ambient.cooking_pot.boil_water"
-    effects = ANIMATIONS["animation.cooking_pot.boil_water"]["sound_effects"]
-    assert [entry["effect"] for entry in effects.values()] == ["boil_water"]
-    assert ANIMATIONS["animation.cooking_pot.boil_water"]["animation_length"] == ANIMATIONS["animation.cooking_pot.boil"]["animation_length"]
+    gate = _gate("boil")
+    assert gate == "variable.mod_heat == 1.0 && (variable.mod_open < 0.5 || variable.mod_food < 0.5)", \
+        "没有场景（离得远）照响；场景画着锅、锅是空的也照响；场景画着锅里有东西时归场景"
+    assert _gate("boil_water") is None and "boil_water" not in ENTITY["sound_effects"]
+    effects = ANIMATIONS["animation.cooking_pot.boil"]["sound_effects"]
+    assert [entry["effect"] for entry in effects.values()] == ["boil"]
 
 
 def testTheScenesOwnBoilIsTheSoupOnlyDefinition():

@@ -56,7 +56,7 @@ def OnEatPie(args):
         _takeBite(dimensionId, blockPos, blockEntityData)
         System.CreateEngineItemEntity({"newItemName": sliceItem, "newAuxValue": 0, "count": 1}, dimensionId,
                                       (blockPos[0] + 0.5, blockPos[1] + 0.3, blockPos[2] + 0.5))
-        ToAllPlayerPlaySound(dimensionId, blockPos, SLICE_SOUND)
+        ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *SLICE_SOUND)
         return
     ToAllPlayerPlaySound(dimensionId, blockPos, "random.eat")
     compFactory.CreateEffect(playerId).AddEffectToEntity("speed", PIE_SPEED_SECONDS, 0, False)

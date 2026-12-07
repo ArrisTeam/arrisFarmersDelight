@@ -84,7 +84,7 @@ def OnKnifeOnCake(args):
         if candle:
             _spawn(dimensionId, blockPos, candle, 1)
     _spawn(dimensionId, blockPos, Data.CAKE_SLICE, 1)
-    ToAllPlayerPlaySound(dimensionId, blockPos, Data.SLICE_SOUND)
+    ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *Data.SLICE_SOUND)
 
 
 def _slicesLeft(blockName, blockPos, dimensionId, aux):

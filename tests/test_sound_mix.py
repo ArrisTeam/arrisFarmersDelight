@@ -54,6 +54,10 @@ def testEveryOwnDefinitionThatCarriesItsOwnVolumeOrPitchIsInTheOneTable():
     own = _definitions(os.path.join(fdtest.ROOT, "rp", "sounds", "sound_definitions.json"))
     for name, definition in sorted(own.items()):
         values = set((sample.get("volume", 1.0), sample.get("pitch", 1.0)) for sample in _samples(definition)) if definition.get("sounds") else set()
+        if name in Mix.MODEL_ONLY:                 # 只给模型动画放：JE 的音量写死、音调拆成几档变体，这里核对的是 MODEL_ONLY 那一行
+            volume, pitches = Mix.MODEL_ONLY[name]
+            assert values == set((volume, pitch) for pitch in pitches) and name not in Mix.BUILT_IN, name
+            continue
         if values and values != set([(1.0, 1.0)]):
             assert len(values) == 1, "一条定义里的采样不一样，除不回去：" + name
             assert Mix.BUILT_IN.get(name) == values.pop(), name

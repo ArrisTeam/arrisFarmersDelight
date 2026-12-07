@@ -155,8 +155,18 @@ def testKnifeCutsASliceOffThePieWithoutEatingIt():
     assert world.blocks[(0,) + POS]["data"]["blockStatus"] == 1.0
     assert world.spawnedNames() == [("arris:apple_pie_slice", 1)]
     assert world.players["p1"]["hunger"] == 10 and world.entities["p1"]["effects"] == []
-    assert ("ambient.cutting_board.knife", POS) in world.sounds and _molang() == [1.0]
+    assert _molang() == [1.0]
     assert world.players["p1"]["hand"]["count"] == 1, "切片不耗刀（耐久也不动）"
+
+
+def testTheKnifeSliceSoundIsWoolBreakingAtPointEightInTheMiddleOfTheBlock():
+    """JE PieBlock.cutSlice（java:170）：level.playSound(null, pos, BLOCK_FOOD_SLICE, 0.8, 0.8)，FD 的 block.food.slice 就是原版羊毛的破坏声
+    （基岩版 dig.cloth，采样同是 dig/cloth1-4），BlockPos 在方块中心放。原来放的是砧板的刀声、不给音量音调、在方块的角上。"""
+    _pie(KNIFE)
+    world.soundArgs[:] = []
+    _click()
+    call, = world.soundArgs
+    assert (call["soundName"], call["pos"], call["volume"], call["pitch"]) == ("dig.cloth", (1.5, 64.5, 1.5), 0.8, 0.8), call
 
 
 def testCuttingTheLastSliceRemovesThePie():
