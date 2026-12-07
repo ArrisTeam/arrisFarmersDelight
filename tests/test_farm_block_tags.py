@@ -72,14 +72,15 @@ def _random(value, *modules, **kwargs):
 
 
 def testATaggedBlockActivatesTheCompost():
-    """JE：3×3×3 里每有一个催化剂，堆沤的概率 +2%。盖住的有机肥只有自己一个催化剂时 0.07 → 0.105，再多一个 0.09 → 0.135。"""
+    """JE：3×3×3 里每有一个催化剂，堆沤的概率 +2%。盖住的有机肥只有自己一个催化剂时 JE 0.07 → Bedrock 0.07 × 1.28 / 2 ≈ 0.045，
+    再多一个 0.09 → ≈ 0.057（× 3 / 2.35 是随机刻的换算，/ 2 是 Bedrock 一个方块合 JE 的两档）。"""
     for tagged, advances in ((False, False), (True, True)):
         level = _fresh().put((0, 1, 0), "arris:organic_compost_stage3")
         level.fill("minecraft:stone", (-1, 4, -1), (1, 4, 1))
         level.put((1, 1, 0), "mymod:compost_starter")
         if tagged:
             _tagged(Tags.COMPOST_ACTIVATORS, "mymod:compost_starter")
-        _random(0.12, OrganicCompost)
+        _random(0.05, OrganicCompost)
         _tick("arris:organic_compost_stage3", (0, 1, 0))
         assert (level.nameAt((0, 1, 0)) == "arris:rich_soil") == advances, tagged
     _reset()
@@ -99,12 +100,12 @@ def testRichSoilLeavesATaggedPlantAlone():
 
 
 def testAColonyGrowsOnATaggedGround():
-    """JE：菌落只在 mushroom_colony_growable_on 上长（这边的名单只有沃土）。菌丝登记进这个标签，菌丝上的菌落也长（25% × 3 = 0.75）。"""
+    """JE：菌落只在 mushroom_colony_growable_on 上长（这边的名单只有沃土）。菌丝登记进这个标签，菌丝上的菌落也长（25% × 3 / 2.35 ≈ 0.32）。"""
     for tagged in (False, True):
         level = _fresh().put((0, 0, 0), "minecraft:mycelium").put((0, 1, 0), "arris:brown_mushroom_colony", **{"arris:growth": 2})
         if tagged:
             _tagged(Tags.MUSHROOM_COLONY_GROWABLE_ON, "minecraft:mycelium")
-        _random(0.74, MushroomColony)
+        _random(0.3, MushroomColony)
         _tick("arris:brown_mushroom_colony", (0, 1, 0))
         assert level.statesAt((0, 1, 0))["arris:growth"] == (4 if tagged else 2), tagged
     _reset()

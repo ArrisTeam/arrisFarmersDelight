@@ -22,8 +22,10 @@ Straw = fdtest.load("Shared.Rules.StrawRules")
 Farming = fdtest.load("Shared.Data.Farming")
 Rates = fdtest.load("Shared.Rules.GrowthRates")
 
-# 一格 Bedrock 方块平均隔多少刻轮到一次随机刻：16×16×16 的区段每刻随机挑 randomTickSpeed 个方块
+# 一格方块平均隔多少刻轮到一次随机刻：JE 的 16×16×16 区段（4096 格）每刻随机挑 3 个方块；Bedrock 一格每刻轮到 2.35 / 4096 次（2026-12-07 实机）
 SECTION_BLOCKS = 4096
+BEDROCK_PER_SECTION = 2.35
+RATIO = 3.0 / BEDROCK_PER_SECTION
 MINUTE_TICKS = 20 * 60
 
 
@@ -44,9 +46,9 @@ def testCompostChanceFormula():
 
 def testCompostBlockNeedsTwoJeSteps():
     # JE 的 8 档合成 4 个方块：每个方块 2 次前进
-    _near(Compost.stageChance(1, True, False), 0.18)    # 3 × 0.12 / 2
-    _near(Compost.stageChance(1, True, True), 0.33)
-    assert Compost.stageChance(27, True, True) == 1.0   # 0.74 × 3 / 2 封顶
+    _near(Compost.stageChance(1, True, False), 0.12 * RATIO / 2)
+    _near(Compost.stageChance(1, True, True), 0.22 * RATIO / 2)
+    _near(Compost.stageChance(27, True, True), 0.74 * RATIO / 2)    # 0.47，不再封顶（原来按乘 3 是 1.11 封顶成 1）
 
 
 def _jeMinutes(chance):
@@ -58,7 +60,7 @@ def testCompostTotalTimeMatchesJe():
     for activators, sky, water in ((1, True, False), (1, True, True), (1, False, False), (5, True, True)):
         jeChance = Compost.jeChance(activators, sky, water)
         bedrockTicks = len(Compost.COMPOST_STAGES) / Compost.stageChance(activators, sky, water)
-        bedrockMinutes = bedrockTicks * SECTION_BLOCKS / MINUTE_TICKS
+        bedrockMinutes = bedrockTicks * (SECTION_BLOCKS / BEDROCK_PER_SECTION) / MINUTE_TICKS
         _near(bedrockMinutes, _jeMinutes(jeChance), 1e-6)
     # 原先每刻必长一格：4 个方块约 14 分钟；JE 的是 40-75 分钟（有水 / 没水）
     assert 74 < _jeMinutes(Compost.jeChance(1, True, False)) < 77
@@ -86,8 +88,8 @@ def testCompostActivatorTagMatchesJe():
 # ---------------- 沃土 ----------------
 
 def testRichSoilBoostAndDryChances():
-    _near(RichSoil.boostChance(), 0.6)              # JE 20% × 3
-    _near(RichSoil.dryChance(), 3.0 / 7)            # 湿度 7 → 0 要 7 次不湿的随机刻
+    _near(RichSoil.boostChance(), 0.2 * RATIO)      # JE 20% × 3 / 2.35
+    _near(RichSoil.dryChance(), RATIO / 7)          # 湿度 7 → 0 要 7 次不湿的随机刻
     assert RichSoil.WATER_RADIUS == 4
 
 
@@ -124,10 +126,10 @@ def testColonyAgesFollowTheBlockStates():
     assert Colony.ageOfGrowth(9) == 3 and Colony.ageOfGrowth(-1) == 0
 
 
-def testColonyGrowsAtThreeQuartersPerTick():
-    # JE 25% → Bedrock 75%：年龄 0 → 1 → 2 → 3 三次转变，平均 4 次随机刻，等于 JE 的 12 次 ÷ 3
-    _near(Rates.bedrockChance(Rates.COLONY_CHANCE), 0.75)
-    for roll, expected in ((0.0, 4), (0.749, 4), (0.75, None), (0.99, None)):
+def testColonyGrowsAtTheConvertedChancePerTick():
+    # JE 25% → Bedrock 25% × 3 / 2.35 ≈ 31.9%：年龄 0 → 1 → 2 → 3 三次转变，平均 9.4 次随机刻（等于 JE 的 12 次随机刻的时间）
+    _near(Rates.bedrockChance(Rates.COLONY_CHANCE), 0.25 * RATIO)
+    for roll, expected in ((0.0, 4), (0.319, 4), (0.32, None), (0.99, None)):
         assert Colony.tickGrowth(2, ScriptRng(randoms=[roll])) == expected, roll
     assert Colony.tickGrowth(4, ScriptRng(randoms=[0.0])) == 6
     assert Colony.tickGrowth(6, ScriptRng(randoms=[0.0])) == 7
@@ -157,7 +159,7 @@ def testColonyTotalTimeMatchesJe():
             new = Colony.tickGrowth(growth, rnd)
             growth = new if new is not None else growth
         total += ticks
-    assert abs(total / float(trials) - 4.0) < 0.2
+    assert abs(total / float(trials) - 3 / (0.25 * RATIO)) < 0.3
 
 
 def testColonyHarvestByShearsAndKnife():

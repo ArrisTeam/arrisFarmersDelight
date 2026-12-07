@@ -2,7 +2,8 @@
 # runner: both
 """作物随机刻（Shared/Rules/CropTick.py）：脚下耕地的公式、长一级的概率、稻苗长穗、番茄沿绳子往上爬。
 
-概率的期望值照 JE 手算（CropBlock / RiceBlock / TomatoBlock），再按 Bedrock 随机刻换算（×3 封顶 1，一级含几次转变就除以几）。
+概率的期望值照 JE 手算（CropBlock / RiceBlock / TomatoBlock），再按 Bedrock 随机刻换算（× RATIO = 3 / 2.35 封顶 1，一级含几次转变就除以几；
+2.35 / 4096 是 2026-12-07 实机量的 Bedrock 一格方块每刻轮到的随机刻数，JE 是 3 / 4096）。
 """
 from __future__ import print_function
 
@@ -20,10 +21,17 @@ ONION = "arris:onions_stage"
 BUDDING = "arris:budding_tomatoes_stage"
 VINE = "arris:tomatoes_vine_stage"
 POS = (0, 1, 0)
+RATIO = 3.0 / 2.35
 
 
 def _near(a, b, eps=1e-9):
     assert abs(a - b) < eps, (a, b)
+
+
+def _nearAll(values, expected):
+    assert len(values) == len(expected), (values, expected)
+    for value, want in zip(values, expected):
+        _near(value, want)
 
 
 def _chances(world, prefix, pos=POS):
@@ -82,49 +90,45 @@ def testBuddingTomatoRowsOnlyCountBuddingStages():
 
 # ---------------- 每族每一级的概率 ----------------
 
-def testCabbageOnWetPlotGrowsEveryTick():
-    # JE 1/3 → Bedrock 1：满湿的田里卷心菜每次随机刻长一级
-    assert _chances(_wet(), CABBAGE) == [1.0] * 7 + [0.0]
+def testCabbageOnWetPlot():
+    # JE 1/3 → Bedrock 1.28 / 3 ≈ 0.43：满湿的田里卷心菜每次随机刻长一级的概率（原来按"乘 3"是每次必长）
+    _nearAll(_chances(_wet(), CABBAGE), [RATIO / 3] * 7 + [0.0])
 
 
 def testCabbageOnLoneFarmland():
     lone = FakeWorld().put((0, 0, 0), "minecraft:farmland", moisture=3)
-    _near(CropTick.growChance(lone, CABBAGE, 0, POS), 3.0 / 7)      # speed 4 → 1/7
+    _near(CropTick.growChance(lone, CABBAGE, 0, POS), RATIO / 7)     # speed 4 → 1/7
     dryLone = FakeWorld().put((0, 0, 0), "arris:rich_soil_farmland")
-    _near(CropTick.growChance(dryLone, CABBAGE, 0, POS), 3.0 / 13)  # speed 2 → 1/13
+    _near(CropTick.growChance(dryLone, CABBAGE, 0, POS), RATIO / 13)  # speed 2 → 1/13
 
 
 def testOnionStagesNeedSeveralJeTransitions():
     # 洋葱 JE 8 个年龄合成 4 级：一级要 2 / 2 / 3 次转变，满湿田里每次 1/3
-    chances = _chances(_wet(), ONION)
-    _near(chances[0], 0.5)
-    _near(chances[1], 0.5)
-    _near(chances[2], 1.0 / 3)
-    assert chances[3] == 0.0
+    _nearAll(_chances(_wet(), ONION), [RATIO / 6, RATIO / 6, RATIO / 9, 0.0])
 
 
 def testOnionTotalTimeMatchesJe():
-    # 平均要等的随机刻数 × 3 就是 JE 的：7 次转变，每次平均 3 个 JE 随机刻
+    # 平均要等的 Bedrock 随机刻数 × RATIO 就是 JE 的：7 次转变，每次平均 3 个 JE 随机刻
     ticks = sum(1.0 / chance for chance in _chances(_wet(), ONION)[:3])
-    _near(ticks * 3, 7 * 3.0)
+    _near(ticks * RATIO, 7 * 3.0)
 
 
 def testBuddingTomatoStagesMixSoilAndTomatoChances():
     chances = _chances(_wet(), BUDDING)
-    # 第 0、1 级各 1 次 CropBlock 公式（1/3 → 1）；第 2 级 budding 年龄 2→3 加上长成番茄共 2 次（→ 0.5）；
-    # 第 3、4、5 级是番茄年龄 0→1→2→3，每次 1/6 → 0.5
-    assert chances == [1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.0]
+    # 第 0、1 级各 1 次 CropBlock 公式（1/3）；第 2 级 budding 年龄 2→3 加上长成番茄共 2 次，都是 CropBlock 公式（JE 等 3 + 3 = 6 次）；
+    # 第 3、4、5 级是番茄年龄 0→1→2→3，每次 1/6
+    _nearAll(chances, [RATIO / 3, RATIO / 3, RATIO / 6, RATIO / 6, RATIO / 6, RATIO / 6, 0.0])
 
 
 def testVineGrowsAtTomatoRate():
-    # 绳上的番茄 speed 固定 5：1/6 → 0.5，和脚下的田无关
-    assert _chances(FakeWorld(), VINE) == [0.5, 0.5, 0.5, 0.0]
-    assert _chances(_wet(), VINE) == [0.5, 0.5, 0.5, 0.0]
+    # 绳上的番茄 speed 固定 5：1/6，和脚下的田无关
+    _nearAll(_chances(FakeWorld(), VINE), [RATIO / 6] * 3 + [0.0])
+    _nearAll(_chances(_wet(), VINE), [RATIO / 6] * 3 + [0.0])
 
 
 def testRiceGrowsAtOneThird():
     prefix = "arris:rice_stage"
-    assert _chances(FakeWorld(), prefix)[:3] == [1.0, 1.0, 1.0]
+    _nearAll(_chances(FakeWorld(), prefix)[:3], [RATIO / 3] * 3)
     assert CropTick.growChance(FakeWorld(), prefix, 3, POS) == 0.0
 
 
@@ -132,7 +136,7 @@ def testPanicleSpeedFollowsRiceBelow():
     prefix = "arris:rice_upper_crop_stage"
     one = FakeWorld().put((0, 0, 0), "arris:rice_supporting")
     _near(CropTick.cropSpeed(one, prefix, POS), 2.0)                 # 1 + 脚下一株稻苗
-    _near(CropTick.growChance(one, prefix, 0, POS), 3.0 / 13)        # JE 1/13
+    _near(CropTick.growChance(one, prefix, 0, POS), RATIO / 13)      # JE 1/13
     paddy = FakeWorld()
     for dx in (-1, 0, 1):
         for dz in (-1, 0, 1):
@@ -143,7 +147,7 @@ def testPanicleSpeedFollowsRiceBelow():
 
 
 def testTotalTimeToMaturityMatchesJeForEveryFamily():
-    # 一级方块含几次 JE 转变，Bedrock 就按等待时间相加换算：从第 0 级长到最后一级平均要的随机刻数 × 3，
+    # 一级方块含几次 JE 转变，Bedrock 就按等待时间相加换算：从第 0 级长到最后一级平均要的随机刻数 × RATIO，
     # 等于 JE 把全部年龄转变走完要的随机刻数（挑一块干耕地，这样每一级的概率都不到封顶 1）
     Rates = fdtest.load("Shared.Rules.GrowthRates")
     lone = FakeWorld().put((0, 0, 0), "minecraft:farmland", moisture=0)
@@ -165,22 +169,13 @@ def testTotalTimeToMaturityMatchesJeForEveryFamily():
 
 
 def testWheatAndVanillaCropsUseTheSameFormula():
-    assert _chances(_wet(), "arris:rich_soil_wheat") == [1.0] * 7 + [0.0]
-    # 甜菜根、火把花苗再过一道 nextInt(3) != 0：2/3 × 1/3 = 2/9 → 3 × 2/9
-    beet = _chances(_wet(), "arris:rich_soil_beetroot")
-    for chance in beet[:3]:
-        _near(chance, 2.0 / 3)
-    torch = _chances(_wet(), "arris:rich_soil_torchflower")
-    _near(torch[0], 2.0 / 3)
-    _near(torch[1], 2.0 / 3)
-    assert torch[2] == 0.0
+    _nearAll(_chances(_wet(), "arris:rich_soil_wheat"), [RATIO / 3] * 7 + [0.0])
+    # 甜菜根、火把花苗再过一道 nextInt(3) != 0：2/3 × 1/3 = 2/9
+    _nearAll(_chances(_wet(), "arris:rich_soil_beetroot"), [RATIO * 2 / 9] * 3 + [0.0])
+    _nearAll(_chances(_wet(), "arris:rich_soil_torchflower"), [RATIO * 2 / 9] * 2 + [0.0])
     # 胡萝卜、土豆和洋葱一样 8 个年龄合 4 级
     for prefix in ("arris:rich_soil_carrots", "arris:rich_soil_potatoes"):
-        chances = _chances(_wet(), prefix)
-        _near(chances[0], 0.5)
-        _near(chances[1], 0.5)
-        _near(chances[2], 1.0 / 3)
-        assert chances[3] == 0.0
+        _nearAll(_chances(_wet(), prefix), [RATIO / 6, RATIO / 6, RATIO / 9, 0.0])
 
 
 # ---------------- randomTick ----------------
@@ -196,8 +191,8 @@ def testRandomTickRespectsLight():
 
 
 def testRandomTickRollsAgainstTheChance():
-    lone = FakeWorld().put((0, 0, 0), "minecraft:farmland", moisture=3)     # 孤零零一块湿耕地：JE 1/7 → Bedrock 3/7
-    for roll, grows in ((0.0, True), (0.428, True), (0.429, False), (0.99, False)):
+    lone = FakeWorld().put((0, 0, 0), "minecraft:farmland", moisture=3)     # 孤零零一块湿耕地：JE 1/7 → Bedrock 1.28 / 7 ≈ 0.1824
+    for roll, grows in ((0.0, True), (0.182, True), (0.183, False), (0.99, False)):
         edits = CropTick.randomTick(lone, CABBAGE + "0", POS, 15, ScriptRng(randoms=[roll]))
         assert (edits == [FarmEdits.block(POS, CABBAGE + "1")]) == grows, roll
         assert edits == [] or len(edits) == 1
@@ -215,7 +210,7 @@ def testRandomTickIgnoresUnknownAndMatureBlocks():
 def testRandomTickGrowthIsStatisticallyTheChance():
     lone = FakeWorld().put((0, 0, 0), "minecraft:farmland", moisture=3)
     expected = CropTick.growChance(lone, CABBAGE, 0, POS)
-    _near(expected, 3.0 / 7)
+    _near(expected, RATIO / 7)
     rnd = random.Random(20261116)
     trials = 20000
     grown = sum(1 for _ in range(trials) if CropTick.randomTick(lone, CABBAGE + "0", POS, 15, rnd))

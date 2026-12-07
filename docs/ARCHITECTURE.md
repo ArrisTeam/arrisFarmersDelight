@@ -743,6 +743,20 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
   的配方都认，物品写在前、标签写在后的写法没出问题。带前置包时 36 例被拦（砧板菜：料都在、合成事件来了一次、被取消），标签格换成探针包番茄的照常做出来，
   就是「和 JE 的出入」里留着的那个口子。
 
+## 作物生长与耕地（对照 JE）
+
+JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地都在随机刻里按概率变（`CropBlock.randomTick` 这些）。这边的方块开 `netease:random_tick`，
+`BlockRandomTickServerEvent` 进 `Server/CropTicks.py`（作物）、`OrganicCompost`、`MushroomColony`、`RichSoil`；规则在 `Shared/Rules/CropGrowth`（阶段表）、
+`CropTick`（一次随机刻长不长）、`GrowthRates`（JE 的公式和换算）。
+
+- 随机刻的换算只在 `GrowthRates.bedrockChance` / `bedrockChanceOf` 里做，别处写 JE 的概率：JE 的随机刻速度 3 是一格方块每刻轮到 3 / 4096 次；
+  Bedrock（规则值 `randomtickspeed` 1）实测一格每刻轮到约 2.35 / 4096 次（`BEDROCK_RANDOM_TICKS_PER_4096`，见「引擎坑」），
+  所以 JE 一次随机刻的概率乘 `TICK_RATIO` = 3 / 2.35 ≈ 1.28、封顶 1；Bedrock 一级方块合了 JE 几次转变的（洋葱 8 个年龄只有 4 个方块），各次的平均等待加起来再换。
+  没封顶的（作物、菌落、有机肥、沃土催熟、沃土耕地变干）平均时间和 JE 一样；JE 一次随机刻里必定发生的事（番茄爬绳、沃土把蘑菇变成菌落、沃土耕地吸水）
+  封顶 1 以后平均要等 JE 的 1.28 倍（见「和 JE 的出入」）。2026-12-07 以前按"Bedrock 一格每刻 1 / 4096"乘 3，没封顶的那些长得是 JE 的约 2.35 倍快。
+- 测试：`tests/test_growth_rates.py`（换算常数、封顶、合并几次转变）、`test_crop_tick.py`（每族每一级的概率、长熟的总时间对 JE）、
+  `test_farm_misc_rules.py`（有机肥、沃土、菌落的概率和总时间）、`test_farm_server_glue.py` / `test_farm_block_tags.py`（假引擎里随机数落在概率两边）。
+
 ## 蘑菇菌落（对照 JE）
 
 JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 `arris:growth` 有 0–7，对应写在 `Shared/Rules/ColonyRules.py` 的文件头：growth 2–3、4–5、6、7 是 JE 的
@@ -1257,6 +1271,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 盛宴、饭卷拼盘的形状取外接盒（对照表 B-214）：JE 是托盘加菜几个盒子拼起来、菜跟着朝向转（`RotatedFeastBlock`），饭卷拼盘按朝向是 14 × 12 或 12 × 14；
   这边取托盘和四个朝向的菜的外接盒（烤鸡 1..15 × 0..8 等），饭卷拼盘取两个朝向的外接盒 14 × 14 × 3。`netease:aabb` 能写几个盒子，可随不随 `direction` 转
   没量过（`McdkBlockPropsTest` 的 shapes 一项读绳栅栏门四个朝向就是量这个），量出来会转，再照 JE 拆开写。闪亮沙拉的两个盒子不随朝向，照 JE 写了两个。
+- JE 一次随机刻里必定发生的事——番茄藤爬上头顶的绳子（`TomatoBlock.climbRopeAbove`）、沃土把上面的蘑菇变成菌落（`RichSoilBlock`）、沃土耕地一有水就湿
+  （`RichSoilFarmlandBlock`）——这边也是每次随机刻必成，但 Bedrock 一格方块轮到的随机刻只有 JE 的 2.35 / 3（见「作物生长与耕地」），概率封顶 1 补不回来，
+  平均要等 JE 的 1.28 倍（对照表 A-039、A-124、A-141）。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
@@ -1319,6 +1336,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   炸得掉的门槛和 JE 的数同升同降，本包的方块全按写的数 × 0.2 落位（写 6.0 的炉灶、厨锅、煎锅和书架 1.5 同档；写 0.8 的榻榻米是新写法，一样比玻璃还脆）。
   官方文档 `destructible_by_explosion` 一节那句"实际爆炸抗性 = 5 × explosion_resistance"照字面读是反的，以实测为准。2026-12-07 之前全包写的是 JE 的数，抗爆只有 JE 的五分之一。
   `tests/test_block_strength.py` 守着：表里是 JE 的数，比的是 JSON = JE × 5，`bp/netease_blocks` 里每个方块都要在表里。
+- 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
+  实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
+  五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。
 - 挡不挡光照 JE（`tests/test_block_light.py` 钉着表，并从 `.refs` 的 ModBlocks 反查）：整格不透明的方块（箱子、米袋、稻米捆、稻草捆、橱柜、炉灶、有机肥、沃土、榻榻米）
   挡住全部的光，写 15；别的写 0。旧写法是 `minecraft:block_light_absorption {"value": n}`（不写 = 不透光，所以每个方块都写），1.19.20 起的格式是 `minecraft:light_dampening n`。
   沃土耕地照原版耕地写 0：JE 的耕地只有整面的底面挡住往下的光，基岩版没有按面挡光。挡光的只能是整格、实心、不透明的立方体：引擎画整格方块的面取面外那一格的亮度，

@@ -27,6 +27,8 @@ Farming = fdtest.load("Shared.Data.Farming")
 TICK = "BlockRandomTickServerEvent"
 FARMLAND = "minecraft:farmland"
 CABBAGE = "arris:cabbages_stage"
+# 下面概率的边界：JE 的概率换成 Bedrock 每次随机刻的要乘 3 / 2.35 ≈ 1.2766（2026-12-07 实机：Bedrock 一格方块每刻轮到 2.35 / 4096 次随机刻，
+# JE 3 / 4096；Shared/Rules/GrowthRates），再按一级方块合 JE 几次转变除
 
 
 def _fresh():
@@ -68,21 +70,24 @@ def testCropRandomTickGrowsOnWetFarmland():
     assert level.nameAt((0, 1, 0)) == CABBAGE + "1"
 
 
-def testWetPlotChanceIsExactlyOne():
-    # 满湿的 3×3 田：JE 1/3 → Bedrock 每刻必长（最大值 1，随机数取 0.999999 也长）
+def testWetPlotChance():
+    # 满湿的 3×3 田：JE 1/3 → Bedrock 每次随机刻 1.28 / 3 ≈ 0.4255（原来按乘 3 是每刻必长）
     level = _plot(_fresh()).put((0, 1, 0), CABBAGE + "2")
-    _patchRandom(_rng(0.999999), CropTicks)
+    _patchRandom(_rng(0.425), CropTicks)
     _tick(CABBAGE + "2", (0, 1, 0))
+    assert level.nameAt((0, 1, 0)) == CABBAGE + "3"
+    _patchRandom(_rng(0.426), CropTicks)
+    _tick(CABBAGE + "3", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == CABBAGE + "3"
 
 
 def testLoneDryFarmlandIsSlow():
     level = _fresh().put((0, 0, 0), FARMLAND, moisturized_amount=0).put((0, 1, 0), CABBAGE + "0")
-    _patchRandom(_rng(0.2), CropTicks)                          # JE 1/13 → 3/13 ≈ 0.2308
+    _patchRandom(_rng(0.098), CropTicks)                        # JE 1/13 → 1.28 / 13 ≈ 0.0982
     _tick(CABBAGE + "0", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == CABBAGE + "1"
     level.put((0, 1, 0), CABBAGE + "0")
-    _patchRandom(_rng(0.25), CropTicks)
+    _patchRandom(_rng(0.099), CropTicks)
     _tick(CABBAGE + "0", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == CABBAGE + "0"
 
@@ -163,11 +168,11 @@ def _richFarmland(level, name="arris:rich_soil_farmland_moist"):
 def testMoistRichFarmlandBoostsThePlantAboveWithTwentyPercent():
     level = _richFarmland(_fresh())
     level.water = set([(0, 3, 0, 0)])                            # (维度, x, y, z)：水平 3 格外的水
-    _patchRandom(_rng(0.59, ints=[2]), RichSoil, BoneMeal)       # 20% × 3 = 0.6：0.59 催熟
+    _patchRandom(_rng(0.255, ints=[2]), RichSoil, BoneMeal)      # 20% × 3 / 2.35 ≈ 0.2553：0.255 催熟
     _tick("arris:rich_soil_farmland_moist", (0, 0, 0))
     assert level.nameAt((0, 1, 0)) == CABBAGE + "2" and level.particles
     level.put((0, 1, 0), CABBAGE + "0")
-    _patchRandom(_rng(0.6, ints=[2]), RichSoil, BoneMeal)
+    _patchRandom(_rng(0.256, ints=[2]), RichSoil, BoneMeal)
     _tick("arris:rich_soil_farmland_moist", (0, 0, 0))
     assert level.nameAt((0, 1, 0)) == CABBAGE + "0"
 
@@ -197,11 +202,11 @@ def testDryRichFarmlandBecomesMoistNearWaterWithoutBoosting():
 
 def testMoistRichFarmlandDriesWithoutWaterOrRain():
     level = _richFarmland(_fresh())
-    _patchRandom(_rng(0.42), RichSoil, BoneMeal)                # 3/7 ≈ 0.4286
+    _patchRandom(_rng(0.182), RichSoil, BoneMeal)               # 1.28 / 7 ≈ 0.1824
     _tick("arris:rich_soil_farmland_moist", (0, 0, 0))
     assert level.nameAt((0, 0, 0)) == "arris:rich_soil_farmland"
     level.put((0, 0, 0), "arris:rich_soil_farmland_moist")
-    _patchRandom(_rng(0.43), RichSoil, BoneMeal)
+    _patchRandom(_rng(0.183), RichSoil, BoneMeal)
     _tick("arris:rich_soil_farmland_moist", (0, 0, 0))
     assert level.nameAt((0, 0, 0)) == "arris:rich_soil_farmland_moist"
     # 下雨且头顶没有遮挡：湿润保持，并且可以催熟
@@ -242,30 +247,30 @@ def testRichSoilTurnsMushroomsIntoColonies():
 
 def testOrganicCompostAdvancesWithTheJeChance():
     level = _fresh().put((0, 1, 0), "arris:organic_compost_stage0")
-    _patchRandom(_rng(0.179), OrganicCompost)                    # 露天、只有自己一个催化剂：0.12 × 3 / 2 = 0.18
+    _patchRandom(_rng(0.0765), OrganicCompost)                   # 露天、只有自己一个催化剂：0.12 × 3 / 2.35 / 2 ≈ 0.0766
     _tick("arris:organic_compost_stage0", (0, 1, 0), light=0)    # 暗处也照长（没有光照条件）
     assert level.nameAt((0, 1, 0)) == "arris:organic_compost_stage1"     # 且只前进一格（没被通用作物处理再推一次）
-    _patchRandom(_rng(0.181), OrganicCompost)
+    _patchRandom(_rng(0.0767), OrganicCompost)
     _tick("arris:organic_compost_stage1", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == "arris:organic_compost_stage1"
-    level.water.add((0, 1, 1, 0))                                # 旁边有水：0.22 × 3 / 2 = 0.33
-    _patchRandom(_rng(0.329), OrganicCompost)
+    level.water.add((0, 1, 1, 0))                                # 旁边有水：0.22 × 3 / 2.35 / 2 ≈ 0.1404
+    _patchRandom(_rng(0.1404), OrganicCompost)
     _tick("arris:organic_compost_stage1", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == "arris:organic_compost_stage2"
 
 
 def testOrganicCompostCountsActivatorsAndCover():
     level = _fresh().put((0, 1, 0), "arris:organic_compost_stage3")
-    level.fill("minecraft:stone", (-1, 4, -1), (1, 4, 1))        # 3×3 都被盖住：0.05 + 0.02 = 0.07 → 0.105
-    _patchRandom(_rng(0.104), OrganicCompost)
+    level.fill("minecraft:stone", (-1, 4, -1), (1, 4, 1))        # 3×3 都被盖住：0.05 + 0.02 = 0.07 → ≈ 0.0447
+    _patchRandom(_rng(0.0446), OrganicCompost)
     _tick("arris:organic_compost_stage3", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == "arris:rich_soil"
     level.put((0, 1, 0), "arris:organic_compost_stage3")
-    _patchRandom(_rng(0.106), OrganicCompost)
+    _patchRandom(_rng(0.0448), OrganicCompost)
     _tick("arris:organic_compost_stage3", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == "arris:organic_compost_stage3"
-    level.put((1, 1, 0), "minecraft:brown_mushroom").put((0, 0, 1), "minecraft:mycelium")      # 两个催化剂：0.11 → 0.165
-    _patchRandom(_rng(0.164), OrganicCompost)
+    level.put((1, 1, 0), "minecraft:brown_mushroom").put((0, 0, 1), "minecraft:mycelium")      # 两个催化剂：0.11 → ≈ 0.0702
+    _patchRandom(_rng(0.0701), OrganicCompost)
     _tick("arris:organic_compost_stage3", (0, 1, 0))
     assert level.nameAt((0, 1, 0)) == "arris:rich_soil"
 
@@ -273,13 +278,13 @@ def testOrganicCompostCountsActivatorsAndCover():
 def testMushroomColonyGrowsOnlyOnRichSoil():
     for ground, grows in (("arris:rich_soil", True), ("minecraft:dirt", False), ("arris:organic_compost_stage2", False)):
         level = _fresh().put((0, 0, 0), ground).put((0, 1, 0), "arris:brown_mushroom_colony", **{"arris:growth": 2})
-        _patchRandom(_rng(0.74), MushroomColony)                # 25% × 3 = 0.75
+        _patchRandom(_rng(0.319), MushroomColony)               # 25% × 3 / 2.35 ≈ 0.3191
         _tick("arris:brown_mushroom_colony", (0, 1, 0))
         assert level.statesAt((0, 1, 0))["arris:growth"] == (4 if grows else 2), ground
     level = _fresh().put((0, 0, 0), "arris:rich_soil").put((0, 1, 0), "arris:red_mushroom_colony", **{"arris:growth": 6})
-    _patchRandom(_rng(0.76), MushroomColony)
+    _patchRandom(_rng(0.32), MushroomColony)
     _tick("arris:red_mushroom_colony", (0, 1, 0))
-    assert level.statesAt((0, 1, 0))["arris:growth"] == 6        # 没过 75%
+    assert level.statesAt((0, 1, 0))["arris:growth"] == 6        # 没过 31.9%
     _patchRandom(_rng(0.1), MushroomColony)
     _tick("arris:red_mushroom_colony", (0, 1, 0))
     _tick("arris:red_mushroom_colony", (0, 1, 0))

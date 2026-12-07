@@ -8,14 +8,19 @@
 - 稻苗 RiceBlock：speed 固定 10，番茄 TomatoBlock / HangingTomatoBlock：speed 固定 5。
 - 蘑菇菌落 25%，沃土每次随机刻 20% 催熟上方作物（Configuration.RICH_SOIL_BOOST_CHANCE 缺省 0.2）。
 
-JE 的随机刻速度缺省是 3（每个 16×16×16 的区段每刻随机 3 个方块），Bedrock 缺省是 1。
-同样的时间里 Bedrock 的方块只轮到 JE 的三分之一次随机刻，所以每次随机刻的概率要乘 3（封顶 1）。
+JE 的随机刻速度缺省是 3：每个 16×16×16 的区段（4096 格）每刻随机挑 3 个方块，一格方块每刻轮到 3 / 4096 次。
+Bedrock（网易 3.10）的规则值缺省是 1，但一格方块每刻轮到的不是 1 / 4096 次，而是约 2.35 / 4096 次（2026-12-07 在游戏里量的，见下），
+所以同样的时间里 Bedrock 的方块轮到 JE 的 2.35 / 3 ≈ 0.78 次随机刻，每次随机刻的概率要乘 TICK_RATIO = 3 / 2.35 ≈ 1.28（封顶 1）。
+JE 一次随机刻里必定发生的事（番茄爬绳、沃土把蘑菇变成菌落、沃土耕地吸水）封顶 1 以后，平均要等 JE 的 1.28 倍。
 这个换算只在 bedrockChance / bedrockChanceOf 里做，别处一律写 JE 的概率。
 """
 
 JE_RANDOM_TICK_SPEED = 3.0
-BEDROCK_RANDOM_TICK_SPEED = 1.0
-TICK_RATIO = JE_RANDOM_TICK_SPEED / BEDROCK_RANDOM_TICK_SPEED
+# Bedrock 一格方块每刻平均轮到几次随机刻（× 1/4096），规则值 randomtickspeed 1 时。2026-12-07 在游戏里量的（3.10.0.467018）：
+# 256 株成熟洋葱（自定义方块，netease:random_tick 每来一次计一次）和 64 株原版仙人掌（读 age 数长了几次）收到的一样多，
+# 白天 2.23、夜里 2.42、五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49，合起来约 2.35；和高度无关，和规则值成正比
+BEDROCK_RANDOM_TICKS_PER_4096 = 2.35
+TICK_RATIO = JE_RANDOM_TICK_SPEED / BEDROCK_RANDOM_TICKS_PER_4096
 
 # 稻苗：chance = 10（RiceBlock.tick）；番茄：speed = 5（TomatoBlock.randomTick）
 RICE_SPEED = 10.0
@@ -57,7 +62,7 @@ def growthSpeed(centerSoil, ringSoil, rowEastWest, rowNorthSouth, diagonal):
 def bedrockChanceOf(jeChances):
     """Bedrock 一级相当于 JE 的若干次转变（每次的概率不一定相同）时，每次随机刻长这一级的概率。
 
-    JE 要等的随机刻数是各次 1/p 之和；Bedrock 的随机刻只有 JE 的 1/TICK_RATIO，所以等待的平均刻数
+    JE 要等的随机刻数是各次 1/p 之和；同样的时间里 Bedrock 的随机刻只有 JE 的 1/TICK_RATIO，所以等待的平均刻数
     是那个和除以 TICK_RATIO，概率取它的倒数，封顶 1（一次随机刻最多长一级）。
     """
     total = 0.0
