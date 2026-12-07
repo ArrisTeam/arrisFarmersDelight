@@ -772,8 +772,7 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
 - 没搬的：JE 的 `canSurvive`（脚下没了盛宴消失）、红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
-  `FoodBlocks` 里的声音）、成就。别的盛宴方块（烤鸡、南瓜盅、蜂蜜火腿、牧羊人派、饭卷拼盘）的声音（多数 cloth，JE 木头）、
-  活塞推动与 JE 不一致，这次没动。
+  `FoodBlocks` 里的声音）、成就。别的盛宴方块（烤鸡、南瓜盅、蜂蜜火腿、牧羊人派、饭卷拼盘）的活塞推动与 JE 不一致，这次没动。
 - 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
   它自己的战利品表给的都是它），六个 stage0 都写 `minecraft:max_stack_size` 1（2026-12-07 之前只有闪亮沙拉写了，别的五种叠 64）；别的阶段和空盘正常玩拿不到
   （不进创造栏，拆了只掉碗、骨头 / 骨粉或什么都不掉），不写。`tests/test_feast_stacks.py` 守着，有 `.refs` 时从 ModBlocks / ModItems 重推一遍对账。
