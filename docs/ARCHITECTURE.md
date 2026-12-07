@@ -112,7 +112,8 @@ Server/                 服务端
   CookingPotHost        厨锅接入 dolorContainer：容器类型 + 方块宿主 + 界面数据读数；宿主的 onViewers 告诉烹饪谁开着界面
   CookingPotItem        厨锅拆下来带着锅里的菜、放回去菜还在（JE 的 copy_meal；规则在 Shared/Rules/PotItem.py）
   PotSupport            厨锅的支架：挂在天花板下面放下就是吊把手（放置前事件记点的面），潜行空手右键在吊把手和托盘 / 没有之间切（见"厨锅的支架"）
-  FoodBlocks Storage RopeAndNet FoodEffects Livestock Tools DisplayGuard PlayerSession LegacyApi
+  FoodBlocks Storage RopeAndNet FoodEffects Livestock Tools DisplayGuard PlayerSession
+  LegacyApi             兼容入口：导入时把三个函数挂到 ModAttr("arris")，LoadServerAddonScriptsAfter 起每秒查一次、被引擎清掉就挂回去（见「联动契约与客户端的表」）
   AnimalFood            原版猫 / 鸡 / 猪 / 兔子 / 鹦鹉 / 狼认本包的食物：读生效的实体定义、实体出现和换组以后晚两拍读现值、合并、AddActorComponent（见"战利品、刀与喂养"）
   TableSync             下游在服务端追加的表发给客户端：玩家进服发一次累计的差异，之后每 5 秒看表变没变、补发（客户端的站点表现读的是客户端那一份表）
   Basket                篮子吸掉落物（事件 + 每 0.25 秒轮询，由 Storage 导入来登记）；RopeAndNet 另管卷绳子、安全网弹跳，Stove 另管站上去的烫伤
@@ -215,6 +216,15 @@ def OnServerSkilletBlockUse(args):
 下游在 `LoadServerAddonScriptsAfter` 里往里追加厨锅配方、砧板配方（`tool` 就是 `obtain("knifeList")` 拿到的那个列表）、可烹饪物、炉灶和热源方块，也有直接改 `obtain` 拿到的对象的。
 **客户端是另一个进程，有自己的一份 `Shared/Data`，下游追加的它没有。** 经典玩法（右键）全在服务端判，不受影响；四个站点的客户端表现读的是客户端那一份，
 没同步时就是"服务端认、站点客户端不认"：托盘里不亮、借不到下游的刀、点板只敲一声、下游的炉灶不开站点、食谱书里没有那一页、书里放料发的键对不上服务端的下标……
+
+**三个函数挂在哪、怎么整局都取得到**（`Server/LegacyApi.py`）：导入时 `SetAttr` 到 `CreateModAttr("arris")`。`"arris"` 不是实体，引擎每 18000 帧（30 帧 / 秒，10 分钟）
+清一次"主人不是现存实体"的组件（`ServerApp.TickApp` → `EntityMgrServer.CleanNonExistComponent`，分几批销毁；3.10 实机），之后工厂给的是一个新的空组件、三个函数都取不到：
+照 linkage.md 在 `LoadServerAddonScriptsAfter` 里取到手的下游不受影响（拿着的是函数本身），用到时才去取的、十分钟以后取到的是 `None`（游戏内自检
+`McdkSelfTest` 的 legacy_modattr、`McdkTableSyncTest` 都是用到时才取）。所以 `LegacyApi` 在 `LoadServerAddonScriptsAfter` 时起一个每秒的重复定时器（`KEEP_SECONDS`；
+不等玩家进服——专用服务器上没人时清扫照来；引擎的重复定时器在清扫前后照常触发、`CreateGame(levelId)` 的组件也没换，3.10 实机）：工厂这会儿给的组件上
+三个键一个都取不到，就三个都挂回去；还有哪一个在就不动（别的模组往这几个键上挂了自己的东西，不和它抢）。被清掉到挂回去最多空一秒。
+在 `LoadServerAddonScriptsAfter` 时起定时器还没在游戏里核过（游戏内自检返回的 `checksAtStart`）。离线 `tests/test_legacy_keep.py`；游戏内自检
+`Server/Debug/McdkLegacyKeepTest.py`：把清扫周期临时改成 300 帧（10 秒），看清扫真的来了、每次一秒多一点以内挂回去，collect 把周期改回去。
 
 **联动契约原有的 21 个名字一个字没动**（`tests/test_legacy_modattr_contract.py` 锁着；同步登记的容器必须就是契约交出去的那个对象，`tests/test_table_sync.py` 逐个核对）。
 2026-11-19 往白名单里加了三个给站点用的名字（只加不改，`tests/test_contract_station_tables.py`）：`DishList`、`OneSidedList`、`NotOnGrillList`——HoD 里后两样是物品标签（`KitchenTags.ONE_SIDED / NOT_ON_GRILL`）、
@@ -1239,6 +1249,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 服务端取消 `ServerItemUseOnEvent`（`ret`）拦不住客户端接着"使用物品"（吃）：原版南瓜派对着方块按住右键，放下一个之后还会吃掉一个。
   要在客户端 `ClientItemTryUseEvent` 里取消（`Client/Input.py`：准星对着方块时不吃，`CreateCamera.PickFacing()` 的 `type == "Block"`）。
 - QuMod 的 RPC 端点按裸函数名注册：服务端端点一律 `@AllowCall` + `@InjectHttpPlayerId`，玩家身份只认注入的，坐标、维度、背包下标都要校验。
+- 主人不是现存实体的组件（`CreateModAttr("随便一个名字")` 这种）存不住：引擎每 18000 帧（10 分钟）清一次，之后工厂给新的空组件（3.10 实机，内省 `EntityMgrServer.mCheckEntityFrame`）。
+  别拿假 id 当全局存储；兼容入口的 `"arris"` 靠 `Server/LegacyApi` 每秒查、挂回去（见「联动契约与客户端的表」）。
 - `OnScriptTickClient` 这类每帧事件引擎不带参数，处理函数写 `def f(args=None)`（Strata 沙箱 `script inspect` 抓到的）；`ItemPosType`：背包 0、副手 1、主手 2、盔甲 3。
 - Netease 没有"按住使用"的服务端事件（据引擎反编译，武器类物品的 `use` 不会 `startUsingItem`，没实机核），要知道玩家有没有按住右键只能让客户端报告
   （`RightClickBeforeClientEvent` / `RightClickReleaseClientEvent` + 每帧事件里的心跳，服务端对超时的当松手）。

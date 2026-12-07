@@ -32,6 +32,10 @@ def FarmersDelight(self, args):
 	# 建议后续使用 if 判断是否获取成功
 ```
 
+取到的就是函数本身，留着引用一直能用。这三个函数整局游戏都取得到：引擎会定时清掉不属于任何实体的组件（`"arris"` 就是这种），
+农夫乐事每秒查一次，被清掉了就重新挂上，所以晚些时候再取也取得到；不过清掉到挂回去之间可能有一秒取不到，
+还是建议像上面这样在 `LoadServerAddonScriptsAfter` 里取一次、自己留着。新写的联动请用新接口，见 [docs/EXTENSION-API.md](docs/EXTENSION-API.md)。
+
 ## 联动接口
 
 ### 添加小刀
