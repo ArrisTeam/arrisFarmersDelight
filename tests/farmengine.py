@@ -27,6 +27,11 @@ class Level(object):
         self.states = {}
         self.water = set()
         self.raining = False
+        self.thundering = False
+        self.time = 6000            # CreateTime().GetTime()：缺省正午
+        self.timeReads = 0          # GetTime 被调了几次（亮度已经是 15 时不该读）
+        self.light = {}             # (维度, x, y, z) → GetBlockLightLevel 读到的数；没写的按 15
+        self.placed = []            # SetBlockNew 收到的 (坐标, 方块字典, 维度)：看 aux
         self.entities = []          # CreateEngineItemEntity 掉出来的 (itemDict, dim, pos)
         self.sounds = []
         self.particles = []
@@ -82,6 +87,7 @@ class _BlockInfo(object):
 
     def SetBlockNew(self, pos, blockDict, handling=0, dimensionId=0, isLegacy=False, updateNeighbors=True):
         self.level.setCalls.append((tuple(pos), blockDict["name"], dimensionId, handling, updateNeighbors))
+        self.level.placed.append((tuple(pos), dict(blockDict), dimensionId))
         self.level.put(pos, blockDict["name"], dimensionId)
         return True
 
@@ -90,6 +96,9 @@ class _BlockInfo(object):
 
     def GetTopBlockHeight(self, pos, dim=0):
         return self.level.top(pos[0], pos[1], dim)
+
+    def GetBlockLightLevel(self, pos, dim):
+        return self.level.light.get((dim,) + tuple(pos), 15)
 
 
 class _BlockState(object):
@@ -111,6 +120,18 @@ class _Weather(object):
 
     def IsRaining(self):
         return self.level.raining
+
+    def IsThunder(self):
+        return self.level.thundering
+
+
+class _Time(object):
+    def __init__(self, level):
+        self.level = level
+
+    def GetTime(self):
+        self.level.timeReads += 1
+        return self.level.time
 
 
 class _Game(object):
@@ -144,6 +165,9 @@ class _CompFactory(object):
 
     def CreateWeather(self, levelId):
         return _Weather(self.level)
+
+    def CreateTime(self, levelId):
+        return _Time(self.level)
 
     def CreateGame(self, levelId):
         return _Game(self.level)

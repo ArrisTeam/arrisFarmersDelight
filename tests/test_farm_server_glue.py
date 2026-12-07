@@ -102,6 +102,58 @@ def testRiceHeadsAndTomatoClimbsViaTheRegistry():
     assert level.nameAt((0, 2, 0)) == "arris:tomatoes_vine_stage0"
 
 
+# ---------------- 夜里的亮度：JE 的原始亮度不带昼夜（Shared/Rules/RawLight） ----------------
+
+def testOpenSkyCropsGrowAtNightAsInJe():
+    # 露天的格子夜里引擎给 4（15 − 变暗量 11），JE 的原始亮度还是 15：照长（原来 4 < 9，夜里不长）
+    level = _plot(_fresh()).put((0, 1, 0), CABBAGE + "0")
+    level.time = 18000
+    _patchRandom(_rng(0.0), CropTicks)
+    _tick(CABBAGE + "0", (0, 1, 0), light=4)
+    assert level.nameAt((0, 1, 0)) == CABBAGE + "1"
+    level.time = 24000 * 3 + 18000                               # GetTime 是从建档起的总刻数：第四天的午夜一样
+    _tick(CABBAGE + "1", (0, 1, 0), light=4)
+    assert level.nameAt((0, 1, 0)) == CABBAGE + "2"
+
+
+def testTheDarkeningFollowsTheTimeAndTheWeather():
+    level = _plot(_fresh()).put((0, 1, 0), CABBAGE + "0")
+    _patchRandom(_rng(0.0), CropTicks)
+    for time, raining, thundering, reading, grows in ((6000, False, False, 8, False),     # 晴天正午读 8：就是 8，不长
+                                                      (13000, False, False, 3, True),     # 傍晚变暗 6：3 + 6 = 9
+                                                      (13000, False, False, 2, False),
+                                                      (6000, True, False, 5, False),      # 正午下雨变暗 3：8
+                                                      (6000, True, True, 5, True),        # 打雷变暗 5：10
+                                                      (18000, True, False, 0, True)):     # 夜里变暗 11：完全黑的格子也估成 11（会估高的那一种）
+        level.put((0, 1, 0), CABBAGE + "0")
+        level.time, level.raining, level.thundering = time, raining, thundering
+        _tick(CABBAGE + "0", (0, 1, 0), light=reading)
+        assert (level.nameAt((0, 1, 0)) == CABBAGE + "1") == grows, (time, raining, thundering, reading)
+
+
+def testNoSkyLightNoDarkeningInTheNether():
+    level = _fresh()
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            level.put((dx, 0, dz), FARMLAND, 1, moisturized_amount=7)
+    level.put((0, 1, 0), CABBAGE + "0", 1)
+    level.time = 18000
+    _patchRandom(_rng(0.0), CropTicks)
+    _tick(CABBAGE + "0", (0, 1, 0), light=8, dim=1)
+    assert level.nameAt((0, 1, 0), 1) == CABBAGE + "0"
+    _tick(CABBAGE + "0", (0, 1, 0), light=9, dim=1)
+    assert level.nameAt((0, 1, 0), 1) == CABBAGE + "1"
+
+
+def testTimeAndWeatherAreReadOnlyWhenTheLightIsBelowFifteen():
+    level = _plot(_fresh()).put((0, 1, 0), CABBAGE + "0")
+    _patchRandom(_rng(0.99), CropTicks)
+    _tick(CABBAGE + "0", (0, 1, 0), light=15)
+    assert level.timeReads == 0
+    _tick(CABBAGE + "0", (0, 1, 0), light=4)
+    assert level.timeReads == 1
+
+
 def testDownstreamCropsKeepTheOldRule():
     level = _fresh().put((0, 1, 0), "test:corn0")
     Farming.cropsDict["test:corn0"] = "test:corn1"
@@ -112,6 +164,11 @@ def testDownstreamCropsKeepTheOldRule():
         _tick("test:corn0", (0, 1, 0), light=9)
         assert level.nameAt((0, 1, 0)) == "test:corn1"
         _tick("test:corn1", (0, 1, 0), light=15)
+        assert level.nameAt((0, 1, 0)) == "test:corn1"
+        # 亮度一样按 JE 的原始亮度：露天的格子夜里引擎给 4，照长
+        level.put((0, 1, 0), "test:corn0")
+        level.time = 18000
+        _tick("test:corn0", (0, 1, 0), light=4)
         assert level.nameAt((0, 1, 0)) == "test:corn1"
     finally:
         del Farming.cropsDict["test:corn0"]

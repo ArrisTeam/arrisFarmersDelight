@@ -3,6 +3,8 @@
 
 概率与阶段换算在 Shared/Rules/CropTick.py、CropGrowth.py、GrowthRates.py（JE 的公式，已换成 Bedrock 随机刻的概率）；
 这里读事件、读世界、把修改落地。下游往 cropsDict 里追加的作物（本模组不认识的）仍按旧办法：光照 9-15 时每次随机刻长一级。
+光照照 JE 看原始亮度（不带昼夜，露天的作物夜里照长）：事件给的 brightness 带着昼夜和天气的变暗量，交给规则之前经
+FarmWorld.rawLight 估回去（Shared/Rules/RawLight）。
 """
 import random
 
@@ -24,8 +26,8 @@ def OnCropRandomTick(args):
     pos = (args["posX"], args["posY"], args["posZ"])
     world = FarmWorld(args["dimensionId"])
     if splitStage(blockName)[0] is not None:
-        world.apply(CropTick.randomTick(world, blockName, pos, args["brightness"], random))
+        world.apply(CropTick.randomTick(world, blockName, pos, world.rawLight(args["brightness"]), random))
     elif blockName not in _NOT_CROPS and cropsDict[blockName]:
         # 下游登记的作物：成熟阶段映射到空字符串，不再往下长
-        if LEGACY_LIGHT[0] <= args["brightness"] <= LEGACY_LIGHT[1]:
+        if LEGACY_LIGHT[0] <= world.rawLight(args["brightness"]) <= LEGACY_LIGHT[1]:
             world.apply([FarmEdits.block(pos, cropsDict[blockName])])
