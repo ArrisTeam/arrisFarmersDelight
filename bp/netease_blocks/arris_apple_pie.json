@@ -54,6 +54,9 @@
                 "movable": false,
                 "tick": false
             },
+            "netease:redstone_property": {
+                "value": "break_on_push"
+            },
             "netease:solid": {
                 "value": false
             },

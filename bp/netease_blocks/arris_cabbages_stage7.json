@@ -45,6 +45,9 @@
             "netease:neighborchanged_sendto_script": {
                 "value": true
             },
+            "netease:redstone_property": {
+                "value": "break_on_push"
+            },
             "netease:render_layer": {
                 "value": "alpha"
             },

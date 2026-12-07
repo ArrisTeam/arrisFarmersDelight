@@ -47,6 +47,9 @@
                     ]
                 }
             },
+            "netease:redstone_property": {
+                "value": "break_on_push"
+            },
             "netease:snow_recover_able": {
                 "value": true
             },

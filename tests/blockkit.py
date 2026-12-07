@@ -3,9 +3,12 @@
 
 给 test_tatami_mats_content.py、test_rope_fence_content.py 共用：把一个方块的行为包定义、blocks.json 登记、
 模型文件、贴图文件、语言文件名字这几处按标识符对起来读。
+方块属性对照 JE 的几个测试（test_block_push / water / shapes / tools / drops）共用后半截：JE 的方块名 → 这边的方块、
+带方块态的方块、方块用的战利品表。
 """
 from __future__ import print_function
 
+import collections
 import io
 import json
 import os
@@ -15,6 +18,8 @@ import fdtest
 RP = os.path.join(fdtest.ROOT, "rp")
 BLOCKS_DIR = os.path.join(fdtest.BP, "netease_blocks")
 MODELS_DIR = os.path.join(RP, "models", "netease_block")
+JE_SOURCE = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "java", "vectorwing", "farmersdelight", "common")
+JE_DATA = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "generated", "resources", "data")
 
 
 def readJson(path):
@@ -94,4 +99,122 @@ def cubeBounds(cube):
     ox, oy, oz = cube["origin"]
     sx, sy, sz = cube["size"]
     return (-(ox + sx), oy, oz), (-ox, oy + sy, oz + sz)
+
+
+# ---- JE 的方块名 → 这边的方块（方块属性对照 JE 的测试共用）----
+
+CABINET_WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
+CRATE_CROPS = ("carrot", "potato", "beetroot", "cabbage", "tomato", "onion")
+WILD_CROPS = ("wild_cabbages", "wild_onions", "wild_tomatoes", "wild_carrots", "wild_potatoes", "wild_beetroots")
+PIES = ("apple_pie", "sweet_berry_cheesecake", "chocolate_pie", "pumpkin_pie")
+FEASTS = ("roast_chicken_block", "stuffed_pumpkin_block", "honey_glazed_ham_block", "shepherds_pie_block", "gleaming_salad_block",
+          "rice_roll_medley_block")
+# 本包移植了的 JE 方块（FD 1.3.4 ModBlocks 里 BLOCKS.register 的第一个参数；帆布告示牌整套没做）
+JAVA_BLOCKS = (("stove", "cooking_pot", "skillet", "wooden_basket", "bamboo_basket", "cutting_board")
+               + tuple("%s_crate" % crop for crop in CRATE_CROPS)
+               + ("rice_bale", "rice_bag", "straw_bale", "rope", "safety_net", "rope_fence", "rope_fence_gate")
+               + tuple("%s_cabinet" % wood for wood in CABINET_WOODS)
+               + ("canvas_rug", "tatami", "full_tatami_mat", "half_tatami_mat", "brown_mushroom_colony", "red_mushroom_colony",
+                  "organic_compost", "rich_soil", "rich_soil_farmland") + PIES + ("sandy_shrub",) + WILD_CROPS
+               + ("wild_rice", "cabbages", "onions", "budding_tomatoes", "tomatoes", "tomatoes_on_rope", "rice", "rice_panicles") + FEASTS)
+
+
+def stages(prefix, count, *extra):
+    """["arris:<prefix>0", …, "arris:<prefix><count - 1>"] 再接上 extra 里的 "arris:<名>"。"""
+    return ["arris:%s%d" % (prefix, stage) for stage in range(count)] + ["arris:" + name for name in extra]
+
+
+# JE 的注册名 -> 这边对应的方块：名字不一样的、拆成几级（几个方块）的列在这里，没列的就是 arris:<同名>
+OURS = {
+    "stove": ["arris:stove", "arris:stove_extinguish"], "bamboo_basket": ["arris:basket"],
+    "rope_fence_gate": ["arris:rope_fence_gate", "arris:rope_fence_gate_open"],
+    "full_tatami_mat": ["arris:tatami_full_mat", "arris:tatami_full_mat_head"], "half_tatami_mat": ["arris:tatami_half_mat"],
+    "organic_compost": stages("organic_compost_stage", 4), "rich_soil_farmland": ["arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"],
+    "cabbages": stages("cabbages_stage", 8), "onions": stages("onions_stage", 4), "budding_tomatoes": stages("budding_tomatoes_stage", 3),
+    "tomatoes": stages("budding_tomatoes_stage", 7)[3:], "tomatoes_on_rope": stages("tomatoes_vine_stage", 4),
+    "rice": stages("rice_stage", 4, "rice_supporting"), "rice_panicles": stages("rice_upper_crop_stage", 4),
+    "roast_chicken_block": stages("roast_chicken_block_stage", 4, "roast_chicken_block_leftover"),
+    "stuffed_pumpkin_block": stages("stuffed_pumpkin_block_stage", 4),
+    "honey_glazed_ham_block": stages("honey_glazed_ham_block_stage", 4, "honey_glazed_ham_block_leftover"),
+    "shepherds_pie_block": stages("shepherds_pie_block_stage", 4, "shepherds_pie_block_leftover"),
+    "gleaming_salad_block": stages("gleaming_salad_block_stage", 4, "gleaming_salad_block_leftover"),
+    "rice_roll_medley_block": stages("rice_roll_medley_block_stage", 8, "rice_roll_medley_block_leftover"),
+}
+# 沃土耕地上的原版作物（bp/netease_blocks/vanilla/）：JE 里那一格就是原版方块本身（MC 1.20.1 Blocks 里的常量名）。
+# 火把花苗长到头是开花的火把花（TorchflowerCropBlock 2 龄后换成 Blocks.TORCHFLOWER）
+VANILLA_CROPS = {"WHEAT": stages("rich_soil_wheat", 8), "CARROTS": stages("rich_soil_carrots", 4), "POTATOES": stages("rich_soil_potatoes", 4),
+                 "BEETROOTS": stages("rich_soil_beetroot", 4), "TORCHFLOWER_CROP": stages("rich_soil_torchflower", 2),
+                 "TORCHFLOWER": ["arris:rich_soil_torchflower2"]}
+
+
+def oursOf(javaName):
+    """JE 的注册名（或 VANILLA_CROPS 里原版的常量名）-> 这边的方块标识列表。"""
+    if javaName in VANILLA_CROPS:
+        return list(VANILLA_CROPS[javaName])
+    return list(OURS.get(javaName, ["arris:" + javaName]))
+
+
+def javaOf():
+    """{这边的方块标识: JE 的注册名或原版常量名}：两张表合起来，每个方块一条。"""
+    found = {}
+    for javaName in JAVA_BLOCKS + tuple(sorted(VANILLA_CROPS)):
+        for identifier in oursOf(javaName):
+            assert identifier not in found, "%s 对上了两个 JE 方块" % identifier
+            found[identifier] = javaName
+    return found
+
+
+def blocks():
+    """{标识: minecraft:block}：bp/netease_blocks 下（含子目录）的全部方块，连 description、permutations。"""
+    found = {}
+    for root, _dirs, files in os.walk(BLOCKS_DIR):
+        for name in files:
+            if name.endswith(".json"):
+                block = readJson(os.path.join(root, name))["minecraft:block"]
+                found[block["description"]["identifier"]] = block
+    return found
+
+
+def hasStates(block):
+    """方块有没有方块态（会被打包进 aux）：netease:face_directional 加 direction；netease:block_chest 注册时引擎自己加朝向
+    （Strata 知识库 netease_components §1.2，核实；2026-12-07 实机：橱柜拆下来物品的 aux 就是朝向）；description 里写的自定义状态。"""
+    components, description = block["components"], block["description"]
+    return ("netease:face_directional" in components or "netease:block_chest" in components
+            or bool(description.get("properties") or description.get("states")))
+
+
+def lootPaths(block):
+    """方块用的战利品表路径（相对行为包根）：顶层的 minecraft:loot 和每个 permutation 里的；网易 1.10 格式写 {"table": 路径}，
+    1.19.10 起的格式直接写路径。"""
+    found = []
+    for part in [block] + block.get("permutations", []):
+        loot = part["components"].get("minecraft:loot")
+        if loot:
+            found.append(loot["table"] if isinstance(loot, dict) else loot)
+    return found
+
+
+def readLoot(path):
+    return readJson(os.path.join(fdtest.BP, path.replace("/", os.sep)))
+
+
+def lootEntries(table):
+    """战利品表里每个池的每个条目（不管条件、权重）。"""
+    return [entry for pool in table.get("pools", []) for entry in pool.get("entries", [])]
+
+
+def readJava(*parts):
+    with io.open(os.path.join(JE_SOURCE, *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def javaRegistrations():
+    """{JE 注册名: ModBlocks 里这一条注册的源码（到下一个 public static 为止）}，按源码里的先后；帆布告示牌（没移植）不算。"""
+    found = collections.OrderedDict()
+    for chunk in readJava("registry", "ModBlocks.java").split("BLOCKS.register(")[1:]:
+        chunk = chunk.split("public static")[0]
+        name = chunk.split('"')[1]
+        if not name.endswith("_sign"):
+            found[name] = chunk
+    return found
 

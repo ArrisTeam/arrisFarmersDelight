@@ -15,6 +15,9 @@
                 "enable": true,
                 "tick_to_script": true
             },
+            "netease:redstone_property": {
+                "value": "break_on_push"
+            },
             "netease:solid": {
                 "value": false
             }
