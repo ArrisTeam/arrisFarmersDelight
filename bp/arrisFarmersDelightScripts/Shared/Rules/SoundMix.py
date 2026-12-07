@@ -10,7 +10,8 @@ Strata 知识库 SOUND_ENGINE.md §0.2）。JE 的声音事件不带这些数，
     block.lantern.place           原版的挂灯放置声，每个采样 pitch 1.1（原版 sound_definitions.json）：JE 的 LANTERN_PLACE 音调 1.0 要给 1 / 1.1
 服务端放的（Server/Helpers/Fx，给了音量或音调才除）、站点里砧板 / 煎锅 / 炉灶放的（Compat/Diegesis 的 BoardFx / PanFx / GrillFx）都经 engineArgs；
 厨锅站点（Compat/Diegesis/PotSceneFx）不经这里，它的声音表里写死了除回去的倍数（沸腾、嗞嗞 0.05 = 1 / 20，下料 0.5 = 1 / 2）：
-这几条定义的音量改了，站点听到的就变了。
+这几条定义的音量改了，站点听到的就变了。全包放声音的地方由 tests/test_sound_call_sites.py 一处一处扫（不给 JE 的数就放自带音量的定义、
+绕过 Fx 发 OnPlaySound、客户端放声不经这里又没写理由、站点的倍数表和 BUILT_IN 对不上，都会报）。
 JE 的客户端放声音时把音调钳在 0.5 ~ 2（原版 1.20.1 SoundEngine.calculatePitch，java:554-556）：这里先照钳，再除定义自带的那一份
 （炉灶拿铲子灭火的那一声 JE 写的是 2.6 ± 0.8，听到的几乎都是 2；烂番茄扔出去的 0.33 ~ 0.5 听到的都是 0.5）。
 MODEL_ONLY 是只由方块实体模型的动画放的定义（rp/entity/cooking_pot.json 的 sound_effects）：动画传不了音量音调（Strata 知识库
