@@ -43,7 +43,8 @@ FAMILIES = {
     # 火把花苗只有 2 个年龄，长到第 3 级就是开花的火把花
     "arris:rich_soil_torchflower": {"starts": (0, 1, 2), "kind": "crop", "bone": "oneAge", "light": CROP_LIGHT,
                                     "rates": (_SLOW_SOIL,) * 2},
-    "arris:rice_stage": {"starts": (0, 1, 2, 3), "kind": "rice", "bone": "rice", "light": RICE_LIGHT,
+    # 稻苗泡在水里，光照看上面一格（RiceBlock.tick：getRawBrightness(pos.above(), 0) >= 6）
+    "arris:rice_stage": {"starts": (0, 1, 2, 3), "kind": "rice", "bone": "rice", "light": RICE_LIGHT, "lightAbove": True,
                          "rates": (RICE_CHANCE,) * 3},
     "arris:rice_upper_crop_stage": {"starts": (0, 1, 2, 3), "kind": "panicle", "bone": "panicle", "light": CROP_LIGHT,
                                     "rates": (SOIL,) * 3, "speed": "rice"},

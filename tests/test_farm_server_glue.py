@@ -102,6 +102,22 @@ def testRiceHeadsAndTomatoClimbsViaTheRegistry():
     assert level.nameAt((0, 2, 0)) == "arris:tomatoes_vine_stage0"
 
 
+def testRiceLooksAtTheLightAboveIt():
+    # JE RiceBlock.tick：getRawBrightness(pos.above(), 0) >= 6——稻苗那一格泡在水里，看的是上面一格；事件给的是稻苗自己那一格的
+    level = _fresh().put((0, 1, 0), "arris:rice_stage0")
+    _patchRandom(_rng(0.0), CropTicks)
+    level.light[(0, 0, 2, 0)] = 5                                # (维度, x, y, z)：上面一格读 5
+    _tick("arris:rice_stage0", (0, 1, 0), light=15)
+    assert level.nameAt((0, 1, 0)) == "arris:rice_stage0"
+    level.light[(0, 0, 2, 0)] = 6
+    _tick("arris:rice_stage0", (0, 1, 0), light=0)
+    assert level.nameAt((0, 1, 0)) == "arris:rice_stage1"
+    level.time = 18000                                           # 上面那一格一样估回原始亮度：夜里露天读 4，是 15
+    level.light[(0, 0, 2, 0)] = 4
+    _tick("arris:rice_stage1", (0, 1, 0), light=0)
+    assert level.nameAt((0, 1, 0)) == "arris:rice_stage2"
+
+
 # ---------------- 夜里的亮度：JE 的原始亮度不带昼夜（Shared/Rules/RawLight） ----------------
 
 def testOpenSkyCropsGrowAtNightAsInJe():

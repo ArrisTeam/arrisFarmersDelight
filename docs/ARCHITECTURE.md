@@ -758,7 +758,8 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   露天的作物夜里照长。引擎给的亮度（随机刻事件的 `brightness`，`GetBlockLightLevel` 读到的是同一个数）是 max(方块光, 天空光 − 变暗量)，
   没有单独读天空光的接口（见「引擎坑」）。所以 JE 的原始亮度估成 min(15, 引擎给的 + 变暗量)：变暗量照 Java 的 `Level.updateSkyBrightness`
   由时刻（`CreateTime.GetTime`，从建档起的总刻数）、下雨、打雷（`CreateWeather.IsRaining` / `IsThunder`）算，只在有天空光的维度加（下界、末地不加，别的维度按主世界）。
-  `CropTicks` 交给规则之前估一次（亮度已经是 15 时不读时刻和天气）。估法的边界：天空光占上风的格子（露天、玻璃顶、树叶顶下面、屋檐下）正好；
+  `CropTicks` 交给规则之前估一次（亮度已经是 15 时不读时刻和天气）；稻苗照 JE（`RiceBlock.tick`：`getRawBrightness(pos.above(), 0) >= 6`，稻苗那一格泡在水里）
+  看上面一格，读那一格的 `GetBlockLightLevel` 再估（`CropGrowth` 里稻苗那一族的 `lightAbove`）。估法的边界：天空光占上风的格子（露天、玻璃顶、树叶顶下面、屋檐下）正好；
   变暗量是 0（白天、不下雨）时就是引擎给的数；别的格子会估高、最多高出变暗量，不会估低——夜里完全黑的格子估成 11、只有火把照着的地窖估成 15，
   这些格子里的作物夜里照长（JE 不长），见「和 JE 的出入」。天气刚变的几秒里引擎的雨量是渐变的，`IsRaining` / `IsThunder` 只有真假，变暗量可能差一两级。
 - 测试：`tests/test_growth_rates.py`（换算常数、封顶、合并几次转变）、`test_crop_tick.py`（每族每一级的概率、长熟的总时间对 JE）、
