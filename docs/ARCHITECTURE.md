@@ -240,6 +240,33 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   `tests/test_piston_selftest.py`（游戏内自检离线整条跑一遍，粗略模拟活塞）；接线在 `test_mod_server_events.py`、`test_event_wiring.py`。
 - 游戏内自检：`Server/Debug/McdkPistonTest.py`（`mcdk_test_piston_start()`，约 6 秒后 `mcdk_test_piston_collect()`，各项的意思写在文件开头）。
 
+## 方块 JSON 照 JE 的方块属性（被推就碎、被流水冲掉、形状、挖掘工具、拆下来的 aux）
+
+每一样都是一张从 JE 推出来的表写在测试里，有 `.refs` 时从 FD 1.3.4 的 ModBlocks、方块类、生成的标签再推一遍对账；FD copy 原版方块的照原版 1.20.1 的写法
+（表旁边写着行号）。`bp/netease_blocks` 里每个方块都要对得上一个 JE 方块（`tests/blockkit.py` 的 `OURS` / `VANILLA_CROPS`：每级作物、每级盛宴各是一个方块，
+沃土耕地上的原版作物在 JE 里就是原版作物本身），新加方块要在那里登记。
+- 被活塞推就碎（`tests/test_block_push.py`）：JE 的 `PushReaction.DESTROY` 写 `netease:redstone_property {"value": "break_on_push"}`（官方文档只认这一个值，
+  不写的自定义方块被推着走）。DESTROY 的：六种盛宴（`feastProperties()`）、短榻榻米垫，照抄小麦的作物（卷心菜、洋葱、番茄苗、稻、稻穗）、照抄高草的（沙生灌木、
+  六种野生作物、野生稻）、两种菌落、四种派，沃土耕地上的原版作物；地上的番茄藤、挂绳番茄、地毯 / 羊毛 / 栅栏一类是 NORMAL，不写。长榻榻米垫两半都写是有意差异
+  （见「榻榻米垫与绳栅栏」），推不动的方块不写（见上一节）。
+- 被流水冲掉（`tests/test_block_water.py`）：JE 流水进得去的格子里的方块被冲掉、照战利品表掉东西——进得去要方块不会含水（不是 `LiquidBlockContainer`）、
+  `BlockBehaviour.calculateSolid` 又不算实心（`forceSolidOn` 的实心；没有碰撞箱的不实心；碰撞箱外接盒三边平均到 0.7292 或者高满一格的实心）。这样的写
+  `netease:water_destory {"value": true}`：照抄小麦的作物、地上的番茄藤、挂绳番茄、稻穗、沙生灌木、六种野生作物、两种菌落（都没有碰撞箱）、帆布地毯（1 像素高）、
+  长短榻榻米垫（2 像素高，平均 0.708）、沃土上的原版作物。稻苗、野生稻长在水里（JE 也是含水的），不写；派、盛宴、绳栅栏门是 `forceSolidOn`，锅、砧板、篮子、网、
+  绳子、栅栏会含水，整格的和 15 像素高的沃土耕地算实心，都冲不掉。
+- 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
+  菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、番茄苗第 2 级、沃土上的胡萝卜 / 土豆）取这几个年龄的外接盒，
+  盛宴取托盘和四个朝向的菜的外接盒、饭卷拼盘取两个朝向的外接盒（见「和 JE 的出入」），菌落多出来的"单个蘑菇"那一档照原版蘑菇（6 × 6 × 6）。沃土耕地的碰撞 15 像素高
+  （JE 的耕地形状就是碰撞）：砧板的支撑照碰撞箱判（`BoardSupport`），所以它和原版耕地一样撑不住砧板（照 JE 代码读也撑不住：支撑形状缺省就是碰撞箱）。
+- 挖掘工具（`tests/test_block_tools.py`）：JE 生成的 `mineable/axe|hoe|pickaxe|shovel` 标签里的方块写 `netease:tier`（斧是 `hatchet`），`level` 0；只有炉灶（copy 砖块，
+  要对的工具才掉）`destroy_special` 为真，别的空手照样掉。硬度 0 的沙生灌木不写。刀的那张（`farmersdelight:mineable/knife`）`netease:tier` 表达不了。
+- 拆下来的物品 aux 是 0（`tests/test_block_drops.py`）：带方块态的方块（`face_directional`、`block_chest`、自己写的方块态）都写战利品表，表里给出这些方块的物品的条目
+  都带 `set_data 0`（不写表时引擎掉它自己、方块态进 aux，见「引擎坑」）。11 种橱柜、两种篮子、短垫、砧板各一张只掉自己的表；长垫的脚和头、关着和开着的门、
+  点着和熄着的炉灶两两共用一张。厨锅、煎锅的战利品表是空的，物品由脚本掉（厨锅 aux 0；煎锅掉存着的那件煎锅物品）。
+- 游戏内自检：`Server/Debug/McdkBlockPropsTest.py`（`mcdk_test_blockprops_start()`，约 8 秒后 `mcdk_test_blockprops_collect()`；摆的方块和预期在同目录的
+  `BlockPropsCases.py`，各项的意思写在文件开头），离线把它整条跑一遍的是 `tests/test_block_props_selftest.py`。写这一节时还没在游戏里跑过：被推碎、被冲掉时掉的东西，
+  写了 `water_destory` 以后放不放得进水里，引擎读回来的盒子，加了 `netease:tier` 以后挖得快不快，`block_chest` 加了战利品表以后箱子里的东西还掉不掉、拆下来的 aux，都等它。
+
 ## 联动契约与客户端的表（下游追加的内容怎么到站点客户端）
 
 联动契约（`Api/LegacyModAttr.py`，对外文档 linkage.md）是服务端的：`ArrisFarmersDelightInterface / Obtain / AddCookingPotRecipe` 按显式白名单把 `Shared/Data` 里的容器**按引用**交给下游，
@@ -645,6 +672,7 @@ JE 的 `CookingPotBlock` 有方块状态 `support`：`none` / `tray` / `handle`�
 - **测试**：`tests/test_pot_support.py`（放置、邻居、切换、冷却、手里有东西、世界外观）、`tests/test_pot_support_model.py`（模型文件、场景推给模型、重建后重推、加载时补）、
   `tests/test_pot_support_open.py`（站点登记保留潜行不开站）。
 - **没做**：JE 托盘状态的碰撞盒（`SHAPE_WITH_TRAY`：方块下面多一块 1 像素的板）——自定义方块的碰撞盒不能伸到方块外面，托盘只是画出来；吊把手的描边（悬停描边只有勺子有）。
+  锅本身的选取框 / 碰撞箱照 JE 的 `SHAPE`（2..14 × 0..10；2026-12-07 之前每边宽 1 像素）。
 
 待实机验证（离线 + 假引擎核对过，没进过游戏；改了几何 / 实体 / 渲染控制器 / 贴图，要完整重启）：
 
@@ -841,7 +869,8 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
 - 没搬的：JE 的 `canSurvive`（脚下没了盛宴消失）、红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
-  `FoodBlocks` 里的声音）、成就。别的盛宴方块（烤鸡、南瓜盅、蜂蜜火腿、牧羊人派、饭卷拼盘）的活塞推动与 JE 不一致，这次没动。
+  `FoodBlocks` 里的声音）、成就。别的五种盛宴原来被活塞推着走，2026-12-07 起也写了 `break_on_push`；各阶段的形状、斧头挖得快
+  也照 JE 补了（见「方块 JSON 照 JE 的方块属性」）。
 - 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
   它自己的战利品表给的都是它），六个 stage0 都写 `minecraft:max_stack_size` 1（2026-12-07 之前只有闪亮沙拉写了，别的五种叠 64）；别的阶段和空盘正常玩拿不到
   （不进创造栏，拆了只掉碗、骨头 / 骨粉或什么都不掉），不写。`tests/test_feast_stacks.py` 守着，有 `.refs` 时从 ModBlocks / ModItems 重推一遍对账。
@@ -981,7 +1010,7 @@ Diegesis 的 `TintedConsumer` 把整件体素模型每个顶点的颜色乘上�
 
 JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、SafetyNetBlock、AbstractStoveBlock、ModDamageTypes、ModBlocks、Configuration。
 
-- 木篮 `arris:wooden_basket`（JE wooden_basket）：方块 JSON 与竹篮一份（27 格箱子、碰撞盒、斧挖、`on_entity_inside`），模型是竹篮模型整份拷贝、只改 description 的标识与贴图名，
+- 木篮 `arris:wooden_basket`（JE wooden_basket）：方块 JSON 与竹篮一份（27 格箱子、碰撞盒、斧挖、`on_entity_inside`；战利品表各掉各的自己，aux 0），模型是竹篮模型整份拷贝、只改 description 的标识与贴图名，
   贴图是 JE 木篮四张拼成的 32×32 图集（左上 handle、右上 side、左下 bottom、右下 top，和 `basket.png` 的格子用法一致）。
   不用"两个方块共用一个 `netease_model` 再各写 `model_textures`"：那会改写全局模型对象，还会让竹篮的物品图标也变成平面图（NM §3.4）。
   配方（木棍 + 帆布，摆法同竹篮）与砧板（斧 -> 帆布 + 木棍）照 JE。两种篮子的硬度、爆炸抗性都是 JE 的 1.5（爆炸抗性在 JSON 里写 7.5：JE × 5，见「引擎坑」）。
@@ -1013,6 +1042,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   竖直速度反过来：生物（LivingEntity，`IsLiving` 看 `EntityType.Mob`）乘 0.6，其它实体（掉落物、船、矿车……）乘 0.8；潜行（`isSuppressingBounce`）照常摔、不弹。
   引擎事件只给摔落距离，撞上去的速度用自由落体推回来（每刻先按当前速度走一步，再 v = (v + 0.08) × 0.98，末速度 3.92 格/刻；10 格落差约 1.14 格/刻），
   所以弹起的速度是 0.6（或 0.8）× 撞击速度，原来自拟的曲线（10 格落差给 1.0 格/刻）作废。落差不到 0.5 格不弹（JE 站在网上会一直微微颠，这里不跟，也省得事件连发）。
+  网的选取框和碰撞照 JE 是 7..9 像素高的一层（2026-12-07 之前是 2..9，从下面往上跳会早碰头）。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
   之后靠引擎的无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
@@ -1056,7 +1086,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   头在放置者面朝的方向；头那格要能被顶替（空气、草、水……）、两格下面都不是空气，放不下什么都不做。点到砧板、厨锅、煎锅、炉灶、橱柜、篮子、
   展示框这些自己会处理右键的方块时不放、不抢交互冷却，潜行才放（JE：方块的 use 优先；短垫子由引擎放，这个先后引擎自己会排）。
   拆：不挂拆除事件，两个方块都开 `netease:neighborchanged_sendto_script`，一半变成别的方块，另一半在邻居变化里静默清掉（不掉落、不通知邻居）；
-  掉落全交给被拆那一半的战利品表（头的表指向长垫子，脚掉自己），所以整张只掉一个、创造模式一个不掉。脚下变空气时先静默清掉另一半，
+  掉落全交给被拆那一半的战利品表（两半共用 `loot_tables/tatami_full_mat.json`，掉一个 aux 0 的长垫子；2026-12-07 之前脚没写表、掉自己，物品带着朝向的 aux），
+  所以整张只掉一个、创造模式一个不掉。两半和短垫子都会被流水冲掉（`netease:water_destory`，JE 2 像素高不算实心）。脚下变空气时先静默清掉另一半，
   再把这一半以"销毁"（`SetBlockNew` 第三个参数 1）清掉，同样只掉一个；短垫子也走这一条（JE 的 `canSurvive`），放置时下面是空气会被取消。
   与 JE 的差别：两半都 `break_on_push`（被活塞推会碎成一个掉落物；JE 里长垫子能被推，推一半会留下一个孤零零的头）。
 - 榻榻米方块（JE `TatamiBlock`）像床一样**两两配对**，不是连成一片的连接纹理：一对拼成一张两格长的榻榻米（接缝没有边框、席纹接得上），两头是正方形的单块，
@@ -1082,9 +1113,10 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 绳栅栏门（JE `RopeFenceGateBlock`）是两个方块：`arris:rope_fence_gate`（关着）和 `arris:rope_fence_gate_open`（开着，不进创造栏，
   没有碰撞、`netease:pathable`），右键由 `Server/RopeFences.py` 换成另一个并写回朝向（`Shared/Rules/RopeFence.toggleGate`：从门背面开会先转向，
   和 JE `FenceGateBlock.use` 一致），声音是 `leashknot.break`（打开）/ `leashknot.place`（关上），即 JE 的 `entity.leash_knot.*`。
+  两个都用 `loot_tables/rope_fence_gate.json`（掉 aux 0 的关着的门；关着的 2026-12-07 之前没写表，物品带着朝向的 aux）。
   两侧都是墙时模型换成"在墙里"的样子（JE `in_wall`，这里按"两侧都是墙"，名单是原版的 26 种墙）。门的碰撞 / 选取框写在 `direction`
   未旋转的坐标里，靠引擎随朝向转（本机别的附加包里带 `direction` 的竖半砖等方块都是这么写不对称碰撞盒的，引擎源码里盒子也是存成以方块中心为原点的，
-  但这一条没有实机核实过）。
+  但这一条没有实机核实过；`Server/Debug/McdkBlockPropsTest` 的 shapes 一项把门四个朝向的盒子读回来）。
 - 模型里的零厚度片（栅栏的臂、门的布）用一个面双面渲染：栅栏臂贴图左右镜像对称，所以背面和 JE 的另一个面完全一样；门的布两面颜色略有差别，
   所以北、南各出一片并错开 1/16 像素（网易模型坐标的最小刻度）。
 - 没做的：拴绳（JE 的 `use` 里 `LeadItem.bindPlayerMobs`）、红石开关门、`waterlogged`、栅栏只连"门轴向对得上"的门（现在连所有朝向）、
@@ -1219,6 +1251,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （2026-12-07 实机，3.10.0.467018，游戏内自检的 `slime` 一项：朝上的活塞推粘液块、粘液块旁边挨着一口厨锅，事件的 `blockList` 是粘液块和厨锅，
   取消以后粘液块、厨锅都没动；蜂蜜块没量）。见「活塞推不动带方块实体的方块」。另外被挡住的活塞通着电每秒重试约 10 次（JE 只在邻居变了时再试），
   重试时出不出声音没量过。
+- 派吃一块少四分之一的形状（JE `PieBlock.SHAPES`，跟着朝向转；对照表 B-241）：吃了几口记在方块实体里（`blockStatus`，画面靠 `mod_pie`），不是方块态；
+  `netease:aabb` 的盒子能按 `enable` 开关，可官方文档写明 `enable` 只支持 `query.is_connect`，读不到方块实体。所以盒子只有一个：没吃过的整个派
+  （2..14 × 0..4），吃了也不变。要照 JE 得把口数改成方块态（脚本那一侧），没做。
+- 盛宴、饭卷拼盘的形状取外接盒（对照表 B-214）：JE 是托盘加菜几个盒子拼起来、菜跟着朝向转（`RotatedFeastBlock`），饭卷拼盘按朝向是 14 × 12 或 12 × 14；
+  这边取托盘和四个朝向的菜的外接盒（烤鸡 1..15 × 0..8 等），饭卷拼盘取两个朝向的外接盒 14 × 14 × 3。`netease:aabb` 能写几个盒子，可随不随 `direction` 转
+  没量过（`McdkBlockPropsTest` 的 shapes 一项读绳栅栏门四个朝向就是量这个），量出来会转，再照 JE 拆开写。闪亮沙拉的两个盒子不随朝向，照 JE 写了两个。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
@@ -1313,7 +1351,18 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   R = Rz·Rx·Ry，"躺平后再绕竖轴转"要先拼矩阵再换算（`ItemPose.engineEuler`）。
 - 新加的自定义魔咒（`netease_enchants/`）、方块、物品定义要**完整重启游戏**才登记，重进存档不够（配方 JSON 重进存档就生效）。
 - 带方块态的自定义方块不写战利品表时，掉出来的物品带着方块的 aux（实机：配了对的榻榻米掉 `arris:tatami` aux 8，和普通的叠不到一起）：写战利品表 `set_data 0`。
+  `netease:face_directional` 的 `direction`、`netease:block_chest`（注册时引擎自己加朝向）也一样（2026-12-07 实机：橱柜、篮子、短垫、长垫的脚、关着的绳栅栏门、
+  砧板、点着的炉灶拆下来物品的 aux 就是朝向；捡起来能和 aux 0 的叠在一起，可脚本里按 (名字, 0) 查表的地方认不出）。战利品表里点名的物品不写 `set_data` 时
+  aux 是 0（2026-12-07 实机：剪刀剪下的满龄菌落），本包照样写明；`tests/test_block_drops.py` 守着。
   1.19.10 起的格式 `minecraft:loot` 直接写路径字符串，网易 1.10 格式是 `{"table": 路径}`。
+- 方块被活塞推、被流水冲（官方文档 + 实机）：不写组件的自定义方块被活塞推着走、流水冲不掉也不进它的液体层（2026-12-07 实机）。`netease:redstone_property` 的 `value`
+  只认 `break_on_push`（被推就碎、照战利品表掉东西，闪亮沙拉和短垫实机碎了并掉出自己）；`netease:water_destory`（官方的拼写）写 `true`："无法摆放在水源和流水方块中，
+  会被流水摧毁，可以在方块的 loottable 中设置被水流摧毁后的掉落物"——冲掉时掉什么、玩家还能不能把它放进水里，没在游戏里量过（`McdkBlockPropsTest` 的 water、may_place）。
+- `netease:aabb`（官方文档）：`clip` 是准星 / 射线，`collision` 是碰撞，单位是格；没有碰撞写全 0；有碰撞的 `clip` 不能比 `collision` 大（否则弹射物命中异常）；
+  写成数组时每个盒子的 `enable` 只支持 `query.is_connect`，所以跟着方块实体变的形状写不出来；盒子随不随 `direction` 转没量过。1.20.10 起的
+  `minecraft:selection_box` / `collision_box` 的 `origin` 以方块底面中心为原点（换成格：(origin + (8, 0, 8)) / 16，Strata 知识库 shape_components §1，核实过代码）。
+- `netease:tier`（官方文档）：`digger` 认 `shovel` / `pickaxe` / `hatchet`（斧）/ `hoe`，"用这个工具挖时有速度加成"；`destroy_special` 缺省假，为真时只有拿 `digger` 的工具挖才掉东西，
+  `level` 只在它为真时管用。刀不在里面。加了以后挖得快不快没真挖过，`McdkBlockPropsTest` 只拿 `GetDestroyTotalTime` 算一下。
 - 自定义方块态按名字**降序**从低位往高位排进 aux（名字大的占低位；arrisCreate 枚举反推，榻榻米实机再验过），往已有方块加状态时按这条挑名字，旧存档的 aux 才解得对。
 - 走新管线的方块（`minecraft:geometry` + `minecraft:material_instances`）在 `blocks.json` 里写 `textures` 引擎不认还报错，只留 `sound`；
   `minecraft:geometry.full_block` 的底面贴图右 = 西、上 = 北，比 JE / 旧管线转了 180°，其余五面和 JE 一样。
@@ -1365,7 +1414,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 
 新食物 / 方块 / 配方需要同时改：
 1. `Shared/Data/` 对应的表（厨锅配方、砧板配方、可烹饪食物、作物阶段……）；
-2. `bp/netease_items_beh/`、`bp/netease_blocks/`、`bp/recipes/`、`bp/loot_tables/` 的定义；
+2. `bp/netease_items_beh/`、`bp/netease_blocks/`、`bp/recipes/`、`bp/loot_tables/` 的定义；新方块在 `tests/blockkit.py` 的 JE 对照里登记，
+   被推就碎、被流水冲掉、形状、挖掘工具、带方块态的掉落照 JE 写（见「方块 JSON 照 JE 的方块属性」，`tests/test_block_*.py` 守着）；
 3. `rp/` 的贴图、模型、`netease_items_res`、`blocks.json`。
    JE 的方块模型（盛宴一类）用 `tools/je_model_to_netease.py` 转，不手抄坐标（见"闪亮沙拉"一节）。
 
@@ -1395,6 +1445,9 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
   `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有人监听，触发组件在方块 JSON 里）。
   `RopeAndNet` 导入了离线导入不了的 `QuModLibs.Server`，这几个测试先往 `sys.modules` 里塞一个只有两个装饰器的替身。
+- 方块 JSON 照 JE 的属性（见「方块 JSON 照 JE 的方块属性」，JE 的表写在各自文件里，有 `.refs` 时从 JE 的源码 / 数据再推一遍）：`test_block_push.py`（被推就碎）、
+  `test_block_water.py`（被流水冲掉）、`test_block_shapes.py`（选取框 / 碰撞箱）、`test_block_tools.py`（`netease:tier`）、`test_block_drops.py`（带方块态的方块由战利品表掉 aux 0 的物品）；
+  JE 名到这边方块的对照、读方块 / 战利品表的小工具在 `blockkit.py`；`test_block_props_selftest.py` 把游戏内自检 `McdkBlockPropsTest` 离线整条跑一遍。
 - 服务端入口的接线：`modserverkit.py`（把 `Server/ModServer.py` 原样执行一遍，相对导入全换成假的：`Listen` 记下挂了什么、`dispatch` 记下转了什么、别的模块给空壳，不碰 `sys.modules`）、
   `test_mod_server_events.py`（每个事件只挂一个监听、转出去的是同一个参数字典和原来的匹配键、监听函数不重名）。活塞：`test_piston_push.py`、`test_pistons_server.py`、
   `test_piston_selftest.py`（见「活塞推不动带方块实体的方块」）。
@@ -1418,7 +1471,8 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
 - 游戏内自检：`Server/Debug/McdkSelfTest.py`（`mcdk_test_run()` / 约 15 秒后 `mcdk_test_collect()`），含切菜板站点用例
   （直接驱动前置包的 Manager，与客户端点击走同一条校验路径；前置没装时跳过）。同目录还有 `McdkDishTest`（砧板摆盘、一桶水揉一叠面团）、
   `McdkBookTest`（食谱书放料）、`McdkPotTest` / `McdkPanTest` / `McdkGrillTest`（三个站点的烹饪；`McdkGrillTest` 还有炉灶四个朝向的自检：服务端读 direction 状态 / aux /
-  站点朝向钩子，客户端 `Client/Debug/McdkGrillTest` 读同一格的 aux 和客户端的钩子，在游戏里对起来）、`McdkStoveFireTest`（点火 / 灭火换方块：记下引擎事件到的先后、核对东西带过去，`start` / `collect`）、`McdkPistonTest`（活塞推 / 拉带方块实体的方块：两排活塞，`start` / `collect`）、`McdkCraftTest`（工作台合成：摆格子、
+  站点朝向钩子，客户端 `Client/Debug/McdkGrillTest` 读同一格的 aux 和客户端的钩子，在游戏里对起来）、`McdkStoveFireTest`（点火 / 灭火换方块：记下引擎事件到的先后、核对东西带过去，`start` / `collect`）、`McdkPistonTest`（活塞推 / 拉带方块实体的方块：两排活塞，`start` / `collect`）、`McdkBlockPropsTest`（方块 JSON 的属性：活塞推就碎、流水冲掉、放不放得进水里、
+  选取框 / 碰撞箱、挖掘时间、拆下来的 aux，`start` / `collect`）、`McdkCraftTest`（工作台合成：摆格子、
   点结果格、核对剩余物和拦截，要用 mc_input 点）、`McdkBackstabTest`（背刺），调用方法写在各文件头。几个自检别同时跑（共用玩家脚边的位置）。
   `McdkTableSyncTest`（服务端 `Server/Debug/` 照下游的写法追加石剑当刀、黏土球的切菜配方、木棍 / 圆石煮钻石的厨锅配方、胡萝卜可煎烤，再补发；客户端 `Client/Debug/` 用
   `is_client` 为真的 `execute_code` 看本端的表和站点判断认不认得）。
