@@ -7,6 +7,17 @@
 
 ---
 
+## 未发版（apiVersion 1）
+
+变更：
+
+- **兼容入口整局都取得到**：`CreateModAttr("arris")` 的三个函数以前进世界十分钟以后就取不到了——引擎定时清掉不属于任何实体的组件，
+  之后 `CreateModAttr("arris")` 给的是一个空组件（在 `LoadServerAddonScriptsAfter` 里取到手、自己留着的不受影响）。现在农夫乐事每秒查一次，
+  被清掉了就重新挂上，什么时候取都取得到（清掉到挂回去之间最多一秒）。推荐的取法照旧：在 `LoadServerAddonScriptsAfter` 里取一次、自己留着引用
+  （[linkage.md](../linkage.md)「使用前的准备」）。
+
+---
+
 ## hostVersion 1.0.3（2026-11-27，apiVersion 1）
 
 新增：
