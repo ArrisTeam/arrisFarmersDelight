@@ -15,7 +15,7 @@
                 "value": 2.5
             },
             "minecraft:explosion_resistance": {
-                "value": 2.5
+                "value": 12.5
             },
             "netease:block_chest": {
                 "chest_capacity": 3,

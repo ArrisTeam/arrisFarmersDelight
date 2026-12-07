@@ -15,7 +15,7 @@
                 "value": 1.5
             },
             "minecraft:explosion_resistance": {
-                "value": 1.5
+                "value": 7.5
             },
             "minecraft:map_color": {
                 "color": "#595300"

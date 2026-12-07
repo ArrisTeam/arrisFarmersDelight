@@ -12,7 +12,7 @@
                 "value": 2.0
             },
             "minecraft:explosion_resistance": {
-                "value": 3.0
+                "value": 15.0
             },
             "minecraft:loot": {
                 "table": "loot_tables/potato_crate.json"

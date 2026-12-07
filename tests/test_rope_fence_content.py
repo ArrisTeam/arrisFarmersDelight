@@ -36,7 +36,7 @@ def _cubes(geometry):
 
 def testFenceBlockMatchesJavaProperties():
     parts, desc = blockkit.components(FENCE), blockkit.description(FENCE)
-    assert parts["minecraft:destroy_time"] == {"value": 1.0} and parts["minecraft:explosion_resistance"] == {"value": 1.0}   # strength(1.0F)
+    assert parts["minecraft:destroy_time"] == {"value": 1.0} and parts["minecraft:explosion_resistance"] == {"value": 5.0}   # strength(1.0F)，抗爆写 × 5
     assert parts["netease:solid"] == {"value": False} and parts["netease:render_layer"] == {"value": "alpha"}
     assert parts["netease:tier"] == {"destroy_special": False, "digger": "hatchet", "level": 0}                    # 斧头挖得快，空手也掉
     assert parts["netease:fuel"] == {"duration": 10}                                                               # FuelBlockItem 200 刻
@@ -124,7 +124,7 @@ def testEveryOwnBlockInTheConnectionListsExists():
 def testGateBlocksMatchJavaProperties():
     for name in (GATE, OPEN):
         parts = blockkit.components(name)
-        assert parts["minecraft:destroy_time"] == {"value": 1.0} and parts["minecraft:explosion_resistance"] == {"value": 1.0}, name
+        assert parts["minecraft:destroy_time"] == {"value": 1.0} and parts["minecraft:explosion_resistance"] == {"value": 5.0}, name
         assert parts["netease:face_directional"] == {"type": "direction"}, name
         assert parts["netease:tier"] == {"destroy_special": False, "digger": "hatchet", "level": 0}, name
         assert parts["netease:solid"] == {"value": False} and parts["netease:render_layer"] == {"value": "alpha"}, name

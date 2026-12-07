@@ -17,7 +17,7 @@
                 "value": 0.5
             },
             "minecraft:explosion_resistance": {
-                "value": 6.0
+                "value": 30.0
             },
             "minecraft:loot": {
                 "table": "loot_tables/air_loot.json"

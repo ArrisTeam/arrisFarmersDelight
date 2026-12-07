@@ -33,7 +33,7 @@ def testBothHalvesAreDirectionalTwoPixelSlabsLikeJava():
         box = {"min": [0.0, 0.0, 0.0], "max": [1.0, 0.125, 1.0]}                                # JE：box(0, 0, 0, 16, 2, 16)
         assert parts["netease:aabb"] == {"collision": box, "clip": box}, name
         assert parts["minecraft:destroy_time"] == {"value": 0.3}, name                         # JE：strength(0.3F)
-        assert parts["minecraft:explosion_resistance"] == {"value": 0.3}, name
+        assert parts["minecraft:explosion_resistance"] == {"value": 1.5}, name                 # 抗爆写 JE × 5（test_block_strength）
         assert parts["netease:solid"] == {"value": False} and parts["netease:render_layer"] == {"value": "alpha"}, name
         assert desc["category"] == "arris_farmers_delight", name
     # 创造栏和物品栏里只有一种长垫子：头方块是技术方块

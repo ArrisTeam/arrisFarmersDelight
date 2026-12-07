@@ -168,8 +168,8 @@ def testTheBlockFollowsJava():
     path = os.path.join(fdtest.BP, "netease_blocks", "arris_cooking_pot.json")
     components = json.load(io.open(path, encoding="utf-8-sig"))["minecraft:block"]["components"]
     assert components["minecraft:max_stack_size"] == {"value": 1}, "JE：stacksTo(1)"
-    assert components["minecraft:destroy_time"]["value"] == 0.5 and components["minecraft:explosion_resistance"]["value"] == 6.0, \
-        "JE：strength(0.5F, 6.0F)"
+    assert components["minecraft:destroy_time"]["value"] == 0.5 and components["minecraft:explosion_resistance"]["value"] == 30.0, \
+        "JE：strength(0.5F, 6.0F)；抗爆写 JE × 5（test_block_strength）"
     table = json.load(io.open(os.path.join(fdtest.BP, components["minecraft:loot"]["table"]), encoding="utf-8-sig"))
     assert table["pools"] == [], "厨锅物品由脚本掉（要带着菜），战利品表是空的"
 

@@ -15,7 +15,7 @@
                 "value": 0.2
             },
             "minecraft:explosion_resistance": {
-                "value": 0.2
+                "value": 1.0
             },
             "netease:connection": {
                 "blocks": []

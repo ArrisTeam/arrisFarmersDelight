@@ -3,7 +3,7 @@
     "minecraft:block": {
         "components": {
             "minecraft:destructible_by_explosion": {
-                "explosion_resistance": 0.8
+                "explosion_resistance": 4.0
             },
             "minecraft:destructible_by_mining": {
                 "seconds_to_destroy": 0.8

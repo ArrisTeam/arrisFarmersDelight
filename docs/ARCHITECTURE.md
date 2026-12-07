@@ -758,7 +758,7 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
 - 方块 `arris:gleaming_salad_block_stage0..3` + `_leftover`（`bp/netease_blocks/gleaming_salad_block/`）= JE `GleamingSaladBlock` 的 servings 4..1 与 0。
   盛菜走 `platePackagedFoodDict` 的通用流程（拿碗右键盛一碗 `arris:gleaming_salad`，4 份盛完留空盘，空盘再点一下收走），战利品整份掉自己、其余掉一个碗，
   整份方块物品堆叠 1（`minecraft:max_stack_size`）、被活塞推时破坏（`netease:redstone_property: break_on_push` = `PushReaction.DESTROY`，官方只认这一个值）。
-  硬度 / 抗爆 0.5、声音木头；发光 = 份数 × 3；轮廓和碰撞是 JE 写死的两个盒子（`Block.box(3,0,3,13,2,13)` 与 `(2,2,2,14,6,14)`，不随份数变）。
+  硬度 / 抗爆 0.5（抗爆在 JSON 里写 2.5：JE × 5，见「引擎坑」）、声音木头；发光 = 份数 × 3；轮廓和碰撞是 JE 写死的两个盒子（`Block.box(3,0,3,13,2,13)` 与 `(2,2,2,14,6,14)`，不随份数变）。
 - 配方是 JE 的 9 格无序配方（发光浆果 ×2、蜂蜜瓶、番茄、金胡萝卜、甜菜根、卷心菜 ×2、碗），蜂蜜瓶的玻璃瓶由 `Server/CraftReturns.py` 按生成的表补还（见“合成与合成剩余物”）；
   前置包在场时和别的盛宴一样改在砧板上摆（`tools/gen_dishes.py` 的 `DISH_RESULTS`，碗打底、9 层）。
 - 模型：JE 的 `models/block/gleaming_salad_block_stage0..3 / leftovers.json` 用 `tools/je_model_to_netease.py` 原样转成网易方块模型
@@ -772,7 +772,7 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
 - 没搬的：JE 的 `canSurvive`（脚下没了盛宴消失）、红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
-  `FoodBlocks` 里的声音）、成就。别的盛宴方块（烤鸡、南瓜盅、蜂蜜火腿、牧羊人派、饭卷拼盘）的硬度（这里都是 0.8，JE 0.5）、声音（多数 cloth，JE 木头）、
+  `FoodBlocks` 里的声音）、成就。别的盛宴方块（烤鸡、南瓜盅、蜂蜜火腿、牧羊人派、饭卷拼盘）的声音（多数 cloth，JE 木头）、
   整份堆叠（JE 1）、活塞推动与 JE 不一致，这次没动。
 
 待实机验证（写完这一版时没进过游戏）：
@@ -913,7 +913,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 木篮 `arris:wooden_basket`（JE wooden_basket）：方块 JSON 与竹篮一份（27 格箱子、碰撞盒、斧挖、`on_entity_inside`），模型是竹篮模型整份拷贝、只改 description 的标识与贴图名，
   贴图是 JE 木篮四张拼成的 32×32 图集（左上 handle、右上 side、左下 bottom、右下 top，和 `basket.png` 的格子用法一致）。
   不用"两个方块共用一个 `netease_model` 再各写 `model_textures`"：那会改写全局模型对象，还会让竹篮的物品图标也变成平面图（NM §3.4）。
-  配方（木棍 + 帆布，摆法同竹篮）与砧板（斧 -> 帆布 + 木棍）照 JE。两种篮子的硬度、爆炸抗性都是 JE 的 1.5。
+  配方（木棍 + 帆布，摆法同竹篮）与砧板（斧 -> 帆布 + 木棍）照 JE。两种篮子的硬度、爆炸抗性都是 JE 的 1.5（爆炸抗性在 JSON 里写 7.5：JE × 5，见「引擎坑」）。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
     判断用掉落物碰撞盒（0.25）与收集区严格相交（边贴边不算）。
@@ -1192,6 +1192,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - `netease:face_directional` 的缺省状态 `direction = 0` 会把网易方块模型转 180°（Strata 的 `render --block` 不给状态就是这样），玩家放置时官方文档保证 north 贴图面向玩家；
   所以模型照 JE 的朝向原样转，和 JE 对照出图时要加 `--state direction=2`（不转）。
 - 旧写法 `minecraft:block_light_emission` 是 0~1 的小数，引擎 ×15 取整：写 0.8 / 0.6 / 0.4 / 0.2 这种乘 15 正好落在整数上的值，别靠取整的方向碰运气。
+- 方块的爆炸抗性在 JSON 里写 **JE 的数 × 5**：旧写法 `minecraft:explosion_resistance {"value": n}`、1.19.20 起的 `minecraft:destructible_by_explosion {"explosion_resistance": n}`
+  都是这个刻度，引擎运行时存的是 n × 0.2（Strata 知识库的反编译读法）；硬度（`destroy_time` / `seconds_to_destroy`）照 JE 的数写，不乘（空手挖炉灶 10 秒，和 JE 一样）。
+  实机（2026-12-07，3.10.0.467018）：方块放在黑曜石上，在它上方不同高度引爆不同威力的爆炸，看炸不炸得掉；拿 23 种原版方块（JE 的抗爆从玻璃 0.3 到末地石 9.0）做对照，
+  炸得掉的门槛和 JE 的数同升同降，本包的方块全按写的数 × 0.2 落位（写 6.0 的炉灶、厨锅、煎锅和书架 1.5 同档；写 0.8 的榻榻米是新写法，一样比玻璃还脆）。
+  官方文档 `destructible_by_explosion` 一节那句"实际爆炸抗性 = 5 × explosion_resistance"照字面读是反的，以实测为准。2026-12-07 之前全包写的是 JE 的数，抗爆只有 JE 的五分之一。
+  `tests/test_block_strength.py` 守着：表里是 JE 的数，比的是 JSON = JE × 5，`bp/netease_blocks` 里每个方块都要在表里。
 - 挡不挡光照 JE（`tests/test_block_light.py` 钉着表，并从 `.refs` 的 ModBlocks 反查）：整格不透明的方块（箱子、米袋、稻米捆、稻草捆、橱柜、炉灶、有机肥、沃土、榻榻米）
   挡住全部的光，写 15；别的写 0。旧写法是 `minecraft:block_light_absorption {"value": n}`（不写 = 不透光，所以每个方块都写），1.19.20 起的格式是 `minecraft:light_dampening n`。
   沃土耕地照原版耕地写 0：JE 的耕地只有整面的底面挡住往下的光，基岩版没有按面挡光。挡光的只能是整格、实心、不透明的立方体：引擎画整格方块的面取面外那一格的亮度，
@@ -1301,7 +1307,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   JE 资源在场时重转模型比对，`FD_JE_ASSETS` 指定位置）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）。
 - 篮子 / 绳子 / 安全网 / 炉灶（对照 JE，期望值抄自 JE 代码）：`test_basket_rules.py`（收集区、塞的次序、冷却）、`test_basket_server.py`（接线：事件与轮询两条路、红石、
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
-  `test_block_strength.py`（硬度 / 爆炸抗性 / 亮度）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有 `@Listen`，触发组件在方块 JSON 里）。
+  `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有 `@Listen`，触发组件在方块 JSON 里）。
   `RopeAndNet` 导入了离线导入不了的 `QuModLibs.Server`，这几个测试先往 `sys.modules` 里塞一个只有两个装饰器的替身。
 - dolorContainer：`test_dolor_vendor.py`（库文件与编译产物的哈希、界面文件登记、导入闭包；随库装入，不手改）、`test_rpc_caller_id.py`
   （客户端可调的服务端端点只用注入的玩家 ID；随库装入）、`test_cooking_pot_book.py` / `test_cooking_pot_menu.py`（厨锅经典界面的食谱规则与

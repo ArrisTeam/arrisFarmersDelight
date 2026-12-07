@@ -66,7 +66,7 @@ def testBlockDefinitionIsTheBambooOneWithJavaStrength():
                                           if k not in ("minecraft:destroy_time", "minecraft:explosion_resistance"))
     assert woodenParts == bambooParts                       # 箱子容量、碰撞盒、斧子挖、触发组件都一样
     assert wooden["components"]["minecraft:destroy_time"]["value"] == 1.5          # JE strength(1.5F)
-    assert wooden["components"]["minecraft:explosion_resistance"]["value"] == 1.5
+    assert wooden["components"]["minecraft:explosion_resistance"]["value"] == 7.5  # 抗爆写 JE × 5（test_block_strength）
     assert wooden["components"]["netease:block_chest"]["chest_capacity"] == 3       # JE 27 格 = 3 行
 
 

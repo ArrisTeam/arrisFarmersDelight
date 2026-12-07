@@ -15,7 +15,7 @@
                 "blocks": []
             },
             "minecraft:explosion_resistance": {
-                "value": 6.0
+                "value": 30.0
             },
             "netease:block_animate_random_tick": {
                 "send_event": true,

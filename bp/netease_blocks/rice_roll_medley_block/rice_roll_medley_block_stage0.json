@@ -41,7 +41,7 @@
                 "value": 0.5
             },
             "minecraft:explosion_resistance": {
-                "value": 0.5
+                "value": 2.5
             },
             "netease:face_directional": {
                 "type": "direction"

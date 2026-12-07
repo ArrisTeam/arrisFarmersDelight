@@ -85,7 +85,8 @@ def testEveryStageFollowsTheJavaBlock():
         # 旧写法的发光是 0~1 的小数，引擎 ×15 取整；JE 是份数 × 3 级
         assert round(components["minecraft:block_light_emission"]["emission"] * 15) == servings * 3, stage
         assert abs(components["minecraft:block_light_emission"]["emission"] * 15 - servings * 3) < 1e-9, "要正好落在整数上，免得取整差一级"
-        assert components["minecraft:destroy_time"]["value"] == 0.5 and components["minecraft:explosion_resistance"]["value"] == 0.5
+        # 抗爆写 JE 的 0.5 × 5（test_block_strength）
+        assert components["minecraft:destroy_time"]["value"] == 0.5 and components["minecraft:explosion_resistance"]["value"] == 2.5
         assert components["netease:aabb"] == {"clip": shape, "collision": shape}, stage
         assert components["netease:redstone_property"] == {"value": "break_on_push"}, "JE：PushReaction.DESTROY"
         assert components["netease:face_directional"] == {"type": "direction"}
