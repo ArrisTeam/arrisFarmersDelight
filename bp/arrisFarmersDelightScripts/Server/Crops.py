@@ -197,7 +197,7 @@ def OnTomatoUse(args):
     System.CreateEngineItemEntity({"itemName": "arris:tomato", "count": random.randint(1, 2)}, dimensionId, dropPos)
     if probability(ROTTEN_TOMATO_PERCENT):
         System.CreateEngineItemEntity({"itemName": "arris:rotten_tomato", "count": 1}, dimensionId, dropPos)
-    ToAllPlayerPlaySound(dimensionId, dropPos, "block.sweet_berry_bush.pick")
+    ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), TomatoVine.PICK_SOUND, TomatoVine.PICK_VOLUME, TomatoVine.pickPitch(random.random()))
     nextName = "arris:budding_tomatoes_stage3" if blockName == "arris:budding_tomatoes_stage6" else "arris:tomatoes_vine_stage0"
     _setBlock((x, y, z), nextName, dimensionId)
     Deeds.done(playerId, Deeds.HARVESTED, blockName)

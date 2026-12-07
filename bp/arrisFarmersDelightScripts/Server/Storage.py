@@ -2,7 +2,12 @@
 """Storage - 橱柜开门声、堆肥桶接受本模组物品（服务端）
 
 橱柜与篮子是 netease:block_chest，界面与存储都由引擎负责；篮子吸掉落物在 Basket.py（这里导入它来登记处理函数）。
+橱柜开门声照 JE 的音量音调（Shared/Rules/JeSounds），每次右键都响；关门声、"第一个人打开 / 最后一个人离开才响"没做：官方文档里没找到
+服务端的容器开 / 关事件（客户端有 ClientChestCloseEvent，对 netease:block_chest 来不来没量过）。橱柜的方块 JSON 写着 netease:block_chest.mute
+为 true，照官方文档是关掉引擎自己的开关声。
 """
+import random
+
 from . import Basket  # noqa: F401 - 导入即登记
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, GetCarriedItem
@@ -10,7 +15,7 @@ from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerGrowthParticle
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
 from ..Shared.Data.Blocks import cabinetList
 from ..Shared.Data.Farming import ComposterItemDict
-from ..Shared.Rules import Composter
+from ..Shared.Rules import Composter, JeSounds
 from ..Shared.Rules.Ticks import probability
 
 COMPOSTER = "minecraft:composter"
@@ -24,7 +29,8 @@ compFactory.CreateBlockUseEventWhiteList(levelId).AddBlockItemListenForUseEvent(
 def OnOpenCabinet(args):
     if SetPlayerUsedCD(args["playerId"]) is True:
         return
-    ToAllPlayerPlaySound(args["dimensionId"], (args["x"], args["y"], args["z"]), "block.barrel.open")
+    ToAllPlayerPlaySound(args["dimensionId"], JeSounds.center((args["x"], args["y"], args["z"])), JeSounds.CABINET_OPEN, JeSounds.CABINET_VOLUME,
+                         JeSounds.cabinetPitch(random.random()))
 
 
 def _fill(pos, dimensionId):

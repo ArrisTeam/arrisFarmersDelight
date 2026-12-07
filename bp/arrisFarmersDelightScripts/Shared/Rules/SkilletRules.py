@@ -25,6 +25,9 @@ CAMPFIRE_TICKS = 600
 # （SkilletBlockEntity.java:189 BLOCK_SKILLET_ADD_FOOD 0.8 / 1.0）；取回没有声音（SkilletBlock.java:71-77）
 SOUND_PLACE = ("block.lantern.place", 0.7, 1.0)
 SOUND_ADD_FOOD = ("ambient.skillet.addfood", 0.8, 1.0)
+# 煎锅放下来（方块）的那一声：JE 的 BlockItem.place（原版 1.20.1 BlockItem.java:88-89）放方块自己的声音类型的放置声，
+# 音量 (SoundType 音量 + 1) / 2、音调 SoundType 音调 × 0.8；煎锅是 SoundType.LANTERN（1.0 / 1.0，FD ModBlocks.java:48-49）-> 挂灯放置声 1.0 / 0.8，方块中心
+SOUND_SET_DOWN = ("block.lantern.place", 1.0, 0.8)
 
 
 def _f32(value):

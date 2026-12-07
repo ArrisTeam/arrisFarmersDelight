@@ -79,6 +79,26 @@ def testRightClickClosesAnOpenGateAndPlaysTheTieSound():
     assert world.sounds == [("leashknot.place", (5.5, 64.5, 5.5))]
 
 
+def testTheGateSoundsAtFullVolumeWithJavasRandomPitch():
+    """原版 FenceGateBlock.use（java:146）：1.0、音调 nextFloat() * 0.1 + 0.9。原来不给音量音调（音调固定 1）。"""
+    class _Roll(object):
+        @staticmethod
+        def random():
+            return 0.5
+
+    original = Gates.random
+    Gates.random = _Roll
+    try:
+        _setUp(GATE, 2, 0.0)
+        world.soundArgs[:] = []
+        _use()
+        _use()
+    finally:
+        Gates.random = original
+    assert [(call["soundName"], call["volume"], round(call["pitch"], 9)) for call in world.soundArgs] == \
+        [("leashknot.break", 1.0, 0.95), ("leashknot.place", 1.0, 0.95)]
+
+
 def testDirectionFallsBackToTheEventAuxWhenTheStateCannotBeRead():
     _setUp(GATE, 2, 180.0)
     world.blocks[(0,) + POS]["states"] = None              # 读不到方块状态

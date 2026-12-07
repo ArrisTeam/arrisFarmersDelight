@@ -9,6 +9,7 @@ from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem, GiveO
 from ..Shared.Data import Tips
 from ..Shared.Data.Food import pieList, platePackagedFoodDict
 from ..Shared.Data.Slicing import PIE_BITES, SLICE_SOUND, pieSliceItems
+from ..Shared.Rules import JeSounds
 from ..Shared.Rules.Eating import SATURATION, canEat, eatenFood
 
 # 一个派 4 块；每吃一块等于吃一片派（JE 的 PIE_SLICE）：营养 3、饱和度修饰 0.3，速度 I 30 秒（不冒粒子）
@@ -58,7 +59,7 @@ def OnEatPie(args):
                                       (blockPos[0] + 0.5, blockPos[1] + 0.3, blockPos[2] + 0.5))
         ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *SLICE_SOUND)
         return
-    ToAllPlayerPlaySound(dimensionId, blockPos, "random.eat")
+    ToAllPlayerPlaySound(dimensionId, JeSounds.center(blockPos), *JeSounds.PIE_EAT)
     compFactory.CreateEffect(playerId).AddEffectToEntity("speed", PIE_SPEED_SECONDS, 0, False)
     _feedPlayer(playerId)
     _takeBite(dimensionId, blockPos, blockEntityData)

@@ -82,6 +82,15 @@ def testWhatTheEngineMultipliesBackIsWhatJavaSays():
         assert all(abs(got[0] - volume) < 1.0e-12 and abs(got[1] - pitch) < 1.0e-12 for got in heard), heard
 
 
+def testThePitchIsClampedLikeJavasClientDoes():
+    """JE 的客户端放声音时把音调钳在 0.5 ~ 2（原版 1.20.1 SoundEngine.calculatePitch，java:554-556）：炉灶拿铲子灭火的 2.6 ± 0.8 听到的几乎都是 2，
+    烂番茄扔出去的 0.4 / (r × 0.4 + 0.8) 听到的都是 0.5。先钳再除定义自带的。"""
+    assert Mix.engineArgs("random.fizz", 0.5, 3.4) == (0.5, 2.0) and Mix.engineArgs("random.fizz", 0.5, 1.8) == (0.5, 1.8)
+    assert Mix.engineArgs("random.bow", 0.5, 1.0 / 3) == (0.5, 0.5)
+    volume, pitch = Mix.engineArgs("ambient.skillet.attack_weak", 0.8, 0.3)
+    assert abs(volume - 0.5) < 1e-12 and abs(pitch - 0.5 / 0.9) < 1e-12, "先钳成 0.5，再除定义自带的 0.9"
+
+
 def testTheServerSendsOnlyWhatWasAskedFor():
     world.soundArgs[:] = []
     Fx.ToAllPlayerPlaySound(0, (1.5, 2.5, 3.5), "random.pop")

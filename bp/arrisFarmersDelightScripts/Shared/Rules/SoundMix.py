@@ -11,6 +11,8 @@ Strata 知识库 SOUND_ENGINE.md §0.2）。JE 的声音事件不带这些数，
 服务端放的（Server/Helpers/Fx，给了音量或音调才除）、站点里砧板 / 煎锅 / 炉灶放的（Compat/Diegesis 的 BoardFx / PanFx / GrillFx）都经 engineArgs；
 厨锅站点（Compat/Diegesis/PotSceneFx）不经这里，它的声音表里写死了除回去的倍数（沸腾、嗞嗞 0.05 = 1 / 20，下料 0.5 = 1 / 2）：
 这几条定义的音量改了，站点听到的就变了。
+JE 的客户端放声音时把音调钳在 0.5 ~ 2（原版 1.20.1 SoundEngine.calculatePitch，java:554-556）：这里先照钳，再除定义自带的那一份
+（炉灶拿铲子灭火的那一声 JE 写的是 2.6 ± 0.8，听到的几乎都是 2；烂番茄扔出去的 0.33 ~ 0.5 听到的都是 0.5）。
 MODEL_ONLY 是只由方块实体模型的动画放的定义（rp/entity/cooking_pot.json 的 sound_effects）：动画传不了音量音调（Strata 知识库
 ANIMATION_EFFECTS.md §5.1：音量音调全看定义），JE 的数直接写进定义——音量写死，JE 每声随机的音调拆成几档等概率的变体。脚本不放它们。
 改了声音定义里的 volume / pitch 要同步改这里（tests/test_sound_mix.py 对着 rp 里本包的每一条核对）。
@@ -31,7 +33,12 @@ MODEL_ONLY = {
 }
 
 
+PITCH_RANGE = (0.5, 2.0)                      # JE 听到的音调夹在这里面（SoundEngine.calculatePitch）
+
+
 def engineArgs(name, volume, pitch):
-    """JE 里这一声的 (音量, 音调) -> 交给 PlayCustomMusic 的 (音量, 音调)。引擎把调用的音量钳在 0..1，这里先钳好（JE 里大于 1 的音量也只是更远听得到）。"""
+    """JE 里这一声的 (音量, 音调) -> 交给 PlayCustomMusic 的 (音量, 音调)。引擎把调用的音量钳在 0..1，这里先钳好（JE 里大于 1 的音量也只是更远听得到）；
+    音调先照 JE 的客户端钳在 0.5 ~ 2。"""
     builtVolume, builtPitch = BUILT_IN.get(name, (1.0, 1.0))
-    return min(1.0, float(volume) / builtVolume), float(pitch) / builtPitch
+    heardPitch = min(PITCH_RANGE[1], max(PITCH_RANGE[0], float(pitch)))
+    return min(1.0, float(volume) / builtVolume), heardPitch / builtPitch

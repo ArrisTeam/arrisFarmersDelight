@@ -90,7 +90,7 @@ def OnHoeRichSoil(args):
         pos = (args["x"], args["y"], args["z"])
         SetCarriedDurability(playerId, itemDict, args["dimensionId"], pos)
         _setBlock(pos, FARMLAND, args["dimensionId"])
-        ToAllPlayerPlaySound(args["dimensionId"], pos, "use.gravel")
+        ToAllPlayerPlaySound(args["dimensionId"], (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5), "use.gravel", 1.0, 1.0)
 
 
 @registerHandler("ItemUseOnAfterServerEvent", match=(FARMLAND, FARMLAND_MOIST))

@@ -144,7 +144,7 @@ def OnSkilletNeighborChanged(args):
 def OnServerSkilletCreate(args):
     blockPos = (args["posX"], args["posY"], args["posZ"])
     dimensionId = args["dimension"]
-    ToAllPlayerPlaySound(dimensionId, blockPos, "dig.stone")
+    ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *Rules.SOUND_SET_DOWN)
     blockEntityData = GetBlockEntityData(dimensionId, blockPos)
     if blockEntityData:
         SkilletItem.attachPending(blockEntityData, dimensionId, blockPos)

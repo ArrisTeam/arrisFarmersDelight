@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""TomatoVine - 绳上的番茄藤：下面撑不撑得住、没了以后绳子回不回来（双端，纯规则）
+"""TomatoVine - 绳上的番茄藤：下面撑不撑得住、没了以后绳子回不回来，摘番茄的声音（双端，纯规则）
 
 照 JE 的 HangingTomatoBlock / TomatoBlock（FD 1.3.4）：
 - canSurvive：下面是番茄（TOMATO_CROP：这边是地上那株第 3 级起，CropGrowth 的 climbFrom）或者另一节藤才撑得住
@@ -16,6 +16,16 @@ VINES = tuple(VINE_PREFIX + str(stage) for stage in range(lastStage(VINE_PREFIX)
 # 藤没了以后这一格是这些时把绳子放回去
 CLEARED = ("minecraft:air", "minecraft:water", "minecraft:flowing_water")
 _BEARING = tuple(range(FAMILIES[BASE_PREFIX]["climbFrom"], lastStage(BASE_PREFIX) + 1))
+# 摘番茄（TomatoBlock.use，java:65）：FD 的 block.tomatoes.pick_tomatoes 就是原版甜浆果丛的采摘声（FD sounds.json；采样 pick_from_bush1-2，
+# 基岩版 block.sweet_berry_bush.pick 同），1.0、音调 0.8 + nextFloat() * 0.4，在方块中心放
+PICK_SOUND = "block.sweet_berry_bush.pick"
+PICK_VOLUME = 1.0
+PICK_PITCH = (0.8, 0.4)
+
+
+def pickPitch(roll):
+    """摘番茄那一声的音调：roll 是 [0, 1) 的随机数。"""
+    return PICK_PITCH[0] + roll * PICK_PITCH[1]
 
 
 def holds(belowName):

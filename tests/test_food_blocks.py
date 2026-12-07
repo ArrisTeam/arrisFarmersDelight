@@ -110,7 +110,17 @@ def testEatingAPieFeedsThePlayerAndTakesABite():
     assert world.players["p1"]["hunger"] == 13
     assert abs(world.entities["p1"]["saturation"] - 6.8) < 1e-9, "营养 3 × 修饰 0.3 × 2 = 1.8 点饱和度"
     assert world.entities["p1"]["effects"] == [("speed", 30, 0)], "JE 的派片是速度 I（等级值 0）30 秒"
-    assert ("random.eat", POS) in world.sounds and _molang() == [1.0]
+    assert _molang() == [1.0]
+
+
+def testEatingABiteSoundsLikeJavaInTheMiddleOfTheBlock():
+    """JE PieBlock.consumeBite（java:148）：level.playSound(null, pos, GENERIC_EAT, 0.8, 0.8)，BlockPos 在方块中心放。
+    原来不给音量音调（1.0 / 1.0）、在方块的角上。"""
+    _pie(None)
+    world.soundArgs[:] = []
+    _click()
+    call, = world.soundArgs
+    assert (call["soundName"], call["pos"], call["volume"], call["pitch"]) == ("random.eat", (1.5, 64.5, 1.5), 0.8, 0.8), call
 
 
 def testEatingAPieNeverOverfillsHungerOrSaturation():

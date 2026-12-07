@@ -40,5 +40,11 @@ def testGateNamesAndSounds():
     assert (Rule.SOUND_OPEN, Rule.SOUND_CLOSE) == ("leashknot.break", "leashknot.place")
 
 
+def testTheGateSoundsAtFullVolumeWithAPitchFromPointNineToOne():
+    """原版 1.20.1 FenceGateBlock.use（java:146）：playSound(player, pos, 开 / 关的声音, 1.0F, nextFloat() * 0.1F + 0.9F)。"""
+    assert Rule.SOUND_VOLUME == 1.0
+    assert abs(Rule.soundPitch(0.0) - 0.9) < 1e-12 and abs(Rule.soundPitch(0.5) - 0.95) < 1e-12 and abs(Rule.soundPitch(0.999999) - 1.0) < 1e-5
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

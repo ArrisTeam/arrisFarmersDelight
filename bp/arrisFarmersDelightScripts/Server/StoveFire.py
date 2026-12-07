@@ -7,7 +7,10 @@ JE AbstractStoveBlock.use（java:66-77）：点着的先看 tryToExtinguish（:1
 JE 里没有任何别的东西点火 / 灭火，这边原来也没有：熄着的 arris:stove_extinguish 只能靠命令放出来，补上以后游戏里才有熄着的炉灶。
 潜行拿着东西右键是物品自己的用法（原版的 shouldSneakBypass，方块的 use 不被调）：不点不灭。点着的炉灶拿打火石、熄着的拿铲子 / 水桶什么也不发生。
 没有熄着孪生方块的炉灶（下游往 StoveList 追加的）点不灭也灭不了，不拦。优先级 11：排在炉灶放食物（10，Stove.py）前面，用上了就认领，不再提示"不能烹饪"。
+点火 / 灭火的声音照 JE 的音量音调、在方块中心放（GrillBlocks.fireSound）。
 """
+import random
+
 from . import StoveSwap
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, GetCarriedItem, SetCarriedItem
@@ -60,6 +63,6 @@ def OnStoveFire(args):
     dimensionId = args["dimensionId"]
     if not StoveSwap.swap(dimensionId, pos, twin):
         return True                                    # 没换成（区块没加载）：什么也不用掉
-    ToAllPlayerPlaySound(dimensionId, pos, use[2])
+    ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5), *GrillBlocks.fireSound(use, random.random(), random.random()))
     _spend(playerId, itemDict, use[1], dimensionId, pos)
     return True

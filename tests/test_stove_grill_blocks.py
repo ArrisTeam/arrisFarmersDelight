@@ -135,6 +135,26 @@ def testWhichItemsLightAnUnlitStoveAndWhichPutOutALitOne():
     assert Blocks.useOf(False, "minecraft:iron_shovel", "shovel") is None and Blocks.useOf(False, "minecraft:water_bucket", "bucket") is None, "熄着的拿铲子、水桶：也不是"
 
 
+def testEachWayOfLightingOrPuttingOutSoundsWithJavasVolumeAndPitch():
+    """AbstractStoveBlock：打火石 FLINTANDSTEEL_USE 1.0、nextFloat() * 0.4 + 0.8（java:85）；火焰弹 FIRECHARGE_USE 1.0、(nextFloat() - nextFloat()) * 0.2 + 1.0
+    （:94）；铲子 levelEvent 1009 = FIRE_EXTINGUISH 0.5、2.6 + (nextFloat() - nextFloat()) * 0.8（:111，原版 1.20.1 LevelRenderer.java:2654-2656）；
+    水桶 GENERIC_EXTINGUISH_FIRE 1.0 / 1.0（:120）。原来四种都不给音量音调（1.0 / 1.0）。两个随机数由调用方给。"""
+    flint = Blocks.useOf(False, "minecraft:flint_and_steel", "")
+    charge = Blocks.useOf(False, "minecraft:fire_charge", "")
+    shovel = Blocks.useOf(True, "minecraft:iron_shovel", "shovel")
+    bucket = Blocks.useOf(True, "minecraft:water_bucket", "bucket")
+
+    def near(got, want):
+        return got[0] == want[0] and abs(got[1] - want[1]) < 1e-9 and abs(got[2] - want[2]) < 1e-9
+
+    assert near(Blocks.fireSound(flint, 0.0, 0.9), ("fire.ignite", 1.0, 0.8)) and near(Blocks.fireSound(flint, 1.0, 0.0), ("fire.ignite", 1.0, 1.2))
+    assert near(Blocks.fireSound(charge, 0.0, 1.0), ("mob.ghast.fireball", 1.0, 0.8)) and near(Blocks.fireSound(charge, 1.0, 0.0), ("mob.ghast.fireball", 1.0, 1.2))
+    assert near(Blocks.fireSound(charge, 0.3, 0.3), ("mob.ghast.fireball", 1.0, 1.0))
+    assert near(Blocks.fireSound(shovel, 0.0, 1.0), ("random.fizz", 0.5, 1.8)) and near(Blocks.fireSound(shovel, 1.0, 0.0), ("random.fizz", 0.5, 3.4)), \
+        "JE 写的数；听到的被 JE 的客户端钳在 2（SoundMix 照钳）"
+    assert Blocks.fireSound(bucket, 0.7, 0.1) == ("random.fizz", 1.0, 1.0)
+
+
 def testTheStovesOwnToolsAreNeverTheThingThatCannotBeCooked():
     for name, kind in (("minecraft:flint_and_steel", ""), ("minecraft:fire_charge", ""), ("minecraft:iron_shovel", "shovel"), ("minecraft:water_bucket", "bucket")):
         assert Blocks.isTool(name, kind), name

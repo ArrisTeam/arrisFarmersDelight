@@ -143,6 +143,18 @@ def testDogFoodHealsTamedWolfGivesThreeEffectsAndReturnsTheBowl():
     assert [name for name, pos in world.sounds] == ["random.eat"]
 
 
+def testFeedingSoundsLikeJavaInTheMiddleOfTheAnimalsBlock():
+    """JE DogFoodItem / HorseFeedItem（java:66）：level.playSound(null, target.blockPosition(), GENERIC_EAT / HORSE_EAT, 0.8, 0.8)：
+    动物所在那一格（坐标向下取整）的中心。原来不给音量音调（1.0 / 1.0）、在动物脚下。"""
+    for hand, entityType, sound in ((DOG_FOOD, "minecraft:wolf", "random.eat"), (HORSE_FEED, "minecraft:horse", "mob.horse.eat")):
+        _setUp(hand)
+        world.soundArgs[:] = []
+        world.addEntity("v1", entityType, tamed=True, health=2.0, pos=(7.8, 64.0, -3.2))
+        _interact()
+        call, = world.soundArgs
+        assert (call["soundName"], call["pos"], call["volume"], call["pitch"]) == (sound, (7.5, 64.5, -3.5), 0.8, 0.8), call
+
+
 def testCreativePlayersKeepTheItemAndGetNoBowl():
     _setUp(DOG_FOOD, creative=True)
     world.addEntity("v1", "minecraft:wolf", tamed=True, health=2.0)

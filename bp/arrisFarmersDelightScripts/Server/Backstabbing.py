@@ -11,7 +11,10 @@ from .Helpers.Fx import ToAllPlayerPlaySound
 from ..Shared.Rules import Backstabbing as Rules
 
 PLAYER = "minecraft:player"
-CRIT_SOUND = "game.player.attack.strong"     # 基岩版没有 JE 的 entity.player.attack.crit，用重击的那一声
+# JE BackstabbingEnchantment（java:79）：PLAYER_ATTACK_CRIT 1.0 / 1.0，在攻击者的位置。基岩版 3.10 原版有暴击声 game.player.attack.critical
+# （采样 sounds/mob/player/attack/crit1-3，名字对得上 JE 的 entity/player/attack/crit1-3）；它每个采样自带 0.2（JE 的自带 0.7），
+# 引擎把调用的音量钳在 1，补不回来。原来用的是重击声 game.player.attack.strong
+CRIT_SOUND = ("game.player.attack.critical", 1.0, 1.0)
 
 
 @registerHandler("DamageEvent")
@@ -31,4 +34,4 @@ def OnBackstab(args):
     args["damage"] = Rules.damageOf(float(args.get("damage") or 0), level)
     attackerPos = compFactory.CreatePos(attackerId).GetFootPos()
     if attackerPos:
-        ToAllPlayerPlaySound(compFactory.CreateDimension(attackerId).GetEntityDimensionId(), attackerPos, CRIT_SOUND)
+        ToAllPlayerPlaySound(compFactory.CreateDimension(attackerId).GetEntityDimensionId(), attackerPos, *CRIT_SOUND)

@@ -74,8 +74,11 @@ def testDamagePerLevel():
 
 
 def testAStabFromBehindHurtsMore():
+    world.soundArgs[:] = []
     assert abs(_hit((0.5, 64.0, -1.5), 2) - 8.0) < 1e-6
-    assert world.sounds and world.sounds[0][0] == "game.player.attack.strong"
+    call, = world.soundArgs
+    assert (call["soundName"], call["pos"], call["volume"], call["pitch"]) == ("game.player.attack.critical", (0.5, 64.0, -1.5), 1.0, 1.0), \
+        "JE BackstabbingEnchantment.java:79：PLAYER_ATTACK_CRIT 1.0 / 1.0，在攻击者的位置；基岩版 3.10 原版有暴击声（原来用的是重击声）"
     assert abs(_hit((0.5, 64.0, 2.5), 2, yaw=180.0) - 8.0) < 1e-6, "目标转过身去，原来的正面成了背后"
 
 

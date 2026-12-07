@@ -199,7 +199,7 @@ def install(level):
     engine.DestroyEntity = lambda entityId: level.destroyed.append(entityId)
 
     fx = types.ModuleType(PACKAGE + ".Fx")
-    fx.ToAllPlayerPlaySound = lambda dim, pos, name: level.sounds.append((dim, tuple(pos), name))
+    fx.ToAllPlayerPlaySound = lambda dim, pos, name, volume=None, pitch=None: level.sounds.append((dim, tuple(pos), name))
     fx.ToAllPlayerGrowthParticle = lambda pos: level.particles.append(tuple(pos))
 
     items = types.ModuleType(PACKAGE + ".Items")

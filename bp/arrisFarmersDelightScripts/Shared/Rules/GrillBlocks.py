@@ -95,6 +95,17 @@ def useOf(lit, itemName, itemType):
     return None
 
 
+def fireSound(use, roll, other):
+    """点火 / 灭火那一声的 (声音名, 音量, 音调)（AbstractStoveBlock.tryToIgnite / tryToExtinguish），use 是 useOf 的返回，roll / other 是两个 [0, 1) 的随机数：
+    打火石 FLINTANDSTEEL_USE 1.0、音调 nextFloat() * 0.4 + 0.8（java:85）；火焰弹 FIRECHARGE_USE 1.0、(nextFloat() - nextFloat()) * 0.2 + 1.0（:94）；
+    铲子是 levelEvent 1009（:111）= LevelRenderer 里 playLocalSound(pos, FIRE_EXTINGUISH, 0.5, 2.6 + (nextFloat() - nextFloat()) * 0.8)（原版 1.20.1
+    LevelRenderer.java:2654-2656；JE 的客户端把音调钳到 2，SoundMix 照钳）；水桶 GENERIC_EXTINGUISH_FIRE 1.0 / 1.0（:120）。都在方块中心放。"""
+    action, cost, name = use
+    if action == IGNITE:
+        return (name, 1.0, 0.8 + 0.4 * roll) if cost == WEAR else (name, 1.0, 1.0 + 0.2 * (roll - other))
+    return (name, 0.5, 2.6 + 0.8 * (roll - other)) if cost == WEAR else (name, 1.0, 1.0)
+
+
 def isTool(itemName, itemType):
     """炉灶自己用的工具（点火的、灭火的）：不管炉灶这会儿点着没点着都不算"不能烹饪的东西"（JE 里点着的炉灶拿打火石什么也不提示）。"""
     return itemName in (FLINT_AND_STEEL, FIRE_CHARGE) or itemName in WATER_BUCKETS or itemType == "shovel"

@@ -4,6 +4,8 @@
 规则在 Shared/Rules/RopeFence.py。栅栏本身不需要脚本：连不连邻居、碰撞盒都由方块 JSON 里的 netease:connection / netease:aabb 和模型的
 query.is_connect 在引擎里算。门是两个方块（关着 / 开着），右键就是换成另一个并把朝向写回去。
 """
+import random
+
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId
 from .Helpers.Fx import ToAllPlayerPlaySound
@@ -32,4 +34,4 @@ def OnUseRopeFenceGate(args):
     states = compFactory.CreateBlockState(levelId).GetBlockStates(pos, dimensionId) or {}
     states["direction"] = direction
     compFactory.CreateBlockState(levelId).SetBlockStates(pos, states, dimensionId)
-    ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5), sound)
+    ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5), sound, RopeFence.SOUND_VOLUME, RopeFence.soundPitch(random.random()))

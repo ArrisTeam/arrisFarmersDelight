@@ -105,6 +105,37 @@ def testAWaterBucketPutsItOutAndTurnsIntoAnEmptyBucketOutsideCreativeOnly():
     assert F.blockName() == UNLIT and F.held()["newItemName"] == F.WATER, "创造模式水桶还是满的"
 
 
+class _Roll(object):
+    """StoveFire 的两个随机数都定成 0.75。"""
+
+    @staticmethod
+    def random():
+        return 0.75
+
+
+def testEachWayIsHeardAtTheStovesCentreWithJavasVolumeAndPitch():
+    """AbstractStoveBlock 都在方块中心放（playSound(null, pos, …)）：打火石 1.0、0.8 + 0.4 × 随机，铲子 0.5、2.6 + 0.8 × (随机 - 随机)，
+    火焰弹 1.0、1 + 0.2 × (随机 - 随机)，水桶 1.0 / 1.0（GrillBlocks.fireSound）。原来四种都不给音量音调、在方块的角上放。"""
+    StoveFire = F.potfake.load("Server.StoveFire")
+    original = StoveFire.random
+    StoveFire.random = _Roll
+    heard = []
+    try:
+        for start, item in ((UNLIT, F.FLINT), (LIT, F.SHOVEL), (UNLIT, F.CHARGE), (LIT, F.WATER)):
+            manager, data = F.setup(look=False)
+            F.setBlock(start)
+            F.give("a", item, 1, durability=200 if item == F.SHOVEL else (65 if item == F.FLINT else None))
+            F.use()
+            heard.extend(call[2][0] for call in fake.calls if call[1] == "OnPlaySound")
+    finally:
+        StoveFire.random = original
+    center = (K.STOVE[0] + 0.5, K.STOVE[1] + 0.5, K.STOVE[2] + 0.5)
+    assert [call["pos"] for call in heard] == [center] * 4, heard
+    got = [(call["soundName"], round(call["volume"], 9), round(call["pitch"], 9)) for call in heard]
+    assert got == [("fire.ignite", 1.0, 1.1), ("random.fizz", 0.5, 2.0), ("mob.ghast.fireball", 1.0, 1.0), ("random.fizz", 1.0, 1.0)], \
+        "铲子的 2.6 交给引擎前照 JE 的客户端钳在 2（SoundMix）"
+
+
 def testCreativeModeWearsNothing():
     manager, data = F.setup(look=False)
     F.setBlock(UNLIT)

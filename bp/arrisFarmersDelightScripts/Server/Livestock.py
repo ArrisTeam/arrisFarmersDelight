@@ -12,6 +12,7 @@ from .Helpers.Engine import compFactory, GetCarriedItem, GetEngineTypeStr
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Player import GiveOrDropItem, IsCreative, SetNotCreateItem, SetPlayerUsedCD
 from ..Shared.Data.Mobs import FEED_USERS, livestockComponents
+from ..Shared.Rules import JeSounds
 from ..Shared.Rules.Livestock import HEALTH, feedFor, isTamed
 
 
@@ -46,7 +47,8 @@ def OnFeedTamedAnimal(args):
     for effectName, seconds, amplifier in feed["effects"]:
         effectComp.AddEffectToEntity(effectName, seconds, amplifier, True)
     dimensionId = compFactory.CreateDimension(victimId).GetEntityDimensionId()
-    ToAllPlayerPlaySound(dimensionId, compFactory.CreatePos(victimId).GetFootPos(), feed["sound"])
+    ToAllPlayerPlaySound(dimensionId, JeSounds.blockCenterOf(compFactory.CreatePos(victimId).GetFootPos()), feed["sound"],
+                         JeSounds.FEED_VOLUME, JeSounds.FEED_PITCH)
     SetNotCreateItem(playerId, GetCarriedItem(playerId))
     if feed["returns"] and not IsCreative(playerId):
         GiveOrDropItem(playerId, {"itemName": feed["returns"], "count": 1}, dimensionId)
