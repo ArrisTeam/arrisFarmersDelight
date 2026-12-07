@@ -57,6 +57,9 @@
             },
             "netease:solid": {
                 "value": false
+            },
+            "netease:water_destory": {
+                "value": true
             }
         },
         "description": {
