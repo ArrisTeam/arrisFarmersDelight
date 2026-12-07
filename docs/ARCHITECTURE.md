@@ -773,7 +773,10 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
 - 没搬的：JE 的 `canSurvive`（脚下没了盛宴消失）、红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
   `FoodBlocks` 里的声音）、成就。别的盛宴方块（烤鸡、南瓜盅、蜂蜜火腿、牧羊人派、饭卷拼盘）的声音（多数 cloth，JE 木头）、
-  整份堆叠（JE 1）、活塞推动与 JE 不一致，这次没动。
+  活塞推动与 JE 不一致，这次没动。
+- 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
+  它自己的战利品表给的都是它），六个 stage0 都写 `minecraft:max_stack_size` 1（2026-12-07 之前只有闪亮沙拉写了，别的五种叠 64）；别的阶段和空盘正常玩拿不到
+  （不进创造栏，拆了只掉碗、骨头 / 骨粉或什么都不掉），不写。`tests/test_feast_stacks.py` 守着，有 `.refs` 时从 ModBlocks / ModItems 重推一遍对账。
 
 待实机验证（写完这一版时没进过游戏）：
 
@@ -1304,7 +1307,8 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   （营养、饱和度、容器、使用时长、效果、提示）、`test_knife_values.py`（耐久、附魔能力、防火）；`test_food_effects_rules.py` 测
   `Shared/Rules/FoodEffects.py`，`test_food_effects_server.py` 把假的 Engine 模块塞进 `sys.modules` 来驱动 `Server/FoodEffects.py` 的事件处理。
 - JE 方块模型转网易模型：`test_je_model_convert.py`（转换工具对 JE 烘焙规则逐顶点逐 UV）；闪亮沙拉：`test_gleaming_salad.py`（方块 / 战利品 / 盛菜 / 模型 / 砧板摆盘，
-  JE 资源在场时重转模型比对，`FD_JE_ASSETS` 指定位置）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）。
+  JE 资源在场时重转模型比对，`FD_JE_ASSETS` 指定位置）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）；
+  六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）。
 - 篮子 / 绳子 / 安全网 / 炉灶（对照 JE，期望值抄自 JE 代码）：`test_basket_rules.py`（收集区、塞的次序、冷却）、`test_basket_server.py`（接线：事件与轮询两条路、红石、
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
   `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有 `@Listen`，触发组件在方块 JSON 里）。
