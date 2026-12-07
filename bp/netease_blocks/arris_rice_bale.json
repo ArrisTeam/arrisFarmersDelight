@@ -34,6 +34,11 @@
             },
             "netease:solid": {
                 "value": true
+            },
+            "netease:tier": {
+                "destroy_special": false,
+                "digger": "hoe",
+                "level": 0
             }
         },
         "description": {

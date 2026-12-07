@@ -54,6 +54,11 @@
             },
             "netease:solid": {
                 "value": false
+            },
+            "netease:tier": {
+                "destroy_special": false,
+                "digger": "hatchet",
+                "level": 0
             }
         },
         "description": {
