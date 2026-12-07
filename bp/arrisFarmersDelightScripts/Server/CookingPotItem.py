@@ -5,19 +5,17 @@ JE：厨锅的战利品表用 copy_meal 把盛出格里那叠菜写进掉落的�
 食材格、容器格、成品格里的东西照常掉出来；创造模式拆不出物品（菜也就没了）。
 基岩版：方块的战利品表改成空的，厨锅物品由这里在方块没了的时候掉——带着菜的把菜记在物品的 extraId 里、悬停文字写进 customTips
 （规则见 Shared/Rules/PotItem.py）；放置前（ServerEntityTryPlaceBlockEvent，这时还看得到手里的物品）记下它带的菜，
-方块实体建好时写进预览槽。活塞推着走的厨锅不算拆（那一格这时是移动中的方块）。
+方块实体建好时写进预览槽。活塞推不动厨锅（JE 也是，Server/Pistons.py），方块没了就是拆了。
 """
 import time
 
 from .EventRegistry import registerHandler
 from .Helpers import PotContainer
-from .Helpers.Engine import compFactory, levelId, System, GetBlockName, GetCarriedItem
+from .Helpers.Engine import compFactory, levelId, System, GetCarriedItem
 from .Helpers.Player import IsCreative
 from ..Shared.Rules import PotItem
 from ..Shared.Rules.SkilletRules import BreakMarks
 
-# 活塞推动时原来那一格先变成这种方块
-_MOVING = ("minecraft:moving_block", "minecraft:movingBlock", "minecraft:movingblock")
 _pending = PotItem.Pending()
 _creativeBreaks = BreakMarks()
 
@@ -50,15 +48,8 @@ def OnTryBreakPot(args):
         _creativeBreaks.put((args["dimensionId"], args["x"], args["y"], args["z"]), time.time())
 
 
-def beingMoved(blockPos, dimensionId):
-    """这口锅是被活塞推走的（那一格这时是移动中的方块），不是拆掉了。"""
-    return GetBlockName(blockPos, dimensionId) in _MOVING
-
-
 def dropPot(blockEntityData, dimensionId, blockPos):
-    """厨锅没了：掉一口厨锅物品，锅里那叠菜跟着它走（JE 的 copy_meal）；创造模式拆的不掉；被活塞推走的不算。"""
-    if beingMoved(blockPos, dimensionId):
-        return
+    """厨锅没了：掉一口厨锅物品，锅里那叠菜跟着它走（JE 的 copy_meal）；创造模式拆的不掉。"""
     meal = PotContainer.preview(blockEntityData) if blockEntityData else {}
     if meal:
         PotContainer.setPreview(blockEntityData, None)

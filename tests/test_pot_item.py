@@ -117,12 +117,15 @@ def testCreativeBreakDropsNothing():
     assert len(world.spawned) == 1, "那笔记录只管一次"
 
 
-def testAPotPushedByAPistonIsNotBroken():
+def testARemovedPotDropsEvenWhenItsCellReadsAsAMovingBlock():
+    """活塞推不动厨锅（Server/Pistons 在 PistonActionServerEvent 里就取消了），方块没了就是拆了：不再认"那一格是 moving_block 就不算拆"。
+    原来那道判断没拦住活塞的复制（对照表 B-052：推一次原地多掉一口锅），删了。"""
     _reset()
     world.setBlock(POS[0], POS[1], POS[2], "minecraft:moving_block")
     data = _pot(SAUCE)
     PotItem.dropPot(data, 0, POS)
-    assert world.spawned == [] and data["previewItemSlot"] == [dict(SAUCE)]
+    assert len(world.spawned) == 1 and Rules.mealOf(world.spawned[0][0]["extraId"]) == SAUCE
+    assert data["previewItemSlot"] == [{}]
 
 
 def testPlacingAPotWithAMealPutsItBack():

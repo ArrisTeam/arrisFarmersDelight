@@ -132,7 +132,7 @@ def testBreakingInCreativeDropsNoSkilletButTheFoodStillComesOut():
 
 
 def testRemovalWithoutAPlayerStillDropsTheSkillet():
-    # 爆炸、活塞、被别的方法拆：没有"玩家即将破坏"这一步，照样掉
+    # 爆炸、命令、被别的方法拆：没有"玩家即将破坏"这一步，照样掉（活塞推不动煎锅，Server/Pistons.py）
     _setUp()
     _click()
     _break(tryFirst=False)

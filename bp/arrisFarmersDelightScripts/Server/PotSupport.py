@@ -27,7 +27,7 @@ def OnTryPlacePotAgainst(args):
 
 
 def attach(blockEntityData, dimensionId, blockPos):
-    """方块实体建好了（刚放下的锅）：点的是方块的下面就挂着吊把手。没有记录的（别的方式放的、活塞推来的）原来有旗就留着，没有就是没有吊把手。"""
+    """方块实体建好了（刚放下的锅）：点的是方块的下面就挂着吊把手。没有记录的（不是玩家放下的）数据里原来有旗就留着，没有就是没有吊把手。"""
     hangs = _hanging.take((dimensionId,) + tuple(blockPos), time.time())
     if hangs is not None or blockEntityData["handleEnable"] is None:
         blockEntityData["handleEnable"] = 1.0 if hangs else 0.0

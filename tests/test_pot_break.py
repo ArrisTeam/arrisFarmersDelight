@@ -59,12 +59,15 @@ def testAPotNobodyCookedInPopsNothingAndStillDropsThePot():
     assert K.orbs() == [] and [item["newItemName"] for item, _dim, _pos in fake.spawned] == ["arris:cooking_pot"]
 
 
-def testAPotPushedAwayByAPistonIsNotBrokenSoItKeepsItsExperience():
+def testARemovalPopsTheExperienceEvenWhenTheCellReadsAsAMovingBlock():
+    """活塞推不动厨锅（Server/Pistons 在 PistonActionServerEvent 里就取消了），移除事件来了就是锅没了：经验照弹、锅照掉。
+    原来"那一格是 moving_block 不算拆"的判断没拦住活塞的复制（对照表 B-052），删了。"""
     manager, data = K.setup()
     K.PotContainer.addUsed(data, SAUCE, 8)
     fake.world.blocks[(0, POT)] = "minecraft:moving_block"
     _broken()
-    assert K.orbs() == [] and data["potUsed"] == {SAUCE: 8} and fake.spawned == []
+    assert K.orbs() == [3] and data["potUsed"] is None
+    assert [item["newItemName"] for item, _dim, _pos in fake.spawned] == ["arris:cooking_pot"]
 
 
 def testAPotWhoseDataCannotBeReadStillDropsThePot():

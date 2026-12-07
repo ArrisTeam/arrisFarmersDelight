@@ -148,6 +148,6 @@ def OnCookingPotRemove(args):
     HandCooking.forget(dimensionId, blockPos)
     PotLook.forget(dimensionId, blockPos)
     blockEntityData = GetBlockEntityData(dimensionId, blockPos)
-    if blockEntityData and not CookingPotItem.beingMoved(blockPos, dimensionId):
+    if blockEntityData:
         PotContainer.awardExperience(blockEntityData, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), dimensionId)
     CookingPotItem.dropPot(blockEntityData, dimensionId, blockPos)

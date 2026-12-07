@@ -30,6 +30,7 @@ EVENTS = {
     "OnBeforeFallOnBlockServerEvent": BLOCK,
     "OnStandOnBlockServerEvent": BLOCK,
     "MobGriefingBlockServerEvent": BLOCK,
+    "PistonActionServerEvent": NO_KEY,             # 2026-12-07 加的（Server/Pistons.py）：要挪的方块在 blockList 里，没有匹配键
     # 物品：匹配键是 itemDict 的物品名
     "ItemUseAfterServerEvent": ITEM,
     "PlayerEatFoodServerEvent": ITEM,

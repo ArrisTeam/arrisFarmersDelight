@@ -178,7 +178,7 @@ def testThePlacementRecordExpiresWhenThePlacementWasCancelled():
 
 def testAPotWithoutAPlacementRecordKeepsItsFlagAndOneWithoutTheKeyHasNoHandle():
     data = potfake.BEData()
-    data["handleEnable"] = 1.0                           # 活塞推来的：方块实体数据带着旗
+    data["handleEnable"] = 1.0                           # 没有放置记录、方块实体数据里已经带着旗
     PotSupport.attach(data, 0, POT)
     assert data["handleEnable"] == 1.0
     fresh = potfake.BEData()                             # /setblock、结构放出的锅没有放置记录

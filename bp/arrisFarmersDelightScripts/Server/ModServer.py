@@ -49,6 +49,7 @@ from . import Backstabbing  # noqa: F401
 from . import KnifeSlicing  # noqa: F401
 from . import ChestLoot  # noqa: F401
 from . import DisplayGuard  # noqa: F401
+from . import Pistons  # noqa: F401
 
 
 def _itemName(args):
@@ -78,6 +79,7 @@ _EVENTS = (
     ("OnBeforeFallOnBlockServerEvent", BLOCK),
     ("OnStandOnBlockServerEvent", BLOCK),
     ("MobGriefingBlockServerEvent", BLOCK),
+    ("PistonActionServerEvent", None),                       # 活塞推 / 拉之前（读回 cancel 可取消）；要挪的方块在 blockList 里，没有匹配键
     # ---- 物品：匹配键是物品名 ----
     ("ItemUseAfterServerEvent", _itemName),
     ("PlayerEatFoodServerEvent", _itemName),
