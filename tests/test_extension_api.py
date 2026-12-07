@@ -19,6 +19,7 @@ import sys
 import types
 
 import fdtest
+import modserverkit
 
 Events = fdtest.load("Api.ExtensionApi.Events")
 Facade = fdtest.load("Api.ExtensionApi.Facade")
@@ -82,12 +83,6 @@ def _tree(*parts):
     """按字节交给 ast（py2 的 ast.parse 不收带编码声明的 unicode）。"""
     with io.open(os.path.join(SCRIPTS, *parts), "rb") as handle:
         return ast.parse(handle.read())
-
-
-def _text(node):
-    """字符串字面量的值（py2 的 ast.Str 是 .s，py3 的 ast.Constant 是 .value）；不是字符串字面量是 None。"""
-    value = getattr(node, "value", getattr(node, "s", None))
-    return value if isinstance(value, (str, _UNICODE)) else None
 
 
 # ---------------------------------------------------------------- 事件协议与门面
@@ -234,13 +229,12 @@ def testTheServerBroadcastsWhenEveryAddonScriptHasLoaded():
     registry = fdtest.load("Server.EventRegistry")
     ready = fdtest.load("Server.ExtensionReady")
     assert (ready.__name__, "OnServerExtensionApiReady") in registry.handlerNames("LoadServerAddonScriptsAfter")
-    tree = _tree("Server", "ModServer.py")
-    forwarded = []
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and any(isinstance(deco, ast.Call) and getattr(deco.func, "id", None) == "Listen"
-                                                     and _text(deco.args[0]) == "LoadServerAddonScriptsAfter" for deco in node.decorator_list):
-            forwarded += [_text(call.args[0]) for call in ast.walk(node) if isinstance(call, ast.Call) and getattr(call.func, "id", None) == "dispatch"]
-    assert forwarded == ["LoadServerAddonScriptsAfter"], "ModServer 把这个事件原样转给 EventRegistry：%r" % forwarded
+    wiring = modserverkit.run()                       # ModServer 照着跑一遍：假的 Listen / dispatch
+    payload = {"x": 1}
+    wiring.listener("LoadServerAddonScriptsAfter")(payload)
+    forwarded = [(event, args) for event, args, _key in wiring.dispatched]
+    assert forwarded == [("LoadServerAddonScriptsAfter", payload)] and forwarded[0][1] is payload, \
+        "ModServer 把这个事件原样转给 EventRegistry：%r" % forwarded
     assert re.search(r"^from \. import ExtensionReady\b", _read("Server", "ModServer.py"), re.M), "ModServer 导入它（导入即登记）"
     system = _FakeSystem()
     Ready.reset()

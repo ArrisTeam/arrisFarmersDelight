@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # runner: py3
-"""服务端事件的接线：玩法模块 registerHandler 的每个引擎事件，ModServer.py 里都要有对应的 @Listen（否则处理函数永远不会被叫到）；
+"""服务端事件的接线：玩法模块 registerHandler 的每个引擎事件，ModServer.py 里都要有人监听（否则处理函数永远不会被叫到；
+挂了哪些监听是把 ModServer 照着跑一遍看的，tests/modserverkit.py）；
 需要方块组件才触发的事件（站在方块上、实体在方块里、落到方块上），方块 JSON 里要带那个组件。
 """
 from __future__ import print_function
@@ -12,6 +13,7 @@ import os
 import re
 
 import fdtest
+import modserverkit
 
 SCRIPTS = os.path.join(fdtest.BP, fdtest.SCRIPTS)
 BLOCKS = os.path.join(fdtest.BP, "netease_blocks")
@@ -28,7 +30,8 @@ def _components(identifier):
 
 
 def testEveryRegisteredEventHasAListenInModServer():
-    listened = set(re.findall(r'@Listen\("(\w+)"\)', _read(SCRIPTS, "Server", "ModServer.py")))
+    listened = set(modserverkit.run().events())
+    assert len(listened) >= 30, "ModServer 跑一遍才挂了 %d 个监听，多半是 modserverkit 坏了" % len(listened)
     registered = {}
     for path in glob.glob(os.path.join(SCRIPTS, "Server", "*.py")) + glob.glob(os.path.join(SCRIPTS, "Compat", "*", "*.py")):
         for event in re.findall(r'registerHandler\(\s*"(\w+)"', _read(path)):

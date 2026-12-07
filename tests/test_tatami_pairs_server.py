@@ -12,6 +12,7 @@ import os
 
 import fakeengine
 import fdtest
+import modserverkit
 
 world = fakeengine.install()
 Registry = fdtest.load("Server.EventRegistry")
@@ -181,7 +182,7 @@ def testTheModuleIsImportedByModServer():
     path = os.path.join(fdtest.BP, fdtest.SCRIPTS, "Server", "ModServer.py")
     with io.open(path, encoding="utf-8") as f:
         source = f.read()
-    assert "from . import TatamiPairs" in source and '@Listen("EntityPlaceBlockAfterServerEvent")' in source
+    assert "from . import TatamiPairs" in source and "EntityPlaceBlockAfterServerEvent" in modserverkit.run().events()
 
 
 if __name__ == "__main__":
