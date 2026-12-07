@@ -146,6 +146,17 @@ def testPanicleSpeedFollowsRiceBelow():
     _near(CropTick.cropSpeed(paddy, prefix, POS), 2.0)
 
 
+def testPanicleCountsFarmlandBesideThePaddy():
+    # 稻穗是 CropBlock（CROP 类）：脚下那一层 3×3 里稻苗记 1（RicePaniclesBlock.mayPlaceOn），原版耕地 / 沃土耕地也养得了它，
+    # 记 1、湿的记 3（Block.canSustainPlant 的 CROP 分支、isFertile）——稻田挨着耕地时比整片水田快一点（对照表 A-068）
+    prefix = "arris:rice_upper_crop_stage"
+    w = FakeWorld().put((0, 0, 0), "arris:rice_supporting")
+    w.put((1, 0, 0), "minecraft:farmland", moisture=7).put((-1, 0, 0), "minecraft:farmland", moisture=0)
+    w.put((0, 0, 1), "arris:rich_soil_farmland_moist").put((0, 0, -1), "arris:rich_soil_farmland")
+    w.put((1, 0, 1), "minecraft:water").put((-1, 0, -1), "minecraft:dirt")
+    _near(CropTick.cropSpeed(w, prefix, POS), 1 + 1 + (3 + 1 + 3 + 1) / 4.0)
+
+
 def testTotalTimeToMaturityMatchesJeForEveryFamily():
     # 一级方块含几次 JE 转变，Bedrock 就按等待时间相加换算：从第 0 级长到最后一级平均要的随机刻数 × RATIO，
     # 等于 JE 把全部年龄转变走完要的随机刻数（挑一块干耕地，这样每一级的概率都不到封顶 1）

@@ -755,6 +755,8 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   所以 JE 一次随机刻的概率乘 `TICK_RATIO` = 3 / 2.35 ≈ 1.28、封顶 1；Bedrock 一级方块合了 JE 几次转变的（洋葱 8 个年龄只有 4 个方块），各次的平均等待加起来再换。
   没封顶的（作物、菌落、有机肥、沃土催熟、沃土耕地变干）平均时间和 JE 一样；JE 一次随机刻里必定发生的事（番茄爬绳、沃土把蘑菇变成菌落、沃土耕地吸水）
   封顶 1 以后平均要等 JE 的 1.28 倍（见「和 JE 的出入」）。2026-12-07 以前按"Bedrock 一格每刻 1 / 4096"乘 3，没封顶的那些长得是 JE 的约 2.35 倍快。
+- 生长公式（JE 的 `CropBlock.getGrowthSpeed`，`CropTick.cropSpeed`）：脚下 3×3 能养它的格子记 1、湿的记 3。稻穗脚下那一层的稻苗记 1，
+  同一层的原版耕地、沃土耕地也记（JE 的稻穗是 CROP 类，`Block.canSustainPlant` 认耕地；对照表 A-068）。
 - 亮度（`Shared/Rules/RawLight`，服务端 `FarmWorld.rawLight` / `rawLightAt`）：JE 看 `getRawBrightness(pos, 0)`——方块光和天空光取大的，天空光不随昼夜、天气变，
   露天的作物夜里照长。引擎给的亮度（随机刻事件的 `brightness`，`GetBlockLightLevel` 读到的是同一个数）是 max(方块光, 天空光 − 变暗量)，
   没有单独读天空光的接口（见「引擎坑」）。所以 JE 的原始亮度估成 min(15, 引擎给的 + 变暗量)：变暗量照 Java 的 `Level.updateSkyBrightness`

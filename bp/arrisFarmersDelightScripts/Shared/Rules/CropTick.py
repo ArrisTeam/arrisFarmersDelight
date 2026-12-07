@@ -37,9 +37,9 @@ def isVine(name):
 
 def _soilValue(world, mode, cell):
     name = world.nameAt(cell)
-    if mode == "rice":
-        # 稻穗只认脚下的稻苗（RicePaniclesBlock.mayPlaceOn），稻苗不算"肥沃"
-        return 1.0 if isRiceLower(name) else 0.0
+    if mode == "rice" and isRiceLower(name):
+        # 稻穗脚下的稻苗养得了它（RicePaniclesBlock.mayPlaceOn），不算"肥沃"；稻穗是 CROP 类，同一层的耕地也照下面记（Block.canSustainPlant）
+        return 1.0
     if name == FARMLAND:
         return 3.0 if world.moistureAt(cell) > 0 else 1.0
     if name == RICH_FARMLAND_MOIST:
