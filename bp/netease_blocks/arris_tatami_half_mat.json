@@ -43,6 +43,9 @@
             "minecraft:explosion_resistance": {
                 "value": 1.5
             },
+            "minecraft:loot": {
+                "table": "loot_tables/tatami_half_mat.json"
+            },
             "netease:face_directional": {
                 "type": "direction"
             },

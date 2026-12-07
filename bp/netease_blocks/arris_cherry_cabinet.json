@@ -20,6 +20,9 @@
             "minecraft:explosion_resistance": {
                 "value": 12.5
             },
+            "minecraft:loot": {
+                "table": "loot_tables/cherry_cabinet.json"
+            },
             "netease:block_chest": {
                 "chest_capacity": 3,
                 "custom_description": "橱柜",

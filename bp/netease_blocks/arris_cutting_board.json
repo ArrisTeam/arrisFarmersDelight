@@ -17,6 +17,9 @@
             "minecraft:explosion_resistance": {
                 "value": 10.0
             },
+            "minecraft:loot": {
+                "table": "loot_tables/cutting_board.json"
+            },
             "netease:connection": {
                 "blocks": []
             },

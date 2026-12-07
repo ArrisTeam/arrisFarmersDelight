@@ -149,7 +149,8 @@ def testGateBoxesFollowJava():
 
 
 def testBothGatesDropTheClosedGateItem():
-    assert "minecraft:loot" not in blockkit.components(GATE)
+    # 关着、开着用同一张表，掉关着的门（aux 0：不写表时关着的门掉自己、朝向进 aux，见 test_block_drops）
+    assert blockkit.components(GATE)["minecraft:loot"] == blockkit.components(OPEN)["minecraft:loot"]
     table = blockkit.readJson(os.path.join(fdtest.BP, blockkit.components(OPEN)["minecraft:loot"]["table"]))
     entries = [entry for pool in table["pools"] for entry in pool["entries"]]
     assert [(entry["name"], entry["type"]) for entry in entries] == [(GATE, "item")]

@@ -44,8 +44,8 @@ def testBothHalvesAreDirectionalTwoPixelSlabsLikeJava():
 
 
 def testEitherHalfDropsTheFootItem():
-    # 脚没写战利品表，掉自己（= 长垫子）；头的战利品表指向同一个物品：拆哪一半都掉一个（另一半静默消失）
-    assert "minecraft:loot" not in blockkit.components(Mat.FOOT)
+    # 两半用同一张战利品表，掉一个长垫子（= 脚的物品，aux 0：不写表时脚掉自己、朝向进 aux，见 test_block_drops）：拆哪一半都掉一个（另一半静默消失）
+    assert blockkit.components(Mat.FOOT)["minecraft:loot"] == blockkit.components(Mat.HEAD)["minecraft:loot"]
     table = blockkit.readJson(os.path.join(fdtest.BP, blockkit.components(Mat.HEAD)["minecraft:loot"]["table"]))
     entries = [entry for pool in table["pools"] for entry in pool["entries"]]
     assert [(entry["name"], entry["type"]) for entry in entries] == [(Mat.FOOT, "item")]

@@ -17,6 +17,9 @@
             "minecraft:explosion_resistance": {
                 "value": 30.0
             },
+            "minecraft:loot": {
+                "table": "loot_tables/stove.json"
+            },
             "netease:block_animate_random_tick": {
                 "send_event": true,
                 "trigger_rate": 1.0

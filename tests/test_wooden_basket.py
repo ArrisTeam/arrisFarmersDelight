@@ -61,10 +61,13 @@ def testBlockDefinitionIsTheBambooOneWithJavaStrength():
     assert wooden["description"]["register_to_creative_menu"] is True
     assert wooden["description"]["category"] == bamboo["description"]["category"]
     woodenParts = collections.OrderedDict((k, v) for k, v in wooden["components"].items()
-                                          if k not in ("minecraft:destroy_time", "minecraft:explosion_resistance"))
+                                          if k not in ("minecraft:destroy_time", "minecraft:explosion_resistance", "minecraft:loot"))
     bambooParts = collections.OrderedDict((k, v) for k, v in bamboo["components"].items()
-                                          if k not in ("minecraft:destroy_time", "minecraft:explosion_resistance"))
+                                          if k not in ("minecraft:destroy_time", "minecraft:explosion_resistance", "minecraft:loot"))
     assert woodenParts == bambooParts                       # 箱子容量、碰撞盒、斧子挖、触发组件都一样
+    # 战利品表各掉各的自己（aux 0，test_block_drops）
+    assert wooden["components"]["minecraft:loot"] == {"table": "loot_tables/wooden_basket.json"}
+    assert bamboo["components"]["minecraft:loot"] == {"table": "loot_tables/basket.json"}
     assert wooden["components"]["minecraft:destroy_time"]["value"] == 1.5          # JE strength(1.5F)
     assert wooden["components"]["minecraft:explosion_resistance"]["value"] == 7.5  # 抗爆写 JE × 5（test_block_strength）
     assert wooden["components"]["netease:block_chest"]["chest_capacity"] == 3       # JE 27 格 = 3 行

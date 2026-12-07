@@ -38,7 +38,13 @@
             "entries": [
                 {
                     "type": "item",
-                    "name": "arris:brown_mushroom_colony"
+                    "name": "arris:brown_mushroom_colony",
+                    "functions": [
+                        {
+                            "function": "set_data",
+                            "data": 0
+                        }
+                    ]
                 }
             ]
         }

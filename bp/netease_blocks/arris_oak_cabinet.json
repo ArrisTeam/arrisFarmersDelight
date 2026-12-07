@@ -17,6 +17,9 @@
             "minecraft:explosion_resistance": {
                 "value": 12.5
             },
+            "minecraft:loot": {
+                "table": "loot_tables/oak_cabinet.json"
+            },
             "netease:connection": {
                 "blocks": []
             },

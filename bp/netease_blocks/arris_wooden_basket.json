@@ -17,6 +17,9 @@
             "minecraft:explosion_resistance": {
                 "value": 7.5
             },
+            "minecraft:loot": {
+                "table": "loot_tables/wooden_basket.json"
+            },
             "minecraft:map_color": {
                 "color": "#595300"
             },

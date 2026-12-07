@@ -56,9 +56,9 @@ def testTheUnlitBlockIsNotInTheCreativeMenuAndDropsTheLitStoveItem():
     assert litDescription["register_to_creative_menu"] is True and unlitDescription["register_to_creative_menu"] is False
     assert litDescription["identifier"] == "arris:stove" and unlitDescription["identifier"] == "arris:stove_extinguish"
     lit, unlit = _block("arris_stove")["components"], _block("arris_stove_extinguish")["components"]
-    assert "minecraft:loot" not in lit, "点着的炉灶不写战利品：掉它自己"
+    assert lit["minecraft:loot"] == unlit["minecraft:loot"], "点着的也用这张表：不写表时掉它自己、朝向进 aux（test_block_drops）"
     table = unlit["minecraft:loot"]["table"]
-    assert table == "loot_tables/stove.json", "熄着的另给一张表：掉的是点着的炉灶（JE 的炉灶不分 LIT，掉 farmersdelight:stove），不是这个隐藏的方块物品"
+    assert table == "loot_tables/stove.json", "熄着的掉的是点着的炉灶（JE 的炉灶不分 LIT，掉 farmersdelight:stove），不是这个隐藏的方块物品"
     with io.open(os.path.join(fdtest.BP, table.replace("/", os.sep)), encoding="utf-8-sig") as f:
         loot = json.loads(f.read())
     assert len(loot["pools"]) == 1 and loot["pools"][0]["rolls"] == 1

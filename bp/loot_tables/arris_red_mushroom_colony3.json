@@ -38,7 +38,13 @@
             "entries": [
                 {
                     "type": "item",
-                    "name": "arris:red_mushroom_colony"
+                    "name": "arris:red_mushroom_colony",
+                    "functions": [
+                        {
+                            "function": "set_data",
+                            "data": 0
+                        }
+                    ]
                 }
             ]
         }
