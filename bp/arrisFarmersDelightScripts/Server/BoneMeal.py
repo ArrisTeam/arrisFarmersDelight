@@ -34,7 +34,7 @@ def ApplyBoneMeal(playerId, itemDict, blockName, blockPos, dimensionId):
 
 def BoostPlant(world, plantPos):
     """沃土 / 沃土耕地催熟 plantPos 的植物（RichSoilBlock.boostPlant）：不受影响的（名单 UNAFFECTED_BY_RICH_SOIL ∪ 方块标签
-    farmersdelight:unaffected_by_rich_soil）、不是合法目标的不动；返回是否催熟了。"""
+    farmersdelight:unaffected_by_rich_soil）、不是合法目标的不动；催熟了只冒骨粉的粒子、没有声音。返回是否催熟了。"""
     name = world.nameAt(plantPos)
     if ItemTags.blockListed(name, UNAFFECTED_BY_RICH_SOIL, Tags.UNAFFECTED_BY_RICH_SOIL):
         return False
@@ -43,5 +43,6 @@ def BoostPlant(world, plantPos):
         return False
     world.apply(edits)
     x, y, z = plantPos
-    _boneMealEffect(world.dimensionId, (x + 0.5, y + 0.5, z + 0.5))
+    # JE 只发 levelEvent 2005（PARTICLES_PLANT_GROWTH）：原版 LevelRenderer 那一支只放粒子，不响骨粉声（骨粉物品用的 1505 才带声音）
+    ToAllPlayerGrowthParticle((x + 0.5, y + 0.5, z + 0.5))
     return True

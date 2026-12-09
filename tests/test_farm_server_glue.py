@@ -250,6 +250,18 @@ def testMoistRichFarmlandBoostsThePlantAboveWithTwentyPercent():
     assert level.nameAt((0, 1, 0)) == CABBAGE + "0"
 
 
+def testRichSoilBoostShowsTheGrowthParticlesWithoutTheBoneMealSound():
+    # JE RichSoilBlock.boostPlant（java:68）只发 levelEvent 2005 = PARTICLES_PLANT_GROWTH，原版 LevelRenderer 那一支只放粒子；
+    # 带骨粉声的是 1505（PARTICLES_AND_SOUND_PLANT_GROWTH，骨粉物品用的那个）
+    for soil in ("arris:rich_soil_farmland_moist", "arris:rich_soil"):
+        level = _richFarmland(_fresh(), soil)
+        level.water = set([(0, 3, 0, 0)])
+        _patchRandom(_rng(0.0, ints=[2]), RichSoil, BoneMeal)
+        _tick(soil, (0, 0, 0))
+        assert level.nameAt((0, 1, 0)) == CABBAGE + "2", soil
+        assert level.particles == [(0.5, 1.5, 0.5)] and level.sounds == [], (soil, level.sounds)
+
+
 def testRichFarmlandDoesNotBoostUnaffectedPlants():
     level = _fresh().put((0, 0, 0), "arris:rich_soil_farmland_moist").put((0, 1, 0), "arris:wild_carrots")
     level.water = set([(0, 1, 0, 0)])
