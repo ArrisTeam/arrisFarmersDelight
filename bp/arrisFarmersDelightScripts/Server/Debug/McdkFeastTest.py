@@ -19,12 +19,16 @@
     return T.mcdk_test_feast_support_collect()   # 读每一格、附近新掉的东西（名字 x 数量），还原场地和手上的东西
 collect 的返回：cases 里每一项 cell（那一格现在的方块名）、drops、expect、ok；顶上的 ok = 每一项都 ok（掉落只核 ham 的碗和 pie 什么都不掉）。
 place_side / pie_side 没过时看 used：PlayerUseItemToPos 走不走 ServerEntityTryPlaceBlockEvent / ServerItemUseOnEvent 没量过（走的话这两项该过）。
+
+寻路当障碍（JE 的 isPathfindable 假，方块 JSON 写 netease:pathable false；对照表 B-216、B-243）只把引擎认下的值读回来，生物真的绕不绕没量：
+    return T.mcdk_test_feast_pathable()          # 一步：GetBlockBasicInfo(方块名) 的 pathable，ok = 37 个方块都读回 False
 """
 import math
 import time
 
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetCarriedItem, GetEngineTypeStr, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
+from ...Shared.Data.Food import pieList, platePackagedFoodDict
 
 ROW_Z = 13
 AIR, STONE, DIRT, CARPET = "minecraft:air", "minecraft:stone", "minecraft:dirt", "minecraft:white_carpet"
@@ -169,3 +173,11 @@ def mcdk_test_feast_support_collect():
               "used": run.get("used"), "seconds": round(time.time() - run["started"], 1)}
     _restore(run)
     return result
+
+
+def mcdk_test_feast_pathable():
+    """测试函数：六种盛宴各级、空盘和四种派，引擎读回来的 pathable（官方文档：方块基本信息字典里只有写了 netease:pathable 的方块有这个数据）。"""
+    names = sorted(set(list(platePackagedFoodDict) + list(pieList)))
+    info = compFactory.CreateBlockInfo(levelId)
+    read = dict((name, (info.GetBlockBasicInfo(name) or {}).get("pathable")) for name in names)
+    return {"case": "feast_pathable", "ok": len(names) == 37 and all(value is False for value in read.values()), "pathable": read}

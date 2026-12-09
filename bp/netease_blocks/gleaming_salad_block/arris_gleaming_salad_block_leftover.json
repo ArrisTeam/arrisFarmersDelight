@@ -90,6 +90,9 @@
             },
             "netease:neighborchanged_sendto_script": {
                 "value": true
+            },
+            "netease:pathable": {
+                "value": false
             }
         },
         "description": {

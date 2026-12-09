@@ -1074,8 +1074,8 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   `netease:block_animate_random_tick`（`trigger_rate` = 0.2 / 0.15 / 0.1 / 0.05，引擎按概率给客户端发 `BlockAnimateRandomTickEvent`，不用服务端参与），
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
-- 下面要撑着（JE 的 `canSurvive`）2026-12-09 起和别的盛宴、派一起做了，见「盛宴和派的放置条件」。
-- 没搬的：红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
+- 下面要撑着（JE 的 `canSurvive`）、寻路当障碍（`isPathfindable = false`）2026-12-09 起和别的盛宴、派一起做了，见「盛宴和派的放置条件」。
+- 没搬的：红石比较器输出、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
   `FoodBlocks` 里的声音）、成就。别的五种盛宴原来被活塞推着走，2026-12-07 起也写了 `break_on_push`；各阶段的形状、斧头挖得快
   也照 JE 补了（见「方块 JSON 照 JE 的方块属性」）。
 - 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
@@ -1111,6 +1111,11 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
     派的战利品表是空的什么都不掉（用刀拆派掉切片的是玩家拆，`KnifeSlicing` 只认玩家的破坏）。
   - 和 JE 不一样的：JE 的 `BlockItem` 也能放进能替换的格子（草丛、一层雪），这边派只放进空气（同煎锅的 B-108）；`/setblock`、结构放出来的不问下面（JE 也不问，
     要等邻居变了才掉）。`tests/test_feast_support.py` 守着；游戏里拆掉下面那格的样子由 `Server/Debug/McdkFeastTest` 量（写这一版时没进过游戏）。
+- 寻路当障碍（对照表 B-216、B-243）：JE 的 `isPathfindable` 一律假，原版 `WalkNodeEvaluator` 据此把这一格当 BLOCKED（不从这一格穿过去，上面那格算能站的地面）。
+  同一批 37 个方块 JSON 写 `netease:pathable {"value": false}`（官方文档：false 寻路时当障碍物、可在上方行走；true 当空气）。不写时引擎按什么算没核实
+  （Strata 知识库：和原版 `CakeBlock` / `CarpetBlock::checkIsPathable` 同一个判定点，原版这两样答的是可走），所以明着写上。`tests/test_block_pathable.py` 守着
+  （有 `.refs` 时再核 JE 那两个类返回 false）；引擎读回来的值由 `McdkFeastTest.mcdk_test_feast_pathable` 读，生物真的绕不绕没量。
+  JE 的篮子（`BasketBlock`）也是 `isPathfindable` 假，这一批没动。
 
 ## 煎锅（对照 JE，FD 1.3.4）
 
