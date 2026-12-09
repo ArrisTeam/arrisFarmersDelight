@@ -100,7 +100,7 @@ Server/                 服务端
   SkilletHand           手持煎锅烹饪：一只手煎锅、另一只手原料，热源旁按住右键煎好一件（SkilletHold 是客户端右键上报的 RPC 端点）
   HeatConduct           下面是漏斗的厨锅 / 煎锅：热源在漏斗再下面一格，那一格变了没有邻居事件，每 0.5 秒自己重算、变了交给原来的邻居事件处理函数（热源规则在 Helpers/Heat，见"厨锅 / 煎锅下面的热源"）
   CropTicks FarmWorld   作物随机刻（照 JE 的生长概率）与它读写世界的那一层；OrganicCompost MushroomColony Straw 同属种植
-  FarmlandKeep          干耕地上的作物：原版耕地退成泥土时先不拆作物，等 FarmBlockToDirtBlockServerEvent 说是干掉（放回耕地）还是踩坏（照旧拆）
+  FarmlandKeep          干耕地上的作物：干的原版耕地退成泥土时先不拆作物，等 FarmBlockToDirtBlockServerEvent、看上面有没有刚落地的生物，分清是干掉（放回耕地）还是踩坏（照旧拆）
   HandCooking           每口锅的烹饪计时（HoD PotClock）：FD 原样一份一份煮，或厨师搅着整批煮、按星多送；料换了菜进度从头来（Shared/Rules/PotRecipeMemory），有人开着经典界面也按 FD 原样
   PotLook               厨锅的世界外观广播：锅里有什么、勺子在哪、煮到哪，发给 32 格内的人，静态部分写进方块实体数据
   PotServe              盛菜：取一份、记"做过几份"、给经验；主手拿着容器右键直接盛
@@ -798,9 +798,17 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
 - 干耕地（对照表 A-008，`Server/FarmlandKeep.py`）：JE（Forge 的 `FarmBlock.randomTick` / `shouldMaintainFarmland`）湿度到 0 时上面有作物就保持耕地，
   只是长得慢；生物踩坏（`fallOn` → `turnToDirt`）照样变泥土，作物跟着掉。引擎不把自定义作物当作"上面有作物"，干透的原版耕地照样退成泥土，
   原来 `Crops.OnCropNeighborChanged` 见脚下不是耕地就把作物拆了（2026-12-07 实机：干耕地上 64 株卷心菜 6 分钟全没，原版小麦全在）。
-  现在脚下的原版耕地变成泥土（邻居事件的 `fromBlockName` 是耕地、`toBlockName` 是泥土）时先不拆，记下这一格、排一个 0 秒的定时器，
-  等同一趟里紧跟着来的 `FarmBlockToDirtBlockServerEvent`：`setBlockType` 是 1（自然干掉）就在这个事件里把耕地放回去（干的，aux 0），作物留着；
-  别的（0 是生物踩坏）照旧拆作物、带掉落；定时器到了还没等来（指令、接口改成泥土的不发这个事件）、作物还在、脚下还站不住就拆。记录只活到下一刻。
+  `FarmBlockToDirtBlockServerEvent` 的 `setBlockType` 是官方枚举 `SetBlockType`：玩家踩坏是 0（`MAN_MADE`），**生物踩坏和自然干掉都是 1**（`NATURE`；
+  2026-12-09 实机，见「引擎坑」），所以光看它分不开，分开靠两条（`Shared/Rules/FarmlandTrample`）：
+  ① 耕地原来的湿度（邻居事件的 `fromBlockAuxValue`）：原版没水时随机刻里湿度减 1、到 0 之后才退成泥土，所以不是 0 的一定是踩坏的；
+  ② 事件那一刻耕地上面那一格里的生物（`FarmlandKeep.creaturesAbove`：`GetEntitiesInSquareArea` 读耕地那一格起往上 3 格，只算 `IsLiving` 的、不算玩家——
+  JE 只有 `LivingEntity` 踩得坏耕地（`Entity.canTrample`），玩家踩的事件是 0；掉落物、经验球不是生物）：踩的那只刚落地，脚在耕地顶面（15/16）、
+  竖直速度（`GetMotion` 的第二项）正好是 0；一直站着的竖直速度是 -0.078。
+  做法：脚下的原版耕地变成泥土（邻居事件的 `fromBlockName` 是耕地、`toBlockName` 是泥土）时，原来湿的照旧当场拆（带掉落）；原来干的先不拆，
+  记下这一格、排一个 0 秒的定时器，等同一趟里紧跟着来的 `FarmBlockToDirtBlockServerEvent`：1 而且上面没有刚落地的生物（自然干掉）就在这个事件里
+  把耕地放回去（干的，aux 0），作物留着；0（玩家踩的）、上面有刚落地的生物、别的值照旧拆作物、带掉落；定时器到了还没等来
+  （指令、接口改成泥土的不发这个事件）、作物还在、脚下还站不住就拆。记录只活到下一刻。2026-12-07 那一版把 1 当成"自然干掉"，
+  生物踩坏的也放回去了（2026-12-09 实机：湿耕地 + 卷心菜 + 36 只猪，23 个事件全是 1，36 格耕地都被放回去、一株没掉）。
   放回去的耕地还是干的，下一次随机刻引擎还会把它退成泥土、这里再放回去，一直这样（JE 是一直保持湿度 0 的耕地）。别的地面变化（变成空气、石头）照旧当场拆；
   稻苗本来就站得住泥土，绳上的番茄藤看的是下面那一节，都不经这里。
 - 测试：`tests/test_growth_rates.py`（换算常数、封顶、合并几次转变）、`test_crop_tick.py`（每族每一级的概率、长熟的总时间对 JE、同种作物认哪些方块）、
@@ -808,9 +816,10 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   夜里、傍晚、下雨、打雷、下界的亮度）、`test_raw_light.py`（变暗量的公式对着 2026-12-07 实机的整张表：七块地 × 十六个时刻 / 天气的随机刻亮度）。
   游戏内自检 `Server/Debug/McdkGrowthTest.py`（调法写在文件头；`tests/test_growth_selftest.py` 离线跑一遍）：`mcdk_test_growth_light()` 报此刻的时刻、天气、
   变暗量和玩家头顶露天一格读到的亮度，露天处"读到的 + 变暗量"该是 15。
-  干耕地：`tests/test_farmland_keep.py`（假引擎照实测的先后：自然干掉、踩坏、没有事件、晚来的事件、两格两个维度、下游的作物、稻苗），
-  `test_tomato_vine.py`（别的地面变化照旧当场拆）；游戏内自检 `Server/Debug/McdkFarmlandTest.py`（干耕地放 60 秒、猪从 5 格高掉下来踩；场景工具 `Debug/GrowthScene.py`，
-  `tests/test_farmland_selftest.py` 离线跑一遍）。
+  干耕地：`tests/test_farmland_trample.py`（分开的规则对着实测的数），`tests/test_farmland_keep.py`（假引擎照实测的先后：自然干掉、玩家踩坏、
+  湿耕地被踩、干耕地上刚落地的 / 站着的生物、掉落物和玩家不算、没有事件、晚来的事件、两格两个维度、下游的作物、稻苗），
+  `test_tomato_vine.py`（别的地面变化照旧当场拆）；游戏内自检 `Server/Debug/McdkFarmlandTest.py`（干耕地放 60 秒；围着玻璃墙的湿、干两块地，
+  猪从 5 格高掉下来踩；站着的猪不算踩——顺带量站着的猪的竖直速度；场景工具 `Debug/GrowthScene.py`，`tests/test_farmland_selftest.py` 离线跑一遍）。
   种下和存活要有光：`tests/test_crop_light.py`（每族哪几级看光、有 `.refs` 时对着 JE 源码核哪些类的 `canSurvive` 看光、随机刻打掉、夜里估高不掉、
   稻苗长穗和骨粉要稻穗那一格的光、种子和沃土耕地上的种下、种子表对着物品 JSON）；游戏内自检 `McdkGrowthTest.mcdk_test_growth_dark_start` / `_check` / `_collect`
   （封死的石盒和盒顶的对照，白天调；摆好以后等盒里读到 0 才判，引擎多久算好光没量过；`tests/test_growth_selftest.py` 离线跑一遍）。
@@ -1395,6 +1404,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 夜里看不到天的格子亮度估高（对照表 A-003 的边界）：JE 的作物看不随昼夜变的原始亮度，引擎只给带昼夜的亮度、没有单独读天空光的接口，
   这边估成 min(15, 引擎给的 + 变暗量)（见「作物生长与耕地」）。天空光占上风的格子是准的；夜里只有方块光（或者什么光都没有）的格子估高，
   最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长、种得下、活得住（JE 都不行），白天的随机刻才掉、白天才种不下。
+- 站在干耕地上的生物某一刻竖直速度正好是 0 时（2026-12-09 的样本里没见到过，`McdkFarmlandTest` 的站立一项在量），耕地正好在那一刻自然干掉
+  就会被当成踩坏：那一格变泥土、作物掉了（JE 保持耕地）。引擎把生物踩坏和自然干掉报成同一个原因（`FarmBlockToDirtBlockServerEvent` 的 1），
+  这边靠耕地原来的湿度和上面生物刚落地时竖直速度是 0 分开（见「作物生长与耕地」的干耕地一条）。
 - 写了 `netease:water_destory` 的方块放不进水源格（对照表 A-013、L-004 用它做流水冲掉）：官方文档说写了它的"无法摆放在水源和流水方块中"，
   2026-12-09 实机 `MayPlace` 对卷心菜 0 级、帆布地毯在水源格答不行、空气格答行（对照：原版小麦两格都行，稻苗 0 级只有水源格行）。由引擎替玩家放的
   （种子的 `minecraft:seed`、帆布地毯、短垫、野生作物和菌落的方块物品）照这个说法放不进水里，玩家真拿着往水里放没试过；脚本放的（长垫子、
@@ -1493,8 +1505,15 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 原版耕地干透了照样退成泥土，上面是自定义作物（`custom_crop_block`）也一样（原版小麦上面的不退）。退的时候的先后（2026-12-07 实机，3.10.0.467018）：
   耕地先换成泥土 → 上面的作物收到 `BlockNeighborChangedServerEvent`（`fromBlockName` 是耕地、`toBlockName` 是泥土，邻居是脚下那一格）→ 同一趟里紧跟着
   `FarmBlockToDirtBlockServerEvent`（键 `dimension`、`setBlockType`、`x`、`y`、`z`；这时那一格已经是泥土、作物要是被拆了上面已经是空气）。
-  `setBlockType`：自然干掉是 1，生物踩坏是 0（36 只猪从 5 格高掉到耕地上：13 个事件里 12 个是 0、1 个是 1）；官方文档说指令、接口改的不发这个事件。
-  在这个事件里 `SetBlockNew` 把耕地放回去管用（读回是耕地）。`Server/FarmlandKeep` 照它保住干耕地上的作物。
+  `setBlockType` 是官方枚举 `SetBlockType`（`MAN_MADE` 0、`NATURE` 1、`API` 2）。2026-12-09 实机（3.10.0.467018，探针排在所有处理函数前面只记不改）：
+  玩家自己摔在耕地上踩坏是 0（生存模式从 4 格高落下，三块地各一次）；**生物（猪）摔下来踩坏是 1**，和自然干掉同一个数（光秃的干耕地、湿耕地，
+  36 格里踩坏 9 / 10 格，事件全是 1）；自然干掉是 1。2026-12-07 记的"生物踩坏是 0"是错的。官方文档说指令、接口改的不发这个事件。
+  上面的作物收到的邻居事件里 `fromBlockAuxValue` 是耕地原来的湿度：湿耕地被踩时是 7 / 6，干耕地是 0，`toAuxValue` 都是 0；
+  自然干掉的 200 个邻居事件全是 0。事件那一刻读耕地上面那一格里的实体（`GetEntitiesInSquareArea(None, (x, y, z), (x + 1, y + 3, z + 1), dim)`）：
+  踩坏它的那只猪脚在 y + 0.938（耕地顶面）、`CreateActorMotion(...).GetMotion()` 的竖直分量正好是 0.0（玩家踩的时候是 `[0.0, 0.0, 0.0]`）；
+  一直站在耕地上、没摔过的猪脚也在 0.938 / 0.94，竖直分量是 -0.078（每块地头 4 个事件的样本都是这个数；"站着的从来不是 0.0"
+  由 `McdkFarmlandTest.mcdk_test_farmland_standing_*` 量）。在这个事件里 `SetBlockNew` 把耕地放回去管用（读回是耕地）。
+  `Server/FarmlandKeep` 照这些保住干耕地上的作物（见「作物生长与耕地」）。
 - 挡不挡光照 JE（`tests/test_block_light.py` 钉着表，并从 `.refs` 的 ModBlocks 反查）：整格不透明的方块（箱子、米袋、稻米捆、稻草捆、橱柜、炉灶、有机肥、沃土、榻榻米）
   挡住全部的光，写 15；别的写 0。旧写法是 `minecraft:block_light_absorption {"value": n}`（不写 = 不透光，所以每个方块都写），1.19.20 起的格式是 `minecraft:light_dampening n`。
   沃土耕地照原版耕地写 0：JE 的耕地只有整面的底面挡住往下的光，基岩版没有按面挡光。挡光的只能是整格、实心、不透明的立方体：引擎画整格方块的面取面外那一格的亮度，
