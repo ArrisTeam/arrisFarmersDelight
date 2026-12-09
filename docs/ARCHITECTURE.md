@@ -62,6 +62,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         SkilletHandRules（手持煎锅烹饪：右键按住的上报与记录、一次烹饪的计时、滋滋声概率）
                         Basket（篮子吸掉落物：收集区、往 27 格里塞的次序、冷却） RopeReel（卷绳子：整根绳子最下面一节）
                         NetBounce（安全网：摔落距离推撞击速度、弹跳系数） StoveBurn（站在点燃炉灶上的烫伤：烤架区、豁免条件）
+                        BaleFall（摔在稻草捆、稻米捆上只受两成伤害：JE 的伤害、交还引擎的摔落距离）
                         StoveFlame（点着的炉灶自己的火：火口的火星 / 烟 / 噼啪声、灶上每件东西冒烟的概率和位置，JE 的 animateTick / particleTick）
                         TatamiMat（长榻榻米垫两格怎么摆、另一半在哪、脚下没了方块） RopeFence（绳栅栏门的开关、朝向、声音）
                         TatamiPair（榻榻米方块两两配对：放下时和谁配、另一半没了拆开；方块态 arris:tatami_facing / arris:paired 的取值）
@@ -120,7 +121,7 @@ Server/                 服务端
   LegacyApi             兼容入口：导入时把三个函数挂到 ModAttr("arris")，LoadServerAddonScriptsAfter 起每秒查一次、被引擎清掉就挂回去（见「联动契约与客户端的表」）
   AnimalFood            原版猫 / 鸡 / 猪 / 兔子 / 鹦鹉 / 狼认本包的食物：读生效的实体定义、实体出现和换组以后晚两拍读现值、合并、AddActorComponent（见"战利品、刀与喂养"）
   TableSync             下游在服务端追加的表发给客户端：玩家进服发一次累计的差异，之后每 5 秒看表变没变、补发（客户端的站点表现读的是客户端那一份表）
-  Basket                篮子吸掉落物（事件 + 每 0.25 秒轮询，由 Storage 导入来登记）；RopeAndNet 另管卷绳子、安全网弹跳，Stove 另管站上去的烫伤
+  Basket                篮子吸掉落物（事件 + 每 0.25 秒轮询，由 Storage 导入来登记）；RopeAndNet 另管卷绳子、安全网弹跳、两种捆的摔落减伤，Stove 另管站上去的烫伤
   KnifeSlicing          刀切蛋糕、用刀拆派 / 蛋糕 / 南瓜掉切片（拆的时候先记切片单、方块真没了才兑现）
   ChestLoot             战利品箱第一次打开时追加 FD 的物品（JE 的 add_loot_table），原版战利品表一个字不动
   CraftReturns          工作台合成后补还无序配方的剩余物（读合成格，照 JE 放回原格 / 进背包）
@@ -1184,6 +1185,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   引擎事件只给摔落距离，撞上去的速度用自由落体推回来（每刻先按当前速度走一步，再 v = (v + 0.08) × 0.98，末速度 3.92 格/刻；10 格落差约 1.14 格/刻），
   所以弹起的速度是 0.6（或 0.8）× 撞击速度，原来自拟的曲线（10 格落差给 1.0 格/刻）作废。落差不到 0.5 格不弹（JE 站在网上会一直微微颠，这里不跟，也省得事件连发）。
   网的选取框和碰撞照 JE 是 7..9 像素高的一层（2026-12-07 之前是 2..9，从下面往上跳会早碰头）。
+- 稻草捆、稻米捆的摔落减伤（`RopeAndNet.OnFallOnBale`，`Shared/Rules/BaleFall.py`；对照表 A-159），照 HayBlock / RiceBaleBlock.fallOn：`causeFallDamage(距离, 0.2F)`，
+  伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
+  事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算
+  （Strata 知识库读的 `Player::causeFallDamageToActor`，式子里还乘着一个没认出来的数，当它是 1）。不学原版干草块的"距离 × 0.2"：那样算出来是 ceil(0.2 × 距离 − 3)，
+  摔 10 格 JE 掉 2 点、它 0 点。还没在游戏里量：`Server/Debug/McdkBaleFallTest.py`（玩家生存模式从 10 格高分别摔在稻草捆、稻米捆、石头上，石头作对照），
+  跳跃提升那一项（引擎减的是等级还是 amplifier）也没量。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
   之后靠引擎的无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），

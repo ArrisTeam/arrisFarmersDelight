@@ -29,6 +29,9 @@
             "netease:face_directional": {
                 "type": "direction"
             },
+            "netease:on_before_fall_on": {
+                "send_python_event": true
+            },
             "netease:render_layer": {
                 "value": "opaque"
             },

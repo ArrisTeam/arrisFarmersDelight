@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""RopeAndNet - 绳子攀爬、敲钟、卷绳子、拿绳子点绳子往下接，安全网弹跳，爬绳时免摔落伤害与不踩坏耕地（服务端）
+"""RopeAndNet - 绳子攀爬、敲钟、卷绳子、拿绳子点绳子往下接，安全网弹跳，两种捆的摔落减伤，爬绳时免摔落伤害与不踩坏耕地（服务端）
 
-绳子与安全网照 JE 的 RopeBlock / RopeItem / SafetyNetBlock，规则在 Shared/Rules/RopeReel.py、RopeExtend.py、NetBounce.py。
+绳子与安全网照 JE 的 RopeBlock / RopeItem / SafetyNetBlock，规则在 Shared/Rules/RopeReel.py、RopeExtend.py、NetBounce.py；
+稻草捆、稻米捆照 JE 的 HayBlock / RiceBaleBlock.fallOn，规则在 Shared/Rules/BaleFall.py。
 """
 from ..QuModLibs.Server import AllowCall, InjectHttpPlayerId
 from .EventRegistry import registerHandler
@@ -10,7 +11,7 @@ from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem, IsCreative
 from ..Shared.Data import Blocks
 from ..Shared.Data.Blocks import canClimbList
-from ..Shared.Rules import NetBounce, RopeExtend, RopeReel
+from ..Shared.Rules import BaleFall, NetBounce, RopeExtend, RopeReel
 import math
 
 ROPE = "arris:rope"
@@ -89,6 +90,14 @@ def OnFallOnSafetyNet(args):
         compFactory.CreateActorMotion(entityId).SetPlayerMotion((0, speed, 0))
     else:
         compFactory.CreateActorMotion(entityId).SetMotion((0, speed, 0))
+
+
+@registerHandler("OnBeforeFallOnBlockServerEvent", match=BaleFall.BALES)
+def OnFallOnBale(args):
+    # JE：摔在稻草捆、稻米捆上只受两成伤害（causeFallDamage(距离, 0.2F)）。引擎拿交回去的距离照倍率 1 算伤害，
+    # 换成它算出来正好是 JE 那个伤害的距离（Shared/Rules/BaleFall.cushioned；跳跃提升两边都要减，从效果里读）
+    effects = compFactory.CreateEffect(args["entityId"]).GetAllEffects()
+    args["fallDistance"] = BaleFall.cushioned(float(args["fallDistance"]), BaleFall.jumpBoostOf(effects))
 
 
 def _reelRope(args):
