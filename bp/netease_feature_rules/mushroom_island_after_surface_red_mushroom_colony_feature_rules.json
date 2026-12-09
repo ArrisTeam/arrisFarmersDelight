@@ -2,7 +2,7 @@
   "format_version": "1.14.0",
   "minecraft:feature_rules": {
     "conditions": {
-      "placement_pass": "after_surface_pass",
+      "placement_pass": "before_sky_pass",
       "minecraft:biome_filter": [
         {
           "any_of": [
