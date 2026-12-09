@@ -5,30 +5,30 @@
 test_pumpkin_carving.py 管 JSON 和规则写了什么，这里看引擎拿它们做了什么。三个都是一次调完，不用等：
     from arrisFarmersDelightScripts.Server.Debug import McdkKnifeTest as T
     return T.mcdk_test_knife_info()      # 物品信息、标签、挖掘时间、魔咒（只动第一个玩家背包第 0 格，量完清掉）
-    return T.mcdk_test_knife_wear()      # 生存模式下打猪、挖方块各掉几点耐久（量完改回创造、清掉刷的猪和掉落物）
-    return T.mcdk_test_knife_carve()     # 拿刀点南瓜的四个侧面和顶面（量完放回空气、清掉掉落物）
+    return T.mcdk_test_knife_wear()      # 生存模式下打猪、挖方块各掉几点耐久（刷的猪当场删掉）
+    return T.mcdk_test_knife_carve()     # 拿刀点南瓜的四个侧面和顶面
+wear、carve 量完收拾（cleanup，不算进 ok，另给 clean）：动过的格子换回量之前记下的方块（照 GrowthScene；blocks_wrong 是读回来不一样的格子，该空）、
+这片地方这次新掉的掉落物删掉（开始前就在的不动、不算进 drops；swept 是收尾时又删了几个，平常 0）、手里的东西 / 游戏模式 / 朝向放回原样
+（mode、held 是 [原来的, 读回的]）；clean 是这几样都对。都摆在玩家旁边 x + 1 .. x + 3，没有会掉的方块（虞美人下面的草方块也记下、放回）。
 返回里各项（ok 只算标了"算进 ok"的）：
-- info.basic：每把刀 GetItemBasicInfo 的 itemName、itemType、maxDurability、maxStackSize、itemCategory、itemTierLevel、weaponDamage、
-  enchant_slot_type、customItemType 照实列出；算进 ok：maxDurability = JE 的耐久、maxStackSize 1（整件物品解析失败时是 64、0）、
-  itemName 是名字、不以 "item." 开头（没写 minecraft:display_name 时读出来是 item.arris:diamond_knife 这样的键，2026-12-09 实机；
-  中文客户端里该是"钻石刀"这些。en_US.lang 没有物品名，英文客户端读出来是键本身，旧格式的物品也一样）。legacy_control 是旧格式的卷心菜
-  读出来的名字，对照用、不算进 ok。客户端那一端的名字在 Client/Debug/McdkKnifeTest.mcdk_test_knife_names()（单机时 GetItemBasicInfo
-  只在自己那一端的线程里答得出，两端各问各的）。itemCategory 只记下来：创造栏在哪一页、图标对不对要人看（旧格式的刀读出来是 custom；
-  这次写的是 equipment + 刀的分组，实机读出来是 equipment）。
+- info.basic：每把刀 GetItemBasicInfo 的 itemName、itemType、maxDurability、maxStackSize、itemCategory、itemTierLevel、weaponDamage、enchant_slot_type、
+  customItemType 照实列出；算进 ok：maxDurability = JE 的耐久、maxStackSize 1（整件物品解析失败时是 64、0）、itemName 不以 "item." 开头（没写
+  minecraft:display_name 时是 item.arris:diamond_knife，2026-12-09 实机；中文客户端该是"钻石刀"这些，en_US.lang 没有物品名、英文客户端读出键本身）。
+  legacy_control 是旧格式的卷心菜的名字，对照、不算。客户端的名字在 Client/Debug/McdkKnifeTest.mcdk_test_knife_names()（单机时 GetItemBasicInfo 只在
+  自己那一端答得出）。itemCategory 只记下来（旧格式的刀是 custom，这次 2026-12-09 实机是 equipment）：创造栏的样子、图标要人看。
 - info.knife：物品标签里有没有 arris:knife / common:knife、Knives.isKnife（算进 ok）。
 - info.block_tags：几个成员 GetBlockTags 里有没有 farmersdelight:mineable/knife（算进 ok：方块标签带 / 引擎认）。
 - info.dig：GetDestroyTotalTime（引擎按公式算的秒数，不是真挖）：标签里的方块 = 硬度 × 1.5 / 刀的速度（差 0.011 以内），标签外的 = 空手，
   竹子、竹笋 ≤ 0.05（一刻）；算进 ok。hardness 是这几块方块 GetBlockBasicInfo 的 destroyTime（刀挖方块扣不扣耐久看它）。
-- info.enchants：SpawnItemToPlayerInv 发带锋利 / 抢夺 / 耐久 / 背刺的刀，发得出来、读回一样（算进 ok）；效率 / 精准采集 / 时运只记下来
-  （2026-12-09 实机：组件式的刀也发不出来）。
-- wear：每把刀（燧石刀 1.20.50、下界合金刀 1.21.90 两种格式各一把）：打猪一下掉几点耐久（该是 1：引擎扣 2、Tools.OnKnifeDurability 退回）、
-  掉几点血（燧石 3、下界合金 6）、挖羊毛掉几点（该是 1：Tools.OnKnifeMinesBlock，DestroyBlockEvent 要是不是同步来的这里读到 0）、
-  挖虞美人（硬度 0）掉 0、挖蜘蛛网掉 1 且掉线（drops）；算进 ok。
+- info.enchants：SpawnItemToPlayerInv 发带锋利 / 抢夺 / 耐久 / 背刺的刀，发得出来、读回一样（算进 ok）；效率 / 精准采集 / 时运只记下来（实机发不出来）。
+- wear：燧石刀（1.20.50）、下界合金刀（1.21.90）各一把：打猪一下掉 1 点耐久（引擎扣 2、Tools.OnKnifeDurability 退回）、掉几点血（燧石 3、下界合金 6）、
+  挖羊毛掉 1（Tools.OnKnifeMinesBlock；DestroyBlockEvent 不同步来时读到 0）、挖虞美人（硬度 0）掉 0、挖蜘蛛网掉 1 且掉线（drops）；算进 ok。
 - carve：PlayerUseItemToPos 拿铁刀点南瓜：via 是 "event"（ServerItemUseOnEvent 来了）或 "handler"（没来，直接调处理函数核剩下的）；
   侧面的脸朝点到的那面、顶面朝着玩家（玩家先转成朝南看，该是 north），cardinal_direction 读回、各掉 4 颗种子、刀各磨 1 点；算进 ok。
 """
 import time
 
+from . import GrowthScene as Scene
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetEngineTypeStr
 from ...Shared.Data import Tags
 from ...Shared.Rules import Knives, PumpkinCarve
@@ -45,7 +45,7 @@ ENCHANTS = (("sharpness", [(9, 2)], None, True), ("looting", [(14, 1)], None, Tr
             ("fortune", [(18, 1)], None, False))
 WEAR_KNIVES = (("arris:flint_knife", 3.0), ("arris:netherite_knife", 6.0))
 LEGACY_CONTROL = "arris:cabbage"     # 旧格式的物品：itemName 是中文名（2026-12-09 实机），对照用，不算进 ok
-AIR = "minecraft:air"
+AIR, ITEM_ENTITY = "minecraft:air", "minecraft:item"
 CD_ATTR = "arrisUsedCD"         # Server/Helpers/Player 的交互冷却
 
 
@@ -73,16 +73,50 @@ def _put(pos, name, dim):
     return compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name, "aux": 0}, 0, dim)
 
 
-def _drops(pos, dim):
-    """pos 周围 2 格里的掉落物：[(物品名, 个数)]，读完删掉。"""
-    found = compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, (pos[0] - 2, pos[1] - 2, pos[2] - 2),
-                                                                     (pos[0] + 3, pos[1] + 3, pos[2] + 3), dim) or []
+def _box(points):
+    """盖住这些格子周围 2 格的盒子 (low, high)：_drops 找掉落物的范围。"""
+    return tuple(min(p[axis] for p in points) - 2 for axis in range(3)), tuple(max(p[axis] for p in points) + 3 for axis in range(3))
+
+
+def _items(box, dim):
+    found = compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, box[0], box[1], dim) or []
+    return [entityId for entityId in found if GetEngineTypeStr(entityId) == ITEM_ENTITY]
+
+
+def _drops(pos, dim, known):
+    """pos 周围 2 格里这次掉出来的东西（known：自检开始前就在的掉落物，不算、不删）：[(物品名, 个数)]，读完删掉。"""
     items = []
-    for entityId in [e for e in found if GetEngineTypeStr(e) == "minecraft:item"]:
+    for entityId in [e for e in _items(_box([pos]), dim) if e not in known]:
         dropped = compFactory.CreateItem(levelId).GetDroppedItem(entityId) or {}
         items.append((dropped.get("newItemName"), dropped.get("count")))
         DestroyEntity(entityId)
     return items
+
+
+class _Tidy(object):
+    """量之前记下要动的格子、已有的掉落物、手里的东西、游戏模式、朝向；undo 全放回、删掉新掉的掉落物、读回核对。"""
+
+    def __init__(self, playerId, cells, box, dim):
+        self.playerId, self.box, self.dim = playerId, box, dim
+        self.saved = [(pos,) + Scene.block(pos, dim) for pos in cells]
+        self.known = set(_items(box, dim))
+        self.mode = compFactory.CreateGame(levelId).GetPlayerGameType(playerId)
+        self.held = compFactory.CreateItem(playerId).GetPlayerItem(_enum().ItemPosType.CARRIED, 0, True)
+        self.rot = compFactory.CreateRot(playerId).GetRot()
+
+    def undo(self):
+        playerId, dim = self.playerId, self.dim
+        compFactory.CreatePlayer(playerId).SetPlayerGameType(self.mode)
+        compFactory.CreateItem(playerId).SetEntityItem(_enum().ItemPosType.CARRIED, self.held or None, 0)
+        compFactory.CreateRot(playerId).SetRot(self.rot)
+        Scene.restore(self.saved, dim)
+        swept = [entityId for entityId in _items(self.box, dim) if entityId not in self.known]
+        for entityId in swept:
+            DestroyEntity(entityId)
+        wrong = [[list(pos), name, Scene.nameAt(pos, dim)] for pos, name, _aux in self.saved if Scene.nameAt(pos, dim) != (name or AIR)]
+        mode = [self.mode, compFactory.CreateGame(levelId).GetPlayerGameType(playerId)]
+        held = [(self.held or {}).get("newItemName"), _carried(playerId)[0]]
+        return {"clean": not wrong and mode[0] == mode[1] and held[0] == held[1], "blocks_wrong": wrong, "swept": len(swept), "mode": mode, "held": held}
 
 
 def _named(name):
@@ -134,7 +168,7 @@ def mcdk_test_knife_info():
             "empty_hand": empty, "dig": dig, "enchants": enchants, "legacy_control": {LEGACY_CONTROL: control}}
 
 
-def _wearRow(playerId, name, hurt, base, dim, system):
+def _wearRow(playerId, name, hurt, base, dim, system, known):
     row = {"item": name, "carried": _carry(playerId, name)}
     pig = system.CreateEngineEntityByTypeStr("minecraft:pig", (base[0] + 0.5, base[1], base[2] + 0.5), (0, 0), dim)
     if pig:
@@ -151,7 +185,7 @@ def _wearRow(playerId, name, hurt, base, dim, system):
         placed = _put(cell, block, dim)
         before = _carried(playerId)[1]
         broke = compFactory.CreateBlockInfo(playerId).PlayerDestoryBlock(cell, 0, False)
-        row[label] = {"placed": placed, "broke": broke, "wear": before - _carried(playerId)[1], "drops": _drops(cell, dim)}
+        row[label] = {"placed": placed, "broke": broke, "wear": before - _carried(playerId)[1], "drops": _drops(cell, dim, known)}
         _put(cell, AIR, dim)
     row["ok"] = (row.get("hit_wear") == 1 and row.get("damage") == hurt and row["wool"]["wear"] == 1 and row["poppy"]["wear"] == 0
                  and row["web"]["wear"] == 1 and ("minecraft:string", 1) in row["web"]["drops"] and row["wool"]["placed"])
@@ -164,32 +198,35 @@ def mcdk_test_knife_wear():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     x, y, z = [int(value) for value in compFactory.CreatePos(playerId).GetFootPos()]
     system = serverApi.GetSystem("Minecraft", "game")
+    bases = [(x + 3, y, z - 4 + 4 * k) for k in range(len(WEAR_KNIVES))]
+    cells = [(bx - 2, by + up, bz) for bx, by, bz in bases for up in (-1, 0)]      # 每把刀一格（放羊毛 / 虞美人 / 蜘蛛网）和它下面垫的草方块
+    tidy = _Tidy(playerId, cells, _box(cells + bases), dim)
     compFactory.CreatePlayer(playerId).SetPlayerGameType(0)
     try:
-        rows = [_wearRow(playerId, name, hurt, (x + 3, y, z - 4 + 4 * k), dim, system) for k, (name, hurt) in enumerate(WEAR_KNIVES)]
+        rows = [_wearRow(playerId, name, hurt, base, dim, system, tidy.known) for base, (name, hurt) in zip(bases, WEAR_KNIVES)]
     finally:
-        compFactory.CreatePlayer(playerId).SetPlayerGameType(1)
-        compFactory.CreateItem(playerId).SetEntityItem(_enum().ItemPosType.CARRIED, None, 0)
-    return {"case": "knife_wear", "ok": all(row["ok"] for row in rows), "rows": rows,
-            "mode": compFactory.CreateGame(levelId).GetPlayerGameType(playerId), "duration_ms": int((time.time() - started) * 1000)}
+        cleanup = tidy.undo()
+    return {"case": "knife_wear", "ok": all(row["ok"] for row in rows), "clean": cleanup["clean"], "rows": rows, "cleanup": cleanup,
+            "duration_ms": int((time.time() - started) * 1000)}
 
 
 def mcdk_test_knife_carve():
     playerId = _player()
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     x, y, z = [int(value) for value in compFactory.CreatePos(playerId).GetFootPos()]
+    faces = ((2, "north"), (3, "south"), (4, "west"), (5, "east"), (1, "north"))
+    cells = [(x + 3, y, z - 4 + 2 * k) for k in range(len(faces))]
+    tidy = _Tidy(playerId, cells, _box(cells), dim)
     compFactory.CreateRot(playerId).SetRot((0.0, 0.0))                   # 朝南看：点顶面雕出来的脸该朝北
     compFactory.CreatePlayer(playerId).SetPlayerGameType(0)               # 生存模式：创造模式刀不磨
-    faces = ((2, "north"), (3, "south"), (4, "west"), (5, "east"), (1, "north"))
     try:
-        rows = [_carveRow(playerId, face, facing, (x + 3, y, z - 4 + 2 * k), dim) for k, (face, facing) in enumerate(faces)]
+        rows = [_carveRow(playerId, face, facing, pos, dim, tidy.known) for pos, (face, facing) in zip(cells, faces)]
     finally:
-        compFactory.CreatePlayer(playerId).SetPlayerGameType(1)
-        compFactory.CreateItem(playerId).SetEntityItem(_enum().ItemPosType.CARRIED, None, 0)
-    return {"case": "knife_carve", "ok": all(row["ok"] for row in rows), "rows": rows}
+        cleanup = tidy.undo()
+    return {"case": "knife_carve", "ok": all(row["ok"] for row in rows), "clean": cleanup["clean"], "rows": rows, "cleanup": cleanup}
 
 
-def _carveRow(playerId, face, facing, pos, dim):
+def _carveRow(playerId, face, facing, pos, dim, known):
     from .. import PumpkinCarving
     placed = _put(pos, PumpkinCarve.PUMPKIN, dim)
     before = _carry(playerId, "arris:iron_knife")[1]
@@ -204,7 +241,7 @@ def _carveRow(playerId, face, facing, pos, dim):
     block = compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}
     states = compFactory.CreateBlockState(levelId).GetBlockStates(pos, dim) or {}
     row = {"face": face, "placed": placed, "via": via, "block": block.get("name"), "facing": states.get(PumpkinCarve.FACING_STATE),
-           "expected": facing, "wear": before - _carried(playerId)[1], "drops": _drops(pos, dim)}
+           "expected": facing, "wear": before - _carried(playerId)[1], "drops": _drops(pos, dim, known)}
     row["ok"] = (row["block"] == PumpkinCarve.CARVED and row["facing"] == facing and row["wear"] == 1
                  and (PumpkinCarve.SEEDS, PumpkinCarve.SEED_COUNT) in row["drops"])
     _put(pos, AIR, dim)

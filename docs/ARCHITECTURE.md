@@ -1052,6 +1052,8 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 存档里旧格式的燧石刀（耐久值 100，锋利 II、耐久 III、背刺 II）换成组件式定义后原样还在。
 还没量的：名字（`mcdk_test_knife_info` 的 itemName 和客户端的 `Client/Debug/McdkKnifeTest.mcdk_test_knife_names`）、防火（扔进岩浆不烧掉）、
 锻造台把钻石刀升成下界合金刀（魔咒、磨损跟着走）、附魔台出什么、打一下时耐久魔咒的效果、创造栏的样子和图标、真人右键雕南瓜的手感。
+自检 wear / carve 量完把动过的格子换回原来的方块、删掉这次新掉的掉落物（开始前就在的不动）、手里的东西 / 游戏模式 / 朝向放回原样，
+`tests/test_knife_selftest.py` 在假引擎里把这两项整条跑一遍。
 
 ## 闪亮沙拉（JE 1.3 盛宴，对照 JE）
 
