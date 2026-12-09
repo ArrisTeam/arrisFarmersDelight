@@ -1038,6 +1038,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   基岩的投掷物组件 `impact_damage.knockback` 分不了目标（`filter` 只管伤害，Strata 引擎研究 projectile.md §2.1），所以 JSON 照旧开着击退，
   打中玩家的那一下由 `Tools.OnRottenTomatoKnock` 在 `DamageEvent` 里把 `knock` 关掉（对照表 C-086）；伤害 0、不击退、不点火的一下引擎整个不算（COMBAT_ENGINE §2.1）。
   生物被击退的方向和大小是引擎的（基岩的投掷物顺着飞的方向推），没照 JE 的"背着扔的人、0.4"改。游戏内自检 `Server/Debug/McdkRottenTomatoTest.py`（`mcdk_test_tomato_knock_*`）。
+  砸中东西冒的碎块照 JE 的 12 颗（`handleEntityEvent(3)` 的 `ItemParticleOption`；JSON 的 `particle_on_hit.num_particles`，原来 6 颗，对照表 C-088）：
+  基岩的 `iconcrack` 也是这件物品图标的碎块，往哪儿飞、飞多快是引擎的（JE 是各向 ±0.1、往上再 +0.1），没对。
 - 原版动物认农夫乐事的东西（JE `CommonSetup` / `RabbitsEatCabbageMixin` / 猫的 `TEMPT_INGREDIENT` / 狼吃 isMeat）：猫（两种鱼片）的吸引 / 驯服 / 繁殖 /
   喂小崽 / 治疗（一片回 1 点），鸡（两种种子、稻米）、猪（卷心菜、番茄）、兔子（卷心菜、卷心菜叶）的吸引 / 繁殖 / 喂小崽，鹦鹉（三种种子）的驯服，
   狼（十种肉）的繁殖 / 喂小崽 / 治疗（治疗量照原版狼 = 饱食度 × 2）。2026-11-26 起**不覆盖原版实体文件**，照森罗物语（厨房）的做法运行时加组件

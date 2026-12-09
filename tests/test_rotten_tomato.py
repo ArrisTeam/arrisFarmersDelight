@@ -60,6 +60,23 @@ def testItFliesLikeTheVanillaSnowball():
     assert sounds[RottenTomato.HIT_SOUND]["sounds"] == ["sounds/mob/slime/attack1", "sounds/mob/slime/attack2"]
 
 
+JE_ENTITY = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "java", "vectorwing", "farmersdelight", "common",
+                         "entity", "RottenTomatoEntity.java")
+
+
+def testAHitScattersTwelveBitsOfTomatoLikeJava():
+    # C-088：JE 的 handleEntityEvent(3) 放 12 颗这件物品的碎块（ItemParticleOption），打中实体、打中方块都放；基岩的 iconcrack 是同一种物品碎块
+    hit = _json(os.path.join(fdtest.BP, "entities", "rotten_tomato.json"))["minecraft:entity"]["components"]["minecraft:projectile"]["on_hit"]
+    particles = hit["particle_on_hit"]
+    assert particles["particle_type"] == "iconcrack" and particles["num_particles"] == 12, "原来是 6 颗"
+    assert particles["on_entity_hit"] is True and particles["on_other_hit"] is True
+    if not os.path.isfile(JE_ENTITY):
+        print("跳过：没有 JE 的源码")
+        return
+    source = io.open(JE_ENTITY, encoding="utf-8").read()
+    assert "for (int i = 0; i < 12; ++i)" in source and "ParticleTypes.ITEM" in source
+
+
 def testJavaThrowsAtSnowballSpeed():
     if not os.path.isfile(JE_ITEM):
         print("跳过：没有 JE 的源码")

@@ -23,7 +23,7 @@
                     },
                     "particle_on_hit": {
                         "particle_type": "iconcrack",
-                        "num_particles": 6,
+                        "num_particles": 12,
                         "on_entity_hit": true,
                         "on_other_hit": true
                     }
