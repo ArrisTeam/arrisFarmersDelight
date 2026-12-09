@@ -147,7 +147,8 @@ Client/                 客户端
 Compat/
   Jei/                  arrisJei 配方页（未安装则不做任何事）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
                         CookPages = 煎锅、炉灶两个分类共用的分页（StationBooks.cookGroups：三种蛋一页）和配方页；厨锅、砧板的配方页轮换标签格的成员
-  Create/               机械动力配方（未安装则不做任何事）
+  Create/               机械动力配方（未安装则不做任何事）：照 JE 的 recipes/integration/create 逐条（石磨 8、搅拌 3、灌注 1），JE 写标签的原料这边写同一个标签
+                        （番茄酱的 2 × common:tomato，对照表 C-308），`tests/test_create_recipes.py` 拿假的 RecipeApi 记下每一句和 JE 的 JSON 逐条比
   Advancements/         成就系统（arrisAdvancements）：JE 的 21 条进度（未安装则不做任何事）。AdvBoot 听它的 ready，AdvBridge 登记节点、挂监听，
                         AdvTriggers 算推进哪一条；见「成就系统联动」
   Diegesis/             沉浸式交互前置（diegesisBp）在场时的亲手做菜站点：ServerBoot / ClientBoot 只挂 Presence（找前置包的接口、定本端的运行模式、跑步骤表，Steps 是执行器），

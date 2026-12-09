@@ -13,6 +13,7 @@
 
 from ...QuModLibs.Server import serverApi, Listen
 from .. import OtherMods
+from ...Shared.Data.Tags import TOMATO
 
 RECIPE_API = "arrisCreateScripts.Api.ServerApi.RecipeApi"
 _REGISTERED = False
@@ -105,9 +106,10 @@ def _registerMixing(api):
         .output("arris:pie_crust", count=1) \
         .register()
 
-    # 2 番茄 + 碗 -> 番茄酱
+    # 2 番茄 + 碗 -> 番茄酱：JE 是 2 × #forge:crops/tomato，这边的标签是 common:tomato（别的模组登记进去的番茄也认）。
+    # count=2 照原来的写法；读机械动力的 ProcessingRecipe.planItemIngredientConsumption，数量按最大流分到各叠，两个可以来自不同的叠（没在游戏里做过）
     api.createBuilder("arris:mixing/tomato_sauce_from_mixing", "mixing") \
-        .ingredient("arris:tomato", count=2) \
+        .ingredientTag(TOMATO, count=2) \
         .ingredient("minecraft:bowl") \
         .output("arris:tomato_sauce", count=1) \
         .register()
