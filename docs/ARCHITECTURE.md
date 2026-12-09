@@ -917,12 +917,15 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   头、身都是它——和结了果的 `cave_vines_body_with_berries` / `cave_vines_head_with_berries`）。催洞穴藤蔓就是结上发光浆果（JE `CaveVines.performBonemeal`），
   原版的藤蔓没有可调用的骨粉接口，照基岩版的 `CaveVinesBlock::onFertilized`（Strata 知识库的 3.9 反编译）直接换方块：下面一格还是洞穴藤蔓的换成结了果的身，
   不然换成结了果的头，`growing_plant_age` 带过去（`RichSoilRules.berriedVine`），只冒骨粉的粒子；已经结了果的不是合法目标。别的模组登记进这个标签的倒挂植物
-  这边没有办法催，不动。没在游戏里核过的：换成的两个方块名对不对得上头 / 身、粒子在不在那一格。
+  这边没有办法催，不动。没在游戏里核过的：换成的两个方块名对不对得上头 / 身、粒子在不在那一格（`McdkRichSoilTest` 的 `vines` 一项量）。
 - 蘑菇放在沃土 / 有机肥上（对照表 A-125）：JE 放下的是原版蘑菇（两种地面都在 `mushroom_grow_block` 里，什么光照都放得下），沃土的下一次随机刻才把它变成
   年龄 0 的菌落，有机肥上一直是一颗蘑菇。基岩版的原版蘑菇站不住自定义方块（2026-12-07 实机，见「和 JE 的出入」），所以 `Server/Crops._putMushroom` 自己放：
   沃土上当场放年龄 0 的菌落；有机肥上放菌落"单个蘑菇"那一档（growth 0：样子是一颗蘑菇、打掉掉 1 个、不在沃土上不长，见「蘑菇菌落」），有机肥堆成沃土以后
   沃土的随机刻照 JE 的 `convertMushroomToColony` 把它换成年龄 0、这一刻不再催熟（`RichSoil.OnRichSoilRandomTick`）。上面那一格得是空气（原来不看，
   野生作物、菌落这些会被换掉还扣一个蘑菇）。测试 `tests/test_rich_soil_glue.py`。
+- 游戏内自检 `Server/Debug/McdkRichSoilTest.py`（`start` / 约 3 秒后 `collect`，调法和各项写在文件头；`tests/test_rich_soil_selftest.py` 离线跑一遍）：
+  锄沃土（直接调处理函数：脚本发不出 `ItemUseOnAfterServerEvent`）、沃土耕地上放五样东西（读回下面是什么和各自的碰撞盒）、两种挂法的洞穴藤蔓
+  （另拿引擎自己的骨粉催一遍对照头 / 身）、拿蘑菇点有机肥 / 沃土 / 上面压着玻璃的有机肥。
 
 ## 战利品、刀与喂养（对照 JE）
 
