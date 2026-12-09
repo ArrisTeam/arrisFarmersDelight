@@ -1,0 +1,65 @@
+{
+    "format_version": "1.10.0",
+    "minecraft:block": {
+        "components": {
+            "minecraft:block_light_absorption": {
+                "value": 0
+            },
+            "minecraft:block_light_emission": {
+                "emission": 0
+            },
+            "minecraft:loot": {
+                "table": "loot_tables/crops/attached_pumpkin_stem.json"
+            },
+            "netease:aabb": {
+                "clip": {
+                    "max": [
+                        0.625,
+                        0.625,
+                        0.625
+                    ],
+                    "min": [
+                        0.0,
+                        0.0,
+                        0.375
+                    ]
+                },
+                "collision": {
+                    "max": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "min": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            },
+            "netease:connection": {
+                "blocks": []
+            },
+            "netease:neighborchanged_sendto_script": {
+                "value": true
+            },
+            "netease:redstone_property": {
+                "value": "break_on_push"
+            },
+            "netease:render_layer": {
+                "value": "alpha"
+            },
+            "netease:solid": {
+                "value": false
+            },
+            "netease:water_destory": {
+                "value": true
+            }
+        },
+        "description": {
+            "base_block": "custom_crop_block",
+            "category": "none",
+            "identifier": "arris:rich_soil_attached_pumpkin_stem_west"
+        }
+    }
+}

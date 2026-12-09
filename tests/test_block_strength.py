@@ -73,11 +73,15 @@ NETEASE = {
 VANILLA = {"BRICKS": (2.0, 6.0), "OAK_PLANKS": (2.0, 3.0), "HAY_BLOCK": (0.5, 0.5), "WHITE_WOOL": (0.8, 0.8), "BROWN_CARPET": (0.1, 0.1),
            "WHITE_CARPET": (0.1, 0.1), "OAK_FENCE": (2.0, 3.0), "BARREL": (2.5, 2.5), "BROWN_MUSHROOM": (0.0, 0.0),
            "RED_MUSHROOM": (0.0, 0.0), "DIRT": (0.5, 0.5), "FARMLAND": (0.6, 0.6), "CAKE": (0.5, 0.5), "TALL_GRASS": (0.0, 0.0),
-           "WHEAT": (0.0, 0.0), "CARROTS": (0.0, 0.0), "POTATOES": (0.0, 0.0), "BEETROOTS": (0.0, 0.0), "TORCHFLOWER_CROP": (0.0, 0.0)}
+           "WHEAT": (0.0, 0.0), "CARROTS": (0.0, 0.0), "POTATOES": (0.0, 0.0), "BEETROOTS": (0.0, 0.0), "TORCHFLOWER_CROP": (0.0, 0.0),
+           "PUMPKIN_STEM": (0.0, 0.0), "MELON_STEM": (0.0, 0.0), "ATTACHED_PUMPKIN_STEM": (0.0, 0.0), "ATTACHED_MELON_STEM": (0.0, 0.0)}
 # 沃土耕地上的原版作物（bp/netease_blocks/vanilla/）：原版方块 -> 我们照它做的方块（基岩版的原版作物种不到自定义的耕地上）
 RICH_SOIL_CROPS = {"WHEAT": _stages("rich_soil_wheat", 8), "CARROTS": _stages("rich_soil_carrots", 4),
                    "POTATOES": _stages("rich_soil_potatoes", 4), "BEETROOTS": _stages("rich_soil_beetroot", 4),
-                   "TORCHFLOWER_CROP": _stages("rich_soil_torchflower", 3)}
+                   "TORCHFLOWER_CROP": _stages("rich_soil_torchflower", 3),
+                   "PUMPKIN_STEM": _stages("rich_soil_pumpkin_stem", 8), "MELON_STEM": _stages("rich_soil_melon_stem", 8),
+                   "ATTACHED_PUMPKIN_STEM": ["arris:rich_soil_attached_pumpkin_stem_" + facing for facing in ("north", "east", "south", "west")],
+                   "ATTACHED_MELON_STEM": ["arris:rich_soil_attached_melon_stem_" + facing for facing in ("north", "east", "south", "west")]}
 
 
 def _expected():

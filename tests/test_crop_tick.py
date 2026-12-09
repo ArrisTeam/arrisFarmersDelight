@@ -213,7 +213,8 @@ def testABloomingTorchflowerIsNotTheSameCrop():
 def testTheKinAreRealBedrockBlocks():
     # 原版作物方块在基岩里的名字（本机原版资源包的 blocks.json 在的话对一遍）
     kin = [name for spec in CropGrowth.FAMILIES.values() for name in spec.get("kin", ())]
-    assert sorted(kin) == ["minecraft:beetroot", "minecraft:carrots", "minecraft:potatoes", "minecraft:torchflower_crop", "minecraft:wheat"]
+    assert sorted(kin) == ["minecraft:beetroot", "minecraft:carrots", "minecraft:melon_stem", "minecraft:potatoes", "minecraft:pumpkin_stem",
+                           "minecraft:torchflower_crop", "minecraft:wheat"]
     path = fdtest.vanilla("blocks.json")
     if path is None or not os.path.isfile(path):
         return

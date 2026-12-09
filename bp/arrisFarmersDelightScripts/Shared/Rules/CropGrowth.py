@@ -24,7 +24,7 @@ _EIGHT_IN_FOUR = (0, 2, 4, 7)          # 洋葱 / 胡萝卜 / 土豆：JE blocks
 _SLOW_SOIL = (SOIL, SLOW_CROP_FACTOR)
 
 # 方块名前缀（去掉末尾阶段数字）→ 怎么长。kind：crop 普通作物，tomatoBase 番茄地上的一株（budding 阶段接番茄阶段），
-# tomatoVine 绳上的番茄，rice 稻苗，panicle 稻穗。bone：骨粉怎么算（BoneMealRules）。
+# tomatoVine 绳上的番茄，rice 稻苗，panicle 稻穗，stem 南瓜 / 西瓜茎。bone：骨粉怎么算（BoneMealRules）。
 FAMILIES = {
     "arris:cabbages_stage": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
                              "rates": (SOIL,) * 7},
@@ -49,6 +49,13 @@ FAMILIES = {
     "arris:rich_soil_torchflower": {"starts": (0, 1, 2), "kind": "crop", "bone": "oneAge", "light": CROP_LIGHT,
                                     "survive": SURVIVE_LIGHT, "surviveStages": (0, 1), "rates": (_SLOW_SOIL,) * 2,
                                     "rowStages": (0, 1), "kin": ("minecraft:torchflower_crop",)},
+    # 南瓜茎、西瓜茎（JE StemBlock，Shared/Rules/Stems）：和小麦同一个公式；满龄以后不再长一龄，而是按同一个概率结瓜（CropTick.randomTick）。
+    # 是 BushBlock 不是 CropBlock：种下、活着都不看光（没有 survive）。同种作物只认这一种茎（连着瓜的茎在 JE 是另一种方块）；
+    # kin 是旁边普通耕地上的原版茎（基岩版连着瓜的原版茎也叫这个名字，也算进去了——JE 不算，差在边角）
+    "arris:rich_soil_pumpkin_stem": {"starts": _FAST8, "kind": "stem", "bone": "stem", "light": CROP_LIGHT,
+                                     "rates": (SOIL,) * 7, "kin": ("minecraft:pumpkin_stem",)},
+    "arris:rich_soil_melon_stem": {"starts": _FAST8, "kind": "stem", "bone": "stem", "light": CROP_LIGHT,
+                                   "rates": (SOIL,) * 7, "kin": ("minecraft:melon_stem",)},
     # 稻苗泡在水里，光照看上面一格（RiceBlock.tick：getRawBrightness(pos.above(), 0) >= 6）
     "arris:rice_stage": {"starts": (0, 1, 2, 3), "kind": "rice", "bone": "rice", "light": RICE_LIGHT, "lightAbove": True,
                          "rates": (RICE_CHANCE,) * 3},

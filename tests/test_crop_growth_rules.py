@@ -37,9 +37,11 @@ def _blockIdentifiers():
     return found
 
 
-def testTableCoversExactlyTheLegacyCrops():
-    assert sorted(CropGrowth.CROP_MAX_STAGE.items()) == sorted(_LEGACY_CHAIN)
-    assert sorted(CropGrowth.FAMILIES) == sorted(prefix for prefix, _ in _LEGACY_CHAIN)
+def testTableCoversExactlyTheLegacyCropsAndTheStems():
+    # 旧催熟表的 11 族，加上后来的沃土耕地上的南瓜茎、西瓜茎（Shared/Rules/Stems）
+    stems = [("arris:rich_soil_pumpkin_stem", 7), ("arris:rich_soil_melon_stem", 7)]
+    assert sorted(CropGrowth.CROP_MAX_STAGE.items()) == sorted(_LEGACY_CHAIN + stems)
+    assert sorted(CropGrowth.FAMILIES) == sorted(prefix for prefix, _ in _LEGACY_CHAIN + stems)
 
 
 def testSplitStage():

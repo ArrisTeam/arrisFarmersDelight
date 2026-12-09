@@ -63,7 +63,12 @@ VANILLA_AGE_SHAPES = {
     "TORCHFLOWER_CROP": [_box(5, 0, 5, 11, 6, 11), _box(5, 0, 5, 11, 10, 11)],   # TorchflowerCropBlock.java:22
     "TORCHFLOWER": [_box(5, 0, 5, 11, 10, 11)],            # FlowerBlock.java:14（JE 另有随机 XZ 偏移，这边没有）
     "BROWN_MUSHROOM": [_box(5, 0, 5, 11, 6, 11)],          # MushroomBlock.java:22
+    "PUMPKIN_STEM": [_box(7, 0, 7, 9, 2 * age + 2, 9) for age in range(8)],   # StemBlock.java:26 SHAPE_BY_AGE
+    "MELON_STEM": [_box(7, 0, 7, 9, 2 * age + 2, 9) for age in range(8)],
 }
+# 结了瓜的茎：AttachedStemBlock.java:29 AABBS（按朝向，瓜在哪边就伸到哪边）；这边一个朝向一个方块
+ATTACHED_STEM = {"south": _box(6, 0, 6, 10, 10, 16), "west": _box(0, 0, 6, 10, 10, 10), "north": _box(6, 0, 0, 10, 10, 10),
+                 "east": _box(6, 0, 6, 16, 10, 10)}
 FARMLAND = _box(0, 0, 0, 16, 15, 16)                       # FarmBlock.java:32（getShape 也是碰撞）
 # 有碰撞的几个：JE 的形状（碰撞箱同它）
 JE_SOLID_SHAPES = {"safety_net": _box(0, 7, 0, 16, 9, 16),     # SafetyNetBlock.java:30
@@ -113,7 +118,8 @@ def _cropShape(prefix, stage):
     javaName = {"arris:cabbages_stage": "cabbages", "arris:onions_stage": "onions", "arris:tomatoes_vine_stage": "tomatoes_on_rope",
                 "arris:rice_stage": "rice", "arris:rice_upper_crop_stage": "rice_panicles", "arris:rich_soil_wheat": "WHEAT",
                 "arris:rich_soil_carrots": "CARROTS", "arris:rich_soil_potatoes": "POTATOES", "arris:rich_soil_beetroot": "BEETROOTS",
-                "arris:rich_soil_torchflower": "TORCHFLOWER_CROP"}.get(prefix)
+                "arris:rich_soil_torchflower": "TORCHFLOWER_CROP", "arris:rich_soil_pumpkin_stem": "PUMPKIN_STEM",
+                "arris:rich_soil_melon_stem": "MELON_STEM"}.get(prefix)
     low, high = CropGrowth.ageRange(prefix, stage)
     boxes = []
     for age in range(low, high + 1):
@@ -151,6 +157,9 @@ def expected():
         for stage in range(CropGrowth.lastStage(prefix) + 1):
             found[CropGrowth.stageName(prefix, stage)] = (_cropShape(prefix, stage), None)
     found["arris:rice_supporting"] = (_ageShape("rice", 3), None)
+    for fruit in ("pumpkin", "melon"):
+        for facing, box in ATTACHED_STEM.items():
+            found["arris:rich_soil_attached_%s_stem_%s" % (fruit, facing)] = (box, None)
     for name in ("sandy_shrub",) + blockkit.WILD_CROPS:
         found["arris:" + name] = (CROSS, None)
     for colony in ("brown_mushroom_colony", "red_mushroom_colony"):

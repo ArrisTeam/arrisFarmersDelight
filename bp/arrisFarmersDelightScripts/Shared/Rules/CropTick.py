@@ -9,7 +9,7 @@ light 是这一族作物看的那一格 JE 的原始亮度（服务端从引擎�
 活不住（tooDark：JE 的 canSurvive 要原始亮度 ≥ 8）的在随机刻里带掉落打掉；JE 是在邻居更新时判（updateShape → canSurvive），
 这边没有每次邻居更新都读光，挪到随机刻。种下时也判（Server/Crops、RichSoil）。
 """
-from . import FarmEdits
+from . import FarmEdits, Stems
 from .CropGrowth import FAMILIES, SOIL, splitStage, stageName, lastStage, isFamilyBlock
 from .GrowthRates import growthSpeed, vanillaChance, bedrockChance, bedrockChanceOf, RICE_CHANCE
 
@@ -136,6 +136,13 @@ def _riceHead(world, pos, light, rnd):
     return [FarmEdits.block(pos, RICE_SUPPORTING), FarmEdits.block(FarmEdits.above(pos), PANICLE_FIRST)]
 
 
+def _stemFruit(world, prefix, pos, rnd):
+    """满龄的南瓜 / 西瓜茎（StemBlock.randomTick 的 else 那一支）：和长一龄同一个公式掷一次，成了就挑个方向结瓜（Stems.fruitEdits）。"""
+    if rnd.random() >= bedrockChance(vanillaChance(cropSpeed(world, prefix, pos))):
+        return []
+    return Stems.fruitEdits(world, prefix, pos, rnd)
+
+
 def randomTick(world, blockName, pos, light, rnd):
     """一次随机刻：返回要做的修改。活不住的打掉；不认识的方块、光照不够、已经长到头的什么都不做。"""
     prefix, stage = splitStage(blockName)
@@ -148,6 +155,8 @@ def randomTick(world, blockName, pos, light, rnd):
         return []
     if spec["kind"] == "rice" and stage == lastStage(prefix):
         return _riceHead(world, pos, light, rnd)
+    if spec["kind"] == "stem" and stage == lastStage(prefix):
+        return _stemFruit(world, prefix, pos, rnd)
     edits = []
     chance = growChance(world, prefix, stage, pos)
     if chance > 0 and rnd.random() < chance:

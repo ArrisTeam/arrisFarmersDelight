@@ -144,7 +144,11 @@ OURS = {
 # 火把花苗长到头是开花的火把花（TorchflowerCropBlock 2 龄后换成 Blocks.TORCHFLOWER）
 VANILLA_CROPS = {"WHEAT": stages("rich_soil_wheat", 8), "CARROTS": stages("rich_soil_carrots", 4), "POTATOES": stages("rich_soil_potatoes", 4),
                  "BEETROOTS": stages("rich_soil_beetroot", 4), "TORCHFLOWER_CROP": stages("rich_soil_torchflower", 2),
-                 "TORCHFLOWER": ["arris:rich_soil_torchflower2"]}
+                 "TORCHFLOWER": ["arris:rich_soil_torchflower2"],
+                 # 南瓜茎、西瓜茎（StemBlock，8 个年龄）和结了瓜的茎（AttachedStemBlock，这边四个朝向各一个方块，tools/gen_stems.py）
+                 "PUMPKIN_STEM": stages("rich_soil_pumpkin_stem", 8), "MELON_STEM": stages("rich_soil_melon_stem", 8),
+                 "ATTACHED_PUMPKIN_STEM": ["arris:rich_soil_attached_pumpkin_stem_" + facing for facing in ("north", "east", "south", "west")],
+                 "ATTACHED_MELON_STEM": ["arris:rich_soil_attached_melon_stem_" + facing for facing in ("north", "east", "south", "west")]}
 
 
 def oursOf(javaName):

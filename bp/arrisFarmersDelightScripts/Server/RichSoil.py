@@ -30,6 +30,8 @@ SEEDS = {
     "minecraft:potato": "arris:rich_soil_potatoes0",
     "minecraft:carrot": "arris:rich_soil_carrots0",
     "minecraft:torchflower_seeds": "arris:rich_soil_torchflower0",
+    "minecraft:pumpkin_seeds": "arris:rich_soil_pumpkin_stem0",
+    "minecraft:melon_seeds": "arris:rich_soil_melon_stem0",
 }
 
 
@@ -183,3 +185,7 @@ def OnPlantOnRichFarmland(args):
         ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 1, z + 0.5), "dig.grass")
         SetNotCreateItem(playerId, itemDict)
         Deeds.done(playerId, Deeds.PLACED_BLOCK, cropBlock)
+
+
+# 连着瓜的南瓜 / 西瓜茎：没有别处引用，在这里导入即登记
+from . import RichSoilStems  # noqa: E402,F401

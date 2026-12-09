@@ -1,0 +1,70 @@
+{
+    "pools": [
+        {
+            "conditions": [
+                {
+                    "chance": 0.2666667,
+                    "condition": "random_chance"
+                }
+            ],
+            "entries": [
+                {
+                    "functions": [
+                        {
+                            "count": 1,
+                            "function": "set_count"
+                        }
+                    ],
+                    "name": "minecraft:melon_seeds",
+                    "type": "item",
+                    "weight": 1
+                }
+            ],
+            "rolls": 1
+        },
+        {
+            "conditions": [
+                {
+                    "chance": 0.2666667,
+                    "condition": "random_chance"
+                }
+            ],
+            "entries": [
+                {
+                    "functions": [
+                        {
+                            "count": 1,
+                            "function": "set_count"
+                        }
+                    ],
+                    "name": "minecraft:melon_seeds",
+                    "type": "item",
+                    "weight": 1
+                }
+            ],
+            "rolls": 1
+        },
+        {
+            "conditions": [
+                {
+                    "chance": 0.2666667,
+                    "condition": "random_chance"
+                }
+            ],
+            "entries": [
+                {
+                    "functions": [
+                        {
+                            "count": 1,
+                            "function": "set_count"
+                        }
+                    ],
+                    "name": "minecraft:melon_seeds",
+                    "type": "item",
+                    "weight": 1
+                }
+            ],
+            "rolls": 1
+        }
+    ]
+}

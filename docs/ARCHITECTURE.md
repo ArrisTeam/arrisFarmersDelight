@@ -923,6 +923,29 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   沃土上当场放年龄 0 的菌落；有机肥上放菌落"单个蘑菇"那一档（growth 0：样子是一颗蘑菇、打掉掉 1 个、不在沃土上不长，见「蘑菇菌落」），有机肥堆成沃土以后
   沃土的随机刻照 JE 的 `convertMushroomToColony` 把它换成年龄 0、这一刻不再催熟（`RichSoil.OnRichSoilRandomTick`）。上面那一格得是空气（原来不看，
   野生作物、菌落这些会被换掉还扣一个蘑菇）。测试 `tests/test_rich_soil_glue.py`。
+- 沃土耕地上的南瓜茎、西瓜茎（对照表 A-074）：JE 的沃土耕地认 CROP 类植物（`RichSoilFarmlandBlock.canSustainPlant`），Forge 的 `StemBlock.getPlantType` 是 CROP，
+  所以南瓜 / 西瓜种子种得上。基岩版的原版茎只认引擎写死的耕地，照另外五种（小麦……）的做法做成自定义方块：茎每个年龄一个方块 `arris:rich_soil_<瓜>_stem0..7`
+  （在 `cropsDict` 里，满龄的是空字符串），结了瓜的茎四个朝向各一个方块 `arris:rich_soil_attached_<瓜>_stem_<朝向>`（朝向是瓜在哪边，不在 `cropsDict` 里）。
+  种子在 `RichSoil.SEEDS`，规则在 `Shared/Rules/Stems.py`：
+  - 长：族表 `CropGrowth.FAMILIES`（kind / bone 是 `stem`），和小麦同一个公式；同种作物认这一种茎和旁边普通耕地上的原版茎（基岩版结了瓜的原版茎也叫
+    `pumpkin_stem` / `melon_stem`，也算进去了，JE 不算）。满龄以后同一个概率掷中就在四个水平方向里随机挑一个（`CropTick._stemFruit` → `Stems.fruitEdits`）：
+    那一格是空气、下面是 JE 的 PLAINS 地面（`#minecraft:dirt`、耕地、沃土、沃土耕地：`Stems.PLAINS_GROUND`）就放瓜（`minecraft:pumpkin` / `minecraft:melon_block`）、
+    茎换成朝着它的结了瓜的茎；挑中的放不下这一刻就什么都不做。长要原始亮度 ≥ 9，种下、活着不看光（`StemBlock` 是 `BushBlock`）。
+  - 骨粉 / 沃土催熟：没满龄才是合法目标，年龄 +2..5 封顶 7；到 7 当场照 JE 再跑一次随机刻（看光、按 JE 的概率掷——这是 JE 的一次随机刻，不换算——、结瓜；
+    `BoneMealRules._stem`）。
+  - 结了瓜的茎（`Server/RichSoilStems.py`，邻居事件）：朝着的那一格不再是瓜就变回满龄的茎（JE `AttachedStemBlock.updateShape`）；脚下不是 PLAINS 地面就带掉落打掉
+    （它在 JE 是 PLAINS 类，泥土上也站得住）。它没有随机刻（JE 也没有）。
+  - 掉落照 JE、不照基岩版：茎掉 binomial(3, (年龄 + 1) / 15) 颗种子，结了瓜的 binomial(3, 8/15)，拆成三个各按概率掉 1 颗的池（`loot_tables/crops/<瓜>_stem<年龄>.json`、
+    `attached_<瓜>_stem.json`）；没有时运（JE 也没有）。
+  - 方块属性照原版：没有碰撞、选取框照 `StemBlock.SHAPE_BY_AGE` / `AttachedStemBlock.AABBS`、瞬间破坏、被推就碎、被流水冲掉、挡光 0（`tests/blockkit.VANILLA_CROPS` 里登记，
+    `test_block_*.py` 守着）；声音照基岩版原版茎写 `wood`（JE 的茎是 HARD_CROP，结了瓜的是 WOOD）。名字照 JE 的中文（南瓜茎、结果的南瓜茎、西瓜茎、结果的西瓜茎）。
+  - 样子：`tools/gen_stems.py` 生成方块 JSON、战利品表、网易方块模型、贴图和 `rp/blocks.json` / `terrain_texture.json` 的登记（改了就重跑，`tests/test_stems_files.py`
+    核对是最新的；贴图要本机的原版资源包）。模型照 JE 的 `stem_growth0..7`、`stem_fruit` 用 `tools/je_model_to_netease.py` 转（rescale 先换成拉长 √2 倍的元素，
+    结了瓜的照 blockstate 的 y 先转好），两种瓜共用；网易方块不能按年龄染色，每个年龄一张染好色的图——原图是本机原版资源包的 `<瓜>_stem_disconnected` / `_connected`
+    （和旁边普通耕地上的原版茎同一张），颜色照 JE 的 `BlockColors`：茎 (年龄 × 32, 255 − 年龄 × 8, 年龄 × 4)，结了瓜的 0xE0C71C。
+  - 测试 `tests/test_stems_rules.py`、`test_stems_glue.py`、`test_stems_files.py`；游戏内自检 `Server/Debug/McdkStemTest.py`（`test_stem_selftest.py` 离线跑一遍）。
+    Strata 离线画过 2 龄、7 龄的茎和朝北、朝东的结了瓜的茎；游戏里的样子、引擎真的发不发这几个方块的邻居事件、种子对沃土耕地用时
+    `ItemUseOnAfterServerEvent` 来不来都还没在游戏里看过。瓶子草（JE 里也是 CROP 类，两格高）没做。
 - 游戏内自检 `Server/Debug/McdkRichSoilTest.py`（`start` / 约 3 秒后 `collect`，调法和各项写在文件头；`tests/test_rich_soil_selftest.py` 离线跑一遍）：
   锄沃土（直接调处理函数：脚本发不出 `ItemUseOnAfterServerEvent`）、沃土耕地上放五样东西（读回下面是什么和各自的碰撞盒）、两种挂法的洞穴藤蔓
   （另拿引擎自己的骨粉催一遍对照头 / 身）、拿蘑菇点有机肥 / 沃土 / 上面压着玻璃的有机肥。
@@ -1666,6 +1689,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 夜里看不到天的格子亮度估高（对照表 A-003 的边界）：JE 的作物看不随昼夜变的原始亮度，引擎只给带昼夜的亮度、没有单独读天空光的接口，
   这边估成 min(15, 引擎给的 + 变暗量)（见「作物生长与耕地」）。天空光占上风的格子是准的；夜里只有方块光（或者什么光都没有）的格子估高，
   最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长、种得下、活得住（JE 都不行），白天的随机刻才掉、白天才种不下。
+- 沃土耕地上的南瓜 / 西瓜茎（对照表 A-074，见「沃土与沃土耕地」）是自定义方块：结瓜、变回满龄的茎都不通知邻居（JE 是 `setBlockAndUpdate`；
+  JE 里瓜结在原版耕地上会把耕地变成泥土，这边不通知，基岩版的原版耕地上面有瓜时怎么做没量）；原版生物（蜜蜂催熟、村民）不认它们（和另外五种一样）；
+  每个年龄的颜色照 JE 的公式染好在贴图里，基岩版原版茎自己的染色公式没查，旁边普通耕地上的原版茎颜色可能不完全一样。瓶子草没做。
 - 蘑菇放在沃土 / 有机肥上（对照表 A-125，见「沃土与沃土耕地」）：JE 放下的是原版蘑菇，基岩版的原版蘑菇站不住自定义方块
   （2026-12-07 实机：脚本把蘑菇放在沃土 / 沃土耕地上，一有邻居更新就掉），所以放成菌落：沃土上当场就是年龄 0 的菌落（JE 要等沃土的下一次随机刻，
   平均 4096 / 3 刻、约 68 秒——这边少等这一段）；有机肥上是菌落"单个蘑菇"那一档，和 JE 的一颗蘑菇不一样的地方：骨粉把它催成菌落

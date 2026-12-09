@@ -54,7 +54,10 @@ def testWhichCropsNeedLightToLive():
     torch = "arris:rich_soil_torchflower"
     assert CropTick.tooDark(torch, 0, 7) and CropTick.tooDark(torch, 1, 7)       # 火把花苗是 CropBlock
     assert not CropTick.tooDark(torch, 2, 0)                                     # 开了花是 FlowerBlock
-    assert sorted(set(CropGrowth.FAMILIES) - set(needs) - set([RICE, torch])) == []
+    stems = ("arris:rich_soil_pumpkin_stem", "arris:rich_soil_melon_stem")        # StemBlock 是 BushBlock：不看光（test_stems_rules）
+    for prefix in stems:
+        assert not CropTick.tooDark(prefix, 0, 0) and not CropTick.tooDark(prefix, 7, 0), prefix
+    assert sorted(set(CropGrowth.FAMILIES) - set(needs) - set((RICE, torch) + stems)) == []
 
 
 def testTheJeBlocksThatLookAtTheLight():

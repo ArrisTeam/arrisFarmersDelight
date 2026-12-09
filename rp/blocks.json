@@ -741,6 +741,206 @@
         "netease_model": "arris:crop",
         "sound": "grass"
     },
+    "arris:rich_soil_pumpkin_stem0": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age0",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age0"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth0",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem1": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age1",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age1"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth1",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem2": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age2",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age2"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth2",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem3": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age3",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age3"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth3",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem4": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age4",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age4"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth4",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem5": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age5",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age5"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth5",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem6": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age6",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age6"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth6",
+        "sound": "wood"
+    },
+    "arris:rich_soil_pumpkin_stem7": {
+        "model_item_texture": "arris:rich_soil_pumpkin_stem_age7",
+        "model_textures": [
+            "arris:rich_soil_pumpkin_stem_age7"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth7",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_pumpkin_stem_north": {
+        "model_item_texture": "arris:rich_soil_attached_pumpkin_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_pumpkin_stem",
+            "arris:rich_soil_attached_pumpkin_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_north",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_pumpkin_stem_east": {
+        "model_item_texture": "arris:rich_soil_attached_pumpkin_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_pumpkin_stem",
+            "arris:rich_soil_attached_pumpkin_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_east",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_pumpkin_stem_south": {
+        "model_item_texture": "arris:rich_soil_attached_pumpkin_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_pumpkin_stem",
+            "arris:rich_soil_attached_pumpkin_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_south",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_pumpkin_stem_west": {
+        "model_item_texture": "arris:rich_soil_attached_pumpkin_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_pumpkin_stem",
+            "arris:rich_soil_attached_pumpkin_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_west",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem0": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age0",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age0"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth0",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem1": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age1",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age1"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth1",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem2": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age2",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age2"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth2",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem3": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age3",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age3"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth3",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem4": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age4",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age4"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth4",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem5": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age5",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age5"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth5",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem6": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age6",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age6"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth6",
+        "sound": "wood"
+    },
+    "arris:rich_soil_melon_stem7": {
+        "model_item_texture": "arris:rich_soil_melon_stem_age7",
+        "model_textures": [
+            "arris:rich_soil_melon_stem_age7"
+        ],
+        "netease_model": "arris:rich_soil_stem_growth7",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_melon_stem_north": {
+        "model_item_texture": "arris:rich_soil_attached_melon_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_melon_stem",
+            "arris:rich_soil_attached_melon_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_north",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_melon_stem_east": {
+        "model_item_texture": "arris:rich_soil_attached_melon_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_melon_stem",
+            "arris:rich_soil_attached_melon_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_east",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_melon_stem_south": {
+        "model_item_texture": "arris:rich_soil_attached_melon_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_melon_stem",
+            "arris:rich_soil_attached_melon_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_south",
+        "sound": "wood"
+    },
+    "arris:rich_soil_attached_melon_stem_west": {
+        "model_item_texture": "arris:rich_soil_attached_melon_stem",
+        "model_textures": [
+            "arris:rich_soil_attached_melon_stem",
+            "arris:rich_soil_attached_melon_stem_upper"
+        ],
+        "netease_model": "arris:rich_soil_attached_stem_west",
+        "sound": "wood"
+    },
     "arris:roast_chicken_block_leftover": {
         "netease_model": "arris:roast_chicken_block_leftover",
         "sound": "wood"

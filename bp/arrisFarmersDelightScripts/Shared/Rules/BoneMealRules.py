@@ -10,11 +10,14 @@ world 接口：nameAt(pos)、growthAt(pos)（蘑菇菌落的 arris:growth）、r
     卷心菜 / 洋葱 / 小麦 / 胡萝卜 / 土豆   +2~5 个年龄；甜菜根、稻穗  nextInt(2, 5) / 3；火把花苗  +1
     budding 番茄    年龄轴 0-7（budding 0-3 接番茄 0-3）+1~4；地上和绳上的番茄  nextInt(2, 5) / 2，长不下就催上面的藤
     稻苗            年龄 +1~4，超过 3 就催上面的稻穗，没有稻穗、稻穗在那一格活得住（原始亮度 ≥ 8）就长出来
+    南瓜 / 西瓜茎    没满龄才合法，+2~5 封顶 7；长到 7 当场再跑一次 JE 的随机刻（光照、公式、结瓜，见 Shared/Rules/Stems）
 """
 from . import FarmEdits
 from .ColonyRules import COLONY_BLOCKS, GROWTH_STATE, boneMealGrowth
 from .CropGrowth import FAMILIES, maxAge, ageRange, stageOfAge, stageName, lastStage, splitStage
-from .CropTick import ROPE, VINE_PREFIX, climbEdit, isVine, tooDark
+from .CropTick import ROPE, VINE_PREFIX, climbEdit, cropSpeed, isVine, tooDark
+from .GrowthRates import vanillaChance
+from .Stems import fruitEdits
 from .WildSpread import WILD_CROPS, WILD_RICE, SANDY_SHRUB, wildBoneMeal
 
 BASE_PREFIX = "arris:budding_tomatoes_stage"
@@ -144,6 +147,23 @@ def _rice(world, name, pos, rnd):
     return True, []
 
 
+# ---------------- 南瓜 / 西瓜茎 ----------------
+
+def _stem(world, prefix, stage, pos, rnd):
+    """StemBlock.performBonemeal：年龄 + nextInt(2, 5) 封顶 7；到 7 就当场 randomTick 一次——原始亮度 ≥ 9、按公式掷中（JE 的一次随机刻，
+    不换算），再挑方向结瓜（放得下才结）。没结出来就是满龄的茎。"""
+    last = lastStage(prefix)
+    if stage >= last:
+        return False, []
+    newStage = min(last, stage + rnd.randint(2, 5))
+    grown = [FarmEdits.block(pos, stageName(prefix, newStage))]
+    if newStage < last or world.rawLightAt(pos) < FAMILIES[prefix]["light"]:
+        return True, grown
+    if rnd.random() >= vanillaChance(cropSpeed(world, prefix, pos)):
+        return True, grown
+    return True, fruitEdits(world, prefix, pos, rnd) or grown
+
+
 # ---------------- 入口 ----------------
 
 def boneMeal(world, name, pos, rnd):
@@ -162,6 +182,8 @@ def boneMeal(world, name, pos, rnd):
         return _tomato(world, name, pos, rnd)
     if kind == "rice":
         return _rice(world, name, pos, rnd)
+    if kind == "stem":
+        return _stem(world, prefix, stage, pos, rnd)
     if kind == "panicle":
         if _panicleRipe(name):
             return False, []

@@ -38,6 +38,8 @@ VANILLA_PUSH = {"WHEAT": DESTROY,               # 242
                 "CARROTS": DESTROY, "POTATOES": DESTROY,           # 480、481
                 "BEETROOTS": DESTROY, "TORCHFLOWER_CROP": DESTROY,  # 702、699
                 "TORCHFLOWER": DESTROY,         # 195
+                "PUMPKIN_STEM": DESTROY, "MELON_STEM": DESTROY,                       # 392-397
+                "ATTACHED_PUMPKIN_STEM": DESTROY, "ATTACHED_MELON_STEM": DESTROY,     # 386-391
                 "BRICKS": NORMAL, "OAK_PLANKS": NORMAL, "HAY_BLOCK": NORMAL, "WHITE_WOOL": NORMAL, "BROWN_CARPET": NORMAL,
                 "WHITE_CARPET": NORMAL, "OAK_FENCE": NORMAL, "BARREL": NORMAL, "DIRT": NORMAL, "FARMLAND": NORMAL}
 # 有意和 JE 不一样的：长榻榻米垫两半都被推就碎

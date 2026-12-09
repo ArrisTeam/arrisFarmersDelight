@@ -346,6 +346,66 @@
         "arris:rich_soil_farmland_moist": {
             "textures": "textures/blocks/rich_soil_farmland_moist"
         },
+        "arris:rich_soil_pumpkin_stem_age0": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age0"
+        },
+        "arris:rich_soil_pumpkin_stem_age1": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age1"
+        },
+        "arris:rich_soil_pumpkin_stem_age2": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age2"
+        },
+        "arris:rich_soil_pumpkin_stem_age3": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age3"
+        },
+        "arris:rich_soil_pumpkin_stem_age4": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age4"
+        },
+        "arris:rich_soil_pumpkin_stem_age5": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age5"
+        },
+        "arris:rich_soil_pumpkin_stem_age6": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age6"
+        },
+        "arris:rich_soil_pumpkin_stem_age7": {
+            "textures": "textures/blocks/rich_soil_pumpkin_stem_age7"
+        },
+        "arris:rich_soil_attached_pumpkin_stem": {
+            "textures": "textures/blocks/rich_soil_attached_pumpkin_stem"
+        },
+        "arris:rich_soil_attached_pumpkin_stem_upper": {
+            "textures": "textures/blocks/rich_soil_attached_pumpkin_stem_upper"
+        },
+        "arris:rich_soil_melon_stem_age0": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age0"
+        },
+        "arris:rich_soil_melon_stem_age1": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age1"
+        },
+        "arris:rich_soil_melon_stem_age2": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age2"
+        },
+        "arris:rich_soil_melon_stem_age3": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age3"
+        },
+        "arris:rich_soil_melon_stem_age4": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age4"
+        },
+        "arris:rich_soil_melon_stem_age5": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age5"
+        },
+        "arris:rich_soil_melon_stem_age6": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age6"
+        },
+        "arris:rich_soil_melon_stem_age7": {
+            "textures": "textures/blocks/rich_soil_melon_stem_age7"
+        },
+        "arris:rich_soil_attached_melon_stem": {
+            "textures": "textures/blocks/rich_soil_attached_melon_stem"
+        },
+        "arris:rich_soil_attached_melon_stem_upper": {
+            "textures": "textures/blocks/rich_soil_attached_melon_stem_upper"
+        },
         "arris:roast_chicken_block_icon": {
             "textures": "textures/blocks/roast_chicken_block"
         },
