@@ -13,7 +13,6 @@
     "arris:rich_soil",
     "arris:rich_soil_farmland",
     "arris:rich_soil_farmland_moist",
-    "arris:brown_mushroom_colony",
-    "arris:red_mushroom_colony"
+    "#farmersdelight:mushroom_colonies"
   ]
 }

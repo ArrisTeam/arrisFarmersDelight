@@ -115,7 +115,8 @@ def testOnlyItemTagNamesAreTranslated():
     Tags = fdtest.load("Shared.Data.Tags")
     items = set(Tags.ITEM_TAGS) | set(Tags.VANILLA_TAGS) | set(Tags.WITHOUT_MEMBERS)
     assert RecipeJson.ALIASES and all(name in items for name in RecipeJson.ALIASES.values())
-    assert not set(RecipeJson.ALIASES.values()) & set(Tags.BLOCK_TAGS)
+    # JE 农夫乐事的六个分类标签物品、方块两份同名（Tags.CATEGORY_BLOCK_TAGS），对照里的是物品那份；别的方块标签一个都不在对照里
+    assert not set(RecipeJson.ALIASES.values()) & (set(Tags.BLOCK_TAGS) - set(Tags.CATEGORY_BLOCK_TAGS))
     assert "farmersdelight:heat_sources" not in RecipeJson.ALIASES and "minecraft:campfires" not in RecipeJson.ALIASES
     assert RecipeJson.ALIASES["forge:raw_beef"] == "common:raw_beef" and RecipeJson.ALIASES["forge:eggs"] == "minecraft:egg"
     spec, _problem = RecipeJson.parse({"type": "farmersdelight:cooking", "ingredients": [{"tag": "farmersdelight:heat_sources"}], "result": "a:b"})

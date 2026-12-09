@@ -1,0 +1,10 @@
+{
+  "type": "block",
+  "identifier": "farmersdelight:pies",
+  "items": [
+    "arris:apple_pie",
+    "arris:sweet_berry_cheesecake",
+    "arris:chocolate_pie",
+    "arris:pumpkin_pie"
+  ]
+}

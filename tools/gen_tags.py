@@ -6,7 +6,7 @@
 item_<标签名里的 : 和 / 换成 _>.json、block_<同上>.json。引擎把各模组登记的同名标签（type 和 identifier 都一样）合并去重。
 原版自带的标签（VANILLA_TAGS）不生成文件。目录里不是这里生成的文件也算不一致（--check 失败，生成时删掉），词表是唯一的出处。
 docs/TAGS.md 的词表（两行标记之间）也从词表生成：标签、意思、对应 JE、农夫乐事登记的、农夫乐事在哪里读；"意思"和"在哪里读"写在下面的
-MEANINGS / READS 里（文档的话，不进游戏），词表加了标签这里没写意思时生成失败。"在哪里读"里配方读的那部分不手写，从配方表里数
+MEANINGS / READS 里（文档的话，不进游戏；和物品标签同名的方块标签，方块那一行的意思写在 BLOCK_MEANINGS），词表加了标签这里没写意思时生成失败。"在哪里读"里配方读的那部分不手写，从配方表里数
 （recipeReaders：厨锅每道菜的 Slots 里写着的 #标签、砧板的 CuttingTagDict、bp/recipes 里工作台配方写的 {"tag": ...}）：
 改了这几处要重新生成（测试核对文档是最新的）。
 用法：py -3 tools/gen_tags.py            生成 / 更新 bp/netease_tags/ 和 docs/TAGS.md 的词表
@@ -64,7 +64,14 @@ MEANINGS = {
     "farmersdelight:sweets": "甜食（蛋糕、曲奇、派的切片、冰棍……）", "farmersdelight:drinks": "饮料（瓶装的）",
     "farmersdelight:feasts": "大餐（放在地上、一份一份盛出来的那几样）", "farmersdelight:pies": "派（原版的南瓜派也算）",
     "farmersdelight:wild_crops": "野生作物", "farmersdelight:mushroom_colonies": "蘑菇菌落", "farmersdelight:cabinets": "橱柜",
+    "farmersdelight:cabinets/wooden": "木头的橱柜",
     "farmersdelight:serving_containers": "盛饭菜的容器（碗、玻璃瓶、桶）",
+}
+# 和物品标签同名的方块标签（JE 农夫乐事的分类标签两份都有）：方块那一行的"意思"另写
+BLOCK_MEANINGS = {
+    "farmersdelight:feasts": "大餐的方块（每一份、空盘都算）", "farmersdelight:pies": "派的方块（含农夫乐事的南瓜派方块）",
+    "farmersdelight:wild_crops": "野生作物的方块", "farmersdelight:mushroom_colonies": "蘑菇菌落的方块",
+    "farmersdelight:cabinets": "橱柜的方块", "farmersdelight:cabinets/wooden": "木头的橱柜的方块",
 }
 READS = {
     "common:knife": "是不是刀（Shared/Rules/Knives）", "arris:knife": "是不是刀（Shared/Rules/Knives）",
@@ -180,7 +187,8 @@ def docTable(tags=None):
                 raise SystemExit("tools/gen_tags.py 的 MEANINGS 里没写 %s 的意思" % tag)
             reads = ([READS[tag]] if tag in READS else []) + (readers.get(tag, []) if kind.startswith("物品") else [])
             names = tags.JE_NAMES.get(tag, ())
-            rows.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (tag, kind, MEANINGS[tag], _codes(_jeNames(names, "1.20.1")),
+            meaning = BLOCK_MEANINGS.get(tag) if kind == "方块" else None
+            rows.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (tag, kind, meaning or MEANINGS[tag], _codes(_jeNames(names, "1.20.1")),
                                                                   _codes(_jeNames(names, "1.21")), _codes(members), "；".join(reads) or "—"))
     return "\n".join(rows)
 

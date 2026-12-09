@@ -1,0 +1,7 @@
+{
+  "type": "block",
+  "identifier": "farmersdelight:cabinets",
+  "items": [
+    "#farmersdelight:cabinets/wooden"
+  ]
+}

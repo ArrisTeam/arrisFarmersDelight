@@ -9,6 +9,14 @@
 
 ## 未发版（apiVersion 1）
 
+新增：
+
+- **JE 农夫乐事的分类方块标签**（照 JE 的名字和成员）：`farmersdelight:feasts`（盛宴的每一份、空盘）、`farmersdelight:pies`、`farmersdelight:wild_crops`、
+  `farmersdelight:mushroom_colonies`、`farmersdelight:cabinets`、`farmersdelight:cabinets/wooden`；物品标签多一个 `farmersdelight:cabinets/wooden`，
+  物品、方块的 `farmersdelight:cabinets` 照 JE 只用 `#` 引它。`farmersdelight:compost_activators` 改用 `#` 引 `farmersdelight:mushroom_colonies`、
+  `farmersdelight:unaffected_by_rich_soil` 改用 `#` 引 `farmersdelight:wild_crops`（成员没变；别的模组登记进那两个分类的方块也跟着算）。
+  `ext.tags` 多一个常量 `CABINETS_WOODEN`（名字常量里的 `/` 写成 `_`）。见 [TAGS.md](TAGS.md)。
+
 变更：
 
 - **兼容入口整局都取得到**：`CreateModAttr("arris")` 的三个函数以前进世界十分钟以后就取不到了——引擎定时清掉不属于任何实体的组件，

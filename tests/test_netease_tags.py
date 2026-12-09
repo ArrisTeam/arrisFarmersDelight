@@ -169,8 +169,8 @@ JE_ITEMS = {
     "farmersdelight:beef_stew": ("arris:cookbeef_stew",), "farmersdelight:apple_pie": ("arris:apple_pie_item",),
     "farmersdelight:sweet_berry_cheesecake": ("arris:sweet_berry_cheesecake_item",), "farmersdelight:chocolate_pie": ("arris:chocolate_pie_item",),
 }
-JE_ITEMS.update(("farmersdelight:%s_block" % feast, ("arris:%s_block_stage0" % feast,))
-                for feast in ("roast_chicken", "stuffed_pumpkin", "shepherds_pie", "honey_glazed_ham", "gleaming_salad", "rice_roll_medley"))
+FEASTS = ("roast_chicken", "stuffed_pumpkin", "shepherds_pie", "honey_glazed_ham", "gleaming_salad", "rice_roll_medley")
+JE_ITEMS.update(("farmersdelight:%s_block" % feast, ("arris:%s_block_stage0" % feast,)) for feast in FEASTS)
 JE_BLOCKS = {
     "minecraft:lava": ("minecraft:lava", "minecraft:flowing_lava"), "minecraft:grass": ("minecraft:short_grass",),
     "minecraft:twisting_vines_plant": ("minecraft:twisting_vines",), "minecraft:big_dripleaf_stem": ("minecraft:big_dripleaf",),
@@ -184,6 +184,10 @@ JE_BLOCKS = {
 }
 WOOL_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
                "green", "red", "black")
+# JE 的一种盛宴是一个方块（份数是方块态）：这边是本包方块定义里 arris:<盛宴>_block_ 开头的每一个（每一份、空盘），从定义里数，不抄词表
+JE_BLOCKS.update(("farmersdelight:%s_block" % feast, tuple(sorted(name for name in _definitions("netease_blocks", "minecraft:block")
+                                                                  if name.startswith("arris:%s_block_" % feast))))
+                 for feast in FEASTS)
 # JE 原版自己的方块标签：.refs 里只有农夫乐事往里加的那几个，原版的成员照 1.20.1 换成基岩版的名字抄在这里；
 # Forge 1.20.1 自己的物品标签里的原版部分（Forge 仓库 src/generated/resources/data/forge/tags/items/crops.json、seeds.json，
 # 引的 crops/* / seeds/* 展开）：JE 里 forge:crops / forge:seeds = Forge 给的这些 + 农夫乐事文件里的
@@ -292,7 +296,8 @@ def testNestingFollowsJava():
 
 def testTheVocabulary():
     itemTags, blockTags = set(Tags.ITEM_TAGS), set(Tags.BLOCK_TAGS)
-    assert not itemTags & blockTags and not (itemTags | blockTags) & set(Tags.VANILLA_TAGS)
+    assert itemTags & blockTags == set(Tags.CATEGORY_BLOCK_TAGS), "物品、方块两边同名的只有 JE 农夫乐事的分类标签（JE 两份都有）"
+    assert not (itemTags | blockTags) & set(Tags.VANILLA_TAGS)
     assert all(tag.split(":")[0] in ("common", "farmersdelight") for tag in itemTags - {Tags.LEGACY_KNIFE} | blockTags)
     assert not set(Tags.WITHOUT_MEMBERS) & (itemTags | blockTags) and "common:flour" not in itemTags, "机械动力的小麦粉是 common:wheat_flour"
     for table in (Tags.ITEM_TAGS, Tags.BLOCK_TAGS, Tags.VANILLA_TAGS):
@@ -301,7 +306,7 @@ def testTheVocabulary():
     assert set(Tags.JE_NAMES) <= itemTags | blockTags | set(Tags.VANILLA_TAGS)
     aliases = {}
     for tag, jeNames in Tags.JE_NAMES.items():
-        if tag in blockTags:
+        if tag not in itemTags and tag not in Tags.VANILLA_TAGS:
             continue
         for jeName in jeNames:
             assert jeName not in aliases, "JE 的 %s 同时对应 %s 和 %s" % (jeName, aliases.get(jeName), tag)
@@ -367,9 +372,10 @@ JE_BLOCKS.update((jeName, (name,)) for jeName, (name, _conditions) in BY_STATE.i
 
 
 def testFarmersDelightsOwnBlockTagsAreTheirListsAndCoverJava():
-    """farmersdelight: 的方块标签：成员就是读的地方原来的那张名单（热源再加上写了状态条件的方块）；JE 标签文件里的成员（展开 #、换成基岩版的名字，
-    熔岩炼药锅换成炼药锅 + 状态条件）都在里面，别的模组的可选成员（create:chute）不写。名单改了：这里跟上，再跑 py -3 tools/gen_tags.py。"""
-    own = sorted(tag for tag in Tags.BLOCK_TAGS if tag.startswith("farmersdelight:"))
+    """farmersdelight: 的方块标签（分类的除外，见下一条）：成员就是读的地方原来的那张名单（热源再加上写了状态条件的方块）；JE 标签文件里的成员
+    （展开 #、换成基岩版的名字，熔岩炼药锅换成炼药锅 + 状态条件）都在里面，别的模组的可选成员（create:chute）不写。
+    名单改了：这里跟上，再跑 py -3 tools/gen_tags.py。"""
+    own = sorted(tag for tag in Tags.BLOCK_TAGS if tag.startswith("farmersdelight:") and tag not in Tags.CATEGORY_BLOCK_TAGS)
     assert own == sorted(LISTED), "每个 farmersdelight: 方块标签都对着一张名单"
     for tag in own:
         assert sorted(Tags.BLOCK_TAGS[tag]) == sorted(LISTED[tag]()), "%s 和它的名单不一样" % tag
@@ -393,12 +399,15 @@ def testFarmersDelightsOwnBlockTagsAreTheirListsAndCoverJava():
     assert set(BY_STATE) <= set(written), "按状态认的成员 JE 的标签里得真有"
 
 
-CATEGORIES = ("meals", "snacks", "sweets", "drinks", "feasts", "pies", "wild_crops", "mushroom_colonies", "cabinets", "serving_containers")
+CATEGORIES = ("meals", "snacks", "sweets", "drinks", "feasts", "pies", "wild_crops", "mushroom_colonies", "cabinets", "cabinets/wooden",
+              "serving_containers")
+# JE 农夫乐事的分类方块标签（data/farmersdelight/tags/blocks/ 下，和同名的物品标签成对）；mineable/knife 不是分类（刀挖得快，另一处）
+BLOCK_CATEGORIES = ("feasts", "pies", "wild_crops", "mushroom_colonies", "cabinets", "cabinets/wooden")
 
 
 def testFarmersDelightsCategoryItemTagsAreJavasFiles():
-    """JE 农夫乐事自己的分类物品标签（farmersdelight:meals 等十个，农夫乐事自己不读）：照 JE 的名字，成员就是 JE 标签文件展开、换成这边的名字
-    （炖牛肉 cookbeef_stew、派的物品 *_item、大餐的物品 *_block_stage0；原版物品照收）。上面 testMembersMatchTheJavaTags 逐个比，这里锁住十个都在、都比过。"""
+    """JE 农夫乐事自己的分类物品标签（farmersdelight:meals 等十一个，农夫乐事自己不读）：照 JE 的名字，成员就是 JE 标签文件展开、换成这边的名字
+    （炖牛肉 cookbeef_stew、派的物品 *_item、大餐的物品 *_block_stage0；原版物品照收）。上面 testMembersMatchTheJavaTags 逐个比，这里锁住都在、都比过。"""
     own = sorted(tag for tag in Tags.ITEM_TAGS if tag.startswith("farmersdelight:"))
     assert own == sorted("farmersdelight:" + name for name in CATEGORIES), own
     for tag in own:
@@ -411,6 +420,29 @@ def testFarmersDelightsCategoryItemTagsAreJavasFiles():
         expanded = _jeTag(tag)
         assert expanded is not None and sorted(expanded) == sorted(Tags.ITEM_TAGS[tag]), (tag, expanded)
     assert len(Tags.ITEM_TAGS[Tags.CABINETS]) == 11 and "minecraft:pumpkin_pie" in Tags.ITEM_TAGS[Tags.PIES]
+
+
+def testFarmersDelightsCategoryBlockTagsAreJavasFiles():
+    """JE 农夫乐事的分类方块标签（对照表 C-299；feasts、pies、wild_crops、mushroom_colonies、cabinets、cabinets/wooden，农夫乐事自己不读）：
+    名字照 JE（cabinets/wooden 带 /），成员是 JE 方块标签文件展开、换成这边的方块名——JE 的一种盛宴是一个方块，这边是每一份、空盘各一个方块，
+    全列上（从本包的方块定义里数，JE_BLOCKS）；JE 的派里是农夫乐事自己的南瓜派方块。都和同名的物品标签成对；cabinets 照 JE 只写 # 引 cabinets/wooden。"""
+    own = sorted(tag for tag in Tags.BLOCK_TAGS if tag in Tags.ITEM_TAGS)
+    assert own == sorted("farmersdelight:" + name for name in BLOCK_CATEGORIES) == sorted(Tags.CATEGORY_BLOCK_TAGS), own
+    for tag in own:
+        assert Tags.JE_NAMES[tag] == (tag,), tag
+    assert Tags.BLOCK_TAG_FILES[Tags.CABINETS] == ("#" + Tags.CABINETS_WOODEN,) == Tags.ITEM_TAG_FILES[Tags.CABINETS]
+    assert Tags.CABINETS_WOODEN == "farmersdelight:cabinets/wooden", "名字照 JE，带 /（3.10 实机：标签名里可以有 /）"
+    feasts = Tags.BLOCK_TAGS[Tags.FEASTS]
+    assert len(feasts) == 33 and "arris:rice_roll_medley_block_leftover" in feasts and "arris:stuffed_pumpkin_block_leftover" not in feasts
+    assert set(feasts) >= set(Tags.ITEM_TAGS[Tags.FEASTS]), "整份（物品）也是盛宴的方块"
+    blocks = _definitions("netease_blocks", "minecraft:block")
+    assert all(name in blocks for tag in own for name in Tags.BLOCK_TAGS[tag]), "成员都是本包的方块"
+    if not os.path.isdir(JE_DATA):
+        print("跳过：没有 JE 源码（.refs/FarmersDelight）")
+        return
+    for tag in own:
+        expanded = _jeTag(tag, "blocks")
+        assert expanded is not None and sorted(expanded) == sorted(Tags.BLOCK_TAGS[tag]), (tag, expanded, Tags.BLOCK_TAGS[tag])
 
 
 def testTheHeatTagIsTodaysHeatSources():

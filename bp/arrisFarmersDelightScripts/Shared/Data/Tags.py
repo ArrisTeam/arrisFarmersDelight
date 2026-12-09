@@ -18,7 +18,8 @@
   JE 写复数的（只有一层的类目名）这边写单数：c:bones -> bone、c:mushrooms -> mushroom、c:crops -> crop、c:seeds -> seed；
 - 最后一段只是材料名的，照机械动力把类目的单数接在后面（c:buckets/water -> water_bucket；机械动力的 c:plates/iron -> iron_plate、
   c:flours/wheat -> wheat_flour）；JE 没有对应 c: 名的照物品名，也写单数（rice_panicle、mutton_chop、tomato_seed）；
-- JE 农夫乐事自己的标签照 JE 原名 farmersdelight:<路径>；不用 / 分层（例外：farmersdelight:mineable/knife 照 JE 的路径带 /，见它的常量）。
+- common: 名不用 / 分层；JE 农夫乐事自己的标签照 JE 原名 farmersdelight:<路径>，JE 带 / 的也照抄（farmersdelight:cabinets/wooden、
+  farmersdelight:mineable/knife；3.10 实机：标签名里可以有 /），名字常量是冒号后那段的大写、/ 换成 _（CABINETS_WOODEN、MINEABLE_KNIFE）。
 团队里别的模组在用的名字照用（都和上面对得上）：common:crop、common:seed、common:flower（arrisCreateAdditions 用 netease_tags 登记了原版的作物、
 种子、花，它的生物质、种子油配方吃这几个标签；它 2026-11-26 的提交 aa8fc45 和这边一起从复数名改成了单数）、common:dough、common:wheat_flour
 （机械动力的面团、小麦粉；规范里的面粉是 common:flour，农夫乐事没有面粉，两个都不登记）。
@@ -29,7 +30,7 @@
 - 嵌套照 JE 用 #：JE 的标签文件里用 # 引别的标签、那个标签这边也登记的地方，文件里也写 "#common:xxx"（主会话 2026-11-26 定的），
   别的模组把番茄登记进 common:tomato，它就自动算蔬菜、算作物，和 JE 一样；1.21 的 c: 文件多引的几处（生 / 熟猪肉引培根、熟肉引四种熟肉、
   叶菜引卷心菜）也照写。# 只引这里登记的同类标签（引擎展开；3.10 实机：反查、按物品问、配方三处都认）。JE 引的是这边没有的标签
-  （#minecraft:campfires、#farmersdelight:cabinets/wooden……）就展开写成员；
+  （#minecraft:campfires、#minecraft:tall_flowers……）就展开写成员；
 - 静态作答用展开后的成员（ITEM_TAGS / BLOCK_TAGS，_expanded 按文件的先后展开、重复的去掉）：顺序就是 ItemTags.itemsOf 给的顺序，
   厨锅配方展开写法照它——和原来 CookingPotRecipes 里那几张列表（JE 标签的展开）一个顺序。
 原版自带的标签（minecraft:egg）不生成文件，成员抄在 VANILLA_TAGS 里，没有引擎口时也答得出。
@@ -114,6 +115,7 @@ PIES = "farmersdelight:pies"
 WILD_CROPS = "farmersdelight:wild_crops"
 MUSHROOM_COLONIES = "farmersdelight:mushroom_colonies"
 CABINETS = "farmersdelight:cabinets"
+CABINETS_WOODEN = "farmersdelight:cabinets/wooden"       # JE 的 cabinets 只是 # 引它（木头的橱柜）
 SERVING_CONTAINERS = "farmersdelight:serving_containers"
 
 # ---- 方块标签 ----
@@ -129,9 +131,12 @@ COMPOST_ACTIVATORS = "farmersdelight:compost_activators"   # 有机肥堆沤的�
 UNAFFECTED_BY_RICH_SOIL = "farmersdelight:unaffected_by_rich_soil"     # 沃土不催熟的植物：Farming.UNAFFECTED_BY_RICH_SOIL
 MUSHROOM_COLONY_GROWABLE_ON = "farmersdelight:mushroom_colony_growable_on"     # 蘑菇菌落在上面才长：ColonyRules.GROWABLE_ON
 DROPS_CAKE_SLICE = "farmersdelight:drops_cake_slice"       # 拿刀右键切下一片蛋糕（JE 的 KnifeItem.onCakeInteraction）：Slicing.CANDLE_CAKES
-# 刀挖得快的方块（JE 的刀是 DiggerItem，在这个标签里的按材质速度挖）。名字照 JE 的路径带 /（主会话 2026-12-09 定；不用 / 分层的规矩对它例外）。
+# 刀挖得快的方块（JE 的刀是 DiggerItem，在这个标签里的按材质速度挖）。名字照 JE 的路径带 /（主会话 2026-12-09 定）。
 # 读它的不是脚本，是五把刀物品 JSON 里 minecraft:digger 的 q.any_tag（bp/items）；没有"原来的名单"
 MINEABLE_KNIFE = "farmersdelight:mineable/knife"
+# JE 农夫乐事自己的分类方块标签：和上面同名的分类物品标签是一对（JE 两份都有，对照表 C-299），给别的模组认"哪些方块是盛宴、派、野生作物、
+# 菌落、橱柜"，农夫乐事自己不读。成员是这边的方块名：JE 的一个方块在这边是几个方块的（盛宴的各阶段和空盘）都列上
+CATEGORY_BLOCK_TAGS = (FEASTS, PIES, WILD_CROPS, MUSHROOM_COLONIES, CABINETS, CABINETS_WOODEN)
 
 # ---- 原版自带的标签（不生成文件）----
 EGG = "minecraft:egg"
@@ -161,6 +166,13 @@ _COOKED_COD = ("minecraft:cooked_cod", "arris:cooked_cod_slice")
 _COOKED_SALMON = ("minecraft:cooked_salmon", "arris:cooked_salmon_slice")
 _WILD_CROPS = ("arris:wild_carrots", "arris:wild_potatoes", "arris:wild_beetroots", "arris:wild_cabbages", "arris:wild_tomatoes",
                "arris:wild_onions", "arris:wild_rice")
+_MUSHROOM_COLONIES = ("arris:brown_mushroom_colony", "arris:red_mushroom_colony")
+_CABINETS = tuple("arris:%s_cabinet" % wood for wood in (
+    "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped"))
+# 盛宴的方块：JE 一种盛宴一个方块（份数是方块态），这边每一份是一个方块，吃完是空盘（填馅南瓜照 JE 没有空盘）
+_FEAST_BLOCKS = tuple("arris:%s_block_%s" % (feast, stage) for feast, stages in (
+    ("roast_chicken", 4), ("stuffed_pumpkin", 4), ("shepherds_pie", 4), ("honey_glazed_ham", 4), ("gleaming_salad", 4), ("rice_roll_medley", 8))
+    for stage in ["stage%d" % index for index in range(stages)] + (["leftover"] if feast != "stuffed_pumpkin" else []))
 
 # 物品标签 → netease_tags 文件里写的成员（照 JE 1.3.4 的 forge / farmersdelight 标签文件，换成这边的物品名；"#标签" 引这张表里的别的标签）
 ITEM_TAG_FILES = {
@@ -243,10 +255,9 @@ ITEM_TAG_FILES = {
         "roast_chicken", "stuffed_pumpkin", "shepherds_pie", "honey_glazed_ham", "gleaming_salad", "rice_roll_medley")),
     PIES: ("minecraft:pumpkin_pie", "arris:apple_pie_item", "arris:sweet_berry_cheesecake_item", "arris:chocolate_pie_item"),
     WILD_CROPS: _WILD_CROPS,
-    MUSHROOM_COLONIES: ("arris:brown_mushroom_colony", "arris:red_mushroom_colony"),
-    # JE：#farmersdelight:cabinets/wooden（展开）
-    CABINETS: tuple("arris:%s_cabinet" % wood for wood in (
-        "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")),
+    MUSHROOM_COLONIES: _MUSHROOM_COLONIES,
+    CABINETS: ("#" + CABINETS_WOODEN,),                    # JE 的 cabinets 只是 # 引 cabinets/wooden
+    CABINETS_WOODEN: _CABINETS,
     SERVING_CONTAINERS: ("minecraft:bowl", "minecraft:glass_bottle", "minecraft:bucket"),
 }
 
@@ -263,7 +274,7 @@ BLOCK_TAG_FILES = {
     COMPOST_ACTIVATORS: ("minecraft:brown_mushroom", "minecraft:red_mushroom", "minecraft:podzol", "minecraft:mycelium",
                          "arris:organic_compost_stage0", "arris:organic_compost_stage1", "arris:organic_compost_stage2",
                          "arris:organic_compost_stage3", "arris:rich_soil", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist",
-                         "arris:brown_mushroom_colony", "arris:red_mushroom_colony"),
+                         "#" + MUSHROOM_COLONIES),
     # JE：草方块、苔藓块、两种菌岩、草（基岩版 short_grass）、蕨、缠怨藤、大垂滴叶、粉红花簇、沙地灌木、两种菌落、#wild_crops、
     # #minecraft:tall_flowers（展开）；这边的名单另外多了高草丛、大型蕨
     UNAFFECTED_BY_RICH_SOIL: ("minecraft:grass_block", "minecraft:moss_block", "minecraft:crimson_nylium", "minecraft:warped_nylium",
@@ -271,8 +282,7 @@ BLOCK_TAG_FILES = {
                               "minecraft:twisting_vines", "minecraft:big_dripleaf", "minecraft:pink_petals",
                               "minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony", "minecraft:pitcher_plant",
                               "arris:sandy_shrub", "arris:brown_mushroom_colony", "arris:red_mushroom_colony",
-                              "arris:wild_carrots", "arris:wild_potatoes", "arris:wild_beetroots", "arris:wild_cabbages",
-                              "arris:wild_tomatoes", "arris:wild_onions", "arris:wild_rice"),
+                              "#" + WILD_CROPS),
     MUSHROOM_COLONY_GROWABLE_ON: ("arris:rich_soil",),
     DROPS_CAKE_SLICE: tuple("minecraft:%scandle_cake" % color for color in (
         "", "white_", "orange_", "magenta_", "light_blue_", "yellow_", "lime_", "pink_", "gray_", "light_gray_", "cyan_", "purple_",
@@ -288,6 +298,13 @@ BLOCK_TAG_FILES = {
     + ("minecraft:candle_cake",) + tuple("minecraft:%s_candle_cake" % color for color in _COLORS)
     + ("arris:rope", "arris:safety_net", "arris:canvas_rug", "arris:tatami", "arris:tatami_full_mat", "arris:tatami_full_mat_head",
        "arris:tatami_half_mat"),
+    # 分类（CATEGORY_BLOCK_TAGS，成员照 JE 的方块标签文件；JE 的派里那个南瓜派是农夫乐事自己的南瓜派方块）
+    FEASTS: _FEAST_BLOCKS,
+    PIES: ("arris:apple_pie", "arris:sweet_berry_cheesecake", "arris:chocolate_pie", "arris:pumpkin_pie"),
+    WILD_CROPS: _WILD_CROPS,
+    MUSHROOM_COLONIES: _MUSHROOM_COLONIES,
+    CABINETS: ("#" + CABINETS_WOODEN,),
+    CABINETS_WOODEN: _CABINETS,
 }
 
 
@@ -374,6 +391,7 @@ JE_NAMES = {
     WILD_CROPS: (WILD_CROPS,),
     MUSHROOM_COLONIES: (MUSHROOM_COLONIES,),
     CABINETS: (CABINETS,),
+    CABINETS_WOODEN: (CABINETS_WOODEN,),
     SERVING_CONTAINERS: (SERVING_CONTAINERS,),
     EGG: ("forge:eggs", "c:eggs"),
     HEAT_SOURCES: (HEAT_SOURCES,),

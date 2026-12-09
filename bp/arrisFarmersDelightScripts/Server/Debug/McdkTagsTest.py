@@ -11,9 +11,10 @@
    Shared/Rules/Grilling 解析出来的产物、Grilling.resultOf 的答案（2026-11-26 实机：[{'input': 名字, 'output': 名字}]，解析都对；换引擎版本时再看一遍）。
 4. mcdk_test_tags_heat()：方块标签引擎反查的成员（热源标签的文件里用 # 引了托盘标签：反查少了熔岩、营火、火，就是方块标签的 # 引擎没展开），
    GetBlockTags 对几种热源方块的回答。
-5. mcdk_test_tags_blocks()：农夫乐事自己的方块标签（farmersdelight:，读的地方是"名单 ∪ 标签"）引擎反查的差，和每个成员按方块问
+5. mcdk_test_tags_blocks()：农夫乐事自己的方块标签（farmersdelight:，读的地方是"名单 ∪ 标签"；分类的六个——feasts、pies、wild_crops、
+   mushroom_colonies、cabinets、带 / 的 cabinets/wooden——没有读的地方，也在这里）引擎反查的差，和每个成员按方块问
    （GetBlockTags）带不带这个标签：原版方块经 netease_tags 挂上的标签按方块问认不认，离线定不了，不认的列在 notTagged（只报，不算失败，
-   反查认得就够用）。分类的物品标签（farmersdelight:meals 等，没有读的地方）在第 1 条里。
+   反查认得就够用）。分类的物品标签（farmersdelight:meals 等，没有读的地方）在第 1 条里；物品、方块两边同名的那六个两条里各查一份。
 6. mcdk_test_tags_probe_grill()：探针包的番茄（fdprobe:tomato，表里没有，只靠探针包的营火配方烤成铁粒）在服务端线程里 Grilling.resultOf 给什么、
    两个口（Grilling 装着的，单机时两个都在）各自的原始答案、缓存里调之前 / 之后记着什么；没装探针包时跳过。先在客户端线程调
    Client/Debug/McdkTagsTest 的同名函数，再调这个：两边都该是 minecraft:iron_nugget（GetRecipesByInput 只在自己那一端的线程里答得出，
