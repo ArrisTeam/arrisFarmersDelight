@@ -13,6 +13,7 @@ from .Helpers.Placement import DetectionExperimentalHoliday
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
 from ..Shared.Data import Food
 from ..Shared.Data.Food import itemChangeBlockDict, pieList
+from ..Shared.Rules import JeSounds
 from ..Shared.Rules.Placement import auxFromAngle, placePositions, placesPumpkinPie
 
 # 点在这些方块上时不放置（展示框要放物品，砧板要把物品摆上去）
@@ -54,7 +55,7 @@ def OnPlaceItemAsBlock(args):
         compFactory.CreateBlockState(levelId).SetBlockStates(setPos, blockStates, dimensionId)
     blockEntityData = GetBlockEntityData(dimensionId, setPos)
     if blockEntityData and blockName in pieList:
-        ToAllPlayerPlaySound(dimensionId, setPos, "dig.cloth")
+        ToAllPlayerPlaySound(dimensionId, JeSounds.center(setPos), *JeSounds.PIE_PLACE)
         blockEntityData["blockStatus"] = 0.0
         blockEntityData["setMolang"] = False
     Deeds.done(playerId, Deeds.PLACED_BLOCK, blockName)                     # 脚本放的，引擎不报放置事件

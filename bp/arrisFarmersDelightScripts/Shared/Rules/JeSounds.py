@@ -18,6 +18,10 @@ CABINET_VOLUME = 0.5
 CABINET_PITCH = (0.9, 0.1)
 # 吃一块派（PieBlock.consumeBite，java:148）：GENERIC_EAT（采样 random/eat1-3，基岩版 random.eat 同）0.8 / 0.8，方块中心
 PIE_EAT = ("random.eat", 0.8, 0.8)
+# 放下一个派（派的物品是 BlockItem，方块 copy 了 CAKE 的 SoundType.WOOL (1.0, 1.0)；原版 1.20.1 BlockItem.place，java:88-89）：
+# block.wool.place，音量 (volume + 1) / 2 = 1.0、音调 pitch * 0.8 = 0.8，方块中心。采样 dig/cloth1-4，基岩版羊毛一类的放置声
+# （原版 sounds.json 的 block_sounds.cloth.events.place）就是 dig.cloth，定义同是 sounds/dig/cloth1-4
+PIE_PLACE = ("dig.cloth", 1.0, 0.8)
 # 狗粮 / 马饲料喂驯服的动物（DogFoodItem / HorseFeedItem，java:66）：GENERIC_EAT / HORSE_EAT 0.8 / 0.8，
 # 在动物所在那一格的中心（target.blockPosition()）
 FEED_VOLUME, FEED_PITCH = 0.8, 0.8

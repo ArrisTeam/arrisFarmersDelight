@@ -77,7 +77,24 @@ def testThePumpkinPiePlacesItsBlockAndCancelsTheUse():
     assert _handCount() == 2, "放一个扣一个"
     assert args["ret"] is True, "JE：BlockItem.useOn 成功，不会落到吃"
     assert data == {"blockStatus": 0.0, "setMolang": False}, "新放的派是完整的一个"
-    assert ("dig.cloth", ABOVE) in world.sounds
+
+
+def testPlacingAPieSoundsLikeJavasWoolPlaceAtTheBlockCentre():
+    """JE 的派是 BlockItem（FD PlaceableItem；原版南瓜派经 PlacePumpkinPieMixin 走 DEBUG_PUMPKIN_PIE.useOn），方块 copy 了 CAKE 的 SoundType.WOOL
+    （1.0, 1.0）。原版 1.20.1 BlockItem.place（java:88-89）：playSound(player, pos, getPlaceSound = block.wool.place,
+    (volume + 1) / 2 = 1.0, pitch * 0.8 = 0.8)，Level.playSound(Player, BlockPos, …) 在方块中心（Level.java:419-421）。
+    block.wool.place 的采样是 dig/cloth1-4、不带数（JE sounds.json）；基岩版羊毛一类的放置声就是 dig.cloth（原版 sounds.json 的
+    block_sounds.cloth.events.place），定义同是 sounds/dig/cloth1-4、不带数。原来是 1.0 / 1.0、在方块的角上。"""
+    Sounds = fdtest.load("Shared.Rules.JeSounds")
+    assert Sounds.PIE_PLACE == ("dig.cloth", 1.0, 0.8)
+    for hand, block in ((PIE, "arris:pumpkin_pie"), (APPLE_PIE, "arris:apple_pie")):
+        _setUp(hand=hand)
+        _pieData()
+        del world.soundArgs[:]
+        _use()
+        assert world.blockName(*ABOVE) == block
+        assert [(call["soundName"], call["pos"], call["volume"], call["pitch"]) for call in world.soundArgs] == \
+            [("dig.cloth", (5.5, 65.5, 5.5), 1.0, 0.8)], world.soundArgs
 
 
 def testTheOtherPiesKeepTheirOwnItemAndAreNotCancelled():
