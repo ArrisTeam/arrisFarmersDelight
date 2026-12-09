@@ -1,5 +1,5 @@
 {
-  "namespace": "dolor_container_71b6e45c",
+  "namespace": "dolor_container_03ab3e30",
   "slot_classic": {
     "type": "panel",
     "size": "$dc_slot_size",
@@ -4177,8 +4177,8 @@
             0
           ],
           "anims": [
-            "@dolor_container_71b6e45c.gate_close",
-            "@dolor_container_71b6e45c.gate_hold"
+            "@dolor_container_03ab3e30.gate_close",
+            "@dolor_container_03ab3e30.gate_hold"
           ],
           "animation_reset_name": "screen_animation_reset",
           "disable_anim_fast_forward": true
@@ -4909,7 +4909,7 @@
         }
       },
       {
-        "cursor@dolor_container_71b6e45c.cursor_follow_classic": {}
+        "cursor@dolor_container_03ab3e30.cursor_follow_classic": {}
       },
       {
         "gamepad_cursor@common.gamepad_cursor_button": {}
@@ -4925,7 +4925,7 @@
           "layer": 20,
           "controls": [
             {
-              "tooltip@dolor_container_71b6e45c.bundle_tooltip_classic": {
+              "tooltip@dolor_container_03ab3e30.bundle_tooltip_classic": {
                 "visible": false
               }
             }
@@ -4933,7 +4933,7 @@
         }
       },
       {
-        "bundle_touch@dolor_container_71b6e45c.bundle_tooltip_classic_touch": {
+        "bundle_touch@dolor_container_03ab3e30.bundle_tooltip_classic_touch": {
           "offset": [
             0,
             "-36px"
@@ -4952,20 +4952,20 @@
     "absorbs_input": true,
     "render_game_behind": true,
     "$screen_animations": [
-      "@dolor_container_71b6e45c.close_offset",
-      "@dolor_container_71b6e45c.close_alpha",
+      "@dolor_container_03ab3e30.close_offset",
+      "@dolor_container_03ab3e30.close_alpha",
       "@common.container_screen_entrance_animation_push",
       "@common.screen_entrance_animation_push_fade",
-      "@dolor_container_71b6e45c.hold_offset",
-      "@dolor_container_71b6e45c.hold_alpha"
+      "@dolor_container_03ab3e30.hold_offset",
+      "@dolor_container_03ab3e30.hold_alpha"
     ],
     "$background_animations": [
-      "@dolor_container_71b6e45c.close_background",
+      "@dolor_container_03ab3e30.close_background",
       "@common.screen_entrance_animation_push_alpha",
-      "@dolor_container_71b6e45c.hold_background"
+      "@dolor_container_03ab3e30.hold_background"
     ],
     "$dc_background_alpha": 0.4,
-    "$screen_content": "dolor_container_71b6e45c.root_classic",
+    "$screen_content": "dolor_container_03ab3e30.root_classic",
     "$screen_bg_content": "common.screen_background",
     "$dc_content|default": "common.base_screen_empty_panel",
     "$dc_panel_mappings": [
@@ -5114,12 +5114,12 @@
       {
         "requires": "$dc_plain",
         "$screen_animations": [
-          "@dolor_container_71b6e45c.close_wipe",
-          "@dolor_container_71b6e45c.close_alpha",
+          "@dolor_container_03ab3e30.close_wipe",
+          "@dolor_container_03ab3e30.close_alpha",
           "@common.screen_entrance_animation_push_offset",
           "@common.screen_entrance_animation_push_fade",
-          "@dolor_container_71b6e45c.hold_offset",
-          "@dolor_container_71b6e45c.hold_alpha"
+          "@dolor_container_03ab3e30.hold_offset",
+          "@dolor_container_03ab3e30.hold_alpha"
         ],
         "$dc_screen_mappings": [
           {
@@ -5238,17 +5238,17 @@
     "absorbs_input": true,
     "render_game_behind": true,
     "$screen_animations": [
-      "@dolor_container_71b6e45c.close_offset",
-      "@dolor_container_71b6e45c.close_alpha",
-      "@dolor_container_71b6e45c.hold_offset",
-      "@dolor_container_71b6e45c.hold_alpha"
+      "@dolor_container_03ab3e30.close_offset",
+      "@dolor_container_03ab3e30.close_alpha",
+      "@dolor_container_03ab3e30.hold_offset",
+      "@dolor_container_03ab3e30.hold_alpha"
     ],
     "$background_animations": [
-      "@dolor_container_71b6e45c.close_background",
-      "@dolor_container_71b6e45c.hold_background"
+      "@dolor_container_03ab3e30.close_background",
+      "@dolor_container_03ab3e30.hold_background"
     ],
     "$dc_background_alpha": 0.4,
-    "$screen_content": "dolor_container_71b6e45c.root_classic",
+    "$screen_content": "dolor_container_03ab3e30.root_classic",
     "$screen_bg_content": "common.screen_background",
     "$dc_content|default": "common.base_screen_empty_panel",
     "$dc_panel_mappings": [
@@ -5397,10 +5397,10 @@
       {
         "requires": "$dc_plain",
         "$screen_animations": [
-          "@dolor_container_71b6e45c.close_wipe",
-          "@dolor_container_71b6e45c.close_alpha",
-          "@dolor_container_71b6e45c.hold_offset",
-          "@dolor_container_71b6e45c.hold_alpha"
+          "@dolor_container_03ab3e30.close_wipe",
+          "@dolor_container_03ab3e30.close_alpha",
+          "@dolor_container_03ab3e30.hold_offset",
+          "@dolor_container_03ab3e30.hold_alpha"
         ],
         "$dc_screen_mappings": [
           {
@@ -5527,8 +5527,8 @@
             0
           ],
           "anims": [
-            "@dolor_container_71b6e45c.gate_close",
-            "@dolor_container_71b6e45c.gate_hold"
+            "@dolor_container_03ab3e30.gate_close",
+            "@dolor_container_03ab3e30.gate_hold"
           ],
           "animation_reset_name": "screen_animation_reset",
           "disable_anim_fast_forward": true
@@ -6259,7 +6259,7 @@
         }
       },
       {
-        "cursor@dolor_container_71b6e45c.cursor_follow_pocket": {}
+        "cursor@dolor_container_03ab3e30.cursor_follow_pocket": {}
       },
       {
         "gamepad_cursor@common.gamepad_cursor_button": {}
@@ -6275,7 +6275,7 @@
           "layer": 20,
           "controls": [
             {
-              "tooltip@dolor_container_71b6e45c.bundle_tooltip_pocket": {
+              "tooltip@dolor_container_03ab3e30.bundle_tooltip_pocket": {
                 "visible": false
               }
             }
@@ -6283,7 +6283,7 @@
         }
       },
       {
-        "bundle_touch@dolor_container_71b6e45c.bundle_tooltip_pocket_touch": {
+        "bundle_touch@dolor_container_03ab3e30.bundle_tooltip_pocket_touch": {
           "offset": [
             0,
             "-36px"
@@ -6302,20 +6302,20 @@
     "absorbs_input": true,
     "render_game_behind": true,
     "$screen_animations": [
-      "@dolor_container_71b6e45c.close_offset",
-      "@dolor_container_71b6e45c.close_alpha",
+      "@dolor_container_03ab3e30.close_offset",
+      "@dolor_container_03ab3e30.close_alpha",
       "@common.container_screen_entrance_animation_push",
       "@common.screen_entrance_animation_push_fade",
-      "@dolor_container_71b6e45c.hold_offset",
-      "@dolor_container_71b6e45c.hold_alpha"
+      "@dolor_container_03ab3e30.hold_offset",
+      "@dolor_container_03ab3e30.hold_alpha"
     ],
     "$background_animations": [
-      "@dolor_container_71b6e45c.close_background",
+      "@dolor_container_03ab3e30.close_background",
       "@common.screen_entrance_animation_push_alpha",
-      "@dolor_container_71b6e45c.hold_background"
+      "@dolor_container_03ab3e30.hold_background"
     ],
     "$dc_background_alpha": 1.0,
-    "$screen_content": "dolor_container_71b6e45c.root_pocket",
+    "$screen_content": "dolor_container_03ab3e30.root_pocket",
     "$screen_bg_content": "common.base_screen_empty_panel",
     "$dc_content|default": "common.base_screen_empty_panel",
     "$dc_panel_mappings": [
@@ -6440,12 +6440,12 @@
       {
         "requires": "$dc_plain",
         "$screen_animations": [
-          "@dolor_container_71b6e45c.close_wipe",
-          "@dolor_container_71b6e45c.close_alpha",
+          "@dolor_container_03ab3e30.close_wipe",
+          "@dolor_container_03ab3e30.close_alpha",
           "@common.screen_entrance_animation_push_offset",
           "@common.screen_entrance_animation_push_fade",
-          "@dolor_container_71b6e45c.hold_offset",
-          "@dolor_container_71b6e45c.hold_alpha"
+          "@dolor_container_03ab3e30.hold_offset",
+          "@dolor_container_03ab3e30.hold_alpha"
         ],
         "$dc_screen_mappings": [
           {
@@ -6534,17 +6534,17 @@
     "absorbs_input": true,
     "render_game_behind": true,
     "$screen_animations": [
-      "@dolor_container_71b6e45c.close_offset",
-      "@dolor_container_71b6e45c.close_alpha",
-      "@dolor_container_71b6e45c.hold_offset",
-      "@dolor_container_71b6e45c.hold_alpha"
+      "@dolor_container_03ab3e30.close_offset",
+      "@dolor_container_03ab3e30.close_alpha",
+      "@dolor_container_03ab3e30.hold_offset",
+      "@dolor_container_03ab3e30.hold_alpha"
     ],
     "$background_animations": [
-      "@dolor_container_71b6e45c.close_background",
-      "@dolor_container_71b6e45c.hold_background"
+      "@dolor_container_03ab3e30.close_background",
+      "@dolor_container_03ab3e30.hold_background"
     ],
     "$dc_background_alpha": 1.0,
-    "$screen_content": "dolor_container_71b6e45c.root_pocket",
+    "$screen_content": "dolor_container_03ab3e30.root_pocket",
     "$screen_bg_content": "common.base_screen_empty_panel",
     "$dc_content|default": "common.base_screen_empty_panel",
     "$dc_panel_mappings": [
@@ -6669,10 +6669,10 @@
       {
         "requires": "$dc_plain",
         "$screen_animations": [
-          "@dolor_container_71b6e45c.close_wipe",
-          "@dolor_container_71b6e45c.close_alpha",
-          "@dolor_container_71b6e45c.hold_offset",
-          "@dolor_container_71b6e45c.hold_alpha"
+          "@dolor_container_03ab3e30.close_wipe",
+          "@dolor_container_03ab3e30.close_alpha",
+          "@dolor_container_03ab3e30.hold_offset",
+          "@dolor_container_03ab3e30.hold_alpha"
         ],
         "$dc_screen_mappings": [
           {
@@ -6838,7 +6838,7 @@
           "layer": 2,
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6849,7 +6849,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6860,7 +6860,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6871,7 +6871,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6882,7 +6882,7 @@
               }
             },
             {
-              "s4@dolor_container_71b6e45c.slot_classic": {
+              "s4@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6893,7 +6893,7 @@
               }
             },
             {
-              "s5@dolor_container_71b6e45c.slot_classic": {
+              "s5@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6904,7 +6904,7 @@
               }
             },
             {
-              "s6@dolor_container_71b6e45c.slot_classic": {
+              "s6@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6915,7 +6915,7 @@
               }
             },
             {
-              "s7@dolor_container_71b6e45c.slot_classic": {
+              "s7@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6926,7 +6926,7 @@
               }
             },
             {
-              "s8@dolor_container_71b6e45c.slot_classic": {
+              "s8@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6937,7 +6937,7 @@
               }
             },
             {
-              "s9@dolor_container_71b6e45c.slot_classic": {
+              "s9@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6948,7 +6948,7 @@
               }
             },
             {
-              "s10@dolor_container_71b6e45c.slot_classic": {
+              "s10@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6959,7 +6959,7 @@
               }
             },
             {
-              "s11@dolor_container_71b6e45c.slot_classic": {
+              "s11@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6970,7 +6970,7 @@
               }
             },
             {
-              "s12@dolor_container_71b6e45c.slot_classic": {
+              "s12@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6981,7 +6981,7 @@
               }
             },
             {
-              "s13@dolor_container_71b6e45c.slot_classic": {
+              "s13@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -6992,7 +6992,7 @@
               }
             },
             {
-              "s14@dolor_container_71b6e45c.slot_classic": {
+              "s14@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7003,7 +7003,7 @@
               }
             },
             {
-              "s15@dolor_container_71b6e45c.slot_classic": {
+              "s15@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7014,7 +7014,7 @@
               }
             },
             {
-              "s16@dolor_container_71b6e45c.slot_classic": {
+              "s16@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7025,7 +7025,7 @@
               }
             },
             {
-              "s17@dolor_container_71b6e45c.slot_classic": {
+              "s17@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7036,7 +7036,7 @@
               }
             },
             {
-              "s18@dolor_container_71b6e45c.slot_classic": {
+              "s18@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7047,7 +7047,7 @@
               }
             },
             {
-              "s19@dolor_container_71b6e45c.slot_classic": {
+              "s19@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7058,7 +7058,7 @@
               }
             },
             {
-              "s20@dolor_container_71b6e45c.slot_classic": {
+              "s20@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7069,7 +7069,7 @@
               }
             },
             {
-              "s21@dolor_container_71b6e45c.slot_classic": {
+              "s21@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7080,7 +7080,7 @@
               }
             },
             {
-              "s22@dolor_container_71b6e45c.slot_classic": {
+              "s22@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7091,7 +7091,7 @@
               }
             },
             {
-              "s23@dolor_container_71b6e45c.slot_classic": {
+              "s23@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7102,7 +7102,7 @@
               }
             },
             {
-              "s24@dolor_container_71b6e45c.slot_classic": {
+              "s24@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7113,7 +7113,7 @@
               }
             },
             {
-              "s25@dolor_container_71b6e45c.slot_classic": {
+              "s25@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7124,7 +7124,7 @@
               }
             },
             {
-              "s26@dolor_container_71b6e45c.slot_classic": {
+              "s26@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7135,7 +7135,7 @@
               }
             },
             {
-              "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+              "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
             }
           ],
           "anchor_from": "top_left",
@@ -7156,7 +7156,7 @@
           "layer": 2,
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7167,7 +7167,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7178,7 +7178,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7189,7 +7189,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7200,7 +7200,7 @@
               }
             },
             {
-              "s4@dolor_container_71b6e45c.slot_classic": {
+              "s4@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7211,7 +7211,7 @@
               }
             },
             {
-              "s5@dolor_container_71b6e45c.slot_classic": {
+              "s5@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7222,7 +7222,7 @@
               }
             },
             {
-              "s6@dolor_container_71b6e45c.slot_classic": {
+              "s6@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7233,7 +7233,7 @@
               }
             },
             {
-              "s7@dolor_container_71b6e45c.slot_classic": {
+              "s7@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7244,7 +7244,7 @@
               }
             },
             {
-              "s8@dolor_container_71b6e45c.slot_classic": {
+              "s8@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -7255,7 +7255,7 @@
               }
             },
             {
-              "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+              "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
             }
           ],
           "anchor_from": "top_left",
@@ -7501,6 +7501,47 @@
                           }
                         }
                       ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "tooltip": {
+    "type": "button",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "layer": 6,
+    "hover_control": "hover",
+    "controls": [
+      {
+        "hover": {
+          "type": "panel",
+          "size": [
+            "100%",
+            "100%"
+          ],
+          "controls": [
+            {
+              "tip": {
+                "type": "panel",
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "layer": 60,
+                "controls": [
+                  {
+                    "text@common.hover_text": {
+                      "property_bag": {
+                        "#hover_text": ""
+                      }
                     }
                   }
                 ]

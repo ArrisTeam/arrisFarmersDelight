@@ -14,6 +14,9 @@ TIP_ONE = "装有1份:"
 TIP_MANY = "装有%d份:"
 # netease 的 customTips 是整段悬停文字：前面这几个占位符是物品原来的名字、分类、附魔、攻击伤害
 TIP_HEAD = "%name%%category%%enchanting%%attack_damage%"
+# 空锅的悬停文字（JE tooltip.farmersdelight.cooking_pot.empty，灰色；对照表 C-270）：写在方块 JSON 的 netease:custom_tips 里，
+# 每一口锅物品都有（合成、创造栏拿的也是）；带着菜的锅物品自己的 customTips 盖过它（官方文档：物品字典的 customTips 覆盖组件里的）
+EMPTY_TIPS = TIP_HEAD + "\n§7空§r"
 
 
 def extraIdOf(meal):

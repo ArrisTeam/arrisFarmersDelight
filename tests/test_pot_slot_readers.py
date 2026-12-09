@@ -109,7 +109,7 @@ def testTheClassicScreenCyclesEachSlotAndFillsFromWhatIsAtHand():
         rows = Book.fillOrder(STEW, [ONION] + [None] * 5, stock)
         assert rows[0] == [STEAK, ONION, ONION] and [STEAK, ONION, CARROT] in rows, "按锅里和背包里有的料具体化；锅里已有的多的在前"
         assert Book.planFill(rows[0], [ONION] + [None] * 5) == ([(1, STEAK), (2, ONION)], [(0, ONION)])
-        assert not Book.isPureVessel("other:steak") and Book.isAmbiguous("minecraft:bowl") is False
+        assert not Book.goesToVessel("other:steak") and Book.goesToVessel("minecraft:bowl") is True
 
 
 def testTheStationBookPointsAtTheRecipeThePotReads():

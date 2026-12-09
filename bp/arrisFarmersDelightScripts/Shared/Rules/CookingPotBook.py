@@ -7,9 +7,10 @@
 下游追加的食谱没人校验形状，而这里的函数在服务端界面的定时刷新里跑（出错会让所有开着界面的人都收不到更新），
 所以形状不对的食谱（缺成品、变体不是 (物品名, aux) 的列表）一律当没有，不报错。
 """
+from ..Data import Tags
 from ..Data.CookingPotRecipes import CookingPotRecipeList
 from . import CookingPot as PotRules
-from . import ItemNames
+from . import ItemNames, ItemTags
 from .TableWire import isInt
 
 INPUT_SLOTS = 6
@@ -121,19 +122,18 @@ def ingredientNames():
     return frozenset(item[0] for recipe in _recipes() for row in recipe["Recipe"] for item in row)
 
 
-def _isIngredientName(name):
-    """这个物品名是不是某个食谱的食材：某种写法里出现过，或者配方认它（某格写着它、某个标签格收它，PotRules.isIngredient）。"""
-    return name in ingredientNames() or PotRules.isIngredient((name, 0))
-
-
-def isPureVessel(name):
-    """只当容器用的东西（碗、玻璃瓶）：Shift 点击只往容器格放，不往食材格放，不然会混进食材把配方搅乱。"""
-    return name in vesselNames() and not _isIngredientName(name)
-
-
-def isAmbiguous(name):
-    """既是某个食谱的容器、又是别的食谱的食材（卷心菜叶）：Shift 点击当食材放，只有容器格里已经是它时才续上。"""
-    return name in vesselNames() and _isIngredientName(name)
+def goesToVessel(name, meal=None):
+    """
+    Shift 点击背包里的 name 往容器格去还是往食材格去（JE CookingPotMenu.quickMoveStack，java:113-150；对照表 B-079）：盛饭菜的容器
+    （物品标签 farmersdelight:serving_containers：碗、玻璃瓶、桶）或者锅里煮好的那道菜要的容器（meal 是预览槽里那叠，没有为 None；
+    锅里是填馅南瓜时的南瓜）往容器格去，别的都往食材格去。容器格放不下时 JE 也不往食材格落，所以两种格子各挑自己收的就够了。
+    """
+    if not name:
+        return False
+    if ItemTags.has(name, Tags.SERVING_CONTAINERS):
+        return True
+    vessel = PotRules.vesselOf(meal.get("newItemName")) if meal else None
+    return bool(vessel) and vessel[0] == name
 
 
 def bookCells(recipe, variant):

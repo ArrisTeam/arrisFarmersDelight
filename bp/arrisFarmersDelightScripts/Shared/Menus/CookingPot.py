@@ -19,6 +19,7 @@ from ...dolorContainer.Std import Containers
 from ...dolorContainer.Std.Block import Common as BlockCommon
 from ...dolorContainer.Std.Decor import Decor
 from ...dolorContainer.Std.Slots import Display, Output
+from ..Rules import CookingPot as PotRules
 from ..Rules import CookingPotBook as Book
 from ..Rules import PotSearch
 from ..Rules.TableWire import isInt
@@ -40,6 +41,10 @@ MAX_ROW = 1 << 16
 # 开着的界面每这么多刻重读一次热源、进度、预览（它们由 Server/CookingPot.py 的 tick 在会话之外改；5 Hz，与烹饪的处理节拍一致），
 # 同时重算每位查看者的详情（写法轮换跟着变）
 DATA_EVERY = 4
+# 预览框的悬停（对照表 B-082，JE CookingPotScreen.renderMealDisplayTooltip）：菜名下面一行灰色的"需盛装于: 碗"。布局里的提示写成
+# "{preview:name}{servedOn}{vessel:name}"：servedOn 是换行、灰色和语言文件里 JE 那一句（"需盛装于: %s"，%s 没给参数时填空），
+# 容器名由库按玩家的语言接在后面（{vessel:name}）。菜不要容器时 servedOn 是空的，只写菜名
+SERVED_ON = ["\n§7", {"t": "container.farmersdelight.cooking_pot.served_on"}]
 
 _stateReader, _takenHandler, _clock = [None], [None], [time.time]
 
@@ -62,7 +67,8 @@ def setClock(clock=None):
 def stateFrom(data, cookSeconds):
     """
     厨锅方块实体数据 -> 界面数据 {"heated", "progress", "preview"}。data 读缺了的键得到 None（引擎的方块实体数据对象就是这样），
-    cookSeconds 是一份菜的缺省烹饪时长：计时从总时长倒数到 0，没在烹饪时是满值，进度为 0；没热源时进度也是 0。
+    cookSeconds 是一份菜的缺省烹饪时长：计时从总时长倒数到 0，没在烹饪时是满值，进度为 0。没热源时照样按计时画（对照表 B-080：
+    JE 的 getCookProgressionScaled 只看 cookTime，没热源时 cookTime 每刻退 2，箭头一点点缩回去；这边计时跟着往回走，见 HandCooking）。
     总时长优先读方块实体数据的 timerTotal（按配方的 CookTime，和 JE 一样番茄酱 5 秒、南瓜盅 20 秒），没有才用 cookSeconds。
     预览是煮好、还没装进容器的成品（预览槽里的一份物品，空槽为 None）。
     """
@@ -71,7 +77,7 @@ def stateFrom(data, cookSeconds):
     if not isinstance(total, (int, float)) or isinstance(total, bool) or total <= 0:
         total = cookSeconds
     progress = 0.0
-    if heated and isinstance(timer, (int, float)) and not isinstance(timer, bool):
+    if isinstance(timer, (int, float)) and not isinstance(timer, bool):
         progress = max(0.0, min(1.0, 1.0 - float(timer) / float(total)))
     stack = (data["previewItemSlot"] or [None])[0]
     preview = None
@@ -79,34 +85,30 @@ def stateFrom(data, cookSeconds):
         # 换成普通字典再交给界面（引擎对象里读出来的堆，只用 Server/CookingPot.py 读预览槽时用过的取法）
         preview = {"newItemName": stack.get("newItemName"), "newAuxValue": stack.get("newAuxValue", 0),
                    "count": stack.get("count", 0)}
-    return {"heated": heated, "progress": progress, "preview": preview}
+    vessel = PotRules.vesselOf(preview["newItemName"]) if preview else None
+    return {"heated": heated, "progress": progress, "preview": preview,
+            "vessel": {"newItemName": vessel[0], "newAuxValue": vessel[1], "count": 1} if vessel else None,
+            "servedOn": SERVED_ON if vessel else ""}
+
+
+def _toVessel(ws, src):
+    """Shift 点击的这一叠该进容器格（Book.goesToVessel：盛饭菜的容器，或锅里煮好的那道菜要的容器；锅里的菜读界面数据 preview）。"""
+    stack = ws.get(src)
+    return stack is not None and Book.goesToVessel(stack.get("newItemName"), ws.data("preview"))
 
 
 class VesselSlot(SlotType):
-    """
-    容器格：手动放什么都收（与旧界面一致）；Shift 点击只收已知的容器，不然食材会被塞进这一格。既是容器又是食材的
-    （卷心菜叶）Shift 点击当食材，只有这一格里已经是它时才续上。
-    """
+    """容器格：手动放什么都收（与旧界面一致）；Shift 点击只收该进容器格的（JE 的 quickMoveStack），别的往食材格去。"""
 
     def quickInto(self, ws, name, src, amount):
-        stack = ws.get(src)
-        itemName = stack.get("newItemName") if stack is not None else None
-        if Book.isPureVessel(itemName):
-            return None
-        if Book.isAmbiguous(itemName):
-            held = ws.get((name, 0))
-            return None if held is not None and held.get("newItemName") == itemName else amount
-        return amount
+        return None if _toVessel(ws, src) else amount
 
 
 class IngredientSlot(SlotType):
-    """食材格：手动放什么都收；Shift 点击不收只当容器用的东西（容器格放不下时也不会落到这里，混进食材把配方搅乱）。"""
+    """食材格：手动放什么都收；Shift 点击不收该进容器格的（容器格放不下时 JE 也不往食材格落）。"""
 
     def quickInto(self, ws, name, src, amount):
-        stack = ws.get(src)
-        if stack is not None and Book.isPureVessel(stack.get("newItemName")):
-            return amount
-        return None
+        return amount if _toVessel(ws, src) else None
 
 
 def routes():
@@ -135,6 +137,8 @@ class CookingPotMenu(Menus.Menu):
     dataEvery = DATA_EVERY
     data = {
         "heated": Data.Bool(), "progress": Data.Float(digits=3), "preview": Data.Item(),
+        # 预览框的悬停：盛这道菜的容器、"需盛装于"那一行的前半句（SERVED_ON）
+        "vessel": Data.Item(), "servedOn": Data.Lang(),
         # 选中食谱的详情（每位查看者一份）：食材格与容器格（0-5 食材，6 容器）、成品、标题（可本地化的文字，没选时客户端按玩家的语言查）
         "book": Data.SlotValues(Data.Item(), BOOK, scope=Data.VIEWER),
         "bookResult": Data.Item(scope=Data.VIEWER),

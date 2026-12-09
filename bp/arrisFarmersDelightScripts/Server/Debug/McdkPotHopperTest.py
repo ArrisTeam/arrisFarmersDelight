@@ -18,7 +18,8 @@ collect 返回每口锅 rigs[i]：slots（锅的 8 格 "名字 x 数量"）、ho
 - side_bowl：东边朝西的漏斗里 4 个碗 → 都进 6 号格。side_food：西边朝东的漏斗里 4 个胡萝卜 → 都进 6 号格（JE 侧面只认容器格、不挑东西）。
 - side_food_vessel_taken：6 号格先放 2 个碗，东边漏斗里 4 个胡萝卜 → 哪儿都进不去，留在漏斗里，碗还是 2 个。
 - bottom_pull：0 号格 2 个土豆、6 号格 2 个碗、7 号格 3 个番茄酱，下面一个空漏斗 → 漏斗里是 3 个番茄酱，土豆、碗原样。
-ok = 每口锅都对。
+- xp_kept（对照表 B-076）：预览槽里 2 份番茄酱、记着煮了 2 份（potUsed）、6 号格 2 个碗，下面一个空漏斗 → 锅的节拍把 2 份装碗转进 7 号格、
+  漏斗抽走；JE 转进成品格、漏斗抽走都不给经验：附近没有经验球、potUsed 还是 {番茄酱: 2}。ok = 每口锅都对。
 """
 import time
 
@@ -39,6 +40,7 @@ RIGS = (
     ("side_food", {"west": ((-1, 0, 0), FACING_EAST, (CARROT, 4))}, {}, None),
     ("side_food_vessel_taken", {"east": ((1, 0, 0), FACING_WEST, (CARROT, 4))}, {6: (BOWL, 2)}, None),
     ("bottom_pull", {"below": ((0, -1, 0), FACING_DOWN, None)}, {0: (POTATO, 2), 6: (BOWL, 2), 7: (SAUCE, 3)}, None),
+    ("xp_kept", {"below": ((0, -1, 0), FACING_DOWN, None)}, {6: (BOWL, 2)}, (SAUCE, 2)),
 )
 _run = {}
 _PROBE = type("PotHopperProbe", (object,), {})()      # 挂监听的对象：和别处挂在缺省对象上的同名函数分开
@@ -201,6 +203,9 @@ def _verdict(rig, dim):
     elif label == "bottom_pull":
         checks = {"pulled": hoppers["below"].get(0) == "%s x3" % SAUCE and 7 not in slots, "potato_kept": slots.get(0) == "%s x2" % POTATO,
                   "bowls_kept": slots.get(6) == "%s x2" % BOWL}
+    elif label == "xp_kept":
+        checks = {"pulled": hoppers["below"].get(0) == "%s x2" % SAUCE and not slots and not preview, "no_orbs": orbs == 0,
+                  "used_kept": used == {SAUCE: 2}}
     result = {"label": label, "pos": pot, "slots": slots, "hoppers": hoppers, "preview": preview, "used": used, "orbs": orbs,
               "events": rig["events"], "checks": checks, "ok": bool(checks) and all(checks.values())}
     if label == "top_food":

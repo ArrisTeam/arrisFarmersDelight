@@ -108,20 +108,24 @@ def testVesselNamesFollowTheRecipeTable():
     assert "test:jar" not in Book.vesselNames()
 
 
-def testVesselAndIngredientRoles():
-    assert Book.isPureVessel("minecraft:bowl") and not Book.isAmbiguous("minecraft:bowl")
-    # FD 1.3.4 的卷心菜叶只是食材；下游配方拿它当容器时就两样都是
-    assert not Book.isAmbiguous("arris:cabbage_leaf") and not Book.isPureVessel("arris:cabbage_leaf")
+def testShiftClickGoesToTheVesselSlotLikeJavasQuickMoveStack():
+    """JE CookingPotMenu.quickMoveStack（对照表 B-079）：serving_containers 标签里的，或锅里那道菜的容器，进容器格；别的进食材格。"""
+    for name in ("minecraft:bowl", "minecraft:glass_bottle", "minecraft:bucket"):
+        assert Book.goesToVessel(name) and Book.goesToVessel(name, {"newItemName": "arris:tomato_sauce", "count": 1}), name
+    assert not Book.goesToVessel("minecraft:pumpkin"), "锅里没有菜：南瓜是食材（原来一律当容器）"
+    assert Book.goesToVessel("minecraft:pumpkin", {"newItemName": "arris:stuffed_pumpkin_block_stage0", "count": 1}), "锅里是填馅南瓜：要南瓜盛"
+    assert not Book.goesToVessel("minecraft:pumpkin", {"newItemName": "arris:tomato_sauce", "count": 1})
     wrap = {"Recipe": [[("test:filling", 0)]], "CookResult": ("test:wrap", 0), "Vessel": ("arris:cabbage_leaf", 0),
             "PushItem": [], "text": "x"}
     Recipes.CookingPotRecipeList.append(wrap)
     try:
-        assert Book.isAmbiguous("arris:cabbage_leaf") and not Book.isPureVessel("arris:cabbage_leaf")
+        assert not Book.goesToVessel("arris:cabbage_leaf"), "下游拿卷心菜叶当容器：锅里没有那道菜时还是食材"
+        assert Book.goesToVessel("arris:cabbage_leaf", {"newItemName": "test:wrap", "count": 2})
     finally:
         Recipes.CookingPotRecipeList.remove(wrap)
     assert "minecraft:carrot" in Book.ingredientNames()
-    assert not Book.isPureVessel("minecraft:carrot") and not Book.isAmbiguous("minecraft:carrot")
-    assert not Book.isPureVessel(None) and not Book.isAmbiguous(None)
+    assert not Book.goesToVessel("minecraft:carrot") and not Book.goesToVessel(None) and not Book.goesToVessel("", None)
+    assert not Book.goesToVessel("minecraft:carrot", {"newItemName": "test:unknown_dish", "count": 1}), "不认识的菜：没有容器"
 
 
 def testKeyOfIgnoresUserDataAndEmptyStacks():

@@ -1,9 +1,9 @@
 {
   "namespace": "dolor_layout_arrisfarmersdelightscripts_arris_cooking_pot",
-  "pot_classic@dolor_container_71b6e45c.screen_classic": {
+  "pot_classic@dolor_container_03ab3e30.screen_classic": {
     "$dc_content": "dolor_layout_arrisfarmersdelightscripts_arris_cooking_pot.content"
   },
-  "pot_pocket@dolor_container_71b6e45c.screen_pocket": {
+  "pot_pocket@dolor_container_03ab3e30.screen_pocket": {
     "$dc_content": "dolor_layout_arrisfarmersdelightscripts_arris_cooking_pot.content",
     "$dc_dim": true
   },
@@ -42,6 +42,16 @@
           "layer": 1,
           "anchor_from": "top_left",
           "anchor_to": "top_left"
+        }
+      },
+      {
+        "tip_heated@dolor_container_03ab3e30.tooltip": {
+          "layer": 2
+        }
+      },
+      {
+        "tip_cold@dolor_container_03ab3e30.tooltip": {
+          "layer": 2
         }
       }
     ]
@@ -144,7 +154,7 @@
               "fold_left@dolor_layout_arrisfarmersdelightscripts_arris_cooking_pot.fold": {}
             },
             {
-              "panel@dolor_container_71b6e45c.panel_classic": {
+              "panel@dolor_container_03ab3e30.panel_classic": {
                 "size": [
                   176,
                   175
@@ -165,7 +175,7 @@
                       ],
                       "controls": [
                         {
-                          "title@dolor_container_71b6e45c.title": {
+                          "title@dolor_container_03ab3e30.title": {
                             "offset": [
                               7,
                               6
@@ -192,7 +202,7 @@
                             "anchor_to": "top_left",
                             "controls": [
                               {
-                                "s0@dolor_container_71b6e45c.slot_classic": {
+                                "s0@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -204,7 +214,7 @@
                                 }
                               },
                               {
-                                "s1@dolor_container_71b6e45c.slot_classic": {
+                                "s1@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -215,7 +225,7 @@
                                 }
                               },
                               {
-                                "s2@dolor_container_71b6e45c.slot_classic": {
+                                "s2@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -226,7 +236,7 @@
                                 }
                               },
                               {
-                                "s3@dolor_container_71b6e45c.slot_classic": {
+                                "s3@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -237,7 +247,7 @@
                                 }
                               },
                               {
-                                "s4@dolor_container_71b6e45c.slot_classic": {
+                                "s4@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -248,7 +258,7 @@
                                 }
                               },
                               {
-                                "s5@dolor_container_71b6e45c.slot_classic": {
+                                "s5@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -259,7 +269,7 @@
                                 }
                               },
                               {
-                                "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+                                "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
                               }
                             ]
                           }
@@ -289,7 +299,7 @@
                           }
                         },
                         {
-                          "preview@dolor_container_71b6e45c.item_classic": {
+                          "preview@dolor_container_03ab3e30.item_classic": {
                             "anchor_from": "top_left",
                             "anchor_to": "top_left",
                             "offset": [
@@ -297,6 +307,21 @@
                               28
                             ],
                             "layer": 2
+                          }
+                        },
+                        {
+                          "preview_tip@dolor_container_03ab3e30.tooltip": {
+                            "size": [
+                              18,
+                              18
+                            ],
+                            "anchor_from": "top_left",
+                            "anchor_to": "top_left",
+                            "offset": [
+                              122,
+                              28
+                            ],
+                            "layer": 3
                           }
                         },
                         {
@@ -319,7 +344,7 @@
                             "anchor_to": "top_left",
                             "controls": [
                               {
-                                "s0@dolor_container_71b6e45c.slot_classic": {
+                                "s0@dolor_container_03ab3e30.slot_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -330,7 +355,7 @@
                                 }
                               },
                               {
-                                "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+                                "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
                               }
                             ]
                           }
@@ -351,7 +376,7 @@
                             "anchor_to": "top_left",
                             "controls": [
                               {
-                                "s0@dolor_container_71b6e45c.slot_large_classic": {
+                                "s0@dolor_container_03ab3e30.slot_large_classic": {
                                   "anchor_from": "top_left",
                                   "anchor_to": "top_left",
                                   "offset": [
@@ -362,13 +387,13 @@
                                 }
                               },
                               {
-                                "bopen@dolor_container_71b6e45c.bundle_open_large_classic": {}
+                                "bopen@dolor_container_03ab3e30.bundle_open_large_classic": {}
                               }
                             ]
                           }
                         },
                         {
-                          "inventory@dolor_container_71b6e45c.player_inventory_classic": {
+                          "inventory@dolor_container_03ab3e30.player_inventory_classic": {
                             "anchor_from": "bottom_left",
                             "anchor_to": "top_left",
                             "offset": [
@@ -612,7 +637,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -623,7 +648,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -634,7 +659,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -645,7 +670,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -656,7 +681,7 @@
               }
             },
             {
-              "s4@dolor_container_71b6e45c.slot_classic": {
+              "s4@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -667,7 +692,7 @@
               }
             },
             {
-              "s5@dolor_container_71b6e45c.slot_classic": {
+              "s5@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -678,7 +703,7 @@
               }
             },
             {
-              "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+              "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
             }
           ]
         }
@@ -734,7 +759,7 @@
           "anchor_to": "top_left",
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -745,7 +770,7 @@
               }
             },
             {
-              "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+              "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
             }
           ]
         }
@@ -770,7 +795,7 @@
         }
       },
       {
-        "result@dolor_container_71b6e45c.item_classic": {
+        "result@dolor_container_03ab3e30.item_classic": {
           "anchor_from": "top_middle",
           "anchor_to": "top_middle",
           "offset": [
@@ -808,7 +833,7 @@
           "visible": false,
           "controls": [
             {
-              "add@dolor_container_71b6e45c.button": {
+              "add@dolor_container_03ab3e30.button": {
                 "$dc_button_default": "textures/ui/use_recipe_up_ui",
                 "$dc_button_hover": "textures/ui/use_recipe_down_ui",
                 "$dc_button_pressed": "textures/ui/use_recipe_down_ui",
@@ -851,10 +876,10 @@
       }
     ]
   },
-  "pot_classic_quiet@dolor_container_71b6e45c.screen_classic_quiet": {
+  "pot_classic_quiet@dolor_container_03ab3e30.screen_classic_quiet": {
     "$dc_content": "dolor_layout_arrisfarmersdelightscripts_arris_cooking_pot.content"
   },
-  "pot_pocket_quiet@dolor_container_71b6e45c.screen_pocket_quiet": {
+  "pot_pocket_quiet@dolor_container_03ab3e30.screen_pocket_quiet": {
     "$dc_content": "dolor_layout_arrisfarmersdelightscripts_arris_cooking_pot.content",
     "$dc_dim": true
   },
@@ -874,7 +899,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -884,7 +909,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -894,7 +919,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -904,7 +929,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -931,7 +956,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -941,7 +966,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -951,7 +976,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -961,7 +986,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -988,7 +1013,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -998,7 +1023,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1008,7 +1033,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1018,7 +1043,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1045,7 +1070,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1055,7 +1080,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1065,7 +1090,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1075,7 +1100,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1102,7 +1127,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1112,7 +1137,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1122,7 +1147,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1132,7 +1157,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1159,7 +1184,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1169,7 +1194,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1179,7 +1204,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1189,7 +1214,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1216,7 +1241,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1226,7 +1251,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1236,7 +1261,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1246,7 +1271,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1273,7 +1298,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1283,7 +1308,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1293,7 +1318,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1303,7 +1328,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1330,7 +1355,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1340,7 +1365,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1350,7 +1375,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1360,7 +1385,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1388,7 +1413,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1398,7 +1423,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1408,7 +1433,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1418,7 +1443,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1446,7 +1471,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1456,7 +1481,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1466,7 +1491,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1476,7 +1501,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1504,7 +1529,7 @@
           ],
           "controls": [
             {
-              "s0@dolor_container_71b6e45c.slot_classic": {
+              "s0@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1514,7 +1539,7 @@
               }
             },
             {
-              "s1@dolor_container_71b6e45c.slot_classic": {
+              "s1@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1524,7 +1549,7 @@
               }
             },
             {
-              "s2@dolor_container_71b6e45c.slot_classic": {
+              "s2@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1534,7 +1559,7 @@
               }
             },
             {
-              "s3@dolor_container_71b6e45c.slot_classic": {
+              "s3@dolor_container_03ab3e30.slot_classic": {
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
@@ -1554,7 +1579,7 @@
         }
       },
       {
-        "bopen@dolor_container_71b6e45c.bundle_open_classic": {}
+        "bopen@dolor_container_03ab3e30.bundle_open_classic": {}
       }
     ]
   }

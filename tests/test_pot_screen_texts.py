@@ -153,6 +153,29 @@ def testTheBookTitleIsALangTextUntilARecipeIsPicked():
         field.encode(Book.titleOf(odd))
 
 
+def testTheHeatIconAndTheMealShowJavasTooltips():
+    """火焰图标悬停"已受热 / 下方需要热源"、预览框悬停菜名加灰色的"需盛装于: 碗"（对照表 B-081、B-082、C-265；JE CookingPotScreen 的
+    renderHeatIndicatorTooltip / renderMealDisplayTooltip）。字是 JE 的键（JE zh_cn / en_us 的那一句，冒号换成英文的），库的提示区域写，
+    两种界面档各一份；预览框自己的悬停关掉，免得和上面盖的提示区域叠两份。"""
+    chinese, english = _lang("zh_CN.lang"), _lang("en_US.lang")
+    words = {"container.farmersdelight.cooking_pot.heated": (u"已受热", u"Heated"),
+             "container.farmersdelight.cooking_pot.not_heated": (u"下方需要热源", u"Needs heat from below"),
+             "container.farmersdelight.cooking_pot.served_on": (u"需盛装于: %s", u"Served on: %s")}
+    for key, (zh, en) in words.items():
+        assert (chinese.get(key), english.get(key)) == (zh, en), key
+    layout = Layouts.LAYOUTS["arris:cooking_pot"]
+    for profile in ("classic", "pocket"):
+        tips = sorted(widget["tooltip"] for widget in layout["screens"][profile]["widgets"] if "tooltip" in widget)
+        assert tips == ["container.farmersdelight.cooking_pot.heated", "container.farmersdelight.cooking_pot.not_heated",
+                        "{preview:name}{servedOn}{vessel:name}"], (profile, tips)
+        previews = [widget for widget in layout["screens"][profile]["widgets"] if widget.get("widget") == "item" and widget.get("value") == "preview"]
+        assert len(previews) == 1 and previews[0].get("tip") is False, previews
+    field = PotMenu.CookingPotMenu.data["servedOn"]
+    served = field.decode(field.encode(PotMenu.SERVED_ON))
+    assert _render(served, "zh_CN.lang") == u"\n§7需盛装于: " and _render(served, "en_US.lang") == u"\n§7Served on: ", \
+        "%s 没给参数时填空，容器名由库接在后面"
+
+
 def testTheEnglishWordsFitWhereTheyAreShown():
     chinese, english = _lang("zh_CN.lang"), _lang("en_US.lang")
     for key, room in sorted(ROOM.items()):

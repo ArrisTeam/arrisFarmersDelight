@@ -5,5 +5,5 @@
 不然各用各的名字。
 """
 
-NAMESPACE = "dolor_container_71b6e45c"
-FILE = "ui/dolor_container_71b6e45c.json"
+NAMESPACE = "dolor_container_03ab3e30"
+FILE = "ui/dolor_container_03ab3e30.json"

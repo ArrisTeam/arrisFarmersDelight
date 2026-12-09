@@ -178,7 +178,9 @@ def testTheExperienceOfABatchIsGivenOnceToWhoeverServesFirstAtTheirFeet():
         K.PotContainer.random = realRandom
 
 
-def testTheClassicPathStillGivesTheExperienceWhereTheMealLandsInTheResultSlot():
+def testTheClassicPathKeepsTheExperienceUntilSomeoneTakesTheMealFromTheResultSlot():
+    # JE（对照表 B-076）：moveMealToOutput / useStoredContainersOnMeal 只挪东西；经验等玩家从成品格取走（CookingPotResultSlot.onTake ->
+    # awardUsedRecipes，给在玩家身上）或拆锅（onRemove，锅心）。原来菜一转进产出格就在锅上方弹经验球，漏斗自动化时球堆在锅上
     manager, data = K.setup()
     K.PotContainer.random = K.FixedRandom(0.0)
     try:
@@ -186,8 +188,14 @@ def testTheClassicPathStillGivesTheExperienceWhereTheMealLandsInTheResultSlot():
         _tomatoes(2)
         K.alone(11.0)                                      # 2 份（FD 原样：每份 5 秒），装进碗里转到产出格
         assert fake.container(POT, 7)["count"] == 2 and fake.container(POT, 6)["count"] == 3
-        assert K.orbs() == [1, 1], "每份 0.35 经验：每次转到产出格时结算一次，零头掷中进一；球在锅的上方"
-        assert sorted(orb["pos"] for orb in fake.orbs.values()) == [(10.5, 65, 10.5)] * 2
+        assert K.orbs() == [], "转进产出格不给经验"
+        assert data["potUsed"] == {SAUCE: 2}, "记着，等人取走或拆锅"
+        fake.containers[(0, POT)][7] = None                # 漏斗把产出格抽空：也不给
+        K.alone(1.0)
+        assert K.orbs() == [] and data["potUsed"] == {SAUCE: 2}
+        K.PotServe.takenFromMenu("a", 0, POT, {"newItemName": SAUCE, "newAuxValue": 0, "count": 1})
+        assert K.orbs() == [1], "从经典界面的成品格取走：记着的 2 份 x 0.35 = 0.7，零头掷 0.0 进一"
+        assert [orb["pos"] for orb in fake.orbs.values()] == [(10.5, 64.0, 8.5)] and data["potUsed"] is None, "在取的人脚下，给完清零"
     finally:
         K.PotContainer.random = realRandom
 

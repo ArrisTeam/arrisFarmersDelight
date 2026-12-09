@@ -177,5 +177,18 @@ def testTheBlockFollowsJava():
     assert table["pools"] == [], "厨锅物品由脚本掉（要带着菜），战利品表是空的"
 
 
+def testAnEmptyPotSaysEmptyLikeJava():
+    """JE CookingPotTooltip：空锅的悬停写灰色的"空"（tooltip.farmersdelight.cooking_pot.empty；对照表 C-270）。方块 JSON 的 netease:custom_tips
+    给每一口锅物品（合成的、创造栏拿的、拆下来的空锅）；带菜的锅物品自己的 customTips 盖过它（官方文档：物品字典的 customTips 覆盖组件的），
+    写的是"装有 N 份:"。"""
+    path = os.path.join(fdtest.BP, "netease_blocks", "arris_cooking_pot.json")
+    components = json.load(io.open(path, encoding="utf-8-sig"))["minecraft:block"]["components"]
+    empty = Rules.EMPTY_TIPS.decode("utf-8") if isinstance(Rules.EMPTY_TIPS, bytes) else Rules.EMPTY_TIPS
+    assert components["netease:custom_tips"] == {"value": empty}
+    assert Rules.EMPTY_TIPS == Rules.TIP_HEAD + "\n§7空§r", "原来的名字那几行留着，下面一行灰色的空"
+    assert "customTips" not in Rules.itemOf({}, None), "空锅不另写：用方块的"
+    assert "§7装有3份:§r" in Rules.itemOf(SAUCE, "番茄酱")["customTips"]
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

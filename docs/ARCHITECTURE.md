@@ -508,9 +508,18 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   `OnCookingPotRemove` 照常经 `BlockRemoveServerEvent` 收到事件。客户端那一半（`Std/Block/Client.py`）在 `Client/CookingPotUi.py` 里导入。
 - 界面模型 `Shared/Menus/CookingPot.py` 两端各建一份：格子类型、Shift 点击的去向、界面数据、动作；服务端权威，客户端只预测。
   热源 / 进度 / 预览由 `CookingPotHost.readState` 从方块实体数据读，开着界面时每 4 刻重读（`dataEvery`）。手动放东西什么格子都收（与旧界面一致，
-  成品格除外）；Shift 点击时容器格与食材格各挑自己收的：只当容器的碗、玻璃瓶进容器格、不会落进食材格，既是容器又是食材的卷心菜叶当食材
-  （容器格里已经是它时才续上）。联机时客户端按自己的食谱表预测 Shift 点击；下游模组只在服务端追加的配方，经 `Server/TableSync` 进服时发给客户端、并进它的表
+  成品格除外）；Shift 点击照 JE 的 `CookingPotMenu.quickMoveStack`（对照表 B-079，`CookingPotBook.goesToVessel`）：标签 `farmersdelight:serving_containers`
+  里的（碗、玻璃瓶、桶）和锅里煮好的那道菜要的容器（读界面数据 `preview`：锅里是填馅南瓜时的南瓜）进容器格，别的都进食材格，两种格子各挑自己收的；
+  容器格放不下时不往食材格落（JE 也不落），照箱子的规矩换到背包的另一半（JE 的厨锅界面不换，留在原处——这一处没改）。原来认的是"食谱表里写着的容器"：
+  桶进了食材格，锅里没有填馅南瓜时的南瓜也进了容器格。联机时客户端按自己的食谱表预测 Shift 点击；下游模组只在服务端追加的配方，经 `Server/TableSync` 进服时发给客户端、并进它的表
   （见"联动契约与客户端的表"），预测用的是同一批，没同步到的（条目传不了被跳过、消息还没到）仍以服务端为准。
+- 进度箭头没热源时照样画（对照表 B-080，JE 的 `getCookProgressionScaled` 只看 `cookTime`，没热源时每刻退 2，箭头一点点缩回去）：`stateFrom` 按计时算，不看热源。
+- 悬停（对照表 B-081、B-082、C-265，JE `CookingPotScreen` 的 `renderHeatIndicatorTooltip` / `renderMealDisplayTooltip`）：火焰图标上盖两块库的提示区域
+  （`dc.tooltip`，按 `heated` 显示一块），写"已受热" / "下方需要热源"；预览框上盖一块，写菜名，要容器盛的再加一行灰色的"需盛装于: 碗"
+  （格式串 `{preview:name}{servedOn}{vessel:name}`：界面数据 `servedOn` 是换行、灰色和 JE 那一句 `需盛装于: %s`——`%s` 没给参数时填空——容器名 `vessel`
+  由库按玩家的语言写在后面；菜不要容器时 `servedOn` 是空的），预览框自己的悬停关掉（`$dc_tip: false`）。字是 JE 的键（`container.farmersdelight.cooking_pot.*`），
+  中英文照 JE 的 zh_cn / en_us（冒号换成英文的）。触屏上提示区域照库的样子（引擎按钮的悬停态：点一下显示），没另做详情牌。JE 的"仅显示可烹饪"是原版配方书的开关，
+  这边没有原版配方书（有意差异 B-083），不用。没在游戏里看过。
 - 样子照旧原生界面（`rp/ui/arrisCookingPot.json`，2026-11-22 照它重做）：三块并排、顶对齐、都高 175，整体在屏幕正中——
   左边**食谱选择**（83 宽，底图 `tutorial_book_screen_ui` 原样拉伸：浅色边框 + 深色凹槽）：顶上搜索框（74 × 20，提示字是键，
   右边一个放大镜图），下面是**食谱格**：4 列、一格 18、一格一道菜的成品，照食谱表的顺序；
@@ -602,12 +611,19 @@ JE 的厨锅拆下来菜还在锅里：战利品表的 `copy_meal` 把"盛出格
   和煎锅一样，命令 / 脚本把厨锅换掉也会掉一口锅（方块没了的事件里分不出是谁拆的）。
 - 拆锅时煮过几份还没领的经验在锅心（方块中心）弹出来（`OnCookingPotRemove` -> `PotContainer.awardExperience`，FD 的 `onRemove` 里 `getUsedRecipesAndPopExperience`）：
   不看是谁拆的，创造模式拆也弹。
+- 经验什么时候给（对照表 B-076，照 JE：`CookingPotResultSlot.onTake` -> `awardUsedRecipes`、`CookingPotBlock.onRemove`）：煮了几份记在方块实体数据 `potUsed` 里，
+  玩家从成品格取走（经典界面 `PotServe.takenFromMenu`，站点的取走和盛出）时把记着的全给他、球在他脚下，拆锅时在锅心；菜装碗转进成品格（`PotContainer.MoveFinishedMeals`）、
+  漏斗把成品抽走、右键拿容器盛都不给，记着的留着。原来菜一转进成品格就在锅上方弹球，拿漏斗自动化时球堆在锅上。
 - 放置：引擎放方块的时候看不到物品，所以放置前（`ServerEntityTryPlaceBlockEvent`，`ModServer` 新挂的监听）读手里那口锅的 `extraId` 记一笔，
   方块实体建好（`ServerPlaceBlockEntityEvent`）时写进预览槽；记录按位置、5 秒过期（放置被取消就作废）。
 - 实机核对过（3.10）：装着 3 份番茄酱的厨锅拆掉，背包里是一口带 `extraId` 和"装有3份:番茄酱"的厨锅，没有散落的番茄酱、没有多掉一口锅；
   右键放回去预览槽里还是 3 份。没核对的：爆炸、悬停文字在界面里的样子。活塞推厨锅原来是复制（被推走的同时原地多掉一口锅），现在推不动了（「活塞推不动带方块实体的方块」）。
+- 空锅的悬停文字"空"（对照表 C-270，JE `CookingPotTooltip` 的 `tooltip.farmersdelight.cooking_pot.empty`，灰色）：写在方块 JSON 的 `netease:custom_tips`
+  （`PotItem.EMPTY_TIPS`，同样留着 `%name%…` 那几个占位符），所以合成的、创造栏拿的、拆下来的空锅都有；带菜的锅物品自己的 `customTips` 盖过它
+  （官方文档："修改该内容后会覆盖实例的组件 netease:customtips 的内容"）。中文写死，和"装有 N 份:"一样。没在游戏里看过：客户端自检
+  `Client/Debug/McdkPotClientTest.mcdk_test_pot_item_tips` 读悬停文字。
 - 没做：JE 的 `FoodServingRecipe`（带着菜的厨锅和碗一起放进合成格直接盛出一份）——基岩版的合成结果由客户端按配方 JSON 算，按物品数据变的配方写不出来；
-  物品上的份数条（`isBarVisible`）；空锅的悬停文字"空"（方块物品没有地方写缺省的悬停文字）。
+  物品上的份数条（`isBarVisible`）。
 
 ## 厨锅接漏斗（对照 JE）
 
@@ -620,7 +636,8 @@ JE（`CookingPotBlockEntity.getCapability` + `CookingPotItemHandler`）：上面
 - JE 的"从上面取原料格"在这边没有：引擎的拉出不分面（见「引擎坑」），而原版没有从容器顶上往外抽的东西，漏斗只抽它上面那个容器。
 - JE 的展示格（煮好、还没装碗的菜）在这边是方块实体数据里的预览槽，不在引擎容器里，漏斗碰不到，和 JE 一样（JE 的两份都不认 6 号格）。
 - `tests/test_pot_hopper.py` 守着字段，旁边有 `.refs` 时从 `CookingPotItemHandler.java` 重新推一遍表。面的编号还没在游戏里量过：
-  游戏内自检 `Server/Debug/McdkPotHopperTest`（上面、两侧、6 号格被占着的侧面、下面各一口锅；上面那口的 `face_reading` 说引擎给的面是哪一种）。
+  游戏内自检 `Server/Debug/McdkPotHopperTest`（上面、两侧、6 号格被占着的侧面、下面各一口锅；上面那口的 `face_reading` 说引擎给的面是哪一种；
+  `xp_kept` 那口看漏斗抽走成品时不弹经验，见「厨锅物品带着菜」的经验一条）。
 
 ## 厨锅 / 煎锅下面的热源（对照 JE）
 

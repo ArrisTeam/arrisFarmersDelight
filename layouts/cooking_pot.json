@@ -28,7 +28,8 @@
     "anchor_from": "top_left",
     "anchor_to": "top_left"
   },
-  // 火焰：底图一直画着，下面有热源时盖上亮的那张（界面数据 heated）
+  // 火焰：底图一直画着，下面有热源时盖上亮的那张（界面数据 heated）。悬停照 JE 的 CookingPotScreen.renderHeatIndicatorTooltip：
+  // "已受热" / "下方需要热源"（语言文件里 JE 的键），两块提示区域按 heated 各显示一块
   "heat": {
     "type": "image",
     "texture": "textures/ui/fire_icon",
@@ -38,7 +39,10 @@
     "anchor_to": "top_left",
     "controls": [
       {"lit": {"type": "image", "texture": "textures/ui/heat", "size": ["100%", "100%"], "layer": 1,
-               "anchor_from": "top_left", "anchor_to": "top_left", "$dc_visible": "heated"}}
+               "anchor_from": "top_left", "anchor_to": "top_left", "$dc_visible": "heated"}},
+      {"tip_heated@dc.tooltip": {"$dc_tooltip": "container.farmersdelight.cooking_pot.heated", "$dc_visible": "heated", "layer": 2}},
+      {"tip_cold@dc.tooltip": {"$dc_tooltip": "container.farmersdelight.cooking_pot.not_heated", "$dc_visible": ["heated", false],
+                               "layer": 2}}
     ]
   },
   // 进度箭头：灰的底，白的按烹饪进度（界面数据 progress）从左往右长
@@ -110,8 +114,14 @@
                   {"heat@arris_cooking_pot.heat": {"offset": [40, 62]}},
                   {"progress@arris_cooking_pot.progress": {"offset": [82, 32]}},
                   {"preview_frame@arris_cooking_pot.preview_frame": {"offset": [112, 18]}},
+                  // 煮好的菜：悬停照 JE 的 renderMealDisplayTooltip 写菜名，要容器盛的再加灰色的"需盛装于: 碗"（servedOn 是那一行的前半句，
+                  // 容器名由库按玩家的语言写），所以图标自己的悬停文本关掉、上面盖一块提示区域
                   {"preview@dc.item_classic": {
-                    "$dc_item": "preview", "anchor_from": "top_left", "anchor_to": "top_left", "offset": [122, 28], "layer": 2
+                    "$dc_item": "preview", "$dc_tip": false, "anchor_from": "top_left", "anchor_to": "top_left", "offset": [122, 28], "layer": 2
+                  }},
+                  {"preview_tip@dc.tooltip": {
+                    "$dc_tooltip": "{preview:name}{servedOn}{vessel:name}", "size": [18, 18],
+                    "anchor_from": "top_left", "anchor_to": "top_left", "offset": [122, 28], "layer": 3
                   }},
                   {"vessel@dc.slot_classic": {
                     "$dc_name": "vessel", "$dc_collection": "vessel", "$dc_placeholder_size": [14, 14],

@@ -6,6 +6,8 @@
 手工烹饪（Server/HandCooking.py）和厨锅站点（Compat/Diegesis/PotLogic.py）都经这里改锅里的东西。
 站点的槽组 ingredients / served 经 ContainerSlots 直接绑在 0-5 与 7 号容器格上（前置包的 bindSlots）。
 煮了几份记在方块实体数据 potUsed（{成品名: 份数}，随锅存档，FD 的 usedRecipeTracker）：盛出时按它给经验（awardExperience）。
+照 JE（对照表 B-076）给经验的只有三处：玩家从成品格取走（经典界面 PotServe.takenFromMenu、站点的取走和盛出），给在他脚下；拆锅，给在锅心。
+菜转进成品格、漏斗把成品抽走、右键拿容器盛都不给，记着的份数留着等下一次。
 """
 import random
 
@@ -185,8 +187,8 @@ def awardExperience(blockEntityData, where, dimensionId):
 
 
 def MoveFinishedMeals(blockEntityData, blockPos, dimensionId):
-    """把预览槽里煮好的成品转到产出格；需要容器的成品同时消耗容器格里等量的容器。"""
-    x, y, z = blockPos
+    """把预览槽里煮好的成品转到产出格；需要容器的成品同时消耗容器格里等量的容器。不给经验：JE 的 moveMealToOutput /
+    useStoredContainersOnMeal 只挪东西，经验记着，等玩家从成品格取走或拆锅（CookingPotResultSlot.onTake、CookingPotBlock.onRemove）。"""
     previewItemSlot = preview(blockEntityData)
     if not previewItemSlot:
         return
@@ -219,4 +221,3 @@ def MoveFinishedMeals(blockEntityData, blockPos, dimensionId):
     itemComp.SpawnItemToContainer(resultDict, RESULT_SLOT, blockPos, dimensionId)
     previewItemSlot["count"] -= amount
     setPreview(blockEntityData, previewItemSlot)
-    awardExperience(blockEntityData, (x + 0.5, y + 1, z + 0.5), dimensionId)

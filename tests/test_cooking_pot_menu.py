@@ -239,19 +239,33 @@ def testShiftClickNeverPutsAVesselThatDoesNotFitIntoTheIngredientSlots():
     assert state.get((INVENTORY, 0))["count"] == 10 and state.get(("vessel", 0))["count"] == 64
 
 
-def testShiftClickTreatsAnItemThatIsBothVesselAndIngredientAsFood():
+def testShiftClickSendsTheServingContainersOfJavasTagToTheVesselSlot():
+    # JE quickMoveStack（对照表 B-079）：标签 farmersdelight:serving_containers（碗、玻璃瓶、桶）进容器格；原来只认食谱表里写着的容器，桶进了食材格
+    for vessel in ("minecraft:bowl", "minecraft:glass_bottle", "minecraft:bucket"):
+        state = State(_menu())
+        state.put((HOTBAR, 0), _item(vessel, 3))
+        assert _shiftClick(state, (HOTBAR, 0)), vessel
+        assert state.get(("vessel", 0))["newItemName"] == vessel and state.get(("ingredients", 0)) is None, vessel
+
+
+def testShiftClickSendsTheMealsOwnVesselToTheVesselSlotOnlyWhileThatMealIsInThePot():
+    # JE 的另一条是"锅里这道菜的容器"（getContainer：锅里有菜时才有）：锅里没有填馅南瓜时南瓜是食材（原来一律进容器格）
+    pumpkin, stuffed = "minecraft:pumpkin", _item("arris:stuffed_pumpkin_block_stage0")
+    for meal, slot in ((None, "ingredients"), (stuffed, "vessel")):
+        state = State(_menu(), data={"preview": meal})
+        state.put((HOTBAR, 0), _item(pumpkin, 2))
+        assert _shiftClick(state, (HOTBAR, 0)), meal
+        assert state.get((slot, 0))["newItemName"] == pumpkin, (meal, slot)
     leaf = "arris:cabbage_leaf"   # 夹具 WRAP 的容器，也是卷心菜卷等真配方的食材
-    assert Book.isAmbiguous(leaf) and not Book.isPureVessel(leaf) and Book.isPureVessel("minecraft:bowl")
-    state = State(_menu())
-    state.put((HOTBAR, 0), _item(leaf, 4))
-    assert _shiftClick(state, (HOTBAR, 0))
-    assert state.get(("vessel", 0)) is None and state.get(("ingredients", 0))["count"] == 4   # 当食材放
-    # 容器格里已经放着它时才续上
     state = State(_menu())
     state.put(("vessel", 0), _item(leaf, 2))
     state.put((HOTBAR, 0), _item(leaf, 4))
     assert _shiftClick(state, (HOTBAR, 0))
-    assert state.get(("vessel", 0))["count"] == 6 and state.get(("ingredients", 0)) is None
+    assert state.get(("vessel", 0))["count"] == 2 and state.get(("ingredients", 0))["count"] == 4, "锅里没有那道菜：当食材放，容器格里有也不续"
+    state = State(_menu(), data={"preview": _item("test:wrap", 3)})
+    state.put((HOTBAR, 0), _item(leaf, 4))
+    assert _shiftClick(state, (HOTBAR, 0))
+    assert state.get(("vessel", 0))["count"] == 4 and state.get(("ingredients", 0)) is None, "锅里是要它盛的菜：进容器格"
 
 
 def testShiftClickTakesTheOutputBackToTheInventory():
@@ -324,17 +338,27 @@ def testStateFromBlockEntityData():
     state = PotMenu.stateFrom(_BlockEntityData(heatEnable=True, timer=4.0, previewItemSlot=[stew]), 10.0)
     assert state["heated"] is True and abs(state["progress"] - 0.6) < 1e-9
     assert state["preview"] == stew and state["preview"] is not stew   # 换成了普通字典
+    assert state["vessel"] == _item("minecraft:bowl") and state["servedOn"] == PotMenu.SERVED_ON, \
+        "预览框悬停的第二行（对照表 B-082）：盛这道菜的碗，和'需盛装于'那半句"
     menu = _menu()
     assert set(state) <= set(menu.data)
     for name, value in state.items():
         assert menu.data[name].encode(value) is not None or value is None
 
 
+def testTheMealTooltipHasNoServedOnLineForAMealWithoutAVessel():
+    bare = {"newItemName": "test:mix", "newAuxValue": 0, "count": 1}      # 夹具 MIX 没有容器
+    state = PotMenu.stateFrom(_BlockEntityData(previewItemSlot=[bare]), 10.0)
+    assert state["preview"] == bare and state["vessel"] is None and state["servedOn"] == ""
+
+
 def testStateFromIsIdleWithoutHeatAWholeTimerOrMissingKeys():
     idle = PotMenu.stateFrom(_BlockEntityData(), 10.0)   # /setblock 出来的厨锅：什么键都没有
-    assert idle == {"heated": False, "progress": 0.0, "preview": None}
+    assert idle == {"heated": False, "progress": 0.0, "preview": None, "vessel": None, "servedOn": ""}
     cold = PotMenu.stateFrom(_BlockEntityData(heatEnable=False, timer=3.0, previewItemSlot=[{}]), 10.0)
-    assert cold["progress"] == 0.0 and cold["preview"] is None   # 没热源就没有进度；空的预览槽没有预览
+    assert abs(cold["progress"] - 0.7) < 1e-9 and cold["preview"] is None, \
+        "没热源时照 JE 画正在往回退的进度（对照表 B-080：原来一律 0）；空的预览槽没有预览"
+    assert PotMenu.stateFrom(_BlockEntityData(heatEnable=False, timer=10.0), 10.0)["progress"] == 0.0, "退回满值了：箭头空着"
     waiting = PotMenu.stateFrom(_BlockEntityData(heatEnable=True, timer=10.0), 10.0)
     assert waiting["progress"] == 0.0   # 计时是满值：还没开始
     assert PotMenu.stateFrom(_BlockEntityData(heatEnable=True, timer=-0.2), 10.0)["progress"] == 1.0   # 夹在 0-1 里
