@@ -1457,9 +1457,14 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   `SetPlayerMotion` 改的是不是"下一刻要走的那一步"、事件多久来一次没量过：游戏内自检 `Server/Debug/McdkRopeTest` 的 climb 两步量三种情况的竖直速度。
 - 绳子横向连什么（`arris_rope.json` 的 `netease:connection`，对照表 A-206）：JE 的 `RopeBlock` 继承原版 `IronBarsBlock`，点侧面放下的那一刻连实心的面、
   铁栏杆一类、墙；点顶面 / 底面放下，或者之后那一侧的邻居一变，就只认 `tieToRopeAndWalls`——`instanceof IronBarsBlock`（原版的铁栏杆、玻璃板、16 种染色玻璃板，
-  和绳子自己）或者在 `#minecraft:walls` 里（`RopeBlock.java:95-122,140-153`）。这边的名单是绳子、铁栏杆、玻璃板、16 种染色玻璃板、26 种墙（和绳栅栏门那张一样），
+  和绳子自己）或者在 `#minecraft:walls` 里（`RopeBlock.java:95-122,140-153`）。这边的名单是绳子、铁栏杆、玻璃板、16 种染色玻璃板、26 种墙（和绳栅栏门那张一样；另有钟，见下一条），
   模型的四条臂、选取框的四条臂都按 `query.is_connect` 开关（2026-12-10 之前名单里只有绳子）。"连实心的面"做不到，见「和 JE 的出入」。
   `tests/test_rope_block.py` 守着；`McdkRopeTest.mcdk_test_rope_connect` 摆铁栏杆、玻璃板、墙、石头读选取框（服务端算选取框时认不认 `is_connect` 没量过）。
+- 绳子系在钟上（对照表 A-207）：JE 上面是钟时 `TIED_TO_BELL`，多画 `rope_bell_tie`（中间那根往上伸进钟那一格 6 像素）。绳子的样子是网易方块模型，骨骼的 `enable`
+  只有 `query.is_connect`（Strata 知识库：引擎求 `enable` 时只给邻居、位置和朝向，语料里全是 `is_connect`），读不到"上面是钟"这种方块态，也分不出上面是钟还是绳子。
+  做法：钟进名单，模型多一段 `bell_tie`（JE 的那一段，x、z 各收进 1/16 像素），`enable` 是 `query.is_connect(1)`——上面是钟时露出来；上面是绳子时整个藏在那一节绳子
+  中间那根柱子里（柱子用的贴图第 7、8 列每一行都不透明，收进去的 1/16 像素让两个面不重合、不闪）。代价：上面是玻璃板、铁栏杆这些名单里的方块时这一段伸进它们那一格
+  （玻璃板透明，看得见）；旁边挨着钟时也往钟那边伸臂、选取框也伸过去（JE 不伸）。样子只在 Strata 里出过图，游戏里没看过。
 - 稻草捆、稻米捆的摔落减伤（`RopeAndNet.OnFallOnBale`，`Shared/Rules/BaleFall.py`；对照表 A-159），照 HayBlock / RiceBaleBlock.fallOn：`causeFallDamage(距离, 0.2F)`，
   伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
   事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算

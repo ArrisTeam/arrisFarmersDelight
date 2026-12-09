@@ -530,6 +530,112 @@
                     0,
                     0
                 ]
+            },
+            {
+                "cubes": [
+                    {
+                        "origin": [
+                            -8.9375,
+                            16,
+                            7.0625
+                        ],
+                        "pivot": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "size": [
+                            1.875,
+                            6,
+                            1.875
+                        ],
+                        "uv": {
+                            "down": {
+                                "texture": 0,
+                                "uv": [
+                                    7,
+                                    7
+                                ],
+                                "uv_size": [
+                                    2,
+                                    2
+                                ]
+                            },
+                            "east": {
+                                "texture": 0,
+                                "uv": [
+                                    7,
+                                    10
+                                ],
+                                "uv_size": [
+                                    2,
+                                    6
+                                ]
+                            },
+                            "north": {
+                                "texture": 0,
+                                "uv": [
+                                    9,
+                                    10
+                                ],
+                                "uv_size": [
+                                    -2,
+                                    6
+                                ]
+                            },
+                            "south": {
+                                "texture": 0,
+                                "uv": [
+                                    9,
+                                    10
+                                ],
+                                "uv_size": [
+                                    -2,
+                                    6
+                                ]
+                            },
+                            "up": {
+                                "texture": 0,
+                                "uv": [
+                                    9,
+                                    9
+                                ],
+                                "uv_size": [
+                                    -2,
+                                    -2
+                                ]
+                            },
+                            "west": {
+                                "texture": 0,
+                                "uv": [
+                                    7,
+                                    10
+                                ],
+                                "uv_size": [
+                                    2,
+                                    6
+                                ]
+                            }
+                        }
+                    }
+                ],
+                "enable": "query.is_connect(1)",
+                "name": "bell_tie",
+                "pivot": [
+                    0,
+                    0,
+                    0
+                ],
+                "rotation": [
+                    0,
+                    0,
+                    0
+                ]
             }
         ],
         "description": {
