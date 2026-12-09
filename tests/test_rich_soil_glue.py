@@ -247,5 +247,40 @@ def testRichSoilTurnsTheSingleMushroomIntoAnAgeZeroColony():
     assert level.statesAt((0, 1, 0))["arris:growth"] == 2
 
 
+# ---------------- 和菌落放得下、站得住（A-110，Server/MushroomColony）合起来 ----------------
+
+def testColoniesOnCompostAndRichSoilArePlacedInFullDaylight():
+    # JE：有机肥、沃土都在 #minecraft:mushroom_grow_block 里，菌落放在上面不看亮度；大白天（15）拿菌落物品放也不取消
+    for ground in COMPOSTS + (RICH_SOIL,):
+        level = _fresh().put((0, 0, 0), ground)
+        level.light[(0, 0, 1, 0)] = 15
+        args = {"x": 0, "y": 1, "z": 0, "fullName": BROWN, "auxData": 0, "dimensionId": 0, "entityId": "p1", "face": 1, "cancel": False}
+        Registry.dispatch("ServerEntityTryPlaceBlockEvent", args, BROWN)
+        assert args["cancel"] is False, ground
+
+
+def testTheSingleMushroomOnCompostOutlastsTheCompostTurningIntoRichSoil():
+    # 有机肥上放的单个蘑菇（A-125，脚本放的）在大白天、有机肥一阶一阶堆成沃土（脚下换了方块）、旁边变了的时候都站得住（A-110 的邻居判定不拆），
+    # 成了沃土以后沃土的随机刻再把它换成年龄 0
+    OrganicCompost = fdtest.load("Server.OrganicCompost")
+    for mushroom, colony in (("minecraft:brown_mushroom", BROWN), ("minecraft:red_mushroom", RED)):
+        level = _fresh().put((0, 0, 0), COMPOSTS[0])
+        level.light[(0, 0, 1, 0)] = 15
+        _putMushroom(level, COMPOSTS[0], mushroom)
+        assert level.nameAt((0, 1, 0)) == colony and level.statesAt((0, 1, 0))["arris:growth"] == 0
+        OrganicCompost.random = ScriptRng(randoms=[0.0])
+        for ground in COMPOSTS[1:] + (RICH_SOIL,):
+            _tick(level.nameAt((0, 0, 0)))
+            assert level.nameAt((0, 0, 0)) == ground
+            _neighbor(level, (0, 1, 0), (0, 0, 0), ground, colony)
+            assert level.nameAt((0, 1, 0)) == colony and level.statesAt((0, 1, 0))["arris:growth"] == 0, (colony, ground)
+        level.put((1, 1, 0), "minecraft:torch")
+        _neighbor(level, (0, 1, 0), (1, 1, 0), "minecraft:torch", colony)
+        assert level.nameAt((0, 1, 0)) == colony
+        _roll(0.0, 2)
+        _tick(RICH_SOIL)
+        assert level.statesAt((0, 1, 0))["arris:growth"] == 2
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

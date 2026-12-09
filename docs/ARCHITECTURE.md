@@ -940,7 +940,8 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
   楼梯、黏液块、蜂蜜块不是；游戏里接口读回来是不是这样没量过（`McdkGroundTest` 的 basic 一项读）。亮度用引擎给的 `GetBlockLightLevel`
   （max(方块光, 天空光 − 变暗量)，不会比 JE 的原始亮度高），只在确定太亮时判不行：白天就是 JE 的数，夜里露天的地方会放得下（见「和 JE 的出入」）。
   旁边放了火把的那一下引擎算没算好光没量过（算好之前读到的是旧的，菌落要等下一次邻居变化才掉）。
-  测试 `tests/test_colony_ground.py`（规则、假引擎里放下 / 邻居变了）；游戏内自检 `Server/Debug/McdkGroundTest.py`（封死的石盒里的石头、露天的石头、石盒里的玻璃，`start` / `collect`）。
+  测试 `tests/test_colony_ground.py`（规则、假引擎里放下 / 邻居变了），`tests/test_rich_soil_glue.py`（有机肥四个阶段、沃土上大白天放得下；
+  有机肥上的单个蘑菇在有机肥一阶一阶堆成沃土、旁边变了的时候都不拆）；游戏内自检 `Server/Debug/McdkGroundTest.py`（封死的石盒里的石头、露天的石头、石盒里的玻璃，`start` / `collect`）。
 
 ## 沃土与沃土耕地（对照 JE）
 
