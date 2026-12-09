@@ -139,6 +139,29 @@ def testNourishingFoodsAreTheItemsWhoseFoodGivesNourishment():
     assert Effects.NOURISHING_FOODS == found, sorted(Effects.NOURISHING_FOODS ^ found)
 
 
+def testTheQuietSpeedFoodsAreTheFiveSlicesWhoseFoodGivesSpeed():
+    # C-022：JE FoodValues 的 CAKE_SLICE / PIE_SLICE（蛋糕片 + 四种派片，ModItems.java:364-373）给的速度不冒粒子；物品 JSON 给 speed 的正好是这五样
+    import glob
+    import io
+    import json
+    import os
+    found = set()
+    for path in glob.glob(os.path.join(fdtest.BP, "netease_items_beh", "*.json")):
+        with io.open(path, encoding="utf-8") as handle:
+            item = json.load(handle)["minecraft:item"]
+        food = item["components"].get("minecraft:food") or {}
+        if any(effect.get("name") == Effects.SPEED for effect in food.get("effects", [])):
+            found.add(item["description"]["identifier"])
+    assert Effects.QUIET_SPEED_FOODS == found, sorted(Effects.QUIET_SPEED_FOODS ^ found)
+    assert len(found) == 5 and all(name.endswith("_slice") for name in found)
+    source = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "java", "vectorwing", "farmersdelight", "common", "FoodValues.java")
+    if os.path.isfile(source):
+        with io.open(source, encoding="utf-8") as handle:
+            text = handle.read()
+        assert text.count("new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 0, false, false)") == 1          # CAKE_SLICE
+        assert text.count("new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600, 0, false, false)") == 1          # PIE_SLICE
+
+
 def testComfortHealsLikeJava():
     # JE 1.3.4 ComfortEffect.applyEffectTick：有生命恢复不管；玩家还有饱和度不管；没满血回 1；每 80 刻一次
     assert Rules.COMFORT_SECONDS == 80 / 20.0 and Rules.COMFORT_HEAL == 1.0

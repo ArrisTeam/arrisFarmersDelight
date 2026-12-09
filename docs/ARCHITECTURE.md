@@ -1793,6 +1793,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   没看到发射器那一支，多半照样吐物品（没量）。改成组件式物品就进不了「农夫乐事」创造栏页签（刀就是因为这个去了原版装备页，见「刀」），这一波没改，等用户定。
   发射器现在怎么吐它没量过：游戏内自检 `McdkRottenTomatoTest.mcdk_test_tomato_dispense_*`（带一台装雪球的作对照）读得出来。
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
+- 食物给的滋养、蛋糕片和四种派片给的速度不冒粒子、也不显示图标（JE `FoodValues` 的 `MobEffectInstance(…, ambient false, visible false)`，`showIcon` 跟着 `visible`；
+  对照表 C-021、C-022）：食物 JSON 写不了"不冒粒子"，吃下的下一刻（JSON 的效果已经加上）按原来的时长、等级换成不冒粒子的（`Server/FoodEffects.py` 的
+  `quietNourishment` / `quietSpeed`，名单 `Shared/Data/Effects.NOURISHING_FOODS` / `QUIET_SPEED_FOODS`）。`AddEffectToEntity` 只有冒不冒粒子一个开关，
+  没找到单独关效果图标的接口，图标照常；吃下的那一刻到换掉之间冒不冒一下粒子没在游戏里看过。
 - 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示（六种盛宴是本包的方块物品，"可放置"写在方块 JSON 的 `netease:custom_tips`，见「闪亮沙拉」一节末尾）。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
 - 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀附魔槽位是 sword（2026-12-09 起是组件式物品，

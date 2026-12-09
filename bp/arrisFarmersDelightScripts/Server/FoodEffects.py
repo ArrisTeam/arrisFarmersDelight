@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""FoodEffects - 牛奶瓶 / 热可可 / 西瓜汁 / 冰棒 / 原版汤的追加结算，滋养与舒适效果（服务端）"""
+"""FoodEffects - 牛奶瓶 / 热可可 / 西瓜汁 / 冰棒 / 原版汤的追加结算，滋养与舒适效果，食物给的滋养 / 片的速度换成不冒粒子的（服务端）"""
 import random
 import traceback
 
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, serverApi
-from ..Shared.Data.Effects import COMFORT, NOURISHMENT, NOURISHING_FOODS
+from ..Shared.Data.Effects import COMFORT, NOURISHMENT, NOURISHING_FOODS, QUIET_SPEED_FOODS, SPEED
 from ..Shared.Rules import FoodEffects as Rules
 
 REGENERATION = "regeneration"
@@ -63,19 +63,33 @@ def nourishmentTick():
             playerComp.SetPlayerCurrentExhaustionValue(0.0)
 
 
-def quietNourishment(playerId):
-    # JE 的食物给的滋养不冒粒子：吃下后（下一刻，食物 JSON 的效果已经加上）把滋养按原来的时长、等级换成不冒粒子的
+def _quiet(playerId, effectName):
+    # JE 的食物给的这个效果不冒粒子：吃下后（下一刻，食物 JSON 的效果已经加上）按原来的时长、等级换成不冒粒子的
     effectComp = compFactory.CreateEffect(playerId)
     for effect in effectComp.GetAllEffects() or ():
-        if effect["effectName"] == NOURISHMENT:
-            effectComp.RemoveEffectFromEntity(NOURISHMENT)
-            effectComp.AddEffectToEntity(NOURISHMENT, effect["duration"], effect["amplifier"], False)
+        if effect["effectName"] == effectName:
+            effectComp.RemoveEffectFromEntity(effectName)
+            effectComp.AddEffectToEntity(effectName, effect["duration"], effect["amplifier"], False)
             return
+
+
+def quietNourishment(playerId):
+    _quiet(playerId, NOURISHMENT)
+
+
+def quietSpeed(playerId):
+    _quiet(playerId, SPEED)
 
 
 @registerHandler("PlayerEatFoodServerEvent", match=NOURISHING_FOODS)
 def OnEatNourishingFood(args):
     compFactory.CreateGame(levelId).AddTimer(0.0, quietNourishment, args["playerId"])
+
+
+@registerHandler("PlayerEatFoodServerEvent", match=QUIET_SPEED_FOODS)
+def OnEatQuietSpeedFood(args):
+    # 蛋糕片、派片给的速度（对照表 C-022）
+    compFactory.CreateGame(levelId).AddTimer(0.0, quietSpeed, args["playerId"])
 
 
 def comfortTick():

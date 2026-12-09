@@ -14,6 +14,13 @@ NOURISHING_FOODS = frozenset([
     "arris:steak_and_potatoes", "arris:stuffed_pumpkin", "arris:vegetable_noodles", "arris:vegetable_soup",
 ])
 
+SPEED = "speed"
+# 吃下去给的速度也不冒粒子的食物：JE FoodValues 的 CAKE_SLICE / PIE_SLICE 是 MobEffectInstance(MOVEMENT_SPEED, 400 / 600, 0, false, false)
+# （第四个参数 ambient、第五个 visible，图标 showIcon 跟着 visible），用它们的是蛋糕片和四种派片（ModItems.java:364-373）；和滋养一样吃下后换
+QUIET_SPEED_FOODS = frozenset([
+    "arris:cake_slice", "arris:apple_pie_slice", "arris:sweet_berry_cheesecake_slice", "arris:chocolate_pie_slice", "arris:pumpkin_pie_slice",
+])
+
 # JE FoodValues 的滋养时长档位（秒）
 BRIEF_DURATION = 30
 SHORT_DURATION = 60

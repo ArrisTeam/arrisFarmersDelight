@@ -310,6 +310,21 @@ def testNourishmentFromFoodIsSwappedForOneWithoutParticles():
     assert FACTORY.game.once == []                                           # 不给滋养的食物不管
 
 
+def testTheSpeedOfACakeOrPieSliceIsSwappedForOneWithoutParticles():
+    # C-022：JE 的 CAKE_SLICE / PIE_SLICE 给的速度是 (…, 0, false, false)：不冒粒子（图标跟着不显示）；和滋养一样吃下一刻换成不冒粒子的
+    for slice in ("arris:cake_slice", "arris:apple_pie_slice", "arris:pumpkin_pie_slice"):
+        comp = _player("speed", "arris:comfort")
+        FACTORY.game.once[:] = []
+        Registry.dispatch("PlayerEatFoodServerEvent", {"playerId": PLAYER, "itemDict": {"newItemName": slice, "newAuxValue": 0, "count": 1}}, slice)
+        assert [(seconds, params) for seconds, _func, params in FACTORY.game.once] == [(0.0, (PLAYER,))], slice
+        FACTORY.game.once[0][1](PLAYER)
+        assert comp.log == [("remove", "speed"), ("add", "speed", 100, 0, False)], slice
+    comp = _player("speed")
+    FACTORY.game.once[:] = []
+    Registry.dispatch("PlayerEatFoodServerEvent", {"playerId": PLAYER, "itemDict": {"newItemName": "arris:cabbage"}}, "arris:cabbage")
+    assert FACTORY.game.once == [] and comp.log == [], "别的食物不管"
+
+
 def testDeathClearsBothEffects():
     comp = _player("arris:comfort", "arris:nourishment")
     Registry.dispatch("PlayerDieEvent", {"id": PLAYER})
