@@ -100,8 +100,7 @@ def _rig(row, label):
     return [rig for rig in T._run["props"]["rigs"] if rig["row"] == row and rig["label"] == label][0]
 
 
-def _play():
-    """start、太早调一次 collect、定时器、照"引擎做了它该做的"摆几处结果、collect。返回 (start, 太早那次, collect)。"""
+def _start():
     world.blocks.clear()
     world.entities.clear()
     world.itemEntities.clear()
@@ -111,23 +110,37 @@ def _play():
     T._run.clear()
     world.addPlayer("p1")
     world.setBlock(TERRAIN[0], TERRAIN[1], TERRAIN[2], "minecraft:dirt")
-    started = T.mcdk_test_blockprops_start()
+    return T.mcdk_test_blockprops_start()
+
+
+def _play():
+    """start、太早调一次 collect、定时器、照"引擎做了它该做的"摆几处结果、collect。返回 (start, 太早那次, collect)。"""
+    started = _start()
     early = T.mcdk_test_blockprops_collect()
     CLOCK.now += 1.0
     world.runTimers()
-    x, y, z = _rig("push", "cabbages_mid")["pos"]                 # 往东推、碎了、掉一个种子
-    world.setBlock(x + 1, y, z, ARM)
-    _drop("arris:cabbage_seeds", 0, (x + 1, y, z))
+    x, y, z = _rig("push", "cabbages_mid")["pos"]                 # 往西推、碎了、掉一个种子；东边那棵等的时候自己长了一级
+    world.setBlock(x - 1, y, z, ARM)
+    _drop("arris:cabbage_seeds", 0, (x - 1, y, z))
+    world.setBlock(x + 1, y, z, "arris:cabbages_stage4")
     x, y, z = _rig("push", "stone")["pos"]                        # 往西推、石头挪过去
     world.setBlock(x - 1, y, z, ARM)
     world.setBlock(x - 2, y, z, "minecraft:stone")
+    x, y, z = _rig("push", "tomato_vine")["pos"]                  # 臂出现在东边：不是量到的那边，不算过
+    world.setBlock(x + 1, y, z, ARM)
+    world.setBlock(x + 2, y, z, "arris:budding_tomatoes_stage4")
     x, y, z = _rig("water", "cabbages_mid")["pos"]                # 冲掉了
     world.setBlock(x, y, z, FLOW)
+    x, y, z = _rig("water", "tomato_vine")["pos"]                 # 没冲掉、自己长了一级：不算冲掉
+    world.setBlock(x, y, z, "arris:budding_tomatoes_stage6")
+    x, y, z = _rig("water", "rice")["pos"]                        # 稻苗长了一级：还在
+    world.setBlock(x, y, z, "arris:rice_stage2")
     for label, block in (("oak_cabinet", "arris:oak_cabinet"), ("stove_unlit", "arris:stove")):
         pos = _rig("aux", label)["pos"]
         _drop(block, 0, pos)
     _drop("minecraft:apple", 0, _rig("aux", "oak_cabinet")["pos"])
     _drop("arris:basket", 2, _rig("aux", "basket")["pos"])        # 带着朝向的 aux：算不过
+    _drop("minecraft:chest", 2, _rig("aux", "chest")["pos"])      # 原版箱子（2026-12-09 实机掉的就是 aux 2）：只记下来
     CLOCK.now += 8.0
     return started, early, T.mcdk_test_blockprops_collect()
 
@@ -143,15 +156,18 @@ def testTheSelfTestRunsStartToCollectAndReadsTheOutcomes():
     assert [len(collected[row]) for row in ("push", "water", "shapes", "aux")] == [len(Cases.PUSH), len(Cases.WATER_RIGS), len(Cases.SHAPES),
                                                                                   len(Cases.AUX)]
     push, water, aux = _by(collected, "push"), _by(collected, "water"), _by(collected, "aux")
-    assert push["cabbages_mid"]["ok"] is True and push["cabbages_mid"]["side"] == "east", push["cabbages_mid"]
+    assert push["cabbages_mid"]["ok"] is True and push["cabbages_mid"]["side"] == "west", "东边那棵长了一级也算原封不动：%r" % push["cabbages_mid"]
     assert push["cabbages_mid"]["drops"] == ["arris:cabbage_seeds/0 x1"], push["cabbages_mid"]
     assert push["stone"]["ok"] is True and push["stone"]["side"] == "west", push["stone"]
+    assert push["tomato_vine"]["ok"] is False and push["tomato_vine"]["side"] == "east", "横放的活塞 aux 5 实机是往西推的：%r" % push["tomato_vine"]
     assert push["apple_pie"]["ok"] is False and push["apple_pie"]["side"] is None, "活塞没伸出来就不算过"
     assert water["cabbages_mid"]["ok"] is True and water["cabbages_mid"]["now"] == FLOW
-    assert water["rice"]["ok"] is True and water["vanilla_wheat"]["ok"] is False, "该在的在、该冲掉的没冲掉"
+    assert water["tomato_vine"]["ok"] is False, "长了一级还是同一种作物，没冲掉：%r" % water["tomato_vine"]
+    assert water["rice"]["ok"] is True and water["vanilla_wheat"]["ok"] is False, "该在的在（长了一级也算）、该冲掉的没冲掉"
     assert aux["oak_cabinet"]["ok"] is True and aux["oak_cabinet"]["filled"] is True and aux["oak_cabinet"]["apple_dropped"] is True, aux["oak_cabinet"]
     assert aux["stove_unlit"]["ok"] is True, "熄着的炉灶掉的是点着的炉灶"
     assert aux["basket"]["ok"] is False and aux["stove"]["ok"] is False, "aux 不是 0、一个都没掉都不算过"
+    assert "ok" not in aux["chest"] and aux["chest"]["drops"] == ["minecraft:chest/2 x1"], "原版箱子是对照，只记下来、不算进 ok：%r" % aux["chest"]
     assert collected["ok"] is False
     assert sorted(collected["may_place"]) == sorted(block for block, ground in Cases.PROBES)
     assert all(sorted(answer) == ["in_air", "in_water"] for answer in collected["may_place"].values()), collected["may_place"]
@@ -188,6 +204,56 @@ def testTheRowsDoNotOverlap():
     inside = lambda cell: any(all(low[axis] <= cell[axis] <= high[axis] for axis in range(3)) for low, high in boxes)  # noqa: E731
     assert len(boxes) == 5 and all(inside(cell) for cell in cells), "每个摆东西的格子都在记下来、要还原的范围里"
     assert max(abs(x) for x, y, z in cells) < 80, "离玩家 5 个区块以内（远了 SetBlockNew 会悄悄失败）"
+
+
+SOLID = ("minecraft:glass", "minecraft:piston", "minecraft:redstone_block", Cases.STONE, Cases.FARMLAND, Cases.DIRT, Cases.SAND, Cases.GRASS,
+         Cases.RICH)
+
+
+def _chambers():
+    """[(排, 标签, 格子)]：每个架子上掉落物会弹进去的格子——活塞两边各两格（两层高）、流水的测试格和倒水那格、拆 aux 的那格（两层高）。"""
+    found = []
+    for rig in T._run["props"]["rigs"]:
+        x, y, z = rig["pos"]
+        cells = {"push": [(x + side * k, y + h, z) for side in (-1, 1) for k in (1, 2) for h in (0, 1)],
+                 "water": [(x, y, z), (x + 1, y, z)], "aux": [(x, y + h, z) for h in (0, 1)]}.get(rig["row"])
+        if cells:
+            found.append((rig["row"], rig["label"], cells))
+    return found
+
+
+def testTheDropsCannotLeaveTheirRig():
+    # 2026-12-09 实机：平台 3 格宽、上面敞着，弹出来的掉落物掉下平台，同一种方块被推、被冲有时读不到掉落（对照的蒲公英被推也没读到）。
+    # 会弹出掉落物的格子六面都得是实心的（玻璃、活塞、红石块、石头、地），掉落物出不去，collect 在这几格里读得全
+    _start()
+    holes = []
+    for row, label, cells in _chambers():
+        for x, y, z in cells:
+            for cell in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)):
+                if cell not in cells and world.blockName(*cell) not in SOLID:
+                    holes.append((row, label, cell, world.blockName(*cell)))
+    assert not holes, "%d 处漏的，前几处：%r" % (len(holes), holes[:6])
+
+
+def testAFallingGroundHasSomethingUnderIt():
+    # 2026-12-09 实机：沙生灌木脚下的沙子下面是空的，沙子掉下去、灌木跟着没了，活塞、流水两排的灌木都没测到
+    _start()
+    loose = []
+    for rig in T._run["props"]["rigs"]:
+        if rig["row"] in ("push", "water", "probes") and rig["rest"][1] == Cases.SAND:
+            x, y, z = rig["pos"]
+            grounds = [(x + dx, y - 1, z) for dx in ((-2, -1, 1, 2) if rig["row"] == "push" else (0,))]
+            loose += [(rig["row"], rig["label"], cell) for cell in grounds if world.blockName(cell[0], cell[1] - 1, cell[2]) == AIR]
+    assert not loose, loose
+
+
+def testAZeroSizeBoxIsNoBox():
+    # 2026-12-09 实机：没有碰撞的沙生灌木 GetBlockCollision 给一个贴在格子原点、大小是 0 的盒子，野生卷心菜给六个 0，都是"没有"
+    pos = (3, 84, -5)
+    assert T._pixels({"min": [3.0, 84.0, -5.0], "max": [3.0, 84.0, -5.0]}, pos) is None
+    assert T._pixels({"min": [0.0] * 3, "max": [0.0] * 3}, pos) is None
+    assert T._pixels(None, pos) is None
+    assert T._pixels({"min": [3.125, 84.0, -4.875], "max": [3.875, 84.8125, -4.125]}, pos) == (2, 0, 2, 14, 13, 14)
 
 
 def testEveryCaseIsAPackBlockOrVanilla():

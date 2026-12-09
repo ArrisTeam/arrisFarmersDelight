@@ -49,6 +49,7 @@ AUX = (("oak_cabinet", "arris:oak_cabinet", 3), ("mangrove_cabinet", "arris:mang
        ("gate", "arris:rope_fence_gate", 1), ("cutting_board", "arris:cutting_board", 3), ("stove", "arris:stove", 2),
        ("stove_unlit", "arris:stove_extinguish", 2), ("chest", "minecraft:chest", 3))
 DROPS_AS = {"arris:stove_extinguish": "arris:stove"}
+AUX_RECORDED = ("minecraft:chest",)     # 对照，只记下来、不算进 ok（2026-12-09 实机：放成 aux 3 的原版箱子掉 minecraft:chest/2）
 # GetDestroyTotalTime 空手 / 拿这个工具：(方块, 工具)
 DIG = (("arris:cutting_board", "minecraft:iron_axe"), ("arris:roast_chicken_block_stage0", "minecraft:iron_axe"), ("arris:straw_bale", "minecraft:iron_hoe"),
        ("arris:rice_bale", "minecraft:iron_hoe"), ("arris:oak_cabinet", "minecraft:iron_axe"), ("minecraft:hay_block", "minecraft:iron_hoe"),
