@@ -52,22 +52,23 @@ ComposterItemDict = {
     ("arris:red_mushroom_colony", 0): 100,
 }
 
-# 野生作物方块且允许种植在其方块上的列表字典
-# 七种野生作物可种的地面相同；每种各自持有一份拷贝（下游若改其中一种，不影响其它）。
-# 地面是 JE WildCropBlock.mayPlaceOn 的 #minecraft:dirt 加 #minecraft:sand（FD 把沃土也加进了 dirt 标签），
-# 加上 Bedrock 的 dirt 标签里有而 JE 没有的耕地（早先版本就能种，留着免得已有的野生作物掉光）。
+# 野生作物方块且允许种植在其方块上的列表字典：放的时候、脚下变了的时候都按它（Server/WildCrops）；每种各自持有一份拷贝（下游若改其中一种，不影响其它）。
+# 六种野生作物（JE WildCropBlock，是 FlowerBlock）：放下和存活走 Forge 的 canSustainPlant——mayPlaceOn 的 #minecraft:dirt / #minecraft:sand
+# （FD 把沃土加进了 dirt 标签；sand 标签里有可疑的沙子），再加上 PLAINS 植物认的原版耕地和 FD 的沃土耕地（RichSoilFarmlandBlock：CROP、PLAINS 都认），
+# 沃土耕地在 Bedrock 是干、湿两个方块。野生稻（JE WildRiceBlock.canSurvive）canSustainPlant 之外还要 mayPlaceOn，只认 dirt / sand 两个标签，耕地不行。
 # 沙地灌木只认沙子（SandyShrubBlock.mayPlaceOn：BlockTags.SAND），不和野生作物共用地面
-_WILD_CROP_GROUND = ["minecraft:sand", "minecraft:grass_block", "minecraft:dirt", "minecraft:dirt_with_roots",
-                     "minecraft:farmland", "minecraft:podzol", "minecraft:mycelium", "minecraft:mud",
-                     "minecraft:red_sand", "minecraft:coarse_dirt", "minecraft:moss_block",
-                     "minecraft:muddy_mangrove_roots", "arris:rich_soil"]
+_DIRT_AND_SAND = ["minecraft:sand", "minecraft:grass_block", "minecraft:dirt", "minecraft:dirt_with_roots",
+                  "minecraft:podzol", "minecraft:mycelium", "minecraft:mud",
+                  "minecraft:red_sand", "minecraft:coarse_dirt", "minecraft:moss_block",
+                  "minecraft:muddy_mangrove_roots", "arris:rich_soil", "minecraft:suspicious_sand"]
+_WILD_CROP_GROUND = _DIRT_AND_SAND + ["minecraft:farmland", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"]
 WildCropDict = {
     "arris:sandy_shrub": ["minecraft:sand", "minecraft:red_sand"],
     "arris:wild_beetroots": list(_WILD_CROP_GROUND),
     "arris:wild_carrots": list(_WILD_CROP_GROUND),
     "arris:wild_cabbages": list(_WILD_CROP_GROUND),
     "arris:wild_onions": list(_WILD_CROP_GROUND),
-    "arris:wild_rice": list(_WILD_CROP_GROUND),
+    "arris:wild_rice": list(_DIRT_AND_SAND),
     "arris:wild_tomatoes": list(_WILD_CROP_GROUND),
     "arris:wild_potatoes": list(_WILD_CROP_GROUND)
 }

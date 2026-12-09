@@ -5,6 +5,9 @@ from .Helpers.Engine import compFactory, levelId, GetBlockName
 from ..Shared.Data.Farming import WildCropDict
 from ..Shared.Rules.Placement import placePositions
 
+WATER = ("minecraft:water", "minecraft:flowing_water")
+LIQUID_DEPTH = "liquid_depth"
+
 
 def _itemName(args):
     return args["itemDict"]["newItemName"]
@@ -24,6 +27,13 @@ def OnWildCropNeighborChanged(args):
         compFactory.CreateBlockInfo(levelId).SetBlockNew(neighborPos, {"name": "minecraft:air"}, 0, dimensionId, False, False)
 
 
+def _fullWaterSource(pos, dimensionId):
+    """这一格是满的水源：JE WildRiceBlock 要水量 8（getStateForPlacement、canSurvive）；基岩的水源 liquid_depth 是 0（流水 1–7，往下落的 8 起）。"""
+    if GetBlockName(pos, dimensionId) not in WATER:
+        return False
+    return (compFactory.CreateBlockState(levelId).GetBlockStates(pos, dimensionId) or {}).get(LIQUID_DEPTH) == 0
+
+
 # 优先级 99：排在物品放置（98）之前（与旧版同一函数里的顺序一致）
 @registerHandler("ServerItemUseOnEvent", match=WildCropDict, keyOf=_itemName, priority=99)
 def OnPlaceWildCrop(args):
@@ -36,6 +46,6 @@ def OnPlaceWildCrop(args):
     if groundName not in WildCropDict[itemName]:
         args["ret"] = True
     if itemName == "arris:wild_rice":
-        # 野生稻米要求上方是空气（两格高）
-        if GetBlockName((pos[0], pos[1] + 1, pos[2]), dimensionId) != "minecraft:air":
+        # 野生稻米要求这一格是满的水源、上方是空气（两格高）
+        if not _fullWaterSource(pos, dimensionId) or GetBlockName((pos[0], pos[1] + 1, pos[2]), dimensionId) != "minecraft:air":
             args["ret"] = True

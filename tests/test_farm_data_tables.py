@@ -72,21 +72,28 @@ def testNoItemDefinitionCarriesItsOwnCompostChance():
 
 
 # JE 1.20.1：BlockTags.DIRT = dirt、grass_block、podzol、coarse_dirt、mycelium、rooted_dirt、moss_block、mud、muddy_mangrove_roots，
-# FD 再把 rich_soil 加进去；BlockTags.SAND = sand、red_sand
-JE_WILD_GROUND = ["minecraft:dirt", "minecraft:grass_block", "minecraft:podzol", "minecraft:coarse_dirt", "minecraft:mycelium",
-                  "minecraft:dirt_with_roots", "minecraft:moss_block", "minecraft:mud", "minecraft:muddy_mangrove_roots",
-                  "arris:rich_soil", "minecraft:sand", "minecraft:red_sand"]
+# FD 再把 rich_soil 加进去；BlockTags.SAND = sand、red_sand、suspicious_sand
+JE_DIRT_AND_SAND = ["minecraft:dirt", "minecraft:grass_block", "minecraft:podzol", "minecraft:coarse_dirt", "minecraft:mycelium",
+                    "minecraft:dirt_with_roots", "minecraft:moss_block", "minecraft:mud", "minecraft:muddy_mangrove_roots",
+                    "arris:rich_soil", "minecraft:sand", "minecraft:red_sand", "minecraft:suspicious_sand"]
+# 六种野生作物（FlowerBlock，Forge 的 PLAINS 植物）放下和存活走 canSustainPlant：上面两个标签之外，原版耕地（Block.canSustainPlant 的 PLAINS 分支）
+# 和沃土耕地（RichSoilFarmlandBlock：CROP、PLAINS）也认；沃土耕地在 Bedrock 是干、湿两个方块（对照表 A-082）
+FARMLANDS = ["minecraft:farmland", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"]
 
 
-def testWildCropsGrowOnTheJeDirtAndSandTags():
-    for plant in ("beetroots", "carrots", "cabbages", "onions", "rice", "tomatoes", "potatoes"):
+def testWildCropsStandWhereJesCanSustainPlantSaysSo():
+    for plant in ("beetroots", "carrots", "cabbages", "onions", "tomatoes", "potatoes"):
         ground = Farming.WildCropDict["arris:wild_" + plant]
-        for name in JE_WILD_GROUND:
-            assert name in ground, (plant, name)
-        assert "minecraft:farmland" in ground                  # Bedrock 的 dirt 标签里有耕地，早先就能种，留着
+        assert sorted(ground) == sorted(JE_DIRT_AND_SAND + FARMLANDS) and len(ground) == len(set(ground)), (plant, ground)
     # 每种持有自己的一份拷贝
     grounds = [Farming.WildCropDict["arris:wild_" + p] for p in ("beetroots", "carrots", "cabbages")]
     assert grounds[0] is not grounds[1] and grounds[1] is not grounds[2]
+
+
+def testWildRiceOnlyOnTheDirtAndSandTags():
+    # JE WildRiceBlock.canSurvive：canSustainPlant 之外还要它自己的 mayPlaceOn（#dirt 或 #sand），耕地、沃土耕地都不行（对照表 A-095）
+    ground = Farming.WildCropDict["arris:wild_rice"]
+    assert sorted(ground) == sorted(JE_DIRT_AND_SAND) and len(ground) == len(set(ground)), ground
 
 
 def testSandyShrubOnlyOnSand():
