@@ -8,8 +8,8 @@
   SkilletRules.wearAfter）；旧格式的刀（下游登记的）挖方块引擎扣 2 点，同一条退成 1 点。
 - 挖方块：组件式的刀引擎不扣，由 Server/Tools.OnKnifeMinesBlock 在 DestroyBlockEvent 里扣（只认农夫乐事自己的五把，硬度看 GetBlockBasicInfo 的 destroyTime）。
 - 剩余耐久降到 0 以下才坏（引擎的约定）。
-另外：Server/Helpers/Player.SetCarriedDurability（经典砧板切一件、菌落收割、锄沃土扣的那一点）以前按引擎的物品类型挡掉 "" 和 block，
-组件式的刀物品类型是 ""（2026-12-09 实机），会切不掉耐久：改成按最大耐久认"会不会坏"。
+另外：脚本扣的那一点都走 Server/Helpers/Player.SetCarriedDurability（经典砧板切一件、菌落收割、锄沃土，刀挖方块 / 雕南瓜经 Tools.WearHeldKnife），
+照 KnifeWear.hurt：耐久魔咒按概率免掉，剩余耐久降到 0 以下才碎；"会不会坏"按最大耐久认，不按物品类型（组件式的刀物品类型是 ""，2026-12-09 实机）。
 """
 from __future__ import print_function
 
@@ -147,6 +147,36 @@ def testScriptedWearCountsComponentToolsByMaxDurability():
     assert _carriedWear(_knife("minecraft:iron_hoe"))["durability"] == 99
     assert _carriedWear(_knife("minecraft:stone", 0))["durability"] == 0, "不会坏的（最大耐久 0）不扣"
     assert _carriedWear(_knife(), creative=True)["durability"] == 100
+
+
+class _Rolls(object):
+    """random 模块的替身：randint 依次给 values，记下掷了几次。"""
+
+    def __init__(self, *values):
+        self.values, self.calls = list(values), 0
+
+    def randint(self, low, high):
+        self.calls += 1
+        return self.values.pop(0)
+
+
+def testScriptedWearBreaksOnlyBelowZeroLikeTheKnife():
+    """JE 的 hurtAndBreak 到处都是 ItemStack.hurt：和刀挖方块（KnifeWear.hurt）一个约定，剩余耐久降到 0 以下才碎。"""
+    hand = _carriedWear(_knife(durability=1))
+    assert hand["durability"] == 0 and world.sounds == [], "剩 0 还在手里"
+    assert _carriedWear(_knife(durability=0)) is None and [name for name, _pos in world.sounds] == ["random.break"]
+
+
+def testScriptedWearHonoursUnbreaking():
+    """"耐久"魔咒每级让这一点有 nextInt(级 + 1) > 0 的概率免掉（菌落收割、锄沃土、经典砧板切一件都是 JE 的 hurtAndBreak）。"""
+    rolls, original = _Rolls(1, 0), getattr(Player, "random", None)
+    Player.random = rolls
+    try:
+        assert _carriedWear(_knife(enchantData=[(17, 3)]))["durability"] == 100, "耐久 III 掷到 1：免掉"
+        assert _carriedWear(_knife(enchantData=[(17, 3)]))["durability"] == 99, "掷到 0：照扣"
+        assert _carriedWear(_knife())["durability"] == 99 and rolls.calls == 2, "没有耐久魔咒不掷"
+    finally:
+        Player.random = original
 
 
 if __name__ == "__main__":

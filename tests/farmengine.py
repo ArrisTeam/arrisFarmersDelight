@@ -7,6 +7,7 @@ install() 把 Server/Helpers 里碰引擎的四个模块（Engine / Fx / Items /
 """
 from __future__ import print_function
 
+import random
 import sys
 import types
 
@@ -37,6 +38,7 @@ class Level(object):
         self.particles = []
         self.hands = {}
         self.creative = set()
+        self.rng = random           # 假的 Player.SetCarriedDurability 掷"耐久"魔咒用它的 randint（测试里换成定的）
         self.destroyed = []
         self.setCalls = []
         self.tips = []
@@ -289,7 +291,22 @@ def install(level):
             itemDict["count"] -= 1
 
     player.SetNotCreateItem = setNotCreate
-    player.SetCarriedDurability = lambda *args: None
+    knifeWear = fdtest.load("Shared.Rules.KnifeWear")
+
+    def carriedDurability(playerId, itemDict, dimensionId, pos):
+        """照真的 Helpers/Player.SetCarriedDurability：Shared/Rules/KnifeWear.hurt 扣一点（最大耐久问 GetItemBasicInfo），扣了整件写回手里，
+        碎了清空手、在 pos 响 random.break。"""
+        info = factory.CreateItem(engine.levelId).GetItemBasicInfo(itemDict["newItemName"], itemDict.get("newAuxValue") or 0)
+        outcome, left = knifeWear.hurt(itemDict.get("durability"), info.get("maxDurability"), knifeWear.unbreakingOf(itemDict),
+                                       playerId in level.creative, level.rng.randint)
+        if outcome == knifeWear.WEAR:
+            itemDict["durability"] = left
+            setCarried(playerId, itemDict)
+        elif outcome == knifeWear.BREAK:
+            setCarried(playerId, None)
+            level.sounds.append((dimensionId, tuple(pos), "random.break"))
+
+    player.SetCarriedDurability = carriedDurability
 
     for module in (engine, fx, items, player):
         sys.modules[module.__name__] = module

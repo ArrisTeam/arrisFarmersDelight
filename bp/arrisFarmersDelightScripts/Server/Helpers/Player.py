@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """Player - 玩家相关的小工具：交互冷却、扣物品、扣耐久、给物品（服务端）"""
+import random
+
 from .Engine import compFactory, levelId, System, Call, SetCarriedItem
 from .Fx import ToAllPlayerPlaySound
+from ...Shared.Rules import KnifeWear
 
 # 交互冷却（秒）：防止一次点击被多个事件 / 按住右键的连发重复处理
 USE_COOLDOWN = 0.2
@@ -39,20 +42,20 @@ def SetNotCreateItem(playerId, itemDict):
 
 
 def SetCarriedDurability(playerId, itemDict, dimensionId, pos):
-    """非创造模式下手持工具耐久 -1，用坏时播放破碎声并清空手。不会坏的物品（引擎说最大耐久是 0：方块、普通物品）不处理。
-    按最大耐久认、不按物品类型：组件式的物品（农夫乐事的刀）引擎给的类型是空串（2026-12-09 实机），原来按类型挡掉 "" 和 block，刀就切不掉耐久了；
-    网易的物品字典里不会坏的东西 durability 也读作 0，所以要问物品信息。"""
-    if IsCreative(playerId):
-        return
+    """手上的工具照 JE 的 hurtAndBreak(1) 磨一点（ItemStack.hurt，规则 Shared/Rules/KnifeWear.hurt）：创造模式、不会坏的不扣，"耐久"魔咒每级
+    有 nextInt(级 + 1) > 0 的概率免掉，剩余耐久降到 0 以下才碎（引擎的约定）——碎了手里清空、在 pos 响一声破碎。itemDict 就是手里那件
+    （要保留 userData 就带 userData 取），就地改它的 durability 再整件写回去。经典砧板切一件、菌落收割、锄沃土、刀挖方块 / 雕南瓜
+    （Server/Tools.WearHeldKnife）都走这里。"会不会坏"按最大耐久认、不按物品类型：组件式的物品（农夫乐事的刀）引擎给的类型是空串
+    （2026-12-09 实机）；网易的物品字典里不会坏的东西 durability 也读作 0，所以要问物品信息。"""
     info = compFactory.CreateItem(levelId).GetItemBasicInfo(itemDict["newItemName"], itemDict.get("newAuxValue") or 0) or {}
-    if (info.get("maxDurability") or 0) <= 0 or itemDict.get("durability") is None:
-        return
-    itemDict["durability"] -= 1
-    if itemDict["durability"] <= 0:
-        ToAllPlayerPlaySound(dimensionId, pos, "random.break")
-        SetCarriedItem(playerId, None)
-    else:
+    outcome, left = KnifeWear.hurt(itemDict.get("durability"), info.get("maxDurability"), KnifeWear.unbreakingOf(itemDict), IsCreative(playerId),
+                                   random.randint)
+    if outcome == KnifeWear.WEAR:
+        itemDict["durability"] = left
         SetCarriedItem(playerId, itemDict)
+    elif outcome == KnifeWear.BREAK:
+        SetCarriedItem(playerId, None)
+        ToAllPlayerPlaySound(dimensionId, pos, "random.break")
 
 
 def GiveOrDropItem(playerId, itemDict, dimensionId=None):

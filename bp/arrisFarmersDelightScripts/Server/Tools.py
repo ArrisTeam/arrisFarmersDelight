@@ -10,10 +10,10 @@ import random
 import time
 
 from .EventRegistry import registerHandler
-from .Helpers.Engine import compFactory, levelId, GetCarriedItem, GetEngineTypeStr, SetCarriedItem
+from .Helpers.Engine import compFactory, levelId, GetCarriedItem, GetEngineTypeStr
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import IsKnife
-from .Helpers.Player import IsCreative, SetNotCreateItem
+from .Helpers.Player import SetCarriedDurability, SetNotCreateItem
 from ..Shared.Data.MobLoot import KNIFE_HAM, PROJECTILES
 from ..Shared.Rules import KnifeWear, MobLoot, RottenTomato
 from ..Shared.Rules.SkilletRules import SKILLET_ITEM, AttackClock, attackSound, wearAfter
@@ -77,17 +77,9 @@ def OnKnifeDurability(args):
 
 
 def WearHeldKnife(playerId, held):
-    """手上这把刀照 JE 的 hurtAndBreak(1) 磨一点（创造模式、耐久魔咒免掉的不磨，规则 Shared/Rules/KnifeWear.hurt）；剩余耐久降到 0 以下就碎了：
-    手里清空，在玩家那里响一声破碎（JE 的 broadcastBreakEvent）。held 要是带 userData 取的整件物品，写回去别的数据原样。"""
-    info = compFactory.CreateItem(levelId).GetItemBasicInfo(held["newItemName"], held.get("newAuxValue") or 0) or {}
-    outcome, left = KnifeWear.hurt(held.get("durability"), info.get("maxDurability"), KnifeWear.unbreakingOf(held), IsCreative(playerId),
-                                   random.randint)
-    if outcome == KnifeWear.WEAR:
-        held["durability"] = left
-        SetCarriedItem(playerId, held)
-    elif outcome == KnifeWear.BREAK:
-        SetCarriedItem(playerId, None)
-        ToAllPlayerPlaySound(compFactory.CreateDimension(playerId).GetEntityDimensionId(), compFactory.CreatePos(playerId).GetFootPos(), "random.break")
+    """手上这把刀照 JE 的 hurtAndBreak(1) 磨一点（Helpers/Player.SetCarriedDurability：创造模式、耐久魔咒免掉的不磨，剩余耐久降到 0 以下就碎了）；
+    碎了在玩家那里响一声破碎（JE 的 broadcastBreakEvent）。held 要是带 userData 取的整件物品，写回去别的数据原样。"""
+    SetCarriedDurability(playerId, held, compFactory.CreateDimension(playerId).GetEntityDimensionId(), compFactory.CreatePos(playerId).GetFootPos())
 
 
 @registerHandler("DestroyBlockEvent")

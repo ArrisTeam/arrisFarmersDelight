@@ -949,8 +949,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 - 锄沃土（对照表 A-131）：JE 的 `getToolModifiedState`（锄头的 HOE_TILL，上面那一格是空气才变沃土耕地，点哪一面都行——Forge 的 `HoeItem` 只问方块、不看面），
   不然 `HoeItem` 返回 PASS：不响、不掉耐久。这边在 `ItemUseOnAfterServerEvent` 里（`RichSoil.OnHoeRichSoil`）：引擎给的物品类型是 `hoe`、上面是空气才锄；
-  锄成了响 `use.gravel`（基岩版没有 JE 锄地的采样，见「声音」），锄头照 JE 的 `hurtAndBreak(1)` 掉一点（`_wearHoe`：`Shared/Rules/KnifeWear.hurt`——创造模式、
-  不会坏的不扣，"耐久"魔咒每级有 `nextInt(level + 1) > 0` 的概率免掉，剩余耐久降到 0 以下才碎、碎了响 `random.break`）。
+  锄成了响 `use.gravel`（基岩版没有 JE 锄地的采样，见「声音」），锄头照 JE 的 `hurtAndBreak(1)` 掉一点（`Helpers/Player.SetCarriedDurability`：
+  `Shared/Rules/KnifeWear.hurt`——创造模式、不会坏的不扣，"耐久"魔咒每级有 `nextInt(level + 1) > 0` 的概率免掉，剩余耐久降到 0 以下才碎、碎了在方块中心响 `random.break`）。
   测试 `tests/test_rich_soil_glue.py`（假引擎 `farmengine`）。
 - 上面压了东西变回沃土（对照表 A-143）：JE 的 `RichSoilFarmlandBlock.canSurvive` = `FarmBlock.canSurvive`（上面那一格 `!isSolid()`、或者是栅栏门、移动中的活塞）
   或者上面是南瓜 / 西瓜（`StemGrownBlock`）；上面那一格变了、活不住就排一个 1 刻后的 tick，那时还活不住就 `turnToRichSoil`。这边两块沃土耕地开
@@ -1164,8 +1164,9 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 挖方块：组件式的刀引擎一点不扣，`Server/Tools.OnKnifeMinesBlock` 在 `DestroyBlockEvent` 里扣：只认农夫乐事自己的五把（`Shared/Rules/KnifeWear.OWN_KNIVES`），
   硬度看 `GetBlockBasicInfo(方块名)["destroyTime"]`（方块已经没了，按事件给的名字问），不是 0 才扣；创造模式、耐久魔咒免掉的不扣（`KnifeWear.hurt`，随机数由调用方给）；
   剩余耐久降到 0 以下才碎（引擎自己扣的那一下也是这个约定），碎了在玩家那里响 `random.break`。下游的旧格式刀挖一块引擎扣 2 点，同一条 `OnKnifeDurability` 退成 1。
-- 脚本扣的那一点（经典砧板切一件、菌落收割：`Server/Helpers/Player.SetCarriedDurability`）原来按引擎的物品类型挡掉 `""` 和 `block`，
-  组件式的刀类型是 `""`，会切不掉耐久：改成按最大耐久认"会不会坏"。锄沃土照 `KnifeWear.hurt` 扣（看耐久魔咒，见「沃土与沃土耕地」）。
+- 脚本扣的那一点都走 `Server/Helpers/Player.SetCarriedDurability`：经典砧板切一件、菌落收割、锄沃土（碎了在方块那里响），刀挖方块、雕南瓜
+  （`Tools.WearHeldKnife`，碎了在玩家那里响）。JE 这几处都是 `hurtAndBreak(1)`，所以一律照 `KnifeWear.hurt`：创造模式、不会坏的不扣，耐久魔咒按概率免掉
+  （每扣一点只掷一次），剩余耐久降到 0 以下才碎。"会不会坏"按最大耐久认、不按物品类型（组件式的刀类型是 `""`）。
 
 代码里认刀的地方都不看物品类型：`Knives.isKnife`（knifeList、`arris:knife`、`common:knife`，五把刀在 knifeList 里）；`GetItemBasicInfo` 对组件式的刀给
 `itemType` 空串、`itemTierLevel` −1、`weaponDamage` 0、`enchant_slot_type` 仍是 16。砧板上插着的刀怎么画按物品类型挑转角（`BoardScene.carvedRoll`），

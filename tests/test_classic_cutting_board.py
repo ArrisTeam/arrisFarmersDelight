@@ -17,11 +17,14 @@ import skilletkit
 world = fakeengine.install()
 skilletkit.extend(world)
 Board = fdtest.load("Server.CuttingBoard")
+Player = fdtest.load("Server.Helpers.Player")
+CuttingStation = fdtest.load("Shared.Rules.CuttingStation")
 
 POS = (7, 64, 7)
 TYPES = {"arris:iron_knife": "sword", "minecraft:iron_sword": "sword", "minecraft:iron_axe": "axe", "minecraft:cobblestone": "block", "minecraft:oak_log": "block",
          "minecraft:stone": "block", "minecraft:iron_pickaxe": "pickaxe", "minecraft:iron_hoe": "hoe", "minecraft:shears": "shears"}
 CENTER = (POS[0] + 0.5, POS[1] + 0.5, POS[2] + 0.5)
+MAX_DURABILITY = {"arris:iron_knife": 250}
 INVALID_ITEM, INVALID_TOOL, NOT_STORABLE = "这东西可不能切啊……", "或许得换个工具……", "这东西放不上砧板……"
 
 
@@ -35,7 +38,8 @@ def _install():
 
     def _Item(target):
         methods = dict(base(target))
-        methods["GetItemBasicInfo"] = lambda name, aux=0: {"itemType": TYPES.get(name, "food"), "maxDurability": 0, "maxStackSize": world.maxStack.get(name, 64)}
+        methods["GetItemBasicInfo"] = lambda name, aux=0: {"itemType": TYPES.get(name, "food"), "maxDurability": MAX_DURABILITY.get(name, 0),
+                                                           "maxStackSize": world.maxStack.get(name, 64)}
         return methods
 
     world._Item = _Item
@@ -142,6 +146,37 @@ def testTheRightToolCutsOneAndSaysHowManyAreLeft():
     assert world.spawnedNames() == [("arris:cabbage_leaf", 2)] and data["cuttingDict"]["count"] == 1 and _tips() == ["还剩1个……"]
     _use()
     assert world.spawnedNames() == [("arris:cabbage_leaf", 2)] * 2 and data["cuttingDict"] is None
+
+
+class _Rolls(object):
+    """random 模块的替身：randint 依次给 values，记下掷了几次。"""
+
+    def __init__(self, *values):
+        self.values, self.calls = list(values), 0
+
+    def randint(self, low, high):
+        self.calls += 1
+        return self.values.pop(0)
+
+
+def testEachCutWearsTheToolByHurtAndBreak():
+    """JE CuttingBoardBlockEntity.java:95 的 hurtAndBreak(1)（Helpers/Player.SetCarriedDurability → Shared/Rules/KnifeWear.hurt）：
+    剩 1 点的刀切一下剩 0、还在手里，剩 0 的再切一下才碎；"耐久"魔咒每切一下只掷一次（nextInt(级 + 1) > 0 免掉）。"""
+    data = _setUp(hand=_item("arris:iron_knife", 1, durability=1), board=_item("arris:cabbage", 3))
+    _use()
+    assert _hand()["durability"] == 0 and data["cuttingDict"]["count"] == 2, "剩 0 还在手里"
+    _use()
+    assert _hand() is None and data["cuttingDict"]["count"] == 1 and "random.break" in [name for name, _pos in world.sounds]
+    rolls, saved = _Rolls(1, 0), (getattr(Player, "random", None), CuttingStation.random)
+    Player.random = CuttingStation.random = rolls
+    try:
+        _setUp(hand=_item("arris:iron_knife", 1, durability=100, enchantData=[(17, 3)]), board=_item("arris:cabbage", 3))
+        _use()
+        assert _hand()["durability"] == 100, "耐久 III 掷到 1：免掉"
+        _use()
+        assert _hand()["durability"] == 99 and rolls.calls == 2, "掷到 0：照扣；切两下一共掷两次"
+    finally:
+        Player.random, CuttingStation.random = saved
 
 
 def testEachCutIsReportedAsADeedAndNothingElseIs():

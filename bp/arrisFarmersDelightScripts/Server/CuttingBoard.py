@@ -184,8 +184,7 @@ def _cutOne(blockEntityData, cuttingDict, result, carriedDict, blockPos, dimensi
     yields = [entry["itemName"] for entry in result["itemList"]]
     ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.processed(
         carriedDict["newItemName"], cuttingDict["newItemName"], yields, CuttingStation.strokeOf(result), GetItemType(cuttingDict) == "block"))
-    if not CuttingStation.ignoresWear(carriedDict):          # "耐久"附魔免掉的这一下不磨（JE 的 hurtAndBreak）
-        SetCarriedDurability(playerId, carriedDict, dimensionId, blockPos)
+    SetCarriedDurability(playerId, carriedDict, dimensionId, blockPos)    # JE 的 hurtAndBreak(1)：耐久魔咒按概率免掉、降到 0 以下才碎
     left = (cuttingDict.get("count") or 1) - 1
     if left > 0:
         cuttingDict["count"] = left

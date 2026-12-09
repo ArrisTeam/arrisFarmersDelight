@@ -66,15 +66,16 @@ def testOnlyAHoeTillsRichSoil():
 
 
 def testHoeWearFollowsItemStackHurt():
-    # ItemStack.hurt：耐久魔咒每级让这一点有 nextInt(level + 1) > 0 的概率免掉；创造模式、不会坏的不扣；降到 0 以下才坏（Shared/Rules/KnifeWear）
+    # ItemStack.hurt：耐久魔咒每级让这一点有 nextInt(level + 1) > 0 的概率免掉；创造模式、不会坏的不扣；降到 0 以下才坏
+    # （Helpers/Player.SetCarriedDurability → Shared/Rules/KnifeWear.hurt；真的那个在 test_knife_wear，farmengine 照它做了一个，掷骰用 level.rng）
     level = _fresh().put((0, 0, 0), RICH_SOIL)
     level.maxDurability[HOE] = 250
     _hold(level, "p1", HOE, durability=50, enchants=[(UNBREAKING, 3)])
-    RichSoil.random = ScriptRng(ints=[1])               # 1 > 0：免掉
+    level.rng = ScriptRng(ints=[1])                     # 1 > 0：免掉
     _hoe(level)
     assert level.nameAt((0, 0, 0)) == FARMLAND and level.hands["p1"]["durability"] == 50
     level.put((0, 0, 0), RICH_SOIL)
-    RichSoil.random = ScriptRng(ints=[0])               # 0：照扣
+    level.rng = ScriptRng(ints=[0])                     # 0：照扣
     _hoe(level)
     assert level.hands["p1"]["durability"] == 49
     level.put((0, 0, 0), RICH_SOIL)
