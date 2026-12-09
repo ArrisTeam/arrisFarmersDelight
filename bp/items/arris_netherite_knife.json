@@ -14,6 +14,9 @@
                     "default": "arris:netherite_knife"
                 }
             },
+            "minecraft:display_name": {
+                "value": "item.arris:netherite_knife.name"
+            },
             "minecraft:max_stack_size": 1,
             "minecraft:hand_equipped": {
                 "value": true

@@ -8,9 +8,13 @@ test_pumpkin_carving.py 管 JSON 和规则写了什么，这里看引擎拿它�
     return T.mcdk_test_knife_wear()      # 生存模式下打猪、挖方块各掉几点耐久（量完改回创造、清掉刷的猪和掉落物）
     return T.mcdk_test_knife_carve()     # 拿刀点南瓜的四个侧面和顶面（量完放回空气、清掉掉落物）
 返回里各项（ok 只算标了"算进 ok"的）：
-- info.basic：每把刀 GetItemBasicInfo 的 itemType、maxDurability、maxStackSize、itemCategory、itemTierLevel、weaponDamage、enchant_slot_type、
-  customItemType 照实列出；算进 ok：maxDurability = JE 的耐久、maxStackSize 1（整件物品解析失败时是 64、0）。itemCategory 只记下来：
-  创造栏在哪一页、图标对不对要人看（旧格式的刀读出来是 custom；这次写的是 equipment + 刀的分组）。
+- info.basic：每把刀 GetItemBasicInfo 的 itemName、itemType、maxDurability、maxStackSize、itemCategory、itemTierLevel、weaponDamage、
+  enchant_slot_type、customItemType 照实列出；算进 ok：maxDurability = JE 的耐久、maxStackSize 1（整件物品解析失败时是 64、0）、
+  itemName 是名字、不以 "item." 开头（没写 minecraft:display_name 时读出来是 item.arris:diamond_knife 这样的键，2026-12-09 实机；
+  中文客户端里该是"钻石刀"这些。en_US.lang 没有物品名，英文客户端读出来是键本身，旧格式的物品也一样）。legacy_control 是旧格式的卷心菜
+  读出来的名字，对照用、不算进 ok。客户端那一端的名字在 Client/Debug/McdkKnifeTest.mcdk_test_knife_names()（单机时 GetItemBasicInfo
+  只在自己那一端的线程里答得出，两端各问各的）。itemCategory 只记下来：创造栏在哪一页、图标对不对要人看（旧格式的刀读出来是 custom；
+  这次写的是 equipment + 刀的分组，实机读出来是 equipment）。
 - info.knife：物品标签里有没有 arris:knife / common:knife、Knives.isKnife（算进 ok）。
 - info.block_tags：几个成员 GetBlockTags 里有没有 farmersdelight:mineable/knife（算进 ok：方块标签带 / 引擎认）。
 - info.dig：GetDestroyTotalTime（引擎按公式算的秒数，不是真挖）：标签里的方块 = 硬度 × 1.5 / 刀的速度（差 0.011 以内），标签外的 = 空手，
@@ -40,6 +44,7 @@ ENCHANTS = (("sharpness", [(9, 2)], None, True), ("looting", [(14, 1)], None, Tr
             ("backstab", None, [("arris:backstabbing", 2)], True), ("efficiency", [(15, 1)], None, False), ("silk", [(16, 1)], None, False),
             ("fortune", [(18, 1)], None, False))
 WEAR_KNIVES = (("arris:flint_knife", 3.0), ("arris:netherite_knife", 6.0))
+LEGACY_CONTROL = "arris:cabbage"     # 旧格式的物品：itemName 是中文名（2026-12-09 实机），对照用，不算进 ok
 AIR = "minecraft:air"
 CD_ATTR = "arrisUsedCD"         # Server/Helpers/Player 的交互冷却
 
@@ -80,17 +85,24 @@ def _drops(pos, dim):
     return items
 
 
+def _named(name):
+    """GetItemBasicInfo 的 itemName 是不是真的名字：组件式物品不写 minecraft:display_name 时读出来是缺省的键 item.<identifier>
+    （2026-12-09 实机），语言文件里没有的键读出来是键本身（item.<identifier>.name）。"""
+    return bool(name) and not name.startswith("item.")
+
+
 def mcdk_test_knife_info():
     playerId = _player()
     item, info = compFactory.CreateItem(levelId), compFactory.CreateBlockInfo(levelId)
-    keys = ("itemType", "maxDurability", "maxStackSize", "itemCategory", "itemTierLevel", "weaponDamage", "enchant_slot_type", "customItemType")
+    keys = ("itemName", "itemType", "maxDurability", "maxStackSize", "itemCategory", "itemTierLevel", "weaponDamage", "enchant_slot_type",
+            "customItemType")
     basic, knife, dig, ok = {}, {}, {}, True
     hardness = dict((block, (info.GetBlockBasicInfo(block) or {}).get("destroyTime")) for block in HARDNESS + IN_TAG)
     empty = dict((block, info.GetDestroyTotalTime(block, None, None)) for block in IN_TAG + OUT_OF_TAG + BAMBOO)
     for name, (uses, speed) in sorted(KNIVES.items()):
         found = item.GetItemBasicInfo(name, 0) or {}
         basic[name] = dict((key, found.get(key)) for key in keys)
-        ok = ok and found.get("maxDurability") == uses and found.get("maxStackSize") == 1
+        ok = ok and found.get("maxDurability") == uses and found.get("maxStackSize") == 1 and _named(found.get("itemName"))
         tags = item.GetItemTags(name) or []
         knife[name] = {"tags": sorted(tags), "isKnife": Knives.isKnife(name)}
         ok = ok and Tags.KNIFE in tags and Tags.LEGACY_KNIFE in tags and knife[name]["isKnife"]
@@ -117,8 +129,9 @@ def mcdk_test_knife_info():
                 ok = ok and spawned is True and back == [list(entry) for entry in (vanilla or modded)]
             comp.SetInvItemNum(0, 0)
         enchants[name] = row
+    control = (item.GetItemBasicInfo(LEGACY_CONTROL, 0) or {}).get("itemName")
     return {"case": "knife_info", "ok": bool(ok), "basic": basic, "knife": knife, "block_tags": blockTags, "hardness": hardness,
-            "empty_hand": empty, "dig": dig, "enchants": enchants}
+            "empty_hand": empty, "dig": dig, "enchants": enchants, "legacy_control": {LEGACY_CONTROL: control}}
 
 
 def _wearRow(playerId, name, hurt, base, dim, system):

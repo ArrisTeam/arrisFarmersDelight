@@ -1010,6 +1010,10 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   （旧格式的刀有，那是剑的；南瓜、西瓜在刀的标签里，按材质速度更快）；蜘蛛网也在标签里，按材质速度（不是剑的 15）。刀带不了效率，不写 `use_efficiency`。
 - 拿在手里像工具（`hand_equipped`）、一格一把、创造模式拿着拆不了方块（`can_destroy_in_creative` false，JE `KnifeItem.canAttackBlock`，对照表 C-054）。
 - 图标 `minecraft:icon` 是资源包物品图集里的同名键（`rp/textures/item_texture.json`）；资源包 `netease_items_res/` 里旧格式的那份删了。
+- 名字 `minecraft:display_name` 写 `{"value": "item.<identifier>.name"}`，指回旧格式一直用的语言键（`rp/texts/zh_CN.lang`）。组件式物品缺省的名字键是
+  `item.<identifier>`（不带 `.name`），语言文件里没有：2026-12-09 实机，没写这个组件时 `GetItemBasicInfo` 的 `itemName` 两端都读出 `item.arris:diamond_knife`，
+  铁砧的名字栏、悬浮提示显示的也是它；写上以后读出"钻石刀"（探针）。`en_US.lang` 只有界面用字，物品名都没翻，和旧格式时一样。
+  `tests/test_knife_items.py` 守着 `bp/items` 里每件物品都写了、键在 `zh_CN.lang` 里。
 - 创造栏：组件式物品的分类只能写原版的几样（construction / nature / equipment / items / none，网易另认 custom），写 netease_tab 的页名整件物品解析失败
   （Strata 照引擎的读法这么报；知识库 description.md §3.2 是推断），所以写的是装备页 + 刀的分组 `minecraft:itemGroup.name.farmer_knife`（"小刀"），
   不在"农夫乐事"那一页了。netease_group 里刀的那组还留着（它能不能把组件式物品挪进去、组图标是哪把，知识库没读到）。在哪一页、图标对不对要人看。
@@ -1651,6 +1655,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `weaponDamage` 0、`enchant_slot_type` 照槽位（sword 是 16）。`minecraft:damage` 写 N 实打 N + 1（和旧格式的 `attack_damage` 一样）；能带的魔咒和旧格式的剑一样
   （锋利、抢夺、耐久、背刺发得出来，效率、精准采集、时运发不出来）。被玩家拿着打一下扣 2 点，挖方块一点不扣（旧格式的剑：打一下 1 点、挖一块 2 点）。
   存档里背包中的旧格式物品，定义换成同名的组件式以后还在，耐久、魔咒原样。`menu_category.category` 写网易的自定义页名：Strata 照引擎的读法报整件物品解析失败（没在游戏里试）。
+  名字：组件式物品缺省的名字键是 `item.<identifier>`（旧格式是 `item.<identifier>.name`），语言文件里没有这个键时 `GetItemBasicInfo` 的 `itemName` 两端读出来就是它，
+  铁砧的名字栏、悬浮提示也显示它；`minecraft:display_name` 的 `value` 写语言键（`item.<identifier>.name`）就读出那句话，直接写字也行、但不跟着语言走。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。

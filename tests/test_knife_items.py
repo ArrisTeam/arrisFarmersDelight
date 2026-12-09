@@ -165,6 +165,37 @@ def testIconsAreTheItemAtlasKeys():
         assert key == "arris:%s_knife" % tier and key in atlas, tier
 
 
+def _lang(name):
+    """rp/texts 里的语言文件：{键: 那一句}（# 开头的是注释）。"""
+    found = {}
+    with io.open(os.path.join(fdtest.ROOT, "rp", "texts", name), encoding="utf-8-sig") as handle:
+        for line in handle:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, _, text = line.partition("=")
+                found[key] = text
+    return found
+
+
+def testEveryComponentItemShowsItsOldLangName():
+    """组件式物品缺省的名字键是 item.<identifier>（不带 .name），语言文件里没有，物品名、铁砧名字栏、悬浮提示都显示这个键本身
+    （2026-12-09 实机：GetItemBasicInfo 的 itemName 两端都读出 item.arris:diamond_knife）。minecraft:display_name 指回旧格式用的
+    item.<identifier>.name 就是中文名（同一天探针实测）。en_US.lang 只有界面用字、物品名都没翻（和旧格式时一样），这里照实断言没有。"""
+    chinese, english = _lang("zh_CN.lang"), _lang("en_US.lang")
+    names = sorted(name for name in os.listdir(ITEMS) if name.endswith(".json"))
+    assert names, "bp/items 里一件物品都没有"
+    for name in names:
+        item = _json(os.path.join(ITEMS, name))["minecraft:item"]
+        identifier = item["description"]["identifier"]
+        shown = item["components"].get("minecraft:display_name")
+        assert shown is not None, "%s：没写 minecraft:display_name，游戏里显示 item.%s" % (name, identifier)
+        key = "item.%s.name" % identifier
+        assert shown == {"value": key}, (name, shown)
+        assert chinese.get(key), "%s：zh_CN.lang 里没有 %s" % (name, key)
+        assert key not in english, "%s：en_US.lang 有了物品名，这条跟着改（现在只有界面用字）" % name
+    assert not [key for key in english if key.startswith("item.arris:")], "en_US.lang 里的物品名"
+
+
 def testTheCreativeMenuIsTheEquipmentPageInTheKnifeGroup():
     groups = _json(os.path.join(fdtest.BP, "netease_group", "arris_farmers_delight_group.json"))["groups"]
     knives = [group for group in groups if group["group_name"] == GROUP.split(":", 1)[1]]
