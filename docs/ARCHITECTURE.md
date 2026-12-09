@@ -271,7 +271,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 - 含水（`tests/test_block_water.py` 的 `KEEPS_WATER`，对照表 A-188、A-208、A-225）：JE 的篮子、绳子、安全网是 `SimpleWaterloggedBlock`，放进水源格时水留着
   （`getStateForPlacement` 里 `WATERLOGGED = 那一格的流体是 Fluids.WATER`，流水不算），拆掉以后那一格是水源。网易有方块组件 `netease:water_source`
   （官方文档《自定义含水方块》："是否在水源方块中表现为含水"；另有只在水里放得下的 `water_only`、流水里也含水的 `water_flow_source`），
-  稻苗、野生稻就是靠它（2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。篮子、木篮、绳子、安全网写 `water_source`（2026-12-10 之前没写，放进水里把水挤掉）；
+  稻苗、野生稻就是靠它（2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。篮子、木篮、绳子、安全网、煎锅写 `water_source`（2026-12-10 之前没写，放进水里把水挤掉；煎锅以前也只放进空气，见「煎锅」）；
   它们本来就没有 `water_destory`（JE 里会含水的流水冲不掉），两样不打架。引擎自己放（玩家拿方块物品放）、脚本 `SetBlockNew` 放进水源格时液体层是不是水、
   拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量（还没在游戏里跑）。厨锅、砧板、绳栅栏 JE 里也会含水，不在这一波。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
@@ -1277,6 +1277,12 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
 - 放置：`SkilletItem.OnUseSkilletItem`（`ServerItemUseOnEvent`，优先级 98.5）只有潜行才放，不潜行直接拦下（不让 ItemToBlock 当普通方块物品放，也不取消引擎的 `ret`，
   右键箱子照样开箱）。放置本身仍调 `ItemToBlock.OnPlaceItemAsBlock`；放好后把那件煎锅（`SkilletRules.storeItem`：名字、附加值、耐久、附魔、提示、额外 ID、用户数据，
   元组换列表、py2 的 unicode 换 str）记进方块实体数据 `skilletItem`，方块实体还没建好就先挂在待办里，等 `ServerPlaceBlockEntityEvent` 再写。
+  放进哪一格（`ItemToBlock.targetCell`，对照表 B-108）照 JE 的 `BlockItem`（`BlockPlaceContext`）：点到的方块能被替换就放进它那一格（点草丛放进草丛那一格），
+  不然放在点到的那一面外侧，那一格要能被替换——原版 1.20.1 写了 `.replaceable()` 的 24 种（空气、水、熔岩、草、蕨、高草丛、火、藤蔓、光源方块……）加沙生灌木，
+  雪只有一层的算（`SnowLayerBlock.canBeReplaced`；基岩版 `snow_layer` 的方块态 `height` 0），基岩版的名字和地物"上面一格可替换"那张名单是同一张
+  （`Shared/Rules/Replaceable.py`，`tests/test_replaceable.py` 核两张一样）。2026-12-10 之前只放进空气（草丛里放不下）。被替换掉的草、雪不掉东西（`SetBlockNew` 的替换，
+  JE 的 `BlockItem.place` 也不掉）。煎锅方块写了 `netease:water_source`：放进水源格时水留在液体层里，含水的锅照下一条处理（JE 的 WATERLOGGED）。
+  派还是只放进空气（JE 的派也照 `BlockItem` 放，这一条只改了煎锅）。游戏内自检 `Server/Debug/McdkSkilletPlaceTest` 放进水、草、一层雪、两层雪、熔岩、花各读一次（还没在游戏里跑）。
 - 拆掉：方块的战利品表改成空的（`air_loot.json`），`Skillet.OnSkilletRemove`（`BlockRemoveServerEvent`）调 `SkilletItem.dropStored` 掉出存着的那件；
   创造模式在 `ServerPlayerTryDestroyBlockEvent` 记一笔（`SkilletRules.BreakMarks`，按位置、5 秒过期），方块真没了时认这笔记录不掉煎锅；
   没存过的（/setblock、旧存档）掉一把新的。方块的火焰附加读 `skilletItem`，`Skillet._timerStart` 换成倒计时起点（秒数 + 1）。
@@ -1342,7 +1348,7 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   （音量 0.8、音调 0.9；`SkilletRules.attackSound`，经 Fx 把定义自带的 2.0 / 1.6、0.9 除掉）。JE 里切物品也会重置冷却，这里不管；
   JE 里怪拿着煎锅打人也响一声重击，这边只管玩家。
 - 没做：JE 的进度条（客户端物品装饰，基岩版画不了）、翻面的画面（手里的锅翻一下，物品模型是静态的；翻面的**声音**做了，见上）、煎锅里的食物在手上的渲染、同种食物往锅里叠加（`ItemStackHandler.insertItem`，现在锅里有东西就不收了）、
-  含水放置（现在只往空气里放）。手持煎锅身边的熔岩炼药锅（基岩版是 `cauldron` 加 `cauldron_liquid` 状态）认得：服务端读状态、客户端读 aux，见"厨锅 / 煎锅下面的热源"。
+  手持煎锅身边的熔岩炼药锅（基岩版是 `cauldron` 加 `cauldron_liquid` 状态）认得：服务端读状态、客户端读 aux，见"厨锅 / 煎锅下面的热源"。
 
 待实机验证（写完这一版时没进过游戏）：
 

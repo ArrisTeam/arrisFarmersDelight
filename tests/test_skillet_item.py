@@ -114,12 +114,62 @@ def testSettingTheSkilletDownSoundsLikeALanternPlacedInTheMiddleOfTheBlock():
     assert abs(call["pitch"] - 0.8) < 1e-9, call
 
 
-def testNothingIsRememberedWhenTheTargetIsNotAir():
+def testNothingIsPlacedOrRememberedWhenTheTargetIsTaken():
     _setUp()
-    world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:water")
+    world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:stone")
     _click()
-    assert world.blockName(*ABOVE) == "minecraft:water" and not SkilletItem._pending
+    assert world.blockName(*ABOVE) == "minecraft:stone" and not SkilletItem._pending
     assert world.players["p1"]["hand"]["count"] == 1
+
+
+def testTheSkilletGoesIntoReplaceableBlocksLikeJava():
+    # JE 的 BlockItem（BlockPlaceContext.canPlace）：那一格能被替换就放（对照表 B-108）：水里、熔岩里、草丛、一层雪都行
+    for name in ("minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:short_grass", "minecraft:fire",
+                 "minecraft:light_block_15", "arris:sandy_shrub"):
+        _setUp()
+        world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name)
+        _click()
+        assert world.blockName(*ABOVE) == "arris:skillet", name
+        assert _data()["skilletItem"]["durability"] == 137 and world.players["p1"]["hand"] is None, name
+
+
+def testClickingTheGrassItselfPutsTheSkilletInItsPlace():
+    # 点到的方块自己能被替换（草、一层雪）就放进它那一格（BlockPlaceContext.replaceClicked），不是放到它上面
+    for name, states in (("minecraft:short_grass", None), ("minecraft:tall_grass", None), ("minecraft:snow_layer", {"height": 0})):
+        _setUp()
+        world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name, states=states)
+        _click(face=2, target=ABOVE, blockName=name)
+        assert world.blockName(*ABOVE) == "arris:skillet", name
+        assert world.blockName(ABOVE[0], ABOVE[1], ABOVE[2] - 1) == "minecraft:air", name
+
+
+def testThickSnowIsNotReplaced():
+    # JE 的 SnowLayerBlock.canBeReplaced：手里不是雪时只有一层的雪能被替换；两层的点它就放到它的外侧
+    _setUp()
+    world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:snow_layer", states={"height": 1})
+    _click(face=1, target=ABOVE, blockName="minecraft:snow_layer")
+    assert world.blockName(*ABOVE) == "minecraft:snow_layer" and world.blockName(ABOVE[0], ABOVE[1] + 1, ABOVE[2]) == "arris:skillet"
+    _setUp()
+    world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:snow_layer", states={"height": 1})
+    _click()                                                                 # 点下面的石头：那一格是两层雪，放不下
+    assert world.blockName(*ABOVE) == "minecraft:snow_layer" and world.players["p1"]["hand"]["count"] == 1
+
+
+def testWildCropsAndRopesAreNotReplaced():
+    # JE：野生作物、野生稻覆写 canBeReplaced 为假；绳子只在手里拿着绳子时能被替换
+    for name in ("arris:wild_cabbages", "arris:wild_rice", "arris:rope", "minecraft:red_flower"):
+        _setUp()
+        world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name)
+        _click()
+        assert world.blockName(*ABOVE) == name, name
+
+
+def testPiesStillOnlyGoIntoTheAir():
+    # 派不在这一条里（只改了煎锅）：点到草丛照旧放不下
+    _setUp(sneaking=False, hand={"newItemName": "arris:apple_pie_item", "newAuxValue": 0, "count": 1})
+    world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:short_grass")
+    _click()
+    assert world.blockName(*ABOVE) == "minecraft:short_grass"
 
 
 def testBreakingDropsTheSameItemBack():

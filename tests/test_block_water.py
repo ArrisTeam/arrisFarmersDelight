@@ -123,9 +123,9 @@ def testTheTableIsJavasOwn():
 
 # JE 里会含水的方块：玩家放进水源格时水留着（SimpleWaterloggedBlock 的 getStateForPlacement：WATERLOGGED = 那一格的流体是水源 Fluids.WATER，
 # 流水不算），拆掉以后那一格还是水源。网易：netease:water_source（官方文档《自定义含水方块》："是否在水源方块中表现为含水"；
-# 水稻、野生稻就是靠它，2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。这一波照 JE 补了篮子、木篮、绳子、安全网（对照表 A-188、A-208、A-225）；
-# 煎锅、厨锅、砧板、绳栅栏 JE 里也能含水，不在这一条里。不写 netease:water_flow_source（JE 流水里放下去不含水）。
-KEEPS_WATER = ("arris:basket", "arris:wooden_basket", "arris:rope", "arris:safety_net")
+# 水稻、野生稻就是靠它，2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。这一波照 JE 补了篮子、木篮、绳子、安全网、煎锅（对照表 A-188、A-208、A-225、B-108）；
+# 厨锅、砧板、绳栅栏 JE 里也能含水，不在这一条里。不写 netease:water_flow_source（JE 流水里放下去不含水）。
+KEEPS_WATER = ("arris:basket", "arris:wooden_basket", "arris:rope", "arris:safety_net", "arris:skillet")
 
 
 def testWaterloggableBlocksKeepTheWaterTheyArePlacedIn():

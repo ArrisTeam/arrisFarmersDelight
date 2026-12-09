@@ -13,11 +13,9 @@ import time
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, System, GetBlockEntityData, GetBlockName, GetCarriedItem
 from .Helpers.Player import IsCreative
-from .ItemToBlock import OnPlaceItemAsBlock
+from .ItemToBlock import OnPlaceItemAsBlock, targetCell
 from ..Shared.Rules import SkilletRules as Rules
-from ..Shared.Rules.Placement import placePositions
 
-AIR = "minecraft:air"
 STORED_KEY = "skilletItem"
 # 放下去之后方块实体可能还没建好：记着，等放置事件（或放置后的直接读取）到了再写进去
 _PENDING_SECONDS = 5.0
@@ -58,11 +56,12 @@ def OnUseSkilletItem(args):
         return True
     held = GetCarriedItem(playerId, True) or args["itemDict"]
     dimensionId = args["dimensionId"]
-    setPos = placePositions(args["x"], args["y"], args["z"])[args["face"]]
-    wasAir = GetBlockName(setPos, dimensionId) == AIR
+    setPos = targetCell(args)                   # JE 的 BlockItem：能被替换的格子都放得进（草丛、水里），见 ItemToBlock
+    if setPos is None:
+        return True
     _remember(dimensionId, setPos, Rules.storeItem(held), time.time())
     OnPlaceItemAsBlock(args)
-    if wasAir and GetBlockName(setPos, dimensionId) == Rules.SKILLET_BLOCK:
+    if GetBlockName(setPos, dimensionId) == Rules.SKILLET_BLOCK:
         blockEntityData = GetBlockEntityData(dimensionId, setPos)
         if blockEntityData:
             attachPending(blockEntityData, dimensionId, setPos)
