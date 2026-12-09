@@ -57,7 +57,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         对着读回的现值合并：本包的都在就不发、接上别的模组加的）
                         GrowthRates（JE 作物的生长概率 -> 基岩随机刻的概率，换算只在这里） CropTick（一次随机刻长不长、长几级）
                         FarmEdits（随机刻 / 骨粉要改哪些方块） BoneMealRules（骨粉照 JE） WildSpread（野生作物骨粉蔓延）
-                        CompostRules（有机肥堆沤） ColonyRules（蘑菇菌落） RichSoilRules（沃土催熟与湿度） StrawRules（刀收草秆）
+                        CompostRules（有机肥堆沤） CompostDust（有机肥顶上冒菌丝：1/10、冒在哪） ColonyRules（蘑菇菌落） RichSoilRules（沃土催熟与湿度） StrawRules（刀收草秆）
                         BlockCrumbs（盛菜、吃 / 切派、收菌落时飞的方块碎屑：JE 的 sendParticles(BLOCK) 在哪、几颗、散多开，哪块方块用 JE 的哪张粒子贴图）
                         Sparkle（闪亮沙拉的闪光粒子：哪些阶段冒、概率 0.05 × 份数、冒在哪）
                         Crafting（工作台合成：格子里摆的是哪条配方、实际做了几份、剩余物放回哪）
@@ -146,6 +146,7 @@ Client/                 客户端
   Input.py              跳跃键、指南书、对着方块拿原版南瓜派不吃、主手煎锅时右键的按住 / 松开上报
   CabinetDoors.py       箱子界面开 / 关的客户端事件（ClientChestOpenEvent / ClientChestCloseEvent）是橱柜就报给服务端（端点 CabinetDoorReport）
   BlockSparkle.py       闪亮沙拉的闪光：收到 BlockAnimateRandomTickEvent 就放 arris:sparkle 粒子
+  CompostDust.py        有机肥顶上冒菌丝：收到 BlockAnimateRandomTickEvent 就在顶上放一颗 arris:mycelium
   StoveFlame.py         点着的炉灶自己的火：BlockAnimateRandomTickEvent 在火口放烟和火、1/10 的概率噼啪；ModBlockEntityTickClientEvent 让灶上每件东西冒烟（炉灶站点在场时不放）
   CookingPotUi.py       厨锅的 dolor 界面：登记界面模型、导入方块宿主的客户端一半和食谱格的控件（按行回收的 scroll_grid）
   Ui/                   GuideBook；CookingPotProxy + CookingPotScreen 是厨锅的旧原生界面（只在 DOLOR_SCREEN 关掉时用）
@@ -1009,6 +1010,15 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 - 游戏内自检 `Server/Debug/McdkRichSoilTest.py`（`start` / 约 3 秒后 `collect`，调法和各项写在文件头；`tests/test_rich_soil_selftest.py` 离线跑一遍）：
   锄沃土（直接调处理函数：脚本发不出 `ItemUseOnAfterServerEvent`）、沃土耕地上放五样东西（读回下面是什么和各自的碰撞盒）、两种挂法的洞穴藤蔓
   （另拿引擎自己的骨粉催一遍对照头 / 身）、拿蘑菇点有机肥 / 沃土 / 上面压着玻璃的有机肥。
+- 有机肥顶上冒菌丝（对照表 A-155）：JE 的 `OrganicCompostBlock.animateTick` 是客户端的动画刻（`ClientLevel.animateTick` 每刻在玩家周围随机抽位置，
+  抽到哪一格调哪一格的），轮到有机肥时 `random.nextInt(10) == 0` 才在顶上 (x + 随机, y + 1.1, z + 随机) 放一颗 `MYCELIUM`。这边四个有机肥方块的 JSON 写
+  `netease:block_animate_random_tick`（`trigger_rate` 0.1、`send_event` 真；官方文档：和原版樱花树叶 / 末地烛同一套逻辑，客户端轮到这一格时按这个概率发
+  `BlockAnimateRandomTickEvent`，16 格以内轮得勤、越远越少，32 ~ 40 格外不发，帧耗时超了的刻不发；闪亮沙拉、炉灶、煎锅也是这么做的），
+  `Client/CompostDust.py` 收到就在 `Shared/Rules/CompostDust.dustSpot` 放一颗 `arris:mycelium`（`rp/particles/arris_mycelium.json`）：原版
+  `minecraft:mycelium_dust_particle` 的样子（大小、深灰的颜色、1 ~ 5 秒的寿命、几乎不动），原版的是 `emitter_rate_manual`（和「引擎坑」里火焰 / 烟那几种一样，
+  那几种量过 `Create` 出来一颗也不发），改成放一次出一颗；颜色的 alpha 原版写 0、这边写 1（`particles_alpha` 下这一项看不出来，Strata 知识库）。和 JE 差在"轮到"的频率：两边都是引擎在玩家周围
+  随机抽格子，抽法没对过，只有 1/10 这一步是一样的。测试 `tests/test_compost_dust.py`（概率、位置、四个方块 JSON、粒子文件对原版、客户端处理），
+  游戏内自检 `Server/Debug/McdkCompostDustTest`（铺 5 × 5 有机肥）+ `Client/Debug/McdkCompostDustTest`（数事件、截图用的一阵），`tests/test_compost_dust_selftest.py` 离线跑一遍。
 
 ## 战利品、刀与喂养（对照 JE）
 

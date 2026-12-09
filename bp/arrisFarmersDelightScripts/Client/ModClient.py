@@ -15,6 +15,7 @@ from . import TableSync  # noqa: F401
 from . import BlockEntityRestore  # noqa: F401
 from . import BlockItems  # noqa: F401
 from . import BlockSparkle  # noqa: F401
+from . import CompostDust  # noqa: F401  有机肥顶上冒菌丝（BlockAnimateRandomTickEvent）
 from . import StoveFlame  # noqa: F401
 from . import SkilletSteam  # noqa: F401
 from . import Input  # noqa: F401
