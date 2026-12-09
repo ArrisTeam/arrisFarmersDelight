@@ -5,9 +5,12 @@
 假引擎是 tests/fakeengine.py 加上容器格、区域里的掉落物，活塞照 2026-12-07 实机量到的样子粗略模拟：每一步看每个朝上的活塞通没通电，
 伸出前、缩回前经真的事件注册表发 PistonActionServerEvent（和 ModServer 一样不带匹配键），没被取消才挪；被取消的伸出下一步再试；
 缩回时取消了只收活塞头；movable: false 的方块（煎锅、炉灶、砧板）引擎本来就不拉；厨锅、煎锅被推走时原地掉一件（改之前的复制）。
+方块 JSON 写了 break_on_push 的（苹果派）被推就碎：这里放进事件的 breakBlockList（官方文档：被破坏效果的方块）、推的时候变成空气，
+不掉东西（派的战利品表是空的；2026-12-09 主会话实机：那一组是活塞、活塞臂、空气，没有掉落物）。
 """
 from __future__ import print_function
 
+import blockkit
 import fakeengine
 import fdtest
 
@@ -20,6 +23,8 @@ DROPS_WHEN_MOVED = {"arris:cooking_pot": "arris:cooking_pot", "arris:skillet": "
 BLOCK_ENTITIES = ("arris:cooking_pot", "arris:skillet")
 SIX = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 TERRAIN = (-41, 83, -24)                       # 场景里原来就有的一格土（玩家在 (0.5, 64, 0.5)：伸出那一排脚下那层是 y 83）
+BREAKS = frozenset(identifier for identifier, block in blockkit.blocks().items()
+                   if block["components"].get("netease:redstone_property") == {"value": "break_on_push"})
 
 
 class _Data(dict):
@@ -93,8 +98,9 @@ def _name(pos):
     return world.blockName(pos[0], pos[1], pos[2], 0)
 
 
-def _event(action, piston, cells):
-    args = {"action": action, "blockList": [list(cell) for cell in cells], "breakBlockList": [], "entityList": [], "cancel": False,
+def _event(action, piston, cells, broken=()):
+    args = {"action": action, "blockList": [list(cell) for cell in cells], "breakBlockList": [list(cell) for cell in broken], "entityList": [],
+            "cancel": False,
             "dimensionId": 0, "pistonFacing": 1, "pistonMoveFacing": 1 if action == "expanding" else 0,
             "pistonX": piston[0], "pistonY": piston[1], "pistonZ": piston[2]}
     Registry.dispatch("PistonActionServerEvent", args)
@@ -116,15 +122,19 @@ def _move(cells, dy):
 
 
 def _line(head):
-    cells, cell = [], head
+    """推的那一列：(挪走的格子, 推碎的格子)。推碎的方块到它为止，后面的不推（JE 的 PushReaction.DESTROY 也是这样）。"""
+    cells, broken, cell = [], [], head
     while _name(cell) != AIR and len(cells) < 12:
+        if _name(cell) in BREAKS:
+            broken.append(cell)
+            break
         cells.append(cell)
         cell = (cell[0], cell[1] + 1, cell[2])
     for cell in list(cells):
         if _name(cell) == SLIME:
             cells += [side for side in ((cell[0] + 1, cell[1], cell[2]), (cell[0] - 1, cell[1], cell[2]), (cell[0], cell[1], cell[2] + 1),
                                         (cell[0], cell[1], cell[2] - 1)) if _name(side) != AIR and side not in cells]
-    return cells
+    return cells, broken
 
 
 def _tick():
@@ -137,8 +147,10 @@ def _tick():
         powered = any(_name((x + dx, y + dy, z + dz)) == REDSTONE for dx, dy, dz in SIX)
         extended = _name((x, y + 1, z)) == ARMS[block["name"]]
         if powered and not extended:
-            cells = _line((x, y + 1, z))
-            if not _event("expanding", piston, cells):
+            cells, broken = _line((x, y + 1, z))
+            if not _event("expanding", piston, cells, broken):
+                for cell in broken:
+                    world.blocks.pop((0,) + cell)                  # 推碎：变成空气，战利品表是空的、不掉东西
                 _move(cells, 1)
                 world.setBlock(x, y + 1, z, ARMS[block["name"]])
         elif not powered and extended:
@@ -180,7 +192,12 @@ def testTheSelfTestRunsStartToCollectAndEveryRigPassesWithThePistonHandler():
     assert early["error"] == "too early", "刚断电就调：什么都不动、等着再调"
     failed = [(rig["row"], rig["label"], rig["checks"], rig["cells"]) for rig in collected["rigs"] if not rig["ok"]]
     assert collected["ok"] is True and not failed and collected["contents"]["ok"] is True, (failed, collected["contents"])
-    assert len(collected["rigs"]) == 17 and collected["events_total"] > 0 and collected["blocked_per_second"] > 0, collected
+    assert len(collected["rigs"]) == 18 and collected["events_total"] > 0 and collected["blocked_per_second"] > 0, collected
+    pushed = dict((rig["label"], rig) for rig in collected["rigs"] if rig["row"] == "push")
+    pie, crate = pushed["apple_pie"], pushed["carrot_crate"]
+    assert (pie["expect"], pie["cells"], pie["drops"], pie["cancelled"]) == ("breaks", ["minecraft:piston", "minecraft:piston_arm_collision",
+                                                                                         "minecraft:air"], [], 0), pie
+    assert (crate["expect"], crate["cells"][2], crate["cancelled"]) == ("moves", "arris:carrot_crate", 0), crate
     pulled = dict((rig["label"], rig) for rig in collected["rigs"] if rig["row"] == "pull")
     assert pulled["cooking_pot"]["first"]["retracting"] == ["arris:cooking_pot"] and pulled["skillet"]["first"]["retracting"] == []
     slime = collected["slime"]

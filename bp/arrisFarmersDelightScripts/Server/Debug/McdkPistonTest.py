@@ -4,8 +4,9 @@
 不会自动运行，没有 RPC 端点。JE 里带方块实体的方块活塞推不动、粘性活塞拉不走（Shared/Rules/PistonPush.py），这边在 PistonActionServerEvent 里
 整个取消（Server/Pistons.py）。在第一个玩家脚下往西 40、往上 20、往北 24 格摆两排，每一套间隔 4 格，脚下一层石头，原来的方块先记下、collect 时放回去：
 - 伸出那一排：朝上的活塞（aux 1）上面放一个方块，旁边放红石块通电。名单里的：厨锅（7 号成品格里一份番茄酱）、煎锅（锅里一块生牛肉）、点着 / 熄着的炉灶、
-  砧板、橡木 / 红树木橱柜、竹篮、木篮；对照：石头、苹果派，这两个该被推走。最后一套是粘液块：活塞上面是粘液块，粘液块西边挨着一口厨锅——
-  JE 里粘液块照推、厨锅留下，这边事件只能整个取消；看引擎把不把厨锅算进 blockList、谁动了，只记下来，不算进 ok。
+  砧板、橡木 / 红树木橱柜、竹篮、木篮；对照：石头、胡萝卜箱（JE NORMAL，没写 break_on_push）该被推走，苹果派（JE 的 CAKE 是 DESTROY，写了
+  break_on_push）该被推碎：臂伸出来、上面那格空气、不掉东西（派的战利品表是空的，2026-12-09 实机如此）。最后一套是粘液块：活塞上面是粘液块，
+  西边挨着一口厨锅——JE 里粘液块照推、厨锅留下，这边事件只能整个取消；看引擎把不把厨锅算进 blockList、谁动了，只记下来，不算进 ok。
 - 缩回那一排（再往北 6 格）：粘性活塞通电空着伸出来，约 1.5 秒后在活塞头上面放方块（厨锅、竹篮、橡木橱柜、煎锅、点着的炉灶；对照石头），约 3 秒时撤掉红石块
   （这两步是 start 挂的定时器）。厨锅、竹篮、橱柜该留在原地（缩回事件被取消，活塞自己缩回去），煎锅、炉灶引擎本来就不拉，石头该被拉回来。
     from arrisFarmersDelightScripts.Server.Debug import McdkPistonTest as T
@@ -17,7 +18,7 @@
 - contents：厨锅 7 号格、煎锅里的东西推之前 / 之后；slime：粘液块那一套；
 - events_total / seconds / blocked_per_second：这段时间活塞事件一共几次、几秒，伸出那一排被挡住的活塞平均每个每秒几次（主会话量过约 10 次）；
 - handler_registered：注册表里有没有 Server.Pistons.OnPistonAction（没有 = 游戏里跑的是旧代码，要完整重启）。
-ok = 两排每一套都对（推不动的原地不动、事件全被取消，对照的被推走 / 拉回、事件没被取消，都没有掉落物）而且锅、煎锅里的东西还在。
+ok = 两排每一套都对（推不动的原地不动、事件全被取消，对照的被推走 / 拉回 / 推碎、事件没被取消，都没有掉落物）而且锅、煎锅里的东西还在。
 """
 import time
 
@@ -30,12 +31,13 @@ SPACING, PULL_ROW = 4, -6
 LOAD_AFTER, RELEASE_AFTER, COLLECT_AFTER = 1.5, 3.0, 6.0
 AIR, STONE, REDSTONE, SLIME = "minecraft:air", "minecraft:stone", "minecraft:redstone_block", "minecraft:slime"
 PISTON, STICKY, ARM, UP = "minecraft:piston", "minecraft:sticky_piston", "minecraft:piston_arm_collision", 1     # UP：活塞朝上的 aux
-POT, SKILLET, ITEM_ENTITY, STAYS, MOVES = "arris:cooking_pot", "arris:skillet", "minecraft:item", "stays", "moves"
+POT, SKILLET, ITEM_ENTITY, STAYS, MOVES, BREAKS = "arris:cooking_pot", "arris:skillet", "minecraft:item", "stays", "moves", "breaks"
 DISH, FOOD = {"newItemName": "arris:tomato_sauce", "newAuxValue": 0, "count": 1}, {"newItemName": "minecraft:beef", "newAuxValue": 0, "count": 1}
 PUSH = (("cooking_pot", POT, STAYS), ("skillet", SKILLET, STAYS), ("stove", "arris:stove", STAYS), ("stove_unlit", "arris:stove_extinguish", STAYS),
         ("cutting_board", "arris:cutting_board", STAYS), ("oak_cabinet", "arris:oak_cabinet", STAYS),
         ("mangrove_cabinet", "arris:mangrove_cabinet", STAYS), ("bamboo_basket", "arris:basket", STAYS),
-        ("wooden_basket", "arris:wooden_basket", STAYS), ("stone", STONE, MOVES), ("apple_pie", "arris:apple_pie", MOVES))
+        ("wooden_basket", "arris:wooden_basket", STAYS), ("stone", STONE, MOVES), ("carrot_crate", "arris:carrot_crate", MOVES),
+        ("apple_pie", "arris:apple_pie", BREAKS))
 PULL = (("stone", STONE, MOVES), ("cooking_pot", POT, STAYS), ("bamboo_basket", "arris:basket", STAYS), ("oak_cabinet", "arris:oak_cabinet", STAYS),
         ("skillet", SKILLET, STAYS), ("stove", "arris:stove", STAYS))
 _run = {}
@@ -191,7 +193,7 @@ def _verdict(rig, dim):
     cells = [GetBlockName((x, y + dy, z), dim) for dy in (0, 1, 2)]
     block, push = rig["block"], rig["row"] == "push"
     if push:
-        expected = [PISTON, block, AIR] if rig["expect"] == STAYS else [PISTON, ARM, block]
+        expected = {STAYS: [PISTON, block, AIR], MOVES: [PISTON, ARM, block], BREAKS: [PISTON, ARM, AIR]}[rig["expect"]]
     else:
         expected = [STICKY, AIR, block] if rig["expect"] == STAYS else [STICKY, block, AIR]
     drops = _drops(rig["piston"], dim)
