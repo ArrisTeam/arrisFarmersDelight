@@ -1405,7 +1405,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   按格子数人头（`Shared/Rules/CabinetOpeners`）；每 0.25 秒（JE 每 5 刻）重数一遍：下线、换维度、走出方块往外扩 5 格的盒子的不算了（到 0 响关门声），
   橱柜被拆了的不算、不响（JE `stopOpen` 先看 `!this.remove`）；下线另外在 `DelServerPlayerEvent` 里马上清掉。右键橱柜这一下（`Storage.OnOpenCabinet`）只占交互冷却、
   不再响（2026-12-09 之前每次右键都在方块中心响开门声、没有关门声）。JE 的篮子没有开 / 关声，不报。`tests/test_cabinet_doors.py`、`tests/test_cabinet_doors_client.py` 守着；
-  游戏内自检 `Server/Debug/McdkCabinetTest`（照客户端的样子报开 / 关走一遍人头和声音，再让玩家面朝东放一个橱柜读 aux——柜门那一面靠它）；真开真关要人点。
+  游戏内自检 `Server/Debug/McdkCabinetTest`（照客户端的样子报开 / 关走一遍人头和声音：场地在玩家 8 格以内、两个橱柜直接带 aux 3 / 5 放；
+  再让玩家面朝四个方向各放一个橱柜读 aux；`tests/test_cabinet_selftest.py` 离线把它整条跑一遍）。2026-12-09 实机真开真关过（`PlayerUseItemToPos` 打开、
+  Esc 关上，橱柜在玩家 3 格内）：开、关各只发一次木桶的开 / 关声，人头记上又清空，连做两轮一样；声音还没有人听过。
   橱柜"开着"的样子（JE 的 OPEN 状态，对照表 A-193）没做。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
