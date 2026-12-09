@@ -5,7 +5,20 @@
             "netease:block_container": {
 				"custom_description": "厨锅",
 				"screen_name": "arrisCookingPot.arris_cooking_pot_screen",
-				"container_size": 8
+				"container_size": 8,
+				"hopper": {
+					"input": true,
+					"input_slot": [
+						{"face": 0, "slot": [6]},
+						{"face": 1, "slot": [0, 1, 2, 3, 4, 5]},
+						{"face": 2, "slot": [6]},
+						{"face": 3, "slot": [6]},
+						{"face": 4, "slot": [6]},
+						{"face": 5, "slot": [6]}
+					],
+					"output": true,
+					"output_slot": [7]
+				}
 			},
             "minecraft:block_light_absorption": {
                 "value": 0

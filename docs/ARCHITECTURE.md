@@ -609,6 +609,19 @@ JE 的厨锅拆下来菜还在锅里：战利品表的 `copy_meal` 把"盛出格
 - 没做：JE 的 `FoodServingRecipe`（带着菜的厨锅和碗一起放进合成格直接盛出一份）——基岩版的合成结果由客户端按配方 JSON 算，按物品数据变的配方写不出来；
   物品上的份数条（`isBarVisible`）；空锅的悬停文字"空"（方块物品没有地方写缺省的悬停文字）。
 
+## 厨锅接漏斗（对照 JE）
+
+JE（`CookingPotBlockEntity.getCapability` + `CookingPotItemHandler`）：上面给"输入"那一份，只往原料格放、只从原料格取；别的五个面给"输出"那一份，
+只往容器格放（什么都收：`ItemStackHandler` 没改写 `isItemValid`）、只从成品格取。所以上面的漏斗往原料格放，侧面的漏斗往容器格放，下面的漏斗只抽成品。
+这边写在方块 JSON 的 `netease:block_container.hopper` 里（对照表 B-097），不用脚本：
+
+- `input_slot`：面 1（上）→ 0-5 号格，面 0（下）和 2-5（四个侧面）→ 6 号格（容器）；`output_slot`：[7]（成品）。没写 `hopper` 时引擎当全通
+  （2026-12-07 实机：上、侧的漏斗往哪一格都放，下面的漏斗把食材、碗、成品全抽走，锅下面放了漏斗就留不住食材）。
+- JE 的"从上面取原料格"在这边没有：引擎的拉出不分面（见「引擎坑」），而原版没有从容器顶上往外抽的东西，漏斗只抽它上面那个容器。
+- JE 的展示格（煮好、还没装碗的菜）在这边是方块实体数据里的预览槽，不在引擎容器里，漏斗碰不到，和 JE 一样（JE 的两份都不认 6 号格）。
+- `tests/test_pot_hopper.py` 守着字段，旁边有 `.refs` 时从 `CookingPotItemHandler.java` 重新推一遍表。面的编号还没在游戏里量过：
+  游戏内自检 `Server/Debug/McdkPotHopperTest`（上面、两侧、6 号格被占着的侧面、下面各一口锅；上面那口的 `face_reading` 说引擎给的面是哪一种）。
+
 ## 厨锅 / 煎锅下面的热源（对照 JE）
 
 JE 的厨锅和煎锅都是 `HeatableBlockEntity`（FD 的 `isHeated`，java:15-36）：正下方一格是热源就热——标签 `heat_sources` = 岩浆块、熔岩炼药锅、炉灶、`tray_heat_sources`（熔岩、营火、火），
@@ -1647,6 +1660,13 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `GetBlockClip` / `GetBlockCollision` 读回来的是世界坐标的盒子，和 JSON 一致；没有碰撞时读回来六个 0，或者一个贴在格子原点、大小 0 的盒子（沙生灌木；
   它的 `collision` 和野生作物一样写全 0，JSON 上能看到的区别是野生作物、读回来六个 0 的作物都有 `base_block: custom_crop_block`，灌木没有，是不是这个原因没查）。
   1.20.10 起的 `minecraft:selection_box` / `collision_box` 的 `origin` 以方块底面中心为原点（换成格：(origin + (8, 0, 8)) / 16，Strata 知识库 shape_components §1，核实过代码）。
+- `netease:block_container` 的 `hopper` 字段（官方文档《自定义容器》、3.5 / 3.8 的更新说明；Strata 知识库反编译的 `NeteaseContainerBlockActor::canPushInItem` /
+  `canPullOutItem` 和 `initializeFromNetwork`，3.9 的）：不写时全通（2026-12-07 实机）。`input` 为真时按 `input_slot` 收，写法 `[{"face": 面, "slot": [格…]}]`，
+  引擎存成"面 → 格的集合"，按 (格, 面) 查：表里没有的面拒，某个面的 `slot` 是空表那个面全收；`output` 为真时按 `output_slot` 出，它是一张格号表
+  （3.8 更新说明的写法 `[1, 10]`；《自定义容器》的示例把它写成和 `input_slot` 一样的 `{face, slot}`，反编译里拉出只按格号查、不看面，所以示例是错的）。
+  面的编号照基岩的 `Facing`（0 下、1 上、2 北、3 南、4 西、5 东），给的是容器被漏斗碰到的那个面（反编译的原版熔炉：上面的漏斗进 0 号格是面 1，
+  下面抽是面 0）。**这几条都是读代码得出的，没在游戏里量过**（`McdkPotHopperTest` 量）。格子、物品过了这一关才发 `ItemPushInCustomContainerServerEvent` /
+  `ItemPullOutCustomContainerServerEvent`（载荷有格号 `collectionIndex`、物品、坐标，能 `cancel`，没有面）。
 - `netease:tier`（官方文档）：`digger` 认 `shovel` / `pickaxe` / `hatchet`（斧）/ `hoe`，"用这个工具挖时有速度加成"；`destroy_special` 缺省假，为真时只有拿 `digger` 的工具挖才掉东西，
   `level` 只在它为真时管用。刀不在里面。2026-12-09 实机：加了以后 `GetDestroyTotalTime`（引擎按公式算的）拿对的工具变快，数和 JE 的算法一样（见「方块 JSON 照 JE 的方块属性」），
   真拿工具挖没量过；`destroy_special` 为真的点着的炉灶用 `SetBlockNew(…, 1, …)` 带掉落地拆照样掉东西，拿空手 / 镐真拆没量。
