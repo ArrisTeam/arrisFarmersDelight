@@ -13,7 +13,8 @@ collect 读完把方块、手里的东西换回去，删掉这一片新掉的掉
   每次手里换成一把耐久 100 的铁锄。调处理函数那一下切到生存模式、调完当场切回（GrowthScene.inSurvival：创造模式照 JE 不扣耐久，开发世界里玩家是
   创造模式）。open（上面是空气）该变沃土耕地、耐久剩 99；covered（上面是玻璃）该还是沃土、耐久还是 100。算进 ok。
 - mode：[start 开头的游戏模式, start 量完读到的]，该一样（切回去了，算进 ok：生存模式留到 collect 会挨怪打）。
-- cover：湿的沃土耕地上 SetBlockNew 放（通知邻居）石头、橡木栅栏、南瓜、橡木栅栏门、白地毯；collect 时石头、栅栏下面该是沃土，别的还是沃土耕地（算进 ok）。
+- cover：湿的沃土耕地上 SetBlockNew 放（通知邻居）石头、橡木栅栏、南瓜、橡木栅栏门、白地毯；collect 时石头、栅栏下面该是沃土，别的还是沃土耕地
+  （干、湿都算：没水，量的那几秒里可能正好变干；算进 ok）。expected 是认的那几个方块名。
   boxes 记下这几样 GetBlockCollision 读回的盒子（格内坐标），对 Shared/Rules/RichSoilRules.covers 的算法用；start 当场读一次 now（该都还是沃土耕地：
   判定在下一刻，算进 ok）。都没变的话多半是邻居事件没来（JSON 没生效：没完整重启）。
 - vines：沃土下面挂一节洞穴藤蔓（growing_plant_age 5）、另一块下面挂两节（3、4），直接调 Server/RichSoil._boostHanging：一节的该变结了果的头、
@@ -36,9 +37,11 @@ RICH, FARMLAND, MOIST = "arris:rich_soil", "arris:rich_soil_farmland", "arris:ri
 COMPOST, GLASS, AIR = "arris:organic_compost_stage0", "minecraft:glass", "minecraft:air"
 HOE, HOE_DURABILITY = "minecraft:iron_hoe", 100
 RED_COLONY = "arris:red_mushroom_colony"
-# 压在沃土耕地上的东西 -> 下面该是什么（JE：实心的变回沃土；南瓜、栅栏门不算；地毯不实心）
-COVERS = (("minecraft:stone", RICH), ("minecraft:oak_fence", RICH), ("minecraft:pumpkin", MOIST), ("minecraft:fence_gate", MOIST),
-          ("minecraft:white_carpet", MOIST))
+# 压在沃土耕地上的东西 -> 下面该是哪几样（JE：实心的变回沃土；南瓜、栅栏门不算；地毯不实心）。没压住的干、湿都算：没水的湿沃土耕地每次随机刻
+# 有 RichSoilRules.dryChance()（约 0.18）的概率变干（2026-12-09 实机：144 格、规则值 1，30 秒干了 11 格），量的那几秒里可能正好轮到
+TURNED, KEPT = (RICH,), (FARMLAND, MOIST)
+COVERS = (("minecraft:stone", TURNED), ("minecraft:oak_fence", TURNED), ("minecraft:pumpkin", KEPT), ("minecraft:fence_gate", KEPT),
+          ("minecraft:white_carpet", KEPT))
 UP, ROW_Z, VINE_HEIGHT = 1, -8, 7
 _run = {}
 
@@ -123,7 +126,7 @@ def _covers(cells, dim):
     found = {}
     for cover, expected in COVERS:
         ground = cells["cover_" + cover.split(":")[1]]
-        found[cover] = {"ground": Scene.nameAt(ground, dim), "expected": expected}
+        found[cover] = {"ground": Scene.nameAt(ground, dim), "expected": list(expected)}
     return found
 
 
@@ -141,9 +144,9 @@ def _verdict(result):
               "mushroom_blocked": mushroom["blocked"]["above"] == GLASS and mushroom["blocked"]["count"] == 4,
               "mode_back": result["mode"][0] == result["mode"][1]}
     if "collect" in result:
-        checks["covers"] = all(row["ground"] == row["expected"] for row in covers.values())
+        checks["covers"] = all(row["ground"] in row["expected"] for row in covers.values())
     else:
-        checks["covers_wait_a_tick"] = all(row["ground"] == MOIST for row in covers.values())
+        checks["covers_wait_a_tick"] = all(row["ground"] in KEPT for row in covers.values())
     if mushroom["exercised"]:
         checks["mushroom_compost_single"] = mushroom["compost"]["seen"] == {"name": RED_COLONY, "age": None, "growth": 0}
         checks["mushroom_rich_age_zero"] = mushroom["rich"]["seen"]["growth"] == ColonyRules.GROWTH_OF_AGE[0]

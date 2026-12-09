@@ -154,6 +154,20 @@ def testTheSelfTestPassesWhenEverythingWorks():
     assert SelfTest.mcdk_test_rich_soil_collect()["error"] == "not started"
 
 
+def testFarmlandThatDriedUnderAnUncoveringBlockStillCounts():
+    """没水的湿沃土耕地每次随机刻有 RichSoilRules.dryChance() 的概率变干（2026-12-09 实机：144 格、规则值 1，30 秒干了 11 格）：
+    南瓜、栅栏门、地毯下面量的那几秒里变成干的沃土耕地，也还是"没被压住"。"""
+    level = _fresh()
+    SelfTest.mcdk_test_rich_soil_start()
+    cells = SelfTest._layout((20, 64, 30))
+    for name in ("cover_pumpkin", "cover_fence_gate", "cover_white_carpet"):
+        level.put(cells[name], "arris:rich_soil_farmland")          # 随机刻换方块不通知邻居
+    level.runTimers()
+    collect = SelfTest.mcdk_test_rich_soil_collect()
+    assert collect["ok"], collect["checks"]
+    assert collect["cover"]["minecraft:pumpkin"]["ground"] == "arris:rich_soil_farmland"
+
+
 def testAPlayerInSurvivalStaysInSurvival():
     level = _fresh(creative=False)
     start = SelfTest.mcdk_test_rich_soil_start()
