@@ -268,6 +268,12 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   长短榻榻米垫（2 像素高，平均 0.708）、沃土上的原版作物。稻苗、野生稻长在水里（JE 也是含水的），不写；派、盛宴、绳栅栏门是 `forceSolidOn`，锅、砧板、篮子、网、
   绳子、栅栏会含水，整格的和 15 像素高的沃土耕地算实心，都冲不掉。2026-12-09 实机：卷心菜、地上的番茄藤、野生作物、菌落、帆布地毯、短垫、沃土上的小麦被冲掉、
   照战利品表掉东西（对照的原版小麦也是）；稻苗、野生稻、苹果派、原版蛋糕不动；长垫没量。写了的方块 `MayPlace` 说放不进水源格（见「和 JE 的出入」）。
+- 含水（`tests/test_block_water.py` 的 `KEEPS_WATER`，对照表 A-188、A-208、A-225）：JE 的篮子、绳子、安全网是 `SimpleWaterloggedBlock`，放进水源格时水留着
+  （`getStateForPlacement` 里 `WATERLOGGED = 那一格的流体是 Fluids.WATER`，流水不算），拆掉以后那一格是水源。网易有方块组件 `netease:water_source`
+  （官方文档《自定义含水方块》："是否在水源方块中表现为含水"；另有只在水里放得下的 `water_only`、流水里也含水的 `water_flow_source`），
+  稻苗、野生稻就是靠它（2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。篮子、木篮、绳子、安全网写 `water_source`（2026-12-10 之前没写，放进水里把水挤掉）；
+  它们本来就没有 `water_destory`（JE 里会含水的流水冲不掉），两样不打架。引擎自己放（玩家拿方块物品放）、脚本 `SetBlockNew` 放进水源格时液体层是不是水、
+  拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量（还没在游戏里跑）。厨锅、砧板、绳栅栏 JE 里也会含水，不在这一波。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
   菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、番茄苗第 2 级、沃土上的胡萝卜 / 土豆）取这几个年龄的外接盒，
   盛宴取托盘和菜的外接盒（托盘 1..15 见方、菜在它里面，哪个朝向都一样），饭卷拼盘按朝向写外接盒、由引擎跟着 `direction` 转（JSON 写 direction 0 朝南的

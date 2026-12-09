@@ -155,6 +155,9 @@
             },
             "netease:solid": {
                 "value": false
+            },
+            "netease:water_source": {
+                "value": true
             }
         },
         "description": {

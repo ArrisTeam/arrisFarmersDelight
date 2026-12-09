@@ -5,6 +5,9 @@
             "netease:fuel": {
                 "duration": 10
             },
+            "netease:water_source": {
+                "value": true
+            },
             "minecraft:block_light_absorption": {
                 "value": 0
             },

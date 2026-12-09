@@ -179,6 +179,9 @@
                 "destroy_special": false,
                 "digger": "hatchet",
                 "level": 0
+            },
+            "netease:water_source": {
+                "value": true
             }
         },
         "description": {
