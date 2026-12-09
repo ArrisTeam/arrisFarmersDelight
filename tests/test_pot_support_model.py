@@ -179,6 +179,25 @@ def testTheClientRestoresTheHandleVariableOfAPotWhenItsBlockEntityLoads():
         assert mod("handle") == flag and mod("shelf") == 0.0 and mod("heat") == 1.0, flag
 
 
+def testTheClientRestoresWhetherThePotHoldsAMealForTheSoupBoil():
+    """锅里有没有煮好的菜（Server/CookingPot.syncMealFlag 存的 mealEnable）：方块实体加载时补 mod_meal（模型按它选汤沸声 / 水沸声，对照表 C-234）；
+    /setblock 放的、还没走过一步的锅没有这个键：不推（模型的初值是 0，放水沸声）。煎锅没有这一样。"""
+    Restore = _restore()
+    for flag in (1.0, 0.0):
+        C.reset()
+        world.exData[POS] = {"mealEnable": _flag(flag), "shelfEnable": _flag(0.0), "heatParticleEnable": _flag(1.0)}
+        Restore.OnBlockEntityLoaded({"blockName": "arris:cooking_pot", "posX": POS[0], "posY": POS[1], "posZ": POS[2]})
+        assert mod("meal") == flag, flag
+    C.reset()
+    world.exData[POS] = {"shelfEnable": _flag(0.0)}
+    Restore.OnBlockEntityLoaded({"blockName": "arris:cooking_pot", "posX": POS[0], "posY": POS[1], "posZ": POS[2]})
+    assert mod("meal") is None
+    C.reset()
+    world.exData[POS] = {"mealEnable": _flag(1.0), "shelfEnable": _flag(0.0)}
+    Restore.OnBlockEntityLoaded({"blockName": "arris:skillet", "posX": POS[0], "posY": POS[1], "posZ": POS[2]})
+    assert mod("meal") is None
+
+
 def testAPotWithoutTheSavedFlagAndASkilletGetNoHandleVariable():
     Restore = _restore()
     C.reset()

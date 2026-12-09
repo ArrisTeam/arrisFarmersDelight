@@ -12,6 +12,7 @@ from . import CookingPotItem, HandCooking, PotLook, PotSupport
 from .EventRegistry import registerHandler
 from .Helpers import PotContainer
 from .Helpers.Engine import compFactory, levelId, ItemPosType, GetBlockEntityData, GetBlockName
+from .Helpers.Fx import ToAllPlayerBlockMolang
 from .Helpers.Heat import RefreshHeat
 from .Helpers.Items import CanStack, GetMaxStack
 from ..Shared.Rules.Ticks import Pacer
@@ -72,7 +73,18 @@ def OnCookingPotTick(args):
     hand = HandCooking.handOf(dimensionId, blockPos, blockEntityData)
     slots = PotContainer.inputs(dimensionId, blockPos)
     HandCooking.cook(hand, dimensionId, blockPos, blockEntityData, slots, now, TICK_STEP)
+    syncMealFlag(blockEntityData, blockPos)
     PotLook.tick(dimensionId, blockPos, blockEntityData, hand, slots, now)       # 世界外观广播（前置包在场时才开）
+
+
+def syncMealFlag(blockEntityData, blockPos):
+    """锅里有没有煮好的菜（预览槽，JE 的 getMeal）变了就告诉各客户端的方块实体模型（variable.mod_meal）：烧着时有菜放汤沸声、
+    没有放水沸声（JE CookingPotBlock.animateTick，对照表 C-234）。旗存在方块实体数据 mealEnable 里（1.0 / 0.0，和 heatParticleEnable 一样），
+    客户端加载方块实体时照它补（Client/BlockEntityRestore）；谁改的预览槽（煮好、盛走、装碗转出、带菜的锅放下）这里都不管，每步看一眼。"""
+    meal = 1.0 if PotContainer.preview(blockEntityData) else 0.0
+    if blockEntityData["mealEnable"] != meal:
+        blockEntityData["mealEnable"] = meal
+        ToAllPlayerBlockMolang(blockPos, "variable.mod_meal", meal)
 
 
 @AllowCall

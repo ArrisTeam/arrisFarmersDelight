@@ -50,6 +50,15 @@
 					"effect": "boil"
 				}
 			}
+		},
+		"animation.cooking_pot.boil_soup": {
+			"loop": true,
+			"animation_length": 3,
+			"sound_effects": {
+				"2.9": {
+					"effect": "boil_soup"
+				}
+			}
 		}
 	}
 }

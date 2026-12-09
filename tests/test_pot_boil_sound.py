@@ -59,9 +59,11 @@ def testTheModelsBoilIsTheWaterOneAndTheScenesIsTheSoupOne():
 
 def testTheModelKeepsItsWaterBoilWhenTheSceneShowsAnEmptyHeatedPot():
     assert "variable.mod_food = 0.0;" in ENTITY["scripts"]["initialize"]
-    gate = _gate("boil")
-    assert gate == "variable.mod_heat == 1.0 && (variable.mod_open < 0.5 || variable.mod_food < 0.5)", \
+    scene = "(variable.mod_open < 0.5 || variable.mod_food < 0.5)"
+    assert _gate("boil") == "variable.mod_heat == 1.0 && variable.mod_meal < 0.5 && " + scene, \
         "没有场景（离得远）照响；场景画着锅、锅是空的也照响；场景画着锅里有东西时归场景"
+    assert _gate("boil_soup") == "variable.mod_heat == 1.0 && variable.mod_meal >= 0.5 && " + scene, \
+        "锅里有煮好的菜时模型换汤沸声（对照表 C-234），归属和水沸声一样：场景画着锅里有东西时归场景"
     assert _gate("boil_water") is None and "boil_water" not in ENTITY["sound_effects"]
     effects = ANIMATIONS["animation.cooking_pot.boil"]["sound_effects"]
     assert [entry["effect"] for entry in effects.values()] == ["boil"]

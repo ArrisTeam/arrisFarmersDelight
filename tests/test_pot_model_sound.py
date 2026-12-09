@@ -8,7 +8,9 @@ JE CookingPotBlock.animateTick（java:183-196）：受热时每次 1/10 放一�
 音量 0.5；音调在 JE 里是 [0.9, 1.1) 里均匀随机，定义拆成五档等概率的变体，每档取那一段的中点 0.92 / 0.96 / 1.00 / 1.04 / 1.08。
 节拍：动画是固定周期。JE 的 animateTick 每刻在玩家身边抽 667 × 2 次格子（ClientLevel.animateTick：半径 16、32 各一次，每轴 nextInt(r) - nextInt(r)），
 离玩家 1 ~ 3 格的锅平均 2.9 ~ 3.5 秒响一声；取 3 秒一声（原来 8 秒一声，采样本身 4.6 ~ 5.1 秒长，JE 里一段没完下一段就来了）。
-"有没有煮好的菜"客户端的模型不知道（服务端没往模型推），模型只放水沸声；装了前置包、站点画着锅里有东西时模型不响，由站点放汤沸声（tests/test_pot_boil_sound.py）。
+锅里有没有煮好的菜由服务端推给模型（variable.mod_meal，Server/CookingPot.syncMealFlag；方块实体加载时 Client/BlockEntityRestore 照存着的补），
+有菜放汤沸声 ambient.cooking_pot.boil_soup_classic（JE 的 boil_soup，数一样；对照表 C-234），没有放水沸声；装了前置包、站点画着锅里有东西时
+模型两条都不响，由站点放汤沸声（tests/test_pot_boil_sound.py）。
 """
 from __future__ import print_function
 
@@ -21,6 +23,7 @@ import fdtest
 RP = os.path.join(fdtest.ROOT, "rp")
 Mix = fdtest.load("Shared.Rules.SoundMix")
 WATER = ["sounds/cooking_pot/boil_water1", "sounds/cooking_pot/boil_water2"]
+SOUP = ["sounds/cooking_pot/boil_soup1", "sounds/cooking_pot/boil_soup2", "sounds/cooking_pot/boil_soup3"]
 PITCHES = (0.92, 0.96, 1.0, 1.04, 1.08)
 
 
@@ -69,11 +72,30 @@ def testTheModelBoilsEveryThreeSecondsLikeJavaNextToThePot():
 
 
 def testTheModelBoilsWhenHeatedUnlessTheSceneShowsFoodInThePot():
-    gates = [entry for entry in ENTITY["scripts"]["animate"] if isinstance(entry, dict) and "boil" in entry]
-    assert gates == [{"boil": "variable.mod_heat == 1.0 && (variable.mod_open < 0.5 || variable.mod_food < 0.5)"}]
-    assert ENTITY["sound_effects"] == {"boil": "ambient.cooking_pot.boil"} and ENTITY["animations"]["boil"] == "animation.cooking_pot.boil"
+    gates = [entry for entry in ENTITY["scripts"]["animate"] if isinstance(entry, dict) and set(entry) & set(["boil", "boil_soup"])]
+    scene = "(variable.mod_open < 0.5 || variable.mod_food < 0.5)"
+    assert gates == [{"boil": "variable.mod_heat == 1.0 && variable.mod_meal < 0.5 && " + scene},
+                     {"boil_soup": "variable.mod_heat == 1.0 && variable.mod_meal >= 0.5 && " + scene}], gates
+    assert ENTITY["sound_effects"] == {"boil": "ambient.cooking_pot.boil", "boil_soup": "ambient.cooking_pot.boil_soup_classic"}
+    assert ENTITY["animations"]["boil"] == "animation.cooking_pot.boil" and ENTITY["animations"]["boil_soup"] == "animation.cooking_pot.boil_soup"
     assert "boil_water" not in ENTITY["animations"] and "animation.cooking_pot.boil_water" not in ANIMATIONS
     assert "variable.mod_food = 0.0;" in ENTITY["scripts"]["initialize"] and "variable.mod_open = 0.0;" in ENTITY["scripts"]["initialize"]
+    assert "variable.mod_meal = 0.0;" in ENTITY["scripts"]["initialize"]
+
+
+def testWithAMealInThePotTheModelBoilsJavasSoupSamplesTheSameWay():
+    """JE：锅里有菜时 animateTick 放 block.cooking_pot.boil_soup（boil_soup1-3），音量音调和水沸声一样（对照表 C-234）。
+    站点的 ambient.cooking_pot.boil_soup（采样自带 20，站点除回去）不动，模型用另一条定义。"""
+    samples = DEFINITIONS["ambient.cooking_pot.boil_soup_classic"]["sounds"]
+    assert sorted(set(sample["name"] for sample in samples)) == SOUP
+    assert set(sample["volume"] for sample in samples) == set([0.5]) and len(set(sample["weight"] for sample in samples)) == 1
+    for name in SOUP:
+        assert sorted(sample["pitch"] for sample in samples if sample["name"] == name) == list(PITCHES), name
+    assert Mix.MODEL_ONLY["ambient.cooking_pot.boil_soup_classic"] == (0.5, PITCHES)
+    assert Mix.BUILT_IN["ambient.cooking_pot.boil_soup"] == (20.0, 1.0), "站点的那条照旧"
+    soup, water = ANIMATIONS["animation.cooking_pot.boil_soup"], ANIMATIONS["animation.cooking_pot.boil"]
+    assert soup["loop"] is True and soup["animation_length"] == water["animation_length"]
+    assert list(soup["sound_effects"].items()) == [("2.9", {"effect": "boil_soup"})]
 
 
 if __name__ == "__main__":

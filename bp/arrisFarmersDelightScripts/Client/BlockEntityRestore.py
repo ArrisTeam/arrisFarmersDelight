@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """BlockEntityRestore - 方块实体在本端加载时按存档数据恢复 molang（客户端）
 
-厨锅 / 煎锅的"支架"（托盘、厨锅的吊把手）"加热"、派吃到第几块都由服务端在变化时广播；
+厨锅 / 煎锅的"支架"（托盘、厨锅的吊把手）"加热"、厨锅里有没有煮好的菜、派吃到第几块都由服务端在变化时广播；
 区块重新加载或玩家刚进服时，客户端按方块实体数据自己补一次。
 """
 from ..QuModLibs.Client import Listen
@@ -34,5 +34,8 @@ def OnBlockEntityLoaded(args):
         handle = unwrap(exData.get("handleEnable")) if blockName == _POT else None          # 吊把手只有厨锅有
         if handle is not None:
             blockInfo.SetBlockEntityMolangValue(blockPos, "variable.mod_handle", handle)
+        meal = unwrap(exData.get("mealEnable")) if blockName == _POT else None              # 锅里有没有煮好的菜（汤沸声，Server/CookingPot.syncMealFlag）
+        if meal is not None:
+            blockInfo.SetBlockEntityMolangValue(blockPos, "variable.mod_meal", meal)
     else:
         blockInfo.SetBlockEntityMolangValue(blockPos, "variable.mod_pie", unwrap(exData.get("blockStatus"), 0.0))

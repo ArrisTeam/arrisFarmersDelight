@@ -21,6 +21,7 @@
         "bubble": "animation.cooking_pot.bubble",
         "shelf": "animation.cooking_pot.shelf",
         "boil": "animation.cooking_pot.boil",
+        "boil_soup": "animation.cooking_pot.boil_soup",
         "scene": "animation.cooking_pot.scene"
       },
       "render_controllers": [
@@ -33,11 +34,13 @@
         "bubble":  "arris:bubble_pop"
       },
       "sound_effects": {
-        "boil": "ambient.cooking_pot.boil"
+        "boil": "ambient.cooking_pot.boil",
+        "boil_soup": "ambient.cooking_pot.boil_soup_classic"
       },
       "scripts":{
         "initialize": [
           "variable.mod_heat = 0.0;",
+          "variable.mod_meal = 0.0;",
           "variable.mod_shelf = 0.0;",
           "variable.mod_handle = 0.0;",
           "variable.mod_open = 0.0;",
@@ -54,7 +57,10 @@
         ],
         "animate": [
           {
-            "boil": "variable.mod_heat == 1.0 && (variable.mod_open < 0.5 || variable.mod_food < 0.5)"
+            "boil": "variable.mod_heat == 1.0 && variable.mod_meal < 0.5 && (variable.mod_open < 0.5 || variable.mod_food < 0.5)"
+          },
+          {
+            "boil_soup": "variable.mod_heat == 1.0 && variable.mod_meal >= 0.5 && (variable.mod_open < 0.5 || variable.mod_food < 0.5)"
           },
           {
             "smoke": "variable.mod_heat == 1.0 && variable.mod_open < 0.5"

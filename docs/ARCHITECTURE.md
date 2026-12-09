@@ -1437,11 +1437,15 @@ JE 的声音事件是个名字，音量音调由调用 `level.playSound` 的那�
 - **随机音调**：规则给公式、调用方给 [0, 1) 的随机数（测试里换成定值）。**位置**：JE 的 `playSound(null, BlockPos, …)` 在方块中心（原版 `Level.java:419-421`），
   `entity.blockPosition()` 是实体所在那一格（向下取整）再取中心（`JeSounds.center` / `blockCenterOf`）；手持煎锅的两声在脚下 x、z 各加 0.5（FD 原样）。
 - **方块实体模型的动画放的声音**传不了音量音调（Strata 知识库 ANIMATION_EFFECTS.md §5.1）：JE 的数直接写进定义，记在 `SoundMix.MODEL_ONLY`，脚本不放它们。
-  现在只有厨锅烧着时的水沸声 `ambient.cooking_pot.boil`（JE `CookingPotBlock.animateTick` 的 `block.cooking_pot.boil`，两段水沸声）：每个采样 0.5，
+  现在是厨锅烧着时的水沸声 `ambient.cooking_pot.boil`（JE `CookingPotBlock.animateTick` 的 `block.cooking_pot.boil`，两段水沸声）和锅里有煮好的菜时换的
+  汤沸声 `ambient.cooking_pot.boil_soup_classic`（JE 的 `block.cooking_pot.boil_soup`，三段汤沸声；对照表 C-234）：每个采样 0.5，
   JE 每声在 [0.9, 1.1) 里随机的音调拆成五档等概率的变体（0.92 / 0.96 / 1.00 / 1.04 / 1.08），动画 3 秒放一声。JE 是受热时每次 `animateTick` 1/10，
   `animateTick` 由客户端按 `ClientLevel.animateTick` 的抽法挑方块（每刻 667 × 2 次、每轴两个随机数相减），离玩家越远越稀：紧挨着的锅平均约 2.9 秒一声、
   隔 3 格约 3.3 秒；这边固定 3 秒、和距离无关。闸门（`rp/entity/cooking_pot.json`）：烧着，且没有站点场景（`mod_open` 0）或场景里锅是空的（`mod_food` 0）；
-  场景里锅里有东西时归场景放汤沸声。原来的 `ambient.cooking_pot.boil_water` 并进了这一条。
+  `mod_meal` 0 放水沸声、1 放汤沸声。场景里锅里有东西时归场景放汤沸声（站点自己的 `ambient.cooking_pot.boil_soup`，采样自带 20，不动它）。
+  `mod_meal` 是服务端推的：锅每一步（0.2 秒）看预览槽有没有菜，和存着的 `mealEnable` 不一样才广播（`Server/CookingPot.syncMealFlag`，谁改的预览槽都跟得上），
+  客户端加载方块实体时照 `mealEnable` 补（`Client/BlockEntityRestore`，和 `mod_heat` 一样）。原来的 `ambient.cooking_pot.boil_water` 并进了水沸声那一条。
+  声音没人听过；游戏内自检 `Server/Debug/McdkPotBoilTest` + `Client/Debug/McdkPotClientTest.mcdk_test_pot_model_flags` 核两口锅的旗。
 - `tests/test_sound_call_sites.py` 一处一处扫脚本里放声音的地方：Fx 的调用没给音量音调的，声音名得是两边都不自带数的（认不出名字的写进它的例外表、带理由）；
   发 `OnPlaySound` 只经 Fx；客户端 `PlayCustomMusic` 所在的函数要么经了 `engineArgs`、要么写进例外表；厨锅站点的倍数表和 `BUILT_IN` 一致；
   模型动画放的本包定义都在 `MODEL_ONLY` 里。游戏内自检 `Server/Debug/McdkSoundTest.py` 核服务端发出去的是什么（声音要人听）。
@@ -1534,10 +1538,12 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   引擎放下改了名的箱子类方块时自己会不会把名字给方块实体、标题用不用它，`McdkPotNameTest` 顺便量。
 - 声音（见「声音（对照 JE）」）：
   - 厨锅烧着时的沸腾声是方块实体模型的动画放的，传不了音量音调：JE 每声在 0.9 ~ 1.1 里随机的音调只能拆成定义里五档等概率的变体，
-    节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时 JE 换成汤沸声，模型不知道锅里有没有菜
-    （服务端没往模型推这个；要做就照"加热"那样推一个 molang 变量、方块实体加载时补上），经典玩法的锅一直放水沸声——这一条是没做，不是做不到。
-  - 橱柜的关门声、"第一个人打开才响开门声、最后一个人离开才响关门声"：官方文档里没有服务端的容器打开 / 关上事件；客户端有 `ClientChestCloseEvent`
-    （文档写着小箱子、大箱子、末影箱），对 `netease:block_chest` 的橱柜来不来没量过。现在开门声每次右键都响、放在方块中心（JE 在柜门那一面的中心，
+    节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时换汤沸声照 JE 做了（2026-12-09，对照表 C-234：服务端推 `mod_meal`）。
+    `mod_heat`、`mod_meal` 都是"变了才推 + 加载时补"：前置包那边量到方块实体进世界十来秒后会没有事件地重建一次（模型的变量全丢，站点的 `PotModel.check` 因此隔一会儿重推），
+    经典玩法的这两个变量重建后丢不丢没量过。
+  - 橱柜的关门声、"第一个人打开才响开门声、最后一个人离开才响关门声"：官方文档里没有服务端的容器打开 / 关上事件；客户端有 `ClientChestOpenEvent` / `ClientChestCloseEvent`
+    （文档写着小箱子、大箱子、末影箱），对 `netease:block_chest` 的橱柜来不来没量过：客户端自检 `Client/Debug/McdkChestEventsTest`（listen 之后开关橱柜、篮子、
+    对照的原版箱子和木桶，read 读记下的事件和载荷）。来了才能照 JE 做（客户端报给服务端数人头）。现在开门声每次右键都响、放在方块中心（JE 在柜门那一面的中心，
     橱柜的朝向这边怎么读没量过）；关门不响（橱柜 JSON 的 `netease:block_chest.mute` 是 true，官方文档说它关掉引擎自己的开 / 关箱声）。
   - 背刺的暴击声：基岩版原版 `game.player.attack.critical` 每个采样自带 0.2（JE 的 0.7），调用给的音量钳在 1，听到的比 JE 小。
   - JE 同一个事件里一部分采样另带音调的：削皮（`item.axe.strip` 一半采样音调 0.85）、倒桶（`item.bucket.empty` 一个采样 0.9），基岩版的定义里没有这几个变体，

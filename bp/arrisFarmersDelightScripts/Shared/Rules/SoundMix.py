@@ -45,9 +45,12 @@ JAVA_SAMPLES = {
     "game.player.attack.critical": (0.7, 1.0),          # entity.player.attack.crit：crit1-3 各 volume 0.7
 }
 # 只给模型动画放的定义 -> (每个采样的音量, 各档音调)。厨锅烧着时的水沸声：JE CookingPotBlock.animateTick（java:183-196）的
-# block.cooking_pot.boil（FD sounds.json：boil_water1-2），音量 0.5、音调 nextFloat() * 0.2 + 0.9——[0.9, 1.1) 切五段等概率，每段取平均
+# block.cooking_pot.boil（FD sounds.json：boil_water1-2），音量 0.5、音调 nextFloat() * 0.2 + 0.9——[0.9, 1.1) 切五段等概率，每段取平均；
+# 锅里有煮好的菜时同一处换成 block.cooking_pot.boil_soup（boil_soup1-3），数一样（对照表 C-234）。站点自己放的汤沸声是另一条定义
+# ambient.cooking_pot.boil_soup（采样自带 20，见 BUILT_IN），不动它
 MODEL_ONLY = {
     "ambient.cooking_pot.boil": (0.5, (0.92, 0.96, 1.0, 1.04, 1.08)),
+    "ambient.cooking_pot.boil_soup_classic": (0.5, (0.92, 0.96, 1.0, 1.04, 1.08)),
 }
 
 

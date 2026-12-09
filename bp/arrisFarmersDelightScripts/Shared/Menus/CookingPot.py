@@ -50,7 +50,7 @@ _stateReader, _takenHandler, _clock = [None], [None], [time.time]
 
 
 def setStateReader(reader):
-    """服务端登记读数函数 reader(实例键) -> {"heated": 布尔, "progress": 0-1, "preview": 物品堆或 None}（缺的键不发）。"""
+    """服务端登记读数函数 reader(实例键) -> {"heated": 布尔, "progress": 0-1, "preview": 物品堆或 None, "vessel", "servedOn"}（缺的键不发；见 stateFrom）。"""
     _stateReader[0] = reader
 
 
@@ -66,11 +66,12 @@ def setClock(clock=None):
 
 def stateFrom(data, cookSeconds):
     """
-    厨锅方块实体数据 -> 界面数据 {"heated", "progress", "preview"}。data 读缺了的键得到 None（引擎的方块实体数据对象就是这样），
+    厨锅方块实体数据 -> 界面数据 {"heated", "progress", "preview", "vessel", "servedOn"}。data 读缺了的键得到 None（引擎的方块实体数据对象就是这样），
     cookSeconds 是一份菜的缺省烹饪时长：计时从总时长倒数到 0，没在烹饪时是满值，进度为 0。没热源时照样按计时画（对照表 B-080：
     JE 的 getCookProgressionScaled 只看 cookTime，没热源时 cookTime 每刻退 2，箭头一点点缩回去；这边计时跟着往回走，见 HandCooking）。
     总时长优先读方块实体数据的 timerTotal（按配方的 CookTime，和 JE 一样番茄酱 5 秒、南瓜盅 20 秒），没有才用 cookSeconds。
-    预览是煮好、还没装进容器的成品（预览槽里的一份物品，空槽为 None）。
+    预览是煮好、还没装进容器的成品（预览槽里的一份物品，空槽为 None）；vessel 是盛它要的容器、servedOn 是悬停第二行的前半句（SERVED_ON），
+    不要容器（或没有预览）时是 None 和空串。
     """
     heated = bool(data["heatEnable"])
     timer, total = data["timer"], data["timerTotal"]
