@@ -16,9 +16,9 @@ import fdtest
 CropGrowth = fdtest.load("Shared.Rules.CropGrowth")
 Farming = fdtest.load("Shared.Data.Farming")
 
-# 旧催熟表（farmCrop.CropAccelerateTheRipening）里的 11 族与最大阶段
+# 旧催熟表（farmCrop.CropAccelerateTheRipening）里的 11 族与最大阶段；番茄苗那一族 2026-12-10 补了 JE 年龄 3 那一级（对照表 A-030），6 → 7
 _LEGACY_CHAIN = [
-    ("arris:cabbages_stage", 7), ("arris:budding_tomatoes_stage", 6), ("arris:tomatoes_vine_stage", 3),
+    ("arris:cabbages_stage", 7), ("arris:budding_tomatoes_stage", 7), ("arris:tomatoes_vine_stage", 3),
     ("arris:onions_stage", 3), ("arris:rich_soil_wheat", 7), ("arris:rich_soil_beetroot", 3),
     ("arris:rich_soil_carrots", 3), ("arris:rich_soil_potatoes", 3), ("arris:rice_stage", 3),
     ("arris:rice_upper_crop_stage", 3), ("arris:rich_soil_torchflower", 2),
@@ -46,7 +46,12 @@ def testTableCoversExactlyTheLegacyCropsAndTheStems():
 
 def testSplitStage():
     assert CropGrowth.splitStage("arris:onions_stage2") == ("arris:onions_stage", 2)
-    assert CropGrowth.splitStage("arris:budding_tomatoes_stage6") == ("arris:budding_tomatoes_stage", 6)
+    # 番茄苗那一族按名字表（names）：JE 年龄 3 是 arris:budding_tomatoes_age3（第 3 级），stage3..6 是地上那株番茄藤（第 4..7 级）
+    assert CropGrowth.splitStage("arris:budding_tomatoes_stage6") == ("arris:budding_tomatoes_stage", 7)
+    assert CropGrowth.splitStage("arris:budding_tomatoes_stage3") == ("arris:budding_tomatoes_stage", 4)
+    assert CropGrowth.splitStage("arris:budding_tomatoes_age3") == ("arris:budding_tomatoes_stage", 3)
+    assert CropGrowth.splitStage("arris:budding_tomatoes_stage2") == ("arris:budding_tomatoes_stage", 2)
+    assert CropGrowth.splitStage("arris:budding_tomatoes_stage7") == (None, None)
     assert CropGrowth.splitStage("arris:rich_soil") == (None, None)
     for name in ("arris:organic_compost_stage2", "minecraft:wheat", "arris:cabbages_stagex", "arris:onions_stage4",
                  "arris:cabbages_stage8", "arris:rich_soil_torchflower3", ""):
@@ -80,9 +85,21 @@ def testOnionCarrotPotatoAgesFollowJeBlockstate():
 
 def testTomatoAgeAxisJoinsBuddingAndTomatoCrop():
     prefix = "arris:budding_tomatoes_stage"
-    # JE 年龄轴：budding 0-3、番茄 0-3 共 8 个；budding 的最大年龄（3）并进第 2 级，所以 Bedrock 只有 7 级
-    assert [CropGrowth.stageOfAge(prefix, age) for age in range(8)] == [0, 1, 2, 2, 3, 4, 5, 6]
-    assert CropGrowth.ageRange(prefix, 2) == (2, 3)
+    # JE 年龄轴：budding 0-3、番茄 0-3 共 8 个，一个年龄一级（JE budding_tomatoes 年龄 0-3 四张模型；2026-12-10 之前年龄 3 并在第 2 级里）
+    assert [CropGrowth.stageOfAge(prefix, age) for age in range(8)] == list(range(8))
+    assert CropGrowth.ageRange(prefix, 2) == (2, 2) and CropGrowth.ageRange(prefix, 3) == (3, 3)
+    assert [CropGrowth.stageName(prefix, stage) for stage in range(8)] == [
+        "arris:budding_tomatoes_stage0", "arris:budding_tomatoes_stage1", "arris:budding_tomatoes_stage2", "arris:budding_tomatoes_age3",
+        "arris:budding_tomatoes_stage3", "arris:budding_tomatoes_stage4", "arris:budding_tomatoes_stage5", "arris:budding_tomatoes_stage6"]
+    spec = CropGrowth.FAMILIES[prefix]
+    assert spec["rowStages"] == (0, 1, 2, 3) and spec["climbFrom"] == 4, "同种作物认苗的四级；第 4 级（地上那株 0 龄）起爬绳"
+
+
+def testOldSavesKeepTheirBuddingStages():
+    # 旧存档里的方块名不变、各自还是原来那个 JE 年龄起：stage2 = 苗年龄 2（原来是 2-3），stage3..6 = 番茄 0-3
+    prefix = "arris:budding_tomatoes_stage"
+    for name, age in (("arris:budding_tomatoes_stage2", 2), ("arris:budding_tomatoes_stage3", 4), ("arris:budding_tomatoes_stage6", 7)):
+        assert CropGrowth.ageRange(prefix, CropGrowth.splitStage(name)[1])[0] == age, name
 
 
 def testEveryStageHasABlockAndIsInCropsDict():
@@ -92,14 +109,19 @@ def testEveryStageHasABlockAndIsInCropsDict():
             name = CropGrowth.stageName(prefix, stage)
             assert name in identifiers, name
             assert name in Farming.cropsDict, name       # 随机刻生长走的是 cropsDict 登记的方块
-        assert CropGrowth.stageName(prefix, CropGrowth.lastStage(prefix) + 1) not in identifiers, prefix
+        if "names" not in CropGrowth.FAMILIES[prefix]:
+            assert CropGrowth.stageName(prefix, CropGrowth.lastStage(prefix) + 1) not in identifiers, prefix
+        else:
+            assert len(CropGrowth.FAMILIES[prefix]["names"]) == CropGrowth.lastStage(prefix) + 1, prefix
 
 
 def testIsFamilyBlock():
     assert CropGrowth.isFamilyBlock("arris:cabbages_stage3", "arris:cabbages_stage")
     assert not CropGrowth.isFamilyBlock("arris:onions_stage3", "arris:cabbages_stage")
-    assert CropGrowth.isFamilyBlock("arris:budding_tomatoes_stage1", "arris:budding_tomatoes_stage", (0, 1, 2))
-    assert not CropGrowth.isFamilyBlock("arris:budding_tomatoes_stage4", "arris:budding_tomatoes_stage", (0, 1, 2))
+    assert CropGrowth.isFamilyBlock("arris:budding_tomatoes_stage1", "arris:budding_tomatoes_stage", (0, 1, 2, 3))
+    assert CropGrowth.isFamilyBlock("arris:budding_tomatoes_age3", "arris:budding_tomatoes_stage", (0, 1, 2, 3))
+    assert not CropGrowth.isFamilyBlock("arris:budding_tomatoes_stage3", "arris:budding_tomatoes_stage", (0, 1, 2, 3))
+    assert not CropGrowth.isFamilyBlock("arris:budding_tomatoes_stage4", "arris:budding_tomatoes_stage", (0, 1, 2, 3))
     assert not CropGrowth.isFamilyBlock("minecraft:air", "arris:cabbages_stage")
 
 

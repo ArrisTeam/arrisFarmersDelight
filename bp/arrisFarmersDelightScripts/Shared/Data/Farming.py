@@ -85,7 +85,8 @@ cropsDict = {
     "arris:cabbages_stage7": "",
     "arris:budding_tomatoes_stage0": "arris:budding_tomatoes_stage1",
     "arris:budding_tomatoes_stage1": "arris:budding_tomatoes_stage2",
-    "arris:budding_tomatoes_stage2": "arris:budding_tomatoes_stage3",
+    "arris:budding_tomatoes_stage2": "arris:budding_tomatoes_age3",      # 2026-12-10 起苗的年龄 3 是单独一级（对照表 A-030）
+    "arris:budding_tomatoes_age3": "arris:budding_tomatoes_stage3",
     "arris:budding_tomatoes_stage3": "arris:budding_tomatoes_stage4",
     "arris:budding_tomatoes_stage4": "arris:budding_tomatoes_stage5",
     "arris:budding_tomatoes_stage5": "arris:budding_tomatoes_stage6",

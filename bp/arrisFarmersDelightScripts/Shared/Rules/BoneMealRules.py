@@ -21,7 +21,7 @@ from .Stems import fruitEdits
 from .WildSpread import WILD_CROPS, WILD_RICE, SANDY_SHRUB, wildBoneMeal
 
 BASE_PREFIX = "arris:budding_tomatoes_stage"
-BASE_FIRST_TOMATO_STAGE = 3          # budding_tomatoes_stage3 起是番茄年龄 0
+BASE_FIRST_TOMATO_STAGE = 4          # 番茄苗那一族第 4 级（方块 arris:budding_tomatoes_stage3）起是番茄年龄 0（第 3 级是苗的年龄 3，CropGrowth）
 TOMATO_MAX_AGE = 3
 RICE_PREFIX = "arris:rice_stage"
 RICE_SUPPORTING = "arris:rice_supporting"
@@ -58,7 +58,7 @@ def _tomatoAge(name):
 
 
 def _tomatoName(onVine, age):
-    return VINE_PREFIX + str(age) if onVine else BASE_PREFIX + str(BASE_FIRST_TOMATO_STAGE + age)
+    return VINE_PREFIX + str(age) if onVine else stageName(BASE_PREFIX, BASE_FIRST_TOMATO_STAGE + age)
 
 
 def isTomatoTarget(world, pos, name):

@@ -87,6 +87,14 @@
         "netease_model": "arris:web_preset",
         "sound": "grass"
     },
+    "arris:budding_tomatoes_age3": {
+        "model_item_texture": "arris:budding_tomatoes_age3",
+        "model_textures": [
+            "arris:budding_tomatoes_age3"
+        ],
+        "netease_model": "arris:web_preset",
+        "sound": "grass"
+    },
     "arris:budding_tomatoes_stage3": {
         "model_item_texture": "arris:budding_tomatoes_stage3",
         "model_textures": [

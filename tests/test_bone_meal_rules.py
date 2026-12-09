@@ -20,6 +20,7 @@ POS = (0, 1, 0)
 CABBAGE = "arris:cabbages_stage"
 ONION = "arris:onions_stage"
 BUDDING = "arris:budding_tomatoes_stage"
+AGE3 = "arris:budding_tomatoes_age3"
 VINE = "arris:tomatoes_vine_stage"
 RICE = "arris:rice_stage"
 PANICLE = "arris:rice_upper_crop_stage"
@@ -94,14 +95,16 @@ def _tomatoColumn(base, vines=(), rope=True):
 
 
 def testBuddingTomatoUsesOneToFourOnTheAgeAxis():
-    # BuddingTomatoBlock.performBonemeal：年龄轴 0-7（budding 0-3 接番茄 0-3）+ nextInt(1, 4)
+    # BuddingTomatoBlock.performBonemeal：年龄轴 0-7（budding 0-3 接番茄 0-3）+ nextInt(1, 4)；苗年龄 3 是 arris:budding_tomatoes_age3，
+    # 地上那株番茄藤 0-3 是 arris:budding_tomatoes_stage3..6
     assert _stageAfter(BUDDING + "0", ints=[1]) == (True, BUDDING + "1")
-    assert _stageAfter(BUDDING + "0", ints=[3]) == (True, BUDDING + "2")       # 年龄 3 并在第 2 级
+    assert _stageAfter(BUDDING + "0", ints=[3]) == (True, AGE3)                # 年龄 3：苗的最后一张外观
     assert _stageAfter(BUDDING + "0", ints=[4]) == (True, BUDDING + "3")       # 年龄 4 = 番茄年龄 0
     assert _stageAfter(BUDDING + "1", ints=[4]) == (True, BUDDING + "4")
-    assert _stageAfter(BUDDING + "2", ints=[3, 1]) == (True, BUDDING + "3")    # 级内年龄 3 + 1
-    assert _stageAfter(BUDDING + "2", ints=[2, 1]) == (True, BUDDING + "2")    # 2 + 1 = 3 还是第 2 级
-    assert _stageAfter(BUDDING + "2", ints=[3, 4]) == (True, BUDDING + "6")    # 3 + 4 = 7 成熟
+    assert _stageAfter(BUDDING + "2", ints=[1]) == (True, AGE3)                # 2 + 1 = 3
+    assert _stageAfter(BUDDING + "2", ints=[2]) == (True, BUDDING + "3")       # 2 + 2 = 4：长成番茄
+    assert _stageAfter(AGE3, ints=[1]) == (True, BUDDING + "3")                # 3 + 1 = 4：超过苗的最大年龄就变番茄（JE：藤龄 = 超出部分 - 1）
+    assert _stageAfter(AGE3, ints=[4]) == (True, BUDDING + "6")                # 3 + 4 = 7 成熟
 
 
 def testTomatoCropGrowsOneOrTwo():

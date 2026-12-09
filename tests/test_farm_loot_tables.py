@@ -181,9 +181,9 @@ def testBlocksUseTheRightLootTables():
     for stage in range(3):
         assert table(stage, "arris:onions_stage") == "loot_tables/immaturate_onions.json"
     assert table(3, "arris:onions_stage") == "loot_tables/mature_onions.json"
-    for stage in range(6):
+    for stage in range(7):                      # 苗 0-3（第 3 级是 arris:budding_tomatoes_age3）、没熟的番茄藤 0-2：1 颗种子
         assert table(stage, "arris:budding_tomatoes_stage") == "loot_tables/immaturate_tomatoes.json"
-    assert table(6, "arris:budding_tomatoes_stage") == "loot_tables/mature_tomatoes.json"
+    assert table(7, "arris:budding_tomatoes_stage") == "loot_tables/mature_tomatoes.json"
     for stage in range(3):
         assert table(stage, "arris:tomatoes_vine_stage") == "loot_tables/air_loot.json"
     assert table(3, "arris:tomatoes_vine_stage") == "loot_tables/mature_tomato_vines.json"

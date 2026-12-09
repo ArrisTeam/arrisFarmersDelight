@@ -278,7 +278,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   它们本来就没有 `water_destory`（JE 里会含水的流水冲不掉），两样不打架。引擎自己放（玩家拿方块物品放）、脚本 `SetBlockNew` 放进水源格时液体层是不是水、
   拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量（还没在游戏里跑）。厨锅、砧板、绳栅栏 JE 里也会含水，不在这一波。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
-  菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、番茄苗第 2 级、沃土上的胡萝卜 / 土豆）取这几个年龄的外接盒，
+  菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、沃土上的胡萝卜 / 土豆；番茄苗第 2 级 2026-12-10 拆成了两级，各是一个年龄）取这几个年龄的外接盒，
   盛宴取托盘和菜的外接盒（托盘 1..15 见方、菜在它里面，哪个朝向都一样），饭卷拼盘按朝向写外接盒、由引擎跟着 `direction` 转（JSON 写 direction 0 朝南的
   1..15 × 0..3 × 2..14，见「和 JE 的出入」），菌落多出来的"单个蘑菇"那一档照原版蘑菇（6 × 6 × 6）。沃土耕地的碰撞 15 像素高
   （JE 的耕地形状就是碰撞）：砧板的支撑照碰撞箱判（`BoardSupport`），所以它和原版耕地一样撑不住砧板（照 JE 代码读也撑不住：支撑形状缺省就是碰撞箱）。
@@ -871,7 +871,7 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   封顶 1 以后平均要等 JE 的 1.28 倍（见「和 JE 的出入」）。2026-12-07 以前按"Bedrock 一格每刻 1 / 4096"乘 3，没封顶的那些长得是 JE 的约 2.35 倍快。
 - 生长公式（JE 的 `CropBlock.getGrowthSpeed`，`CropTick.cropSpeed`）：脚下 3×3 能养它的格子记 1、湿的记 3。稻穗脚下那一层的稻苗记 1，
   同一层的原版耕地、沃土耕地也记（JE 的稻穗是 CROP 类，`Block.canSustainPlant` 认耕地；对照表 A-068）。
-  四边四角有没有"同种作物"照 JE 的 `is(block)`：认这一族的方块，长到头在 JE 变成另一种方块的只认前面那几级（`CropGrowth` 的 `rowStages`：budding 番茄的第 0–2 级、
+  四边四角有没有"同种作物"照 JE 的 `is(block)`：认这一族的方块，长到头在 JE 变成另一种方块的只认前面那几级（`CropGrowth` 的 `rowStages`：budding 番茄的第 0–3 级、
   火把花苗的第 0–1 级，开了花的火把花在 JE 是 `TORCHFLOWER`）；沃土耕地上的原版作物在 JE 就是原版作物方块，所以旁边普通耕地上的原版作物
   （`minecraft:wheat`、`carrots`、`potatoes`、`beetroot`、`torchflower_crop`）也算同种（`kin`；对照表 A-076）。反过来，原版作物自己怎么长是引擎算的，这边不管。
 - 亮度（`Shared/Rules/RawLight`，服务端 `FarmWorld.rawLight` / `rawLightAt`）：JE 看 `getRawBrightness(pos, 0)`——方块光和天空光取大的，天空光不随昼夜、天气变，
@@ -928,6 +928,12 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   用 `budding_tomatoes_stage0..3`、地上那株番茄藤用 `tomatoes_stage0..3`（JE blockstate 里 `ropelogged = false` 的那一套）；绳上的番茄藤是
   `tomatoes_on_rope_stage0..3`，网易模型把绳子画在贴图正中两列（x 7、8），别的像素和 JE 一样。2026-12-10 之前地上那株 0 龄（`budding_tomatoes_stage3.png`）
   用的是 `tomatoes_on_rope_stage0` 那张（和绑在旧绳子上的 `tomatoes_old_stage0` 一个轮廓），对照表 L-003，换成了 `tomatoes_stage0`。
+- 番茄苗 JE 年龄 3 那张外观（对照表 A-030）：JE 的 `budding_tomatoes` 年龄 0-3 有 4 张模型，这边原来只有 `arris:budding_tomatoes_stage0..2` 三个方块，
+  stage2 顶着年龄 2 和 3（一级合两次转变）；`stage3..6` 早就是地上那株番茄藤的四级，名字不能挪，所以年龄 3 用一个新名字的方块 `arris:budding_tomatoes_age3`
+  （贴图 JE 的 `budding_tomatoes_stage3.png`，选取框 14 像素高；stage2 的选取框改成 JE 年龄 2 的 10 像素）。`CropGrowth` 里这一族改成一个年龄一级、
+  带一张名字表（`names`：第 3 级是 `age3`，第 4..7 级是 `stage3..6`，`splitStage` / `stageName` 按表认），同种作物认苗的四级（`rowStages` 0–3）、第 4 级起爬绳；
+  骨粉（`BoneMealRules.BASE_FIRST_TOMATO_STAGE` 4）、`cropsDict`（stage2 → age3 → stage3）跟着改。原来 stage2 一级两次 CropBlock 转变，拆成两级各一次，
+  种下到长成番茄藤的平均时间不变（`tests/test_crop_tick.py` 用平均随机刻数盯着）；旧存档里的 stage2 还是年龄 2、接着长到 age3。新方块要完整重启才有。
 
 ## 蘑菇菌落（对照 JE）
 

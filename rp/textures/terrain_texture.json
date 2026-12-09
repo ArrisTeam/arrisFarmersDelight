@@ -67,6 +67,9 @@
         "arris:budding_tomatoes_stage2": {
             "textures": "textures/blocks/budding_tomatoes_stage2"
         },
+        "arris:budding_tomatoes_age3": {
+            "textures": "textures/blocks/budding_tomatoes_age3"
+        },
         "arris:budding_tomatoes_stage3": {
             "textures": "textures/blocks/budding_tomatoes_stage3"
         },

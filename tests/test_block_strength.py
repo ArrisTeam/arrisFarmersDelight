@@ -59,7 +59,7 @@ NETEASE = {
     "rope_fence_gate": ["arris:rope_fence_gate", "arris:rope_fence_gate_open"],
     "full_tatami_mat": ["arris:tatami_full_mat", "arris:tatami_full_mat_head"], "half_tatami_mat": ["arris:tatami_half_mat"],
     "organic_compost": _stages("organic_compost_stage", 4), "rich_soil_farmland": ["arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"],
-    "cabbages": _stages("cabbages_stage", 8), "onions": _stages("onions_stage", 4), "budding_tomatoes": _stages("budding_tomatoes_stage", 3),
+    "cabbages": _stages("cabbages_stage", 8), "onions": _stages("onions_stage", 4), "budding_tomatoes": _stages("budding_tomatoes_stage", 3, "budding_tomatoes_age3"),
     "tomatoes": _stages("budding_tomatoes_stage", 7)[3:], "tomatoes_on_rope": _stages("tomatoes_vine_stage", 4),
     "rice": _stages("rice_stage", 4, "rice_supporting"), "rice_panicles": _stages("rice_upper_crop_stage", 4),
     "roast_chicken_block": _stages("roast_chicken_block_stage", 4, "roast_chicken_block_leftover"),

@@ -40,6 +40,7 @@ def testWhatHoldsAVine():
         assert TomatoVine.holds(BASE + str(stage)), stage            # JE 的 TOMATO_CROP：budding 长到头以后
     for stage in (0, 1, 2):
         assert not TomatoVine.holds(BASE + str(stage)), stage        # JE 的 BuddingTomatoBlock 不是 TOMATO_CROP
+    assert not TomatoVine.holds("arris:budding_tomatoes_age3"), "苗的年龄 3 也还是苗"
     for name in (AIR, ROPE, "minecraft:farmland", "minecraft:stone", None, ""):
         assert not TomatoVine.holds(name), name
 

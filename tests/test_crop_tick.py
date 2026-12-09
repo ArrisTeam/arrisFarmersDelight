@@ -84,10 +84,15 @@ def testCropSpeedHalvesWhenSameCropOnBothAxesOrDiagonal():
 
 
 def testBuddingTomatoRowsOnlyCountBuddingStages():
-    # JE 里 budding 与番茄是两种方块：budding 的行判断不把已经长成番茄的邻居（第 3 级起）算进去
+    # JE 里 budding 与番茄是两种方块：budding 的行判断不把已经长成番茄的邻居（arris:budding_tomatoes_stage3 起）算进去，
+    # 苗的四个年龄都算（年龄 3 是 arris:budding_tomatoes_age3）
     w = _wet().put((1, 1, 0), BUDDING + "4").put((0, 1, 1), BUDDING + "5")
     _near(CropTick.cropSpeed(w, BUDDING, POS), 10.0)
+    w.put((1, 1, 0), BUDDING + "3").put((0, 1, 1), BUDDING + "6")
+    _near(CropTick.cropSpeed(w, BUDDING, POS), 10.0)
     w.put((1, 1, 0), BUDDING + "1").put((0, 1, 1), BUDDING + "2")
+    _near(CropTick.cropSpeed(w, BUDDING, POS), 5.0)
+    w.put((1, 1, 0), "arris:budding_tomatoes_age3").put((0, 1, 1), BUDDING + "0")
     _near(CropTick.cropSpeed(w, BUDDING, POS), 5.0)
 
 
@@ -118,9 +123,16 @@ def testOnionTotalTimeMatchesJe():
 
 def testBuddingTomatoStagesMixSoilAndTomatoChances():
     chances = _chances(_wet(), BUDDING)
-    # 第 0、1 级各 1 次 CropBlock 公式（1/3）；第 2 级 budding 年龄 2→3 加上长成番茄共 2 次，都是 CropBlock 公式（JE 等 3 + 3 = 6 次）；
-    # 第 3、4、5 级是番茄年龄 0→1→2→3，每次 1/6
-    _nearAll(chances, [RATIO / 3, RATIO / 3, RATIO / 6, RATIO / 6, RATIO / 6, RATIO / 6, 0.0])
+    # 苗的四级（年龄 0-3，第 3 级是 arris:budding_tomatoes_age3）各 1 次 CropBlock 公式（1/3），年龄 3 再成一次就长成番茄；
+    # 第 4、5、6 级是番茄年龄 0→1→2→3，每次 1/6
+    _nearAll(chances, [RATIO / 3] * 4 + [RATIO / 6] * 3 + [0.0])
+
+
+def testBuddingTomatoTakesAsLongAsBeforeTheAgeThreeLookWasAdded():
+    # A-030 把原来第 2 级（苗年龄 2-3，一级 2 次转变）拆成两级：从种下到长成番茄藤的平均随机刻数不变（JE：4 次，每次 3 个随机刻）
+    ticks = sum(1.0 / chance for chance in _chances(_wet(), BUDDING)[:4])
+    _near(ticks * RATIO, 4 * 3.0)
+    _near(1.0 / _chances(_wet(), BUDDING)[2] + 1.0 / _chances(_wet(), BUDDING)[3], 1.0 / (RATIO / 6))     # 原来第 2 级一级就是 RATIO / 6
 
 
 def testVineGrowsAtTomatoRate():

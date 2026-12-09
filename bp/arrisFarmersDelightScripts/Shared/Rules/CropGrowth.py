@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """CropGrowth - 作物的阶段表：每一级方块对应 JE 的哪几个年龄、怎么长（双端，纯规则）
 
-作物的每个阶段是一个单独的方块，名字以阶段数字结尾（如 arris:cabbages_stage3）。
+作物的每个阶段是一个单独的方块，名字以阶段数字结尾（如 arris:cabbages_stage3）；names 给了的那一族（番茄苗）按这张名字表，
+第 s 级是 names[s]（JE 年龄 3 的那张外观是后补的，名字 arris:budding_tomatoes_age3，原来的 stage3..6 已经是地上那株番茄藤，名字不动）。
 JE 的作物有 8 个年龄（0-7），Bedrock 这边有的每个年龄一个方块（卷心菜），有的几个年龄合成一个方块（洋葱 4 个）。
 FAMILIES 把每一级方块覆盖的 JE 年龄记在 starts 里：第 s 级从年龄 starts[s] 起，到下一级的起点之前为止。
 生长的时间、骨粉的增量都按 JE 的年龄算，再换回方块（见 GrowthRates、CropTick、BoneMealRules）。
@@ -22,6 +23,10 @@ SOIL = "soil"
 _FAST8 = (0, 1, 2, 3, 4, 5, 6, 7)
 _EIGHT_IN_FOUR = (0, 2, 4, 7)          # 洋葱 / 胡萝卜 / 土豆：JE blockstate 里 8 个年龄合成 4 个模型
 _SLOW_SOIL = (SOIL, SLOW_CROP_FACTOR)
+# 番茄苗 JE 年龄 3 那张外观（budding_tomatoes_stage3 模型；对照表 A-030，2026-12-10 补）
+BUDDING_AGE3 = "arris:budding_tomatoes_age3"
+_BUDDING_NAMES = (tuple("arris:budding_tomatoes_stage%d" % stage for stage in range(3)) + (BUDDING_AGE3,)
+                  + tuple("arris:budding_tomatoes_stage%d" % stage for stage in range(3, 7)))
 
 # 方块名前缀（去掉末尾阶段数字）→ 怎么长。kind：crop 普通作物，tomatoBase 番茄地上的一株（budding 阶段接番茄阶段），
 # tomatoVine 绳上的番茄，rice 稻苗，panicle 稻穗，stem 南瓜 / 西瓜茎。bone：骨粉怎么算（BoneMealRules）。
@@ -30,11 +35,12 @@ FAMILIES = {
                              "rates": (SOIL,) * 7},
     "arris:onions_stage": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
                            "rates": (SOIL,) * 7},
-    # 年龄轴把 JE 的 budding 年龄 0-3 接上番茄年龄 0-3：0-2 是 budding，3（成长到头的 budding）与 4 之间的转变
-    # 合进第 2 级，所以第 3 级起是番茄 0-3 级。前 4 次转变走 CropBlock 公式，后 3 次是番茄的 1/6
-    "arris:budding_tomatoes_stage": {"starts": (0, 1, 2, 4, 5, 6, 7), "kind": "tomatoBase", "bone": "tomatoBase",
+    # 年龄轴把 JE 的 budding 年龄 0-3 接上番茄年龄 0-3，一个年龄一级：第 0-3 级是苗（第 3 级是 BUDDING_AGE3），第 4 级起是地上那株番茄 0-3
+    # （方块 arris:budding_tomatoes_stage3..6）。前 4 次转变走 CropBlock 公式，后 3 次是番茄的 1/6。2026-12-10 之前苗的年龄 3 并在第 2 级里
+    # （一级两次转变）：拆成两级以后每级一次，种下到长成番茄藤的平均时间不变；旧存档里的 stage2 还是年龄 2、接着长到 BUDDING_AGE3
+    "arris:budding_tomatoes_stage": {"starts": _FAST8, "kind": "tomatoBase", "bone": "tomatoBase",
                                      "light": CROP_LIGHT, "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 4 + (TOMATO_CHANCE,) * 3,
-                                     "rowStages": (0, 1, 2), "climbFrom": 3},
+                                     "rowStages": (0, 1, 2, 3), "climbFrom": 4, "names": _BUDDING_NAMES},
     "arris:tomatoes_vine_stage": {"starts": (0, 1, 2, 3), "kind": "tomatoVine", "bone": "tomatoVine",
                                   "light": CROP_LIGHT, "survive": SURVIVE_LIGHT, "rates": (TOMATO_CHANCE,) * 3, "climbFrom": 0},
     "arris:rich_soil_wheat": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
@@ -65,12 +71,18 @@ FAMILIES = {
 
 # 方块名前缀 → 最大阶段（历史接口：旧催熟表就是这张）
 CROP_MAX_STAGE = dict((prefix, len(spec["starts"]) - 1) for prefix, spec in FAMILIES.items())
+# 按名字表的那几族：方块名 → (前缀, 级)
+_NAMED = dict((name, (prefix, stage)) for prefix, spec in FAMILIES.items() for stage, name in enumerate(spec.get("names", ())))
 
 
 def splitStage(blockName):
-    """"arris:onions_stage2" → ("arris:onions_stage", 2)；不是认识的作物返回 (None, None)。"""
+    """"arris:onions_stage2" → ("arris:onions_stage", 2)；番茄苗那一族按名字表（"arris:budding_tomatoes_stage3" → 第 4 级）；
+    不是认识的作物返回 (None, None)。"""
+    named = _NAMED.get(blockName)
+    if named is not None:
+        return named
     prefix, stageText = blockName[:-1], blockName[-1:]
-    if prefix not in FAMILIES or not stageText.isdigit():
+    if prefix not in FAMILIES or "names" in FAMILIES[prefix] or not stageText.isdigit():
         return None, None
     stage = int(stageText)
     if stage > CROP_MAX_STAGE[prefix]:
@@ -79,7 +91,8 @@ def splitStage(blockName):
 
 
 def stageName(prefix, stage):
-    return prefix + str(stage)
+    names = FAMILIES[prefix].get("names") if prefix in FAMILIES else None
+    return names[stage] if names else prefix + str(stage)
 
 
 def lastStage(prefix):

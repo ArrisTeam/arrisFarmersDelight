@@ -30,7 +30,7 @@ PLATE, FOOD, CROSS = (1, 0, 1, 15, 2, 15), (1, 0, 1, 15, 8, 15), (2, 0, 2, 14, 1
 MEDLEY_Z, MEDLEY_X = (1, 0, 2, 15, 3, 14), (2, 0, 1, 14, 3, 15)        # 饭卷拼盘正面朝南北 / 东西（JE SHAPE_EAST_WEST / SHAPE_NORTH_SOUTH 的外接盒）
 # 形状那一排：(标签, 方块, aux, 选取框, 碰撞箱)，这一格里的像素 (x0, y0, z0, x1, y1, z1)，没有碰撞写 None；选取框写 None 的只记下来
 SHAPES = (("cabbages_2", "arris:cabbages_stage2", 0, (0, 0, 0, 16, 5, 16), None), ("onions_3", "arris:onions_stage3", 0, (0, 0, 0, 16, 9, 16), None),
-          ("budding_2", "arris:budding_tomatoes_stage2", 0, (0, 0, 0, 16, 14, 16), None), ("wheat_0", "arris:rich_soil_wheat0", 0, (0, 0, 0, 16, 2, 16), None),
+          ("budding_2", "arris:budding_tomatoes_stage2", 0, (0, 0, 0, 16, 10, 16), None), ("wheat_0", "arris:rich_soil_wheat0", 0, (0, 0, 0, 16, 2, 16), None),
           ("panicle_0", "arris:rice_upper_crop_stage0", 0, (3, 0, 3, 13, 8, 13), None), ("carrots_2", "arris:rich_soil_carrots2", 0, (0, 0, 0, 16, 8, 16), None),
           ("torchflower_0", "arris:rich_soil_torchflower0", 0, (5, 0, 5, 11, 6, 11), None), ("wild", "arris:wild_cabbages", 0, CROSS, None),
           ("shrub", "arris:sandy_shrub", 0, CROSS, None), ("colony_sprout", "arris:brown_mushroom_colony", 0, (5, 0, 5, 11, 6, 11), None),
