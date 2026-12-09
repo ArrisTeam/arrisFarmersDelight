@@ -7,9 +7,11 @@ JE 的 getShape 是准星的选取框；有碰撞的方块碰撞箱缺省就是�
 单个蘑菇照原版 1.20.1 的类；旁边有 JE 的源码（.refs/FarmersDelight）时把 FD 的那部分从源码再推一遍对账。
 这边一个方块只写一个盒子（或者固定的几个）时的取法，在测试里写明：
 - 几个 JE 年龄合成一级的（洋葱、番茄苗的第 2 级、沃土上的胡萝卜 / 土豆，Shared/Rules/CropGrowth 的 starts）：取这几个年龄的外接盒（最高的那个）；
-- 盛宴：JE 是托盘加菜几个盒子拼的、跟着朝向转（RotatedFeastBlock / ShapeUtils.buildPlatedFoodShapes），这边取托盘和四个朝向的菜的外接盒；
-  饭卷拼盘 JE 按朝向是 14 × 12 或 12 × 14，这边取两个朝向的外接盒 14 × 14（网易的盒子随不随 direction 转没量过，转不转都盖得住）；
-  闪亮沙拉的两个盒子不随朝向，照写两个；
+- 盛宴：JE 是托盘加菜几个盒子拼的、跟着朝向转（RotatedFeastBlock / ShapeUtils.buildPlatedFoodShapes），这边取托盘和菜的外接盒：
+  托盘 1..15 见方、菜都在它里面，所以哪个朝向外接盒都一样（testThePlatedFeastsOuterBoxDoesNotTurn），南瓜盅、闪亮沙拉 JE 本来就不随朝向；
+  闪亮沙拉的两个盒子照写两个；
+- 饭卷拼盘 JE 按朝向是 14 × 12 或 12 × 14（空盘也一样）：网易的 netease:aabb 跟着 direction 转（2026-12-09 实机：绳栅栏门 JSON 写的盒子
+  aux 0 / 2 读回来原样、aux 1 / 3 转了 90°），JSON 写 direction 0 的那个、引擎去转（MEDLEY_OF_DIRECTION）；
 - 派：JE 吃一块少四分之一（PieBlock.SHAPES，跟着朝向转），这边吃了几口记在方块实体里，不是方块态，盒子只能写一个：取没吃过的整个派
   （netease:aabb 的 enable 官方文档只支持 query.is_connect，读不到方块实体），见 docs/ARCHITECTURE.md「和 JE 的出入」；
 - 厨锅：JE 托盘状态的碰撞箱另多一块伸到方块下面的板（SHAPE_WITH_TRAY），这边的托盘不是方块态，碰撞照没有托盘的写；
@@ -26,6 +28,7 @@ import fdtest
 
 CropGrowth = fdtest.load("Shared.Rules.CropGrowth")
 ColonyRules = fdtest.load("Shared.Rules.ColonyRules")
+Placement = fdtest.load("Shared.Rules.Placement")
 
 
 def _rows(*heights):
@@ -75,8 +78,18 @@ JE_DISHES = {"roast_chicken_block": [_box(4, 1, 10, 12, 8, 12), _box(4, 1, 8, 12
              "stuffed_pumpkin_block": [_box(2, 0, 2, 14, 2, 14), _box(2, 0, 2, 14, 4, 14), _box(2, 0, 2, 14, 6, 14),
                                        _box(2, 0, 2, 14, 8, 14)]}
 GLEAMING_SALAD = [_box(3, 0, 3, 13, 2, 13), _box(2, 2, 2, 14, 6, 14)]   # GleamingSaladBlock.java:19-22（不随份数、朝向）
-# 饭卷拼盘：朝东西时 SHAPE_NORTH_SOUTH、朝南北时 SHAPE_EAST_WEST（RiceRollMedleyBlock.java:24-31、67-71），各取外接盒
+# 饭卷拼盘：朝东西时 SHAPE_NORTH_SOUTH、朝南北时 SHAPE_EAST_WEST（RiceRollMedleyBlock.java:24-31、67-71；getShape 不看份数，空盘一样），各取外接盒
 MEDLEY = [_box(2, 0, 1, 14, 3, 15), _box(1, 0, 2, 15, 3, 14)]
+
+
+def _medleyOfDirection(direction):
+    """这边的 direction 状态 -> JE 那个朝向的饭卷拼盘外接盒。direction 是方块正面朝哪（Placement.FACING_VECTORS：0 南 1 西 2 北 3 东，
+    放置的玩家面朝的反方向，Placement.directionOfFacing），JE 的 FACING 也是玩家面朝的反方向（FeastBlock.getStateForPlacement），
+    同一个方向；JE 沿 X 轴的用 SHAPE_NORTH_SOUTH，沿 Z 轴的用 SHAPE_EAST_WEST。"""
+    return MEDLEY[0] if Placement.FACING_VECTORS[direction][0] else MEDLEY[1]
+
+
+MEDLEY_OF_DIRECTION = dict((direction, _medleyOfDirection(direction)) for direction in range(4))
 
 
 def _outer(boxes):
@@ -121,7 +134,7 @@ def _feasts():
             if feast == "gleaming_salad_block":
                 found[identifier] = GLEAMING_SALAD
             elif feast == "rice_roll_medley_block":
-                found[identifier] = _outer(MEDLEY)
+                found[identifier] = MEDLEY_OF_DIRECTION[0]                  # 引擎按 direction 转（见文件头）
             elif identifier.endswith("_leftover"):
                 found[identifier] = TRAY
             else:
@@ -201,6 +214,22 @@ def testTheClipNeverReachesOutsideTheCollision():
             assert all(clip[axis] >= collision[axis] and clip[axis + 3] <= collision[axis + 3] for axis in range(3)), identifier
 
 
+def testThePlatedFeastsOuterBoxDoesNotTurn():
+    # 烤鸡、火腿、牧羊人派 JE 的菜跟着朝向转，但托盘 1..15 见方、菜都在托盘的 X / Z 范围里：每个朝向的外接盒一样，写一个不用转
+    for feast in ("roast_chicken_block", "honey_glazed_ham_block", "shepherds_pie_block"):
+        for dish in JE_DISHES[feast]:
+            outers = set(_outer([TRAY, turned]) for turned in _turns(dish))
+            assert len(outers) == 1, (feast, dish, outers)
+
+
+def testTheMedleyTurnsWithItsDirection():
+    # direction 0 / 2 正面朝南 / 北（JE FACING 沿 Z 轴，SHAPE_EAST_WEST），1 / 3 朝西 / 东（沿 X 轴，SHAPE_NORTH_SOUTH）
+    assert MEDLEY_OF_DIRECTION == {0: MEDLEY[1], 1: MEDLEY[0], 2: MEDLEY[1], 3: MEDLEY[0]}
+    assert [Placement.directionOfFacing(facing) for facing in range(4)] == [2, 3, 0, 1], "玩家面朝北（2）放下的方块正面朝南（0）"
+    # 两个外接盒绕中心转半圈都不变：引擎的 aux 2 是原样还是转半圈、aux 1 是转 90° 还是 270°（实机量的门也是这种盒子，分不出来）都一样
+    assert all(_turns(box)[2] == box for box in MEDLEY) and _turns(MEDLEY[1])[1] == _turns(MEDLEY[1])[3] == MEDLEY[0]
+
+
 # ---- 从 JE 的源码再推一遍 ----
 
 _BOX = re.compile(r"box\(\s*" + r"\s*,\s*".join([r"(-?[\d.]+)D?"] * 6) + r"\s*\)")
@@ -253,6 +282,12 @@ def testTheTableIsJavasOwn():
     assert _elements("FeastBlock", "SHAPES")[1:] == JE_DISHES["stuffed_pumpkin_block"]
     assert _boxes(_constant("GleamingSaladBlock", "SHAPE")) == GLEAMING_SALAD
     assert [_outer(_boxes(_constant("RiceRollMedleyBlock", name))) for name in ("SHAPE_NORTH_SOUTH", "SHAPE_EAST_WEST")] == MEDLEY
+    medley = blockkit.readJava("block", "RiceRollMedleyBlock.java")
+    getShape = medley[medley.index("VoxelShape getShape("):]
+    getShape = getShape[:getShape.index("@Override")]
+    assert "Direction.Axis.X" in getShape and "return SHAPE_NORTH_SOUTH" in getShape and "Servings" not in getShape, "沿 X 轴是 SHAPE_NORTH_SOUTH、不看份数"
+    assert "getStateForPlacement" not in medley, "饭卷拼盘用 FeastBlock 的放置朝向"
+    assert "setValue(FACING, context.getHorizontalDirection().getOpposite())" in blockkit.readJava("block", "FeastBlock.java")
 
 
 if __name__ == "__main__":

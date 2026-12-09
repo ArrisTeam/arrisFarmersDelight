@@ -27,6 +27,7 @@ IN_WATER = ("arris:rice_stage1", "arris:wild_rice")
 # MayPlace 问一问：(方块, 脚下的地)，各放进一格水源、一格空气
 PROBES = (("arris:cabbages_stage0", FARMLAND), ("arris:canvas_rug", STONE), ("arris:rice_stage0", DIRT), ("minecraft:wheat", FARMLAND))
 PLATE, FOOD, CROSS = (1, 0, 1, 15, 2, 15), (1, 0, 1, 15, 8, 15), (2, 0, 2, 14, 13, 14)
+MEDLEY_Z, MEDLEY_X = (1, 0, 2, 15, 3, 14), (2, 0, 1, 14, 3, 15)        # 饭卷拼盘正面朝南北 / 东西（JE SHAPE_EAST_WEST / SHAPE_NORTH_SOUTH 的外接盒）
 # 形状那一排：(标签, 方块, aux, 选取框, 碰撞箱)，这一格里的像素 (x0, y0, z0, x1, y1, z1)，没有碰撞写 None；选取框写 None 的只记下来
 SHAPES = (("cabbages_2", "arris:cabbages_stage2", 0, (0, 0, 0, 16, 5, 16), None), ("onions_3", "arris:onions_stage3", 0, (0, 0, 0, 16, 9, 16), None),
           ("budding_2", "arris:budding_tomatoes_stage2", 0, (0, 0, 0, 16, 14, 16), None), ("wheat_0", "arris:rich_soil_wheat0", 0, (0, 0, 0, 16, 2, 16), None),
@@ -40,7 +41,7 @@ SHAPES = (("cabbages_2", "arris:cabbages_stage2", 0, (0, 0, 0, 16, 5, 16), None)
           ("chicken_full", "arris:roast_chicken_block_stage0", 0, FOOD, FOOD), ("chicken_plate", "arris:roast_chicken_block_leftover", 0, PLATE, PLATE),
           ("ham_one", "arris:honey_glazed_ham_block_stage3", 0, (1, 0, 1, 15, 3, 15), (1, 0, 1, 15, 3, 15)),
           ("pumpkin_three", "arris:stuffed_pumpkin_block_stage1", 0, (2, 0, 2, 14, 6, 14), (2, 0, 2, 14, 6, 14)),
-          ("medley", "arris:rice_roll_medley_block_stage0", 0, (1, 0, 1, 15, 3, 15), (1, 0, 1, 15, 3, 15)),
+          ("medley_0", "arris:rice_roll_medley_block_stage0", 0, MEDLEY_Z, MEDLEY_Z), ("medley_1", "arris:rice_roll_medley_block_stage0", 1, MEDLEY_X, MEDLEY_X),
           ("salad", "arris:gleaming_salad_block_stage0", 0, (2, 0, 2, 14, 6, 14), (2, 0, 2, 14, 6, 14)))
 SHAPES += tuple(("gate_%d" % aux, "arris:rope_fence_gate", aux, None, None) for aux in range(4))
 # 拆下来看 aux 的那一排：(标签, 方块, 放成的 aux)；熄着的炉灶掉的是点着的炉灶，原版箱子是对照

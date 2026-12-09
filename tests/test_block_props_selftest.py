@@ -27,15 +27,18 @@ class _Clock(object):
 
 
 def _box(pos, name, aux):
-    """方块 JSON 写的选取框 / 碰撞箱（世界坐标），没有的六个数全是 0；原版方块当整格。"""
+    """方块 JSON 写的选取框 / 碰撞箱（世界坐标），没有的六个数全是 0；原版方块当整格。带 netease:face_directional 的盒子跟着 direction 转
+    （2026-12-09 实机：绳栅栏门 aux 0 / 2 原样、1 / 3 转 90°；往哪边转量不出来，量的盒子转半圈不变，这里的也是：按 _turns 的转法）。"""
     if not name.startswith("arris:"):
         shape = ((0, 0, 0, 16, 16, 16),) * 2 if name != AIR else (None, None)
     else:
         shape = SHAPES[name] if name in SHAPES else SHAPES.setdefault(name, test_block_shapes.ours(name))
         shape = (shape[aux], None) if isinstance(shape, dict) else shape
+    turns = "netease:face_directional" in blockkit.components(name) if name.startswith("arris:") else False
     found = []
     for box in shape:
         box = test_block_shapes._outer(box) if isinstance(box, list) else box
+        box = test_block_shapes._turns(box)[aux & 3] if turns and box is not None else box
         found.append({"min": [0.0] * 3, "max": [0.0] * 3} if box is None else
                      {"min": [pos[axis] + box[axis] / 16.0 for axis in range(3)], "max": [pos[axis] + box[axis + 3] / 16.0 for axis in range(3)]})
     return found
@@ -181,7 +184,9 @@ def testTheExpectedShapesAreWhatTheBlockJsonSays():
     wrong = [(rig["label"], rig["clip"], rig["collision"], rig["expected"]) for rig in collected["shapes"] if rig.get("ok") is False]
     assert not wrong, wrong
     gates = [rig for rig in collected["shapes"] if rig["label"].startswith("gate_")]
-    assert len(gates) == 4 and all("ok" not in rig and rig["clip"] == (0, 0, 7, 16, 14, 9) for rig in gates), gates
+    assert [rig["clip"] for rig in gates] == [(0, 0, 7, 16, 14, 9), (7, 0, 0, 9, 14, 16)] * 2 and all("ok" not in rig for rig in gates), gates
+    medleys = [rig for rig in collected["shapes"] if rig["label"].startswith("medley_")]
+    assert [rig["aux"] for rig in medleys] == [0, 1] and all(rig["ok"] for rig in medleys), "饭卷拼盘两个朝向都量：%r" % medleys
 
 
 def testTheSceneIsPutBackAndTheDropsAreGone():
