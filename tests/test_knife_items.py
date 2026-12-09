@@ -18,7 +18,7 @@ minecraft:digger 按方块名、按 netease_tags 的方块标签（q.any_tag）�
      BambooStalkBlock / BambooSaplingBlock.getDestroyProgress 给 1.0；基岩两种硬度都是 1，速度 30 = 一刻）；别的方块空手速度
      （JE 的刀不是剑，没有剑对树叶、南瓜那些的 1.5 倍）；刀带不了效率，不写 use_efficiency；
   6. 手持如工具、一格一把、创造模式拿着拆不了方块（JE KnifeItem.canAttackBlock）；图标是资源包物品图集里的同名键；
-     创造栏：组件式物品的分类只能写原版的几样（写 netease_tab 的页名整件物品解析失败，Strata 照引擎的读法这么报），写装备页 + 刀的分组；
+     创造栏：组件式物品进不了网易的自定义页签（2026-12-09 实机：分类写自定义页名的几种写法 itemCategory 都读出 items），写装备页 + 刀的分组；
   7. 刀的挖掘标签对 JE 的 mineable/knife（有 .refs 时展开、换成基岩的名字逐个比）；刀的数值对 JE 的 ModItems / ModMaterials（有 .refs 时重新推）。
 """
 from __future__ import print_function

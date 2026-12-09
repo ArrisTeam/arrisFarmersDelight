@@ -995,7 +995,7 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 
 - `format_version`：四把是实机量过的 1.20.50；下界合金刀写 1.21.90——它要防火（JE `fireResistant()`），组件式的 `minecraft:fire_resistant` 1.21.90 才有，
   低于它静默丢掉（Strata 知识库 LOADING.md §5.2）。1.21.60 起分组名必须带命名空间、1.20.60 起图标只认 `textures.default`，这一份照这个写；
-  1.21.90 这一档在游戏里还没量过（Strata 照引擎的读法检查没有问题）。
+  1.21.90 这一档 2026-12-09 实机注册上了（最大耐久 2031、堆叠 1）；防火管不管用还没量。
 - 耐久 `minecraft:durability.max_durability` = JE 的 uses（131 / 250 / 32 / 1561 / 2031；基岩"损伤 > 最大耐久才坏"，能用 N + 1 次，和原版基岩工具同一约定）；
   `damage_chance` 写 0..100：缺省 100..100 时"耐久"魔咒对组件式物品无效，0..100 是 100 / (级 + 1) %，和 JE 一样（Strata 知识库 durability.md §1.1）。
 - 伤害 `minecraft:damage` 2 / 3 / 1 / 4 / 5：加在玩家基础 1 点上，= JE 总伤害（1 + 刀的 0.5 + 材质加成）向上取整（只能写整数，对照表 C-045）。
@@ -1014,9 +1014,13 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   `item.<identifier>`（不带 `.name`），语言文件里没有：2026-12-09 实机，没写这个组件时 `GetItemBasicInfo` 的 `itemName` 两端都读出 `item.arris:diamond_knife`，
   铁砧的名字栏、悬浮提示显示的也是它；写上以后读出"钻石刀"（探针）。`en_US.lang` 只有界面用字，物品名都没翻，和旧格式时一样。
   `tests/test_knife_items.py` 守着 `bp/items` 里每件物品都写了、键在 `zh_CN.lang` 里。
-- 创造栏：组件式物品的分类只能写原版的几样（construction / nature / equipment / items / none，网易另认 custom），写 netease_tab 的页名整件物品解析失败
-  （Strata 照引擎的读法这么报；知识库 description.md §3.2 是推断），所以写的是装备页 + 刀的分组 `minecraft:itemGroup.name.farmer_knife`（"小刀"），
-  不在"农夫乐事"那一页了。netease_group 里刀的那组还留着（它能不能把组件式物品挪进去、组图标是哪把，知识库没读到）。在哪一页、图标对不对要人看。
+- 创造栏：写的是原版装备页 + 刀的分组 `minecraft:itemGroup.name.farmer_knife`（"小刀"），不在"农夫乐事"那一页了——组件式物品进不了网易的自定义页签。
+  2026-12-09 主会话实机（3.10.0.467018，探针包）：`menu_category.category` 写自定义页名（`arris_farmers_delight`、`itemCategory.name.arris_farmers_delight`）、
+  `description.category` 写自定义页名（带不带 `register_to_create_menu`、带不带 `menu_category`），物品都注册得上，`GetItemBasicInfo` 的 `itemCategory`
+  都读出 `items`（引擎不认，退回缺省页）；写 `equipment` 的读出 `equipment`（五把刀就是）；旧格式写 `category: arris_farmers_delight` 的读出 `custom`。
+  官方文档《自定义物品分页》也只说页签认自定义物品 JSON 里 `category` 的值。`bp/netease_group` 里刀那一组原样留着：Strata 知识库（3.9 的反汇编）说它
+  只改物品进哪个组、改不了分类，挪不回农夫乐事页；它对组件式物品起不起作用、组名该不该带 `minecraft:` 前缀（那里登记的是不带前缀的
+  `itemGroup.name.farmer_knife`），知识库没有确定的说法。装备页里这个组显示成什么、是不是折成"小刀"一组、图标对不对，没核，要人看。
 
 磨损（JE：打一下、挖掉硬度不是 0 的方块各 1 点，创造模式不掉，"耐久"魔咒按 1 / (级 + 1) 才掉；对照表 C-052、C-053）：
 
@@ -1036,13 +1040,18 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 点侧面朝那一面、点顶面 / 底面朝着玩家（`player.getDirection().getOpposite()`），换成雕刻南瓜，响 `pumpkin.carve`（1.0 / 1.0，方块中心），从脸那面弹出 4 颗南瓜种子
 （离中心 0.65、离底 0.1，初速 0.05 × 朝向 + 0..0.02、往上 0.05），刀磨 1 点（`Tools.WearHeldKnife`，同挖方块那一点）。潜行拿着东西右键 JE 不调方块的 use，不雕。
 基岩的雕刻南瓜朝向是方块状态 `minecraft:cardinal_direction`（south / west / north / east，Strata 知识库的原版方块表）：先放雕刻南瓜、再 `SetBlockStates` 写朝向；
-值是脸朝的方向、玩家朝向从偏航角算（偏航 0 朝南、90 朝西）这两条是推断，自检读回来核。在 `ServerItemUseOnEvent` 里做（优先级 60），刀本身对方块没有用法，`ret` 取消。
+值是脸朝的方向、玩家朝向从偏航角算（偏航 0 朝南、90 朝西），2026-12-09 实机自检读回来五个面都对。在 `ServerItemUseOnEvent` 里做（优先级 60），刀本身对方块没有用法，`ret` 取消。
 是不是刀照 `IsKnife`（下游的刀也雕）。
 
-还没在游戏里量的（`Server/Debug/McdkKnifeTest.py`：`mcdk_test_knife_info` / `mcdk_test_knife_wear` / `mcdk_test_knife_carve`）：五把刀的物品信息、挖掘时间、`q.any_tag` 认不认带 `/` 的方块标签、
-魔咒、打一下 / 挖一块的耐久（挖的那一下要 `DestroyBlockEvent` 和 `PlayerDestoryBlock` 同步才读得到）、蜘蛛网掉线、1.21.90 的下界合金刀加载得上、
-防火（扔进岩浆不烧掉）、铁砧（燧石 / 下界合金锭，主会话量）、锻造台把钻石刀升成下界合金刀（魔咒、磨损跟着走）、附魔台出什么、创造栏和图标；
-雕南瓜的朝向、`PlayerUseItemToPos` 发不发 `ServerItemUseOnEvent`（不发时自检直接调处理函数核剩下的）、真人右键的手感。
+2026-12-09 主会话实机（3.10.0.467018；`Server/Debug/McdkKnifeTest.py` 的 `mcdk_test_knife_info` / `mcdk_test_knife_wear` / `mcdk_test_knife_carve` 都过）：
+五把刀都注册上了，物品标签 `arris:knife` / `common:knife` 在，`GetBlockTags` 认带 `/` 的 `farmersdelight:mineable/knife`；挖掘时间 = 空手时间 ÷ 材质速度
+（燧石刀：羊毛 0.3 秒、蛋糕 0.19、蜘蛛网 1.5，竹子 0.05，树叶 0.3 同空手）；锋利 / 抢夺 / 耐久 / 背刺发得出来，效率 / 精准采集 / 时运发不出来；
+生存模式下燧石刀、下界合金刀打猪一下各掉 1 点（伤害 3、6），挖羊毛 1 点、虞美人 0 点、蜘蛛网 1 点并掉一根线（`DestroyBlockEvent` 和 `PlayerDestoryBlock` 是同步的）；
+雕南瓜五个面朝向都对、各 4 颗种子、刀磨 1 点，`PlayerUseItemToPos` 会发 `ServerItemUseOnEvent`。铁砧：燧石刀 + 燧石、铁刀 + 铁锭、金刀 + 金锭、
+下界合金刀 + 下界合金锭修得好，配错的材料（燧石刀 + 金锭、钻石刀 + 下界合金锭、下界合金刀 + 钻石……）修不了；钻石刀 + 钻石出了修复结果，取下来没核。
+存档里旧格式的燧石刀（耐久值 100，锋利 II、耐久 III、背刺 II）换成组件式定义后原样还在。
+还没量的：名字（`mcdk_test_knife_info` 的 itemName 和客户端的 `Client/Debug/McdkKnifeTest.mcdk_test_knife_names`）、防火（扔进岩浆不烧掉）、
+锻造台把钻石刀升成下界合金刀（魔咒、磨损跟着走）、附魔台出什么、打一下时耐久魔咒的效果、创造栏的样子和图标、真人右键雕南瓜的手感。
 
 ## 闪亮沙拉（JE 1.3 盛宴，对照 JE）
 
@@ -1251,8 +1260,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
   事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算
   （Strata 知识库读的 `Player::causeFallDamageToActor`，式子里还乘着一个没认出来的数，当它是 1）。不学原版干草块的"距离 × 0.2"：那样算出来是 ceil(0.2 × 距离 − 3)，
-  摔 10 格 JE 掉 2 点、它 0 点。还没在游戏里量：`Server/Debug/McdkBaleFallTest.py`（玩家生存模式从 10 格高分别摔在稻草捆、稻米捆、石头上，石头作对照），
-  跳跃提升那一项（引擎减的是等级还是 amplifier）也没量。
+  摔 10 格 JE 掉 2 点、它 0 点。2026-12-09 主会话实机（`Server/Debug/McdkBaleFallTest.py`：玩家生存模式从 10 格高摔下）：石头掉 7 点（= ceil(10 − 3)），
+  稻草捆、稻米捆各 2 点。跳跃提升那一项（引擎减的是等级还是 amplifier）没量。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
   之后靠引擎的无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
@@ -1519,8 +1528,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 附魔台、铁砧给刀上什么魔咒（对照表 C-051）：JE 的刀照 `KnifeItem.canApplyAtEnchantingTable` 许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，不许时运，
   别的看类别（刀是 DiggerItem：效率、精准采集、耐久、经验修补、消失诅咒、背刺）；组件式物品的 `minecraft:enchantable` 只能写一个槽位，写的是 sword，
   所以剑能上的都能上、效率和精准采集上不了（引擎按槽位验，见上一条）。写成 `g_digging` 之类挖掘槽位又上不了锋利、抢夺这些（JE 的刀主要用它们），没换。
-- 创造栏里刀在装备页的"小刀"组，不在"农夫乐事"那一页（2026-12-09 刀改成组件式物品，见「刀」）：组件式物品的分类只能写原版的几样，网易的自定义页名写不进去
-  （Strata 照引擎的读法：整件物品解析失败）。netease_group 里刀那一组能不能把它们挪回农夫乐事页没核实。
+- 创造栏里刀在原版装备页（分组 `minecraft:itemGroup.name.farmer_knife`），不在"农夫乐事"那一页（2026-12-09 刀改成组件式物品，见「刀」）：组件式物品
+  进不了网易的自定义页签——2026-12-09 实机，自定义页名写进 `menu_category.category` 或 `description.category` 的几种写法物品都注册得上，`itemCategory`
+  都读出 `items`；`netease_group` 只改组、改不了分类（Strata 知识库）。这个组在装备页里显示成什么、图标对不对没核。
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
   arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
@@ -1654,7 +1664,11 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   方块标签的 `q.any_tag(...)` 都生效，本包的方块也认，不在表里的方块按空手的速度（剑自带的加成没有了）。`GetItemBasicInfo`：`itemType` 空串、`itemTierLevel` −1、
   `weaponDamage` 0、`enchant_slot_type` 照槽位（sword 是 16）。`minecraft:damage` 写 N 实打 N + 1（和旧格式的 `attack_damage` 一样）；能带的魔咒和旧格式的剑一样
   （锋利、抢夺、耐久、背刺发得出来，效率、精准采集、时运发不出来）。被玩家拿着打一下扣 2 点，挖方块一点不扣（旧格式的剑：打一下 1 点、挖一块 2 点）。
-  存档里背包中的旧格式物品，定义换成同名的组件式以后还在，耐久、魔咒原样。`menu_category.category` 写网易的自定义页名：Strata 照引擎的读法报整件物品解析失败（没在游戏里试）。
+  存档里背包中的旧格式物品，定义换成同名的组件式以后还在，耐久、魔咒原样。
+  创造栏的分类进不了网易的自定义页签：`menu_category.category` 写自定义页名（`arris_farmers_delight`、`itemCategory.name.arris_farmers_delight`）、
+  `description.category` 写它（带不带 `register_to_create_menu`、带不带 `menu_category`），物品都注册得上，`GetItemBasicInfo` 的 `itemCategory` 都读出 `items`
+  （退回缺省页）；写 `equipment` 读出 `equipment`；旧格式物品写 `category: arris_farmers_delight` 读出 `custom`。Strata 对 `menu_category.category` 写自定义页名
+  报整件物品解析失败，实机物品照样注册得上，以实机为准。
   名字：组件式物品缺省的名字键是 `item.<identifier>`（旧格式是 `item.<identifier>.name`），语言文件里没有这个键时 `GetItemBasicInfo` 的 `itemName` 两端读出来就是它，
   铁砧的名字栏、悬浮提示也显示它；`minecraft:display_name` 的 `value` 写语言键（`item.<identifier>.name`）就读出那句话，直接写字也行、但不跟着语言走。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
