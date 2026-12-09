@@ -30,7 +30,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         PotSupport（厨锅的支架：没有 / 托盘 / 吊把手，放下时点的是不是方块的下面、两个旗读成哪种、切换的声音）
                         PotWater（厨锅里清水的颜色：锅所在区块里 5x5 列的群系水色取平均，群系名由客户端 Compat/Diegesis/PotBiome 问来）
                         PanStation（煎锅站点：能煎什么、哪些只煎一面 / 哪些是蛋、一面多久、徽章与提示文字）  PanLookState（煎锅"看上去是什么样"的广播怎么读）
-                        GrillStation（炉灶站点：能放什么、一面多久、这一下右键开不开）  StoveCover（炉灶上面盖没盖东西：锅、煎锅、砧板、别的方块）
+                        GrillStation（炉灶站点：能放什么、一面多久、这一下右键开不开）  StoveCover（炉灶上面盖没盖东西：JE 看那一格的形状碰不碰得到烤架区——给了选取框按它，只给名字就除了空气、液体都算）
                         GrillBlocks（灶方块 = 点着的 `StoveList` + 熄着的孪生方块 `arris:stove_extinguish`：isLit / isGrill / twinOf、前置包登记站点用的活容器 `GRILL_BLOCKS`（只读，`in`、长度、下标、遍历都行：原来的 `STOVE_BLOCKS` 就是 `StoveList` 这个列表）、
                         熄着时 FD 的件怎么冷却 `cooledTimer`、什么点得着 / 灭得了炉灶 `useOf`）
                         StoveFacing（炉灶的朝向：方块的 aux -> 站点朝向，炉灶自己的坐标 / 姿态 -> 世界，六件跟着炉灶转）
@@ -1289,6 +1289,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   手里的东西没有营火配方都是安静地 PASS——不提示、不置 `ret`、不占交互冷却，手里的东西照常用出去（往灶顶搭方块、倒水；2026-12-09 之前两种都弹一句提示，
   对照表 B-022、B-023，那两句也删了）；潜行拿着东西时原版不调方块的 use（`ServerPlayerGameMode.useItemOn`），不放（对照表 B-016；点火 / 灭火原来就判了潜行）。
   `tests/test_classic_stove_use.py`、`tests/test_stove_unlit.py` 守着。
+- 炉灶上面盖没盖住（`Stove.covered` → `Shared/Rules/StoveCover.covers`；对照表 B-024）：JE 的 isStoveTopCovered（java:206-211）看上面那格的形状（`getShape`，选取框那一套）
+  和烤架区 `box(3, 0, 3, 13, 1, 13)` 有没有交集。这边读引擎的 `GetBlockClip`（选取框的包围盒，世界坐标，`BoardSupport.boxOf` 换成相对那一格）：上半砖、合着的上半活板门、
+  开着的活板门（贴在一边的薄板）、门碰不到，烤架上的东西留着、照样放得上去；下半砖、地毯、一层雪、火把、锅、煎锅、砧板碰得到。名字就说不盖的（空气、液体、光源方块、
+  结构空位）不去问选取框；火按名字算盖住（JE 的火是贴地一层，基岩版火的选取框没量过）。各种原版方块的选取框读出来是什么没量过：
+  游戏内自检 `Server/Debug/McdkStoveCoverTest` 在炉灶上摆一排读回来。前置包的炉灶站点（`Compat/Diegesis/GrillView`、`GrillOpen`、`GrillLogic`）
+  这一版没动、只传名字，仍是"除了空气、液体都算"：上半砖底下的炉灶经典玩法能放、站点不开（见「和 JE 的出入」）。`tests/test_stove_cover.py` 守着。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
   之后靠引擎的无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
@@ -1621,6 +1627,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   - 没做的：怪拿着煎锅打人的那一声（JE 也响重击）。
 
 有意不做：
+- 前置包的炉灶站点判"上面盖住了"只看名字（对照表 B-024 的站点那一半）：经典玩法 2026-12-09 起读选取框（见「篮子、绳子、安全网、炉灶」），站点那几处
+  （`Compat/Diegesis/GrillView`、`GrillOpen`、`GrillLogic`）那一波不许动、仍只传名字，上半砖、开着的活板门底下的炉灶站点不开、经典玩法照放。
+  要对齐就让它们也传 `GetBlockClip`（客户端的 `GetBlockClip(pos)` 也有）。
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
 - 村庄结构（同上一节的限制以外，JE 的五种村庄房子也没搬）。
 - 物品和方块的英文名（英文客户端里是中文）：等做英文版时一起补。

@@ -8,7 +8,7 @@
 炉灶站点（沉浸式交互前置在场时）手放 / 手翻过的烤位由 HandGrill.py 两面分开烤、等着翻（进度存在方块实体数据 handGrill 里，重启后在第一次 tick 接上）；
 右键放上去的照这里每件 30 秒烤好弹出。
 站在点燃的炉灶上会被烫（JE 的 stepOn，规则在 Shared/Rules/StoveBurn.py；引擎事件 OnStandOnBlockServerEvent 要方块带 netease:on_stand_on）。
-上面盖了东西（锅、煎锅、任何方块，Shared/Rules/StoveCover）：烤架上的东西全丢出来，生的熟的、手放的 FD 的都一样（FD 的 shouldDropItems）；
+上面盖了东西（那一格的选取框碰到烤架区：锅、煎锅、砧板、地毯、下半砖……，Shared/Rules/StoveCover；上半砖、开着的活板门不算）：烤架上的东西全丢出来，生的熟的、手放的 FD 的都一样（FD 的 shouldDropItems）；
 丢出来和拆炉灶掉的东西都是 FD 的 ItemUtils.dropItems：每件从方块里随机一点掉出来、带随机初速；烤好的从灶面弹出去（Helpers/Drops.py）。
 烤架的世界外观（东西、冒烟等翻、烤好的汽和闪）每一步照 StoveLook 广播给附近的人，站点开不开着都一样。
 """
@@ -18,11 +18,11 @@ from . import HandGrill, StoveLook, StoveSwap
 from .EventRegistry import registerHandler
 from .Helpers.BlockItems import DropLegacyDisplays, Publish, PublishStove
 from .Helpers.Drops import PopOut, ScatterItem
-from .Helpers.Engine import compFactory, GetBlockEntityData, GetBlockName, GetEngineTypeStr, IsLiving
+from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetBlockName, GetEngineTypeStr, IsLiving
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
 from ..Shared.Data.Cooking import StoveList
-from ..Shared.Rules import GrillBlocks, Grilling, StoveBurn, StoveCover
+from ..Shared.Rules import BoardSupport, GrillBlocks, Grilling, StoveBurn, StoveCover
 from ..Shared.Rules.BlockDisplay import KIND_STOVE
 from ..Shared.Rules.Ticks import Pacer
 
@@ -58,6 +58,16 @@ def OnServerStoveCreate(args):
         EnsureStoveData(blockEntityData)                      # 已经有数据的（带过来的）不覆盖；新放的是空的，补上默认值
 
 
+def covered(dimensionId, blockPos):
+    """炉灶上面那格盖没盖住烤架（StoveCover：JE 的 isStoveTopCovered 看那一格的形状）。名字就说不盖的（空气、液体……）不去问选取框；
+    要问的拿引擎的 GetBlockClip（选取框的包围盒，世界坐标）换成相对那一格的盒子（BoardSupport.boxOf）。"""
+    above = (blockPos[0], blockPos[1] + 1, blockPos[2])
+    name = GetBlockName(above, dimensionId)
+    if not StoveCover.covers(name):
+        return False
+    return StoveCover.covers(name, BoardSupport.boxOf(compFactory.CreateBlockInfo(levelId).GetBlockClip(above, dimensionId), above))
+
+
 def _freeSlot(blockEntityData):
     """序号最小的空烤位（FD 的 getNextEmptySlot）；都满了返回 None。"""
     for index in range(STOVE_SLOTS):
@@ -83,7 +93,7 @@ def OnServerStoveItemUse(args):
         return
     EnsureStoveData(blockEntityData)
     DropLegacyDisplays(blockEntityData)
-    if StoveCover.covers(GetBlockName((x, y + 1, z), dimensionId)):
+    if covered(dimensionId, (x, y, z)):
         return
     freeIndex = _freeSlot(blockEntityData)
     if freeIndex is None or SetPlayerUsedCD(playerId) is True:
@@ -108,8 +118,7 @@ def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):
     """上面盖了东西：烤架上的东西全丢出来（FD 的 AbstractStoveBlockEntity.serverTick：空炉灶不查，有东西才查）。丢了返回 True。"""
     if not any(HandGrill.slotItem(blockEntityData, index) for index in range(STOVE_SLOTS)):
         return False
-    x, y, z = blockPos
-    if not StoveCover.covers(GetBlockName((x, y + 1, z), dimensionId)):
+    if not covered(dimensionId, blockPos):
         return False
     for index in range(STOVE_SLOTS):
         item = HandGrill.slotItem(blockEntityData, index)

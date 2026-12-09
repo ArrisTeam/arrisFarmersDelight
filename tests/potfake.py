@@ -144,6 +144,16 @@ class Comp(object):
         self.fake.motions[self.owner] = tuple(motion)
         return True
 
+    # ---- 方块的选取框 ----
+    def GetBlockClip(self, pos, dim=-1):
+        """CreateBlockInfo.GetBlockClip：这一格选取框的包围盒（世界坐标，{"min", "max"}）；fake.clips 按方块名给相对这一格的盒子，
+        没列的空气是六个 0、别的是整格（引擎对各种方块回什么没量过，测试按需要在 fake.clips 里写）。"""
+        name = self.fake.world.blocks.get((dim, tuple(pos)), "minecraft:air")
+        box = self.fake.clips.get(name, None if name == "minecraft:air" else (0.0, 0.0, 0.0, 1.0, 1.0, 1.0))
+        if box is None:
+            return {"min": [0.0, 0.0, 0.0], "max": [0.0, 0.0, 0.0]}
+        return {"min": [pos[axis] + box[axis] for axis in range(3)], "max": [pos[axis] + box[3 + axis] for axis in range(3)]}
+
 
 class Factory(object):
     def __init__(self, fake):
@@ -192,6 +202,7 @@ class Fake(object):
         self.attrs = {}
         self.stacks = dict(DEFAULT_STACKS)
         self.blockAux = {}                # (维度, 坐标) -> 方块的 aux（GetBlockNew 给的；没有的是 0）
+        self.clips = {}                   # 方块名 -> 选取框（相对这一格的 (minX, minY, minZ, maxX, maxY, maxZ)，None 是没有），GetBlockClip 给的
         return self
 
     def stackOf(self, name):

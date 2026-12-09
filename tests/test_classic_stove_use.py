@@ -90,6 +90,29 @@ def testACoveredStoveScattersItsFoodInsideTheBlockEachWithItsOwnSpeed():
         assert abs(motion[0]) <= 0.11485 and abs(motion[1] - 0.2) <= 0.11485 and abs(motion[2]) <= 0.11485, "三角分布：横向以 0 为中心，竖直以 0.2 为中心"
 
 
+def testOnlyWhatReachesTheGrillingAreaCountsAsCoveringIt():
+    """JE 的 isStoveTopCovered 看上面那格的形状和烤架区 box(3, 0, 3, 13, 1, 13) 有没有交集（对照表 B-024）：上半砖、开着的活板门碰不到——
+    烤架上的东西留着、照样放得上去；下半砖、地毯碰得到。这边读引擎的选取框（GetBlockClip）。"""
+    for above, box in (("t:top_slab", (0.0, 0.5, 0.0, 1.0, 1.0, 1.0)), ("t:open_trapdoor", (0.0, 0.0, 0.8125, 1.0, 1.0, 1.0))):
+        data = _stove(covered=above)
+        fake.clips[above] = box
+        F.lay(data, 0)
+        K.step(0.5)
+        assert K.names(data)[0] == BEEF and fake.spawned == [], above
+        F.give("a", BEEF, 1)
+        F.use()
+        assert K.names(data)[:2] == [BEEF, BEEF], "盖不住：照样放得上去（%s）" % above
+    for above, box in (("t:bottom_slab", (0.0, 0.0, 0.0, 1.0, 0.5, 1.0)), ("t:carpet", (0.0, 0.0, 0.0, 1.0, 0.0625, 1.0))):
+        data = _stove(covered=above)
+        fake.clips[above] = box
+        F.lay(data, 0)
+        K.step(0.5)
+        assert K.names(data) == [None] * 6 and len(fake.spawned) == 1, above
+        F.give("a", BEEF, 1)
+        F.use()
+        assert K.names(data) == [None] * 6 and F.held()["count"] == 1, "盖住了：放不上去（%s）" % above
+
+
 def testBreakingTheStoveScattersItsFoodTheSameWay():
     data = _stove()
     for place in (0, 3):
