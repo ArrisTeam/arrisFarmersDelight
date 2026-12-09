@@ -166,3 +166,9 @@ UNAFFECTED_BY_RICH_SOIL = frozenset([
     "arris:wild_carrots", "arris:wild_potatoes", "arris:wild_beetroots", "arris:wild_cabbages",
     "arris:wild_tomatoes", "arris:wild_onions", "arris:wild_rice",
 ])
+
+# 倒挂着长的植物（JE 标签 farmersdelight:planted_from_below）：沃土 / 湿的沃土耕地催熟时上面的不催、下面的催（RichSoilBlock.tryBoostingPlantsAboveAndBelow）。
+# 基岩版的洞穴藤蔓是三个方块：没结果的（头、身都是它）、结了果的身、结了果的头。能催的只有洞穴藤蔓（结发光浆果，Shared/Rules/RichSoilRules.berriedVine）
+PLANTED_FROM_BELOW = frozenset([
+    "minecraft:cave_vines", "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries",
+])

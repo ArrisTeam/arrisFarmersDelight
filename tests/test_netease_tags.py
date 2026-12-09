@@ -181,6 +181,9 @@ JE_BLOCKS = {
     "minecraft:melon": ("minecraft:melon_block",), "minecraft:jack_o_lantern": ("minecraft:lit_pumpkin",), "minecraft:cobweb": ("minecraft:web",),
     "farmersdelight:full_tatami_mat": ("arris:tatami_full_mat", "arris:tatami_full_mat_head"),
     "farmersdelight:half_tatami_mat": ("arris:tatami_half_mat",),
+    # 洞穴藤蔓：JE 头 cave_vines、身 cave_vines_plant（结不结果是方块态）；基岩版没结果的头、身都叫 cave_vines，结了果的头、身各一个方块
+    "minecraft:cave_vines": ("minecraft:cave_vines", "minecraft:cave_vines_head_with_berries"),
+    "minecraft:cave_vines_plant": ("minecraft:cave_vines", "minecraft:cave_vines_body_with_berries"),
 }
 WOOL_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
                "green", "red", "black")
@@ -358,6 +361,7 @@ LISTED = {
     Tags.COMPOST_ACTIVATORS: lambda: fdtest.load("Shared.Data.Farming").COMPOST_ACTIVATORS,
     Tags.UNAFFECTED_BY_RICH_SOIL: lambda: fdtest.load("Shared.Data.Farming").UNAFFECTED_BY_RICH_SOIL,
     Tags.MUSHROOM_COLONY_GROWABLE_ON: lambda: fdtest.load("Shared.Rules.ColonyRules").GROWABLE_ON,
+    Tags.PLANTED_FROM_BELOW: lambda: fdtest.load("Shared.Data.Farming").PLANTED_FROM_BELOW,
     Tags.DROPS_CAKE_SLICE: lambda: fdtest.load("Shared.Data.Slicing").CANDLE_CAKES,
     # 刀的挖掘标签没有脚本里的名单：读它的是五把刀物品 JSON 的 minecraft:digger（tests/test_knife_items.py 核），成员只对 JE（下面逐个比）
     Tags.MINEABLE_KNIFE: lambda: Tags.BLOCK_TAGS[Tags.MINEABLE_KNIFE],

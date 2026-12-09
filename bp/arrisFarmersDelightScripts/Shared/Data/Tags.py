@@ -130,6 +130,7 @@ TRAY_HEAT_SOURCES = "farmersdelight:tray_heat_sources"     # 锅 / 煎锅放在�
 COMPOST_ACTIVATORS = "farmersdelight:compost_activators"   # 有机肥堆沤的催化剂：Farming.COMPOST_ACTIVATORS
 UNAFFECTED_BY_RICH_SOIL = "farmersdelight:unaffected_by_rich_soil"     # 沃土不催熟的植物：Farming.UNAFFECTED_BY_RICH_SOIL
 MUSHROOM_COLONY_GROWABLE_ON = "farmersdelight:mushroom_colony_growable_on"     # 蘑菇菌落在上面才长：ColonyRules.GROWABLE_ON
+PLANTED_FROM_BELOW = "farmersdelight:planted_from_below"   # 倒挂着长、沃土在上面才催熟的植物（洞穴藤蔓）：Farming.PLANTED_FROM_BELOW
 DROPS_CAKE_SLICE = "farmersdelight:drops_cake_slice"       # 拿刀右键切下一片蛋糕（JE 的 KnifeItem.onCakeInteraction）：Slicing.CANDLE_CAKES
 # 刀挖得快的方块（JE 的刀是 DiggerItem，在这个标签里的按材质速度挖）。名字照 JE 的路径带 /（主会话 2026-12-09 定）。
 # 读它的不是脚本，是五把刀物品 JSON 里 minecraft:digger 的 q.any_tag（bp/items）；没有"原来的名单"
@@ -284,6 +285,8 @@ BLOCK_TAG_FILES = {
                               "arris:sandy_shrub", "arris:brown_mushroom_colony", "arris:red_mushroom_colony",
                               "#" + WILD_CROPS),
     MUSHROOM_COLONY_GROWABLE_ON: ("arris:rich_soil",),
+    # JE：洞穴藤蔓的头、身两个方块（cave_vines、cave_vines_plant，结不结果是方块态）；基岩版是没结果的 cave_vines（头、身都是它）和结了果的头、身两个
+    PLANTED_FROM_BELOW: ("minecraft:cave_vines", "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries"),
     DROPS_CAKE_SLICE: tuple("minecraft:%scandle_cake" % color for color in (
         "", "white_", "orange_", "magenta_", "light_blue_", "yellow_", "lime_", "pink_", "gray_", "light_gray_", "cyan_", "purple_",
         "blue_", "brown_", "green_", "red_", "black_")),                   # 插了蜡烛的蛋糕：无色加 16 种颜色
@@ -400,6 +403,7 @@ JE_NAMES = {
     COMPOST_ACTIVATORS: (COMPOST_ACTIVATORS,),
     UNAFFECTED_BY_RICH_SOIL: (UNAFFECTED_BY_RICH_SOIL,),
     MUSHROOM_COLONY_GROWABLE_ON: (MUSHROOM_COLONY_GROWABLE_ON,),
+    PLANTED_FROM_BELOW: (PLANTED_FROM_BELOW,),
     DROPS_CAKE_SLICE: (DROPS_CAKE_SLICE,),
     MINEABLE_KNIFE: (MINEABLE_KNIFE,),
 }

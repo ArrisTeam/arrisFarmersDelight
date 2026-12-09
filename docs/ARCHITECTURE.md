@@ -909,6 +909,13 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   怎样都不算，`forceSolidOn` 的按名字算（派、盛宴、蛋糕和插蜡烛的蛋糕、灯笼、钟、蜘蛛网、锁链、海龟蛋、潮涌核心、竹子、避雷针、滴水石锥、幽匿脉络、
   告示牌、失活的珊瑚——基岩版碰撞盒不够的那些；栅栏、墙按碰撞盒就够）。不算压住的：基岩版的 `fence_gate` / `*_fence_gate`、农夫乐事的绳栅栏门（开、关两个方块）、
   `minecraft:moving_block`、`minecraft:pumpkin`、`minecraft:melon_block`。测试 `tests/test_rich_soil_rules.py`、`test_rich_soil_glue.py`。
+- 下面倒挂的洞穴藤蔓（对照表 A-129、C-295）：JE 的 `tryBoostingPlantsAboveAndBelow`（沃土的随机刻、湿度 7 又有水的沃土耕地的随机刻）掷一次 0.2：上面那一格
+  不在 `#farmersdelight:planted_from_below` 里、催得动就到此为止，不然下面那一格在这个标签里就催它。这边 `RichSoil._tryBoost` 照这个先后，下面那一格认
+  "名单 ∪ 标签"（`Farming.PLANTED_FROM_BELOW` ∪ 方块标签 `farmersdelight:planted_from_below`，成员是基岩版洞穴藤蔓的三个方块：没结果的 `cave_vines`——
+  头、身都是它——和结了果的 `cave_vines_body_with_berries` / `cave_vines_head_with_berries`）。催洞穴藤蔓就是结上发光浆果（JE `CaveVines.performBonemeal`），
+  原版的藤蔓没有可调用的骨粉接口，照基岩版的 `CaveVinesBlock::onFertilized`（Strata 知识库的 3.9 反编译）直接换方块：下面一格还是洞穴藤蔓的换成结了果的身，
+  不然换成结了果的头，`growing_plant_age` 带过去（`RichSoilRules.berriedVine`），只冒骨粉的粒子；已经结了果的不是合法目标。别的模组登记进这个标签的倒挂植物
+  这边没有办法催，不动。没在游戏里核过的：换成的两个方块名对不对得上头 / 身、粒子在不在那一格。
 
 ## 战利品、刀与喂养（对照 JE）
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""沃土 / 沃土耕地的纯规则（Shared/Rules/RichSoilRules）：上面压了东西的沃土耕地变回沃土。接线在 test_rich_soil_glue 里。"""
+"""沃土 / 沃土耕地的纯规则（Shared/Rules/RichSoilRules）：上面压了东西的沃土耕地变回沃土、下面的洞穴藤蔓结果。接线在 test_rich_soil_glue 里。"""
 from __future__ import print_function
 
 import fdtest
@@ -43,6 +43,18 @@ def testJavasForcedSolidityWins():
         assert Rules.covers(name, ()), name
     for name in ("minecraft:snow_layer", "minecraft:ladder", "minecraft:end_rod", "minecraft:big_dripleaf"):
         assert not Rules.covers(name, FULL), name
+
+
+def testCaveVinesBelowGetBerries():
+    # JE CaveVines.performBonemeal：没结果的结上果（isValidBonemealTarget = !BERRIES）。基岩版 CaveVinesBlock::onFertilized：
+    # 下面一格还是洞穴藤蔓（三种之一）的换成结了果的"身"，不然是结了果的"头"；growing_plant_age 带过去（调用方抄）
+    body, head = "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries"
+    assert Rules.berriedVine("minecraft:cave_vines", "minecraft:air") == head
+    assert Rules.berriedVine("minecraft:cave_vines", "minecraft:stone") == head
+    for below in ("minecraft:cave_vines", body, head):
+        assert Rules.berriedVine("minecraft:cave_vines", below) == body, below
+    assert Rules.berriedVine(body, "minecraft:air") is None and Rules.berriedVine(head, "minecraft:air") is None    # 已经结了果
+    assert Rules.berriedVine("minecraft:weeping_vines", "minecraft:air") is None
 
 
 if __name__ == "__main__":

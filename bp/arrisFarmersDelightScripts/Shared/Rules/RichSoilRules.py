@@ -36,6 +36,23 @@ ALWAYS_SOLID = frozenset(("minecraft:web", "minecraft:cake", "minecraft:candle_c
                          + Tags.BLOCK_TAGS[Tags.PIES] + Tags.BLOCK_TAGS[Tags.FEASTS])
 
 
+# 沃土 / 湿的沃土耕地下面倒挂的洞穴藤蔓（JE 标签 planted_from_below）：催熟就是结上发光浆果（CaveVines.performBonemeal）。
+# 基岩版三个方块：没结果的 cave_vines（头、身都是它）、结了果的身、结了果的头，长度在 growing_plant_age 里
+CAVE_VINES = "minecraft:cave_vines"
+CAVE_VINES_BODY_BERRIES = "minecraft:cave_vines_body_with_berries"
+CAVE_VINES_HEAD_BERRIES = "minecraft:cave_vines_head_with_berries"
+CAVE_VINE_BLOCKS = (CAVE_VINES, CAVE_VINES_BODY_BERRIES, CAVE_VINES_HEAD_BERRIES)
+VINE_AGE = "growing_plant_age"
+
+
+def berriedVine(name, belowName):
+    """沃土催熟下面的洞穴藤蔓 name（它下面一格是 belowName）：结上果以后换成的方块；不是没结果的洞穴藤蔓返回 None。
+    基岩版 CaveVinesBlock::onFertilized（3.9 反编译）：下面一格还是洞穴藤蔓的换成"身"，不然是"头"；growing_plant_age 由调用方带过去。"""
+    if name != CAVE_VINES:
+        return None
+    return CAVE_VINES_BODY_BERRIES if belowName in CAVE_VINE_BLOCKS else CAVE_VINES_HEAD_BERRIES
+
+
 def _fenceGate(name):
     return name == "minecraft:fence_gate" or (name.startswith("minecraft:") and name.endswith("_fence_gate"))
 

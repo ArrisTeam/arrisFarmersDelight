@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""沃土 / 沃土耕地的服务端接线（Server/RichSoil）对着假引擎（farmengine）跑：锄沃土、上面压了实心方块。规则本身在 test_rich_soil_rules 里。"""
+"""沃土 / 沃土耕地的服务端接线（Server/RichSoil）对着假引擎（farmengine）跑：锄沃土、上面压了实心方块、下面倒挂的洞穴藤蔓。规则本身在 test_rich_soil_rules 里。"""
 from __future__ import print_function
 
 import fdtest
@@ -138,6 +138,62 @@ def testTheCheckLooksAtTheWorldWhenTheTickComes():
     level.collisions.clear()
     level.runTimers()
     assert level.nameAt((0, 0, 0)) == MOIST
+
+
+# ---------------- 下面倒挂的洞穴藤蔓（A-129 / C-295）----------------
+
+VINES, BODY, HEAD = "minecraft:cave_vines", "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries"
+AGE = "growing_plant_age"
+
+
+def _tick(name, pos=(0, 0, 0)):
+    args = {"fullName": name, "blockName": name, "posX": pos[0], "posY": pos[1], "posZ": pos[2], "dimensionId": 0, "brightness": 15,
+            "auxValue": 0}
+    Registry.dispatch("BlockRandomTickServerEvent", args, name)
+
+
+def _roll(value, *ints):
+    rnd = ScriptRng(randoms=[value], ints=list(ints))
+    RichSoil.random = rnd
+    BoneMeal.random = rnd
+
+
+def testRichSoilGivesTheCaveVineBelowBerries():
+    # JE RichSoilBlock.tryBoostingPlantsAboveAndBelow：掷一次 0.2；上面的催不了（空气）就看下面：planted_from_below 的催一次（只冒粒子）
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, -1, 0), VINES, **{AGE: 5})
+    _roll(0.0)
+    _tick(RICH_SOIL)
+    assert level.nameAt((0, -1, 0)) == HEAD and level.statesAt((0, -1, 0))[AGE] == 5
+    assert level.particles == [(0.5, -0.5, 0.5)] and level.sounds == []
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, -1, 0), VINES, **{AGE: 3}).put((0, -2, 0), VINES, **{AGE: 4})
+    _tick(RICH_SOIL)
+    assert level.nameAt((0, -1, 0)) == BODY and level.statesAt((0, -1, 0))[AGE] == 3 and level.nameAt((0, -2, 0)) == VINES
+
+
+def testTheVineBelowWaitsWhenThePlantAboveGrewOrTheRollFailed():
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, 1, 0), "arris:cabbages_stage0").put((0, -1, 0), VINES, **{AGE: 1})
+    _roll(0.0, 2)
+    _tick(RICH_SOIL)
+    assert level.nameAt((0, 1, 0)) == "arris:cabbages_stage2" and level.nameAt((0, -1, 0)) == VINES     # 上面催了就不看下面
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, -1, 0), VINES, **{AGE: 1})
+    _roll(0.99)
+    _tick(RICH_SOIL)
+    assert level.nameAt((0, -1, 0)) == VINES and level.particles == []
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, -1, 0), HEAD, **{AGE: 1})
+    _roll(0.0)
+    _tick(RICH_SOIL)
+    assert level.nameAt((0, -1, 0)) == HEAD and level.particles == []                                     # 已经结了果：不是合法目标
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, 1, 0), VINES, **{AGE: 1})
+    _tick(RICH_SOIL)
+    assert level.nameAt((0, 1, 0)) == VINES                                                                # 上面的倒挂植物不催
+
+
+def testMoistRichFarmlandBoostsTheVineBelowToo():
+    level = _fresh().put((0, 0, 0), MOIST).put((0, -1, 0), VINES, **{AGE: 2})
+    level.water = set([(0, 2, 0, 0)])
+    _roll(0.0)
+    _tick(MOIST)
+    assert level.nameAt((0, -1, 0)) == HEAD and level.statesAt((0, -1, 0))[AGE] == 2
 
 
 if __name__ == "__main__":

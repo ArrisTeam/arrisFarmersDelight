@@ -11,11 +11,13 @@ from .EventRegistry import registerHandler
 from .FarmWorld import FarmWorld
 from .Helpers import Deeds
 from .Helpers.Engine import compFactory, levelId, GetBlockName, GetCarriedItem, SetCarriedItem
-from .Helpers.Fx import ToAllPlayerPlaySound
+from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerGrowthParticle
 from .Helpers.Items import GetItemType
 from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem
 from .MushroomColony import PlaceColony
-from ..Shared.Rules import BoardSupport, ColonyRules, CropTick, FarmEdits, KnifeWear, RichSoilRules
+from ..Shared.Data import Tags
+from ..Shared.Data.Farming import PLANTED_FROM_BELOW, UNAFFECTED_BY_RICH_SOIL
+from ..Shared.Rules import BoardSupport, ColonyRules, CropTick, FarmEdits, ItemTags, KnifeWear, RichSoilRules
 from ..Shared.Rules.CropGrowth import splitStage
 
 RICH_SOIL = "arris:rich_soil"
@@ -45,9 +47,32 @@ def _hydrated(world, pos):
     return False
 
 
+def _hanging(name):
+    return ItemTags.blockListed(name, PLANTED_FROM_BELOW, Tags.PLANTED_FROM_BELOW)
+
+
+def _boostHanging(world, plantPos):
+    """催熟沃土下面倒挂着长的植物（JE 的 boostPlant 对 planted_from_below 的那一支）：能催的只有没结果的洞穴藤蔓，结上果（RichSoilRules.berriedVine），
+    长度（growing_plant_age）带过去，只冒骨粉的粒子。别的模组登记进标签的倒挂植物没有可调用的骨粉接口，不动。"""
+    name = world.nameAt(plantPos)
+    if not _hanging(name) or ItemTags.blockListed(name, UNAFFECTED_BY_RICH_SOIL, Tags.UNAFFECTED_BY_RICH_SOIL):
+        return
+    berried = RichSoilRules.berriedVine(name, world.nameAt(FarmEdits.below(plantPos)))
+    if berried is None:
+        return
+    age = world.statesAt(plantPos).get(RichSoilRules.VINE_AGE, 0)
+    world.apply([FarmEdits.block(plantPos, berried), FarmEdits.states(plantPos, {RichSoilRules.VINE_AGE: age})])
+    ToAllPlayerGrowthParticle((plantPos[0] + 0.5, plantPos[1] + 0.5, plantPos[2] + 0.5))
+
+
 def _tryBoost(world, pos):
-    if random.random() < RichSoilRules.boostChance():
-        BoostPlant(world, FarmEdits.above(pos))
+    """JE RichSoilBlock.tryBoostingPlantsAboveAndBelow：掷一次；上面不是倒挂植物、催得动就到此为止，不然看下面倒挂着的（planted_from_below）。"""
+    if random.random() >= RichSoilRules.boostChance():
+        return
+    above = FarmEdits.above(pos)
+    if not _hanging(world.nameAt(above)) and BoostPlant(world, above):
+        return
+    _boostHanging(world, FarmEdits.below(pos))
 
 
 @registerHandler("BlockRandomTickServerEvent", match=RICH_SOIL)
