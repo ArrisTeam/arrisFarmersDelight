@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""jefood - 食物 / 小刀物品 JSON 对 JE 1.3.4 的参照表与读取小工具（不是测试本身，跑器只收 test_*.py）
+"""jefood - 食物物品 JSON 对 JE 1.3.4 的参照表与读取小工具（不是测试本身，跑器只收 test_*.py）
 
 参照表抄自 FarmersDelight 1.20.1 的 common/FoodValues.java 与 registry/ModItems.java（不依赖 .refs，离线可跑）。
 """
@@ -131,16 +131,6 @@ HARMFUL = frozenset(("hunger", "nausea"))
 ROMAN = ("", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ")
 # 提示不是效果表生成的：喂食说明、清除说明
 CUSTOM_TIPS = frozenset(("milk_bottle", "hot_cocoa", "melon_juice", "dog_food", "horse_feed"))
-
-# 小刀：(耐久, 附魔能力, 防火)。耐久 = JE 材质档的 uses（燧石是 ModMaterials.FLINT，其余原版 Tiers），
-# 附魔能力 = 材质档的 enchantmentValue；下界合金刀 ModItems 里是 fireResistant()
-KNIVES = {
-    "flint": (131, 5, False),
-    "iron": (250, 14, False),
-    "diamond": (1561, 10, False),
-    "netherite": (2031, 15, True),
-    "golden": (32, 22, False),
-}
 
 # JE 里不是 FoodProperties、靠 Item 子类结算效果的饮品（DrinkableItem：喝的动画、32 刻、随时能喝、还回玻璃瓶、堆叠 16）
 DRINKS = ("milk_bottle", "hot_cocoa", "melon_juice")

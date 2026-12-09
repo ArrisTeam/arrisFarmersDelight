@@ -139,7 +139,7 @@ def testParentsComeBeforeChildrenAndOnlyTheRootHasNone():
 def _ours():
     """本包的物品和方块的 identifier（方块也当物品：方块物品的名字就是方块名）。"""
     names = set()
-    for folder in ("netease_items_beh", "netease_blocks"):
+    for folder in ("netease_items_beh", "items", "netease_blocks"):         # items：组件式物品（五把刀）
         for root, _dirs, files in os.walk(os.path.join(fdtest.BP, folder)):
             for name in files:
                 with io.open(os.path.join(root, name), encoding="utf-8-sig") as f:

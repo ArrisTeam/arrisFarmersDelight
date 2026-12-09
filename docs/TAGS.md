@@ -73,7 +73,7 @@ JE 农夫乐事自己定义的标签照 JE 的名字登记成 `farmersdelight:` 
 挂上 `common:knife` 就是刀。农夫乐事的老标签 `arris:knife` 照旧有效（`linkage.md` 教的是在物品 JSON 里写它）。
 `linkage.md` 里往 `knifeList` 追加名字的办法也照旧有效。三样任一个说是刀，农夫乐事就当它是刀：砧板上刀切的配方、借刀、插刀，刀杀生物的额外掉落，
 刀切蛋糕和派，刀收稻穗，蘑菇菌落，炉灶站点开不开；还有刀掉耐久：一次掉的多于 1 点时只扣 1 点（`Server/Tools.OnKnifeDurability`，
-为的是农夫乐事的刀：它们是剑类的自定义武器，拆一块方块引擎扣 2 点，JE 的刀只扣 1 点；别的模组的刀是刀，也照这一条）。
+农夫乐事的刀是组件式物品，打一下引擎扣 2 点；剑类的自定义武器拆一块方块引擎扣 2 点；JE 的刀都只扣 1 点。别的模组的刀是刀，也照这一条）。
 反过来，装了森罗物语厨房时，`common:knife` 里的刀也是森罗的菜刀：能在它的砧板上切、杀猪掉油（见下面「森罗也认农夫乐事的东西」）。
 
 ### 热源方块
@@ -270,8 +270,10 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 照写 `#`（`farmersdelight:heat_sources` 引 `#farmersdelight:tray_heat_sources`；方块标签里的 `#` 引擎也展开，3.10 实机：反查 `heat_sources`
 是炉灶、营火、灵魂营火、火、灵魂火、熔岩、流动的熔岩、岩浆块 8 个——这是加炼药锅之前量的，加了以后没反查过——营火按方块问同时带 `heat_sources` 和 `tray_heat_sources`），引的是这边没有的（`#minecraft:campfires`、`#farmersdelight:cabinets/wooden`……）展开写成员；只写农夫乐事自己的和原版的东西，JE 里别的模组的可选成员不写（`heat_conductors` 里机械动力的溜槽由机械动力自己登记）。
 
-方块标签有七个。农夫乐事读它们的地方都是"原来的名单 ∪ 标签"：名单原样留着，不在名单里、带了标签的方块也算。
+方块标签有八个。前七个农夫乐事读它们的地方都是"原来的名单 ∪ 标签"：名单原样留着，不在名单里、带了标签的方块也算。
 热源的名单 `CanProvideHeatBlockList` 在 `linkage.md` 的接口里，另外六张不在，别的模组要加进来就用标签。
+第八个 `farmersdelight:mineable/knife` 照 JE 的路径带 `/`，没有名单：读它的是五把刀物品 JSON 里的 `minecraft:digger`（`q.any_tag`），
+别的模组的方块登记进来，农夫乐事的刀挖它就按刀的速度挖（JE 留给别的模组的 `forge:mineable/knife` 是空的，这边不另登记，直接用这一个）。
 
 | 标签 | 方块在这个标签里时 | 农夫乐事登记的 |
 | --- | --- | --- |
@@ -282,6 +284,7 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 | `farmersdelight:unaffected_by_rich_soil` | 长在沃土、沃土耕地上也不被催熟 | 草方块、草、蕨、高花、野生作物、蘑菇菌落等 |
 | `farmersdelight:mushroom_colony_growable_on` | 蘑菇菌落在它上面才会长 | 沃土 |
 | `farmersdelight:drops_cake_slice` | 拿刀右键：变成少一片的蛋糕，掉一片蛋糕 | 插蜡烛的蛋糕（17 种） |
+| `farmersdelight:mineable/knife` | 农夫乐事的刀挖它按刀的材质速度挖（燧石 4、铁 6、金 12、钻石 8、下界合金 9 倍） | 仙人掌、西瓜、南瓜、雕刻南瓜、南瓜灯、蜘蛛网、蛋糕、插蜡烛的蛋糕、羊毛、地毯、米袋、四种派、绳子、安全网、帆布地毯、榻榻米、两种垫子 |
 
 `drops_cake_slice` 里别的模组的方块被切时不掉蜡烛，也不掉它自己战利品表里的东西（JE 会掉）。
 
@@ -378,6 +381,7 @@ JE 的刀标签 `farmersdelight:tools/knives` 就是这边的 `common:knife`，�
 | `farmersdelight:unaffected_by_rich_soil` | 方块 | 沃土不催熟的植物 | `farmersdelight:unaffected_by_rich_soil` | `farmersdelight:unaffected_by_rich_soil` | `minecraft:grass_block`、`minecraft:moss_block`、`minecraft:crimson_nylium`、`minecraft:warped_nylium`、`minecraft:short_grass`、`minecraft:tall_grass`、`minecraft:fern`、`minecraft:large_fern`、`minecraft:twisting_vines`、`minecraft:big_dripleaf`、`minecraft:pink_petals`、`minecraft:sunflower`、`minecraft:lilac`、`minecraft:rose_bush`、`minecraft:peony`、`minecraft:pitcher_plant`、`arris:sandy_shrub`、`arris:brown_mushroom_colony`、`arris:red_mushroom_colony`、`arris:wild_carrots`、`arris:wild_potatoes`、`arris:wild_beetroots`、`arris:wild_cabbages`、`arris:wild_tomatoes`、`arris:wild_onions`、`arris:wild_rice` | 沃土 / 沃土耕地催不催熟上面的植物（Server/BoneMeal.BoostPlant） |
 | `farmersdelight:mushroom_colony_growable_on` | 方块 | 蘑菇菌落在它上面才长 | `farmersdelight:mushroom_colony_growable_on` | `farmersdelight:mushroom_colony_growable_on` | `arris:rich_soil` | 蘑菇菌落长不长（Server/MushroomColony） |
 | `farmersdelight:drops_cake_slice` | 方块 | 拿刀右键切得下一片蛋糕的方块（插蜡烛的蛋糕） | `farmersdelight:drops_cake_slice` | `farmersdelight:drops_cake_slice` | `minecraft:candle_cake`、`minecraft:white_candle_cake`、`minecraft:orange_candle_cake`、`minecraft:magenta_candle_cake`、`minecraft:light_blue_candle_cake`、`minecraft:yellow_candle_cake`、`minecraft:lime_candle_cake`、`minecraft:pink_candle_cake`、`minecraft:gray_candle_cake`、`minecraft:light_gray_candle_cake`、`minecraft:cyan_candle_cake`、`minecraft:purple_candle_cake`、`minecraft:blue_candle_cake`、`minecraft:brown_candle_cake`、`minecraft:green_candle_cake`、`minecraft:red_candle_cake`、`minecraft:black_candle_cake` | 拿刀右键切蛋糕（Server/KnifeSlicing.cutsLikeACake） |
+| `farmersdelight:mineable/knife` | 方块 | 刀挖得快的方块（按刀的材质速度挖：燧石 4、铁 6、金 12、钻石 8、下界合金 9） | `farmersdelight:mineable/knife` | `farmersdelight:mineable/knife` | `minecraft:cactus`、`minecraft:melon_block`、`minecraft:pumpkin`、`minecraft:carved_pumpkin`、`minecraft:lit_pumpkin`、`minecraft:web`、`minecraft:cake`、`arris:rice_bag`、`arris:apple_pie`、`arris:sweet_berry_cheesecake`、`arris:chocolate_pie`、`arris:pumpkin_pie`、`minecraft:white_carpet`、`minecraft:orange_carpet`、`minecraft:magenta_carpet`、`minecraft:light_blue_carpet`、`minecraft:yellow_carpet`、`minecraft:lime_carpet`、`minecraft:pink_carpet`、`minecraft:gray_carpet`、`minecraft:light_gray_carpet`、`minecraft:cyan_carpet`、`minecraft:purple_carpet`、`minecraft:blue_carpet`、`minecraft:brown_carpet`、`minecraft:green_carpet`、`minecraft:red_carpet`、`minecraft:black_carpet`、`minecraft:white_wool`、`minecraft:orange_wool`、`minecraft:magenta_wool`、`minecraft:light_blue_wool`、`minecraft:yellow_wool`、`minecraft:lime_wool`、`minecraft:pink_wool`、`minecraft:gray_wool`、`minecraft:light_gray_wool`、`minecraft:cyan_wool`、`minecraft:purple_wool`、`minecraft:blue_wool`、`minecraft:brown_wool`、`minecraft:green_wool`、`minecraft:red_wool`、`minecraft:black_wool`、`minecraft:candle_cake`、`minecraft:white_candle_cake`、`minecraft:orange_candle_cake`、`minecraft:magenta_candle_cake`、`minecraft:light_blue_candle_cake`、`minecraft:yellow_candle_cake`、`minecraft:lime_candle_cake`、`minecraft:pink_candle_cake`、`minecraft:gray_candle_cake`、`minecraft:light_gray_candle_cake`、`minecraft:cyan_candle_cake`、`minecraft:purple_candle_cake`、`minecraft:blue_candle_cake`、`minecraft:brown_candle_cake`、`minecraft:green_candle_cake`、`minecraft:red_candle_cake`、`minecraft:black_candle_cake`、`arris:rope`、`arris:safety_net`、`arris:canvas_rug`、`arris:tatami`、`arris:tatami_full_mat`、`arris:tatami_full_mat_head`、`arris:tatami_half_mat` | 五把刀的挖掘速度（bp/items 里物品 JSON 的 minecraft:digger 用 q.any_tag 认它，不是脚本读） |
 | `minecraft:egg` | 物品（原版自带，不生成文件） | 蛋（原版自带的标签） | `forge:eggs` | `c:eggs` | `minecraft:egg`、`minecraft:blue_egg`、`minecraft:brown_egg` | 厨锅的格子：炒饭、烘焙鳕鱼炖、面条汤、发光浆果蛋奶沙司（Shared/Data/CookingPotRecipes 的 Slots）；工作台：`minecraft:cake`、`minecraft:pumpkin_pie`、`arris:roast_chicken_block_stage0`、`arris:wheat_dough`（bp/recipes） |
 | `common:fruit` | 物品（农夫乐事没有成员，不生成文件） | 水果 | — | — | — | — |
 | `common:wheat_flour` | 物品（农夫乐事没有成员，不生成文件） | 小麦粉（机械动力的） | — | — | — | — |

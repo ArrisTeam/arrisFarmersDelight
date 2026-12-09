@@ -2,7 +2,6 @@
 """Player - 玩家相关的小工具：交互冷却、扣物品、扣耐久、给物品（服务端）"""
 from .Engine import compFactory, levelId, System, Call, SetCarriedItem
 from .Fx import ToAllPlayerPlaySound
-from .Items import GetItemType
 
 # 交互冷却（秒）：防止一次点击被多个事件 / 按住右键的连发重复处理
 USE_COOLDOWN = 0.2
@@ -40,12 +39,13 @@ def SetNotCreateItem(playerId, itemDict):
 
 
 def SetCarriedDurability(playerId, itemDict, dimensionId, pos):
-    """非创造模式下手持工具耐久 -1，用坏时播放破碎声并清空手。方块与无耐久的物品不处理。"""
+    """非创造模式下手持工具耐久 -1，用坏时播放破碎声并清空手。不会坏的物品（引擎说最大耐久是 0：方块、普通物品）不处理。
+    按最大耐久认、不按物品类型：组件式的物品（农夫乐事的刀）引擎给的类型是空串（2026-12-09 实机），原来按类型挡掉 "" 和 block，刀就切不掉耐久了；
+    网易的物品字典里不会坏的东西 durability 也读作 0，所以要问物品信息。"""
     if IsCreative(playerId):
         return
-    if GetItemType(itemDict) in ["", "block"]:
-        return
-    if itemDict.get("durability") is None:
+    info = compFactory.CreateItem(levelId).GetItemBasicInfo(itemDict["newItemName"], itemDict.get("newAuxValue") or 0) or {}
+    if (info.get("maxDurability") or 0) <= 0 or itemDict.get("durability") is None:
         return
     itemDict["durability"] -= 1
     if itemDict["durability"] <= 0:

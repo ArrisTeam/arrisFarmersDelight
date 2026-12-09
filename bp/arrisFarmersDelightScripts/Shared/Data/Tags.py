@@ -18,7 +18,7 @@
   JE 写复数的（只有一层的类目名）这边写单数：c:bones -> bone、c:mushrooms -> mushroom、c:crops -> crop、c:seeds -> seed；
 - 最后一段只是材料名的，照机械动力把类目的单数接在后面（c:buckets/water -> water_bucket；机械动力的 c:plates/iron -> iron_plate、
   c:flours/wheat -> wheat_flour）；JE 没有对应 c: 名的照物品名，也写单数（rice_panicle、mutton_chop、tomato_seed）；
-- JE 农夫乐事自己的标签照 JE 原名 farmersdelight:<路径>；不用 / 分层。
+- JE 农夫乐事自己的标签照 JE 原名 farmersdelight:<路径>；不用 / 分层（例外：farmersdelight:mineable/knife 照 JE 的路径带 /，见它的常量）。
 团队里别的模组在用的名字照用（都和上面对得上）：common:crop、common:seed、common:flower（arrisCreateAdditions 用 netease_tags 登记了原版的作物、
 种子、花，它的生物质、种子油配方吃这几个标签；它 2026-11-26 的提交 aa8fc45 和这边一起从复数名改成了单数）、common:dough、common:wheat_flour
 （机械动力的面团、小麦粉；规范里的面粉是 common:flour，农夫乐事没有面粉，两个都不登记）。
@@ -129,6 +129,9 @@ COMPOST_ACTIVATORS = "farmersdelight:compost_activators"   # 有机肥堆沤的�
 UNAFFECTED_BY_RICH_SOIL = "farmersdelight:unaffected_by_rich_soil"     # 沃土不催熟的植物：Farming.UNAFFECTED_BY_RICH_SOIL
 MUSHROOM_COLONY_GROWABLE_ON = "farmersdelight:mushroom_colony_growable_on"     # 蘑菇菌落在上面才长：ColonyRules.GROWABLE_ON
 DROPS_CAKE_SLICE = "farmersdelight:drops_cake_slice"       # 拿刀右键切下一片蛋糕（JE 的 KnifeItem.onCakeInteraction）：Slicing.CANDLE_CAKES
+# 刀挖得快的方块（JE 的刀是 DiggerItem，在这个标签里的按材质速度挖）。名字照 JE 的路径带 /（主会话 2026-12-09 定；不用 / 分层的规矩对它例外）。
+# 读它的不是脚本，是五把刀物品 JSON 里 minecraft:digger 的 q.any_tag（bp/items）；没有"原来的名单"
+MINEABLE_KNIFE = "farmersdelight:mineable/knife"
 
 # ---- 原版自带的标签（不生成文件）----
 EGG = "minecraft:egg"
@@ -146,6 +149,9 @@ COOKING_STANDARD = (BEEF, CHICKEN, "common:chili", DOUGH, ANY_EGG, FISH, "common
                     "common:meatball", MUSHROOM, "common:noodle", PORK, RICE, SEED, TOMATO, VEGETABLE)
 
 _KNIVES = ("arris:flint_knife", "arris:golden_knife", "arris:iron_knife", "arris:diamond_knife", "arris:netherite_knife")
+# 原版 16 种颜色（JE 的 minecraft:wool / wool_carpets / candle_cakes 的先后）
+_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
+           "green", "red", "black")
 _RAW_BEEF = ("minecraft:beef", "arris:minced_beef")
 _RAW_CHICKEN = ("minecraft:chicken", "arris:chicken_cuts")
 _RAW_MUTTON = ("minecraft:mutton", "arris:mutton_chops")
@@ -271,6 +277,17 @@ BLOCK_TAG_FILES = {
     DROPS_CAKE_SLICE: tuple("minecraft:%scandle_cake" % color for color in (
         "", "white_", "orange_", "magenta_", "light_blue_", "yellow_", "lime_", "pink_", "gray_", "light_gray_", "cyan_", "purple_",
         "blue_", "brown_", "green_", "red_", "black_")),                   # 插了蜡烛的蛋糕：无色加 16 种颜色
+    # JE 1.3.4 的 mineable/knife：仙人掌、西瓜、南瓜、雕刻南瓜、南瓜灯、蜘蛛网、蛋糕、米袋、四种派，#minecraft:wool_carpets、#minecraft:wool、
+    # #minecraft:candle_cakes、#farmersdelight:straw_blocks（绳子、安全网、帆布地毯、榻榻米、长垫、短垫）——这几个标签这边没有，展开写成员；
+    # #forge:mineable/knife 在 JE 里是空的、留给别的模组，这边别的模组直接登记进这个同名标签。基岩版的名字：西瓜 melon_block、南瓜灯 lit_pumpkin、
+    # 蜘蛛网 web；长垫是两格（脚 tatami_full_mat、头 tatami_full_mat_head）
+    MINEABLE_KNIFE: ("minecraft:cactus", "minecraft:melon_block", "minecraft:pumpkin", "minecraft:carved_pumpkin", "minecraft:lit_pumpkin",
+                     "minecraft:web", "minecraft:cake", "arris:rice_bag", "arris:apple_pie", "arris:sweet_berry_cheesecake", "arris:chocolate_pie",
+                     "arris:pumpkin_pie")
+    + tuple("minecraft:%s_carpet" % color for color in _COLORS) + tuple("minecraft:%s_wool" % color for color in _COLORS)
+    + ("minecraft:candle_cake",) + tuple("minecraft:%s_candle_cake" % color for color in _COLORS)
+    + ("arris:rope", "arris:safety_net", "arris:canvas_rug", "arris:tatami", "arris:tatami_full_mat", "arris:tatami_full_mat_head",
+       "arris:tatami_half_mat"),
 }
 
 
@@ -366,6 +383,7 @@ JE_NAMES = {
     UNAFFECTED_BY_RICH_SOIL: (UNAFFECTED_BY_RICH_SOIL,),
     MUSHROOM_COLONY_GROWABLE_ON: (MUSHROOM_COLONY_GROWABLE_ON,),
     DROPS_CAKE_SLICE: (DROPS_CAKE_SLICE,),
+    MINEABLE_KNIFE: (MINEABLE_KNIFE,),
 }
 
 # 引擎口什么时候算"准备好"（Shared/Rules/TagPort）：反查这个物品标签，里面出现了这件原版物品——农夫乐事自己登记的原版成员到了，

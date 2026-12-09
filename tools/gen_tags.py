@@ -59,6 +59,7 @@ MEANINGS = {
     "farmersdelight:unaffected_by_rich_soil": "沃土不催熟的植物",
     "farmersdelight:mushroom_colony_growable_on": "蘑菇菌落在它上面才长",
     "farmersdelight:drops_cake_slice": "拿刀右键切得下一片蛋糕的方块（插蜡烛的蛋糕）",
+    "farmersdelight:mineable/knife": "刀挖得快的方块（按刀的材质速度挖：燧石 4、铁 6、金 12、钻石 8、下界合金 9）",
     "farmersdelight:meals": "饭菜（盛在碗里的一份；原版的蘑菇煲、甜菜汤、兔肉煲也算）", "farmersdelight:snacks": "小吃（三明治、汉堡、卷、饺子……）",
     "farmersdelight:sweets": "甜食（蛋糕、曲奇、派的切片、冰棍……）", "farmersdelight:drinks": "饮料（瓶装的）",
     "farmersdelight:feasts": "大餐（放在地上、一份一份盛出来的那几样）", "farmersdelight:pies": "派（原版的南瓜派也算）",
@@ -75,6 +76,7 @@ READS = {
     "farmersdelight:unaffected_by_rich_soil": "沃土 / 沃土耕地催不催熟上面的植物（Server/BoneMeal.BoostPlant）",
     "farmersdelight:mushroom_colony_growable_on": "蘑菇菌落长不长（Server/MushroomColony）",
     "farmersdelight:drops_cake_slice": "拿刀右键切蛋糕（Server/KnifeSlicing.cutsLikeACake）",
+    "farmersdelight:mineable/knife": "五把刀的挖掘速度（bp/items 里物品 JSON 的 minecraft:digger 用 q.any_tag 认它，不是脚本读）",
 }
 
 

@@ -1,0 +1,77 @@
+{
+    "format_version": "1.21.90",
+    "minecraft:item": {
+        "description": {
+            "identifier": "arris:netherite_knife",
+            "menu_category": {
+                "category": "equipment",
+                "group": "minecraft:itemGroup.name.farmer_knife"
+            }
+        },
+        "components": {
+            "minecraft:icon": {
+                "textures": {
+                    "default": "arris:netherite_knife"
+                }
+            },
+            "minecraft:max_stack_size": 1,
+            "minecraft:hand_equipped": {
+                "value": true
+            },
+            "minecraft:durability": {
+                "max_durability": 2031,
+                "damage_chance": {
+                    "min": 0,
+                    "max": 100
+                }
+            },
+            "minecraft:damage": {
+                "value": 5
+            },
+            "minecraft:enchantable": {
+                "slot": "sword",
+                "value": 15
+            },
+            "minecraft:can_destroy_in_creative": {
+                "value": false
+            },
+            "minecraft:fire_resistant": {
+                "value": true
+            },
+            "minecraft:repairable": {
+                "repair_items": [
+                    {
+                        "items": [
+                            "minecraft:netherite_ingot"
+                        ],
+                        "repair_amount": "query.max_durability * 0.25"
+                    },
+                    {
+                        "items": [
+                            "arris:netherite_knife"
+                        ],
+                        "repair_amount": "context.other->query.remaining_durability + 0.12 * context.other->query.max_durability"
+                    }
+                ]
+            },
+            "minecraft:digger": {
+                "destroy_speeds": [
+                    {
+                        "block": {
+                            "tags": "q.any_tag('farmersdelight:mineable/knife')"
+                        },
+                        "speed": 9
+                    },
+                    {
+                        "block": "minecraft:bamboo",
+                        "speed": 30
+                    },
+                    {
+                        "block": "minecraft:bamboo_sapling",
+                        "speed": 30
+                    }
+                ]
+            }
+        }
+    }
+}

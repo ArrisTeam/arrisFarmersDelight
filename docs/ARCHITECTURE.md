@@ -48,6 +48,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         BoardSupport（砧板下面撑不撑得住：JE 的 canSurvive，下面那格的顶面要盖住正中 2x2 像素——按引擎给的碰撞盒判，包围盒说不准的按名字）
                         PistonPush（活塞推不动、粘性活塞拉不走的方块：JE 里带方块实体的那些，名单用各自现成的表，见「活塞推不动带方块实体的方块」）
                         MobLoot（刀杀死生物的额外掉落、洋葱掉落的概率结算） Slicing（刀切派 / 蛋糕 / 南瓜：剩几片、切片单） Eating（吃一份食物的饥饿 / 饱和度）
+                        KnifeWear（刀挖方块 / 雕南瓜掉的那 1 点：硬度 0 不掉、创造模式不掉、耐久魔咒、剩余降到 0 以下才碎，见「刀」）
                         Livestock（马饲料 / 狗粮喂给谁、有什么效果） ChestLoot（战利品箱追加物品的掷骰）
                         AnimalFood（原版六种动物认本包的食物：生效的实体定义 -> 每个组件每个出处追加以后的 JSON、换组的事件、定义栈折成现在该下发哪几个、
                         对着读回的现值合并：本包的都在就不发、接上别的模组加的）
@@ -905,7 +906,7 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
   就从注册表里 `isDiscoverable`、`canEnchant(这把刀)` 的魔咒里均匀抽一个、等级在 1 到最高之间均匀取；Forge 1.20.1 的 `canEnchant` 走
   `KnifeItem.canApplyAtEnchantingTable`：明确许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，明确不许时运，别的看魔咒的类别（刀是 `DiggerItem`：
   挖掘、可损坏、可消失；背刺的类别就是刀），JE 是 12 种——上面六种加效率、精准采集、耐久、经验修补、消失诅咒、背刺。我们的池子是其中 10 种：
-  **效率、精准采集上不了我们的刀**（引擎限制，见「和 JE 的出入」：刀是 `netease:weapon` 的 sword 型，引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒）。
+  **效率、精准采集上不了我们的刀**（引擎限制，见「和 JE 的出入」：刀的附魔槽位是 sword（见「刀」），引擎按槽位验魔咒，剑类物品带不了挖掘类魔咒）。
   背刺是自定义魔咒，写进物品的 `modEnchantData`（`Rules.ChestLoot.enchantFields`），原版的进 `enchantData`。末地城的 `enchant_with_levels`
   （20–39 级、`treasure: true`）是近似，见「和 JE 的出入」：同一个池子（宝藏魔咒也在），一次抽一到三种，抽到一种就把和它互斥的拿掉
   （JE 的 `checkCompatibility`：池里碰得到的只有锋利 / 亡灵杀手 / 节肢杀手三选一，`KNIFE_EXCLUSIVE`；JE 的抢夺 / 精准采集互斥，精准采集不在池里）。
@@ -930,8 +931,60 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 - 背刺魔咒（JE 的 `BackstabbingEnchantment`）：`bp/netease_enchants/` 和 `rp/netease_enchants/` 各放一份 `arris_backstabbing.json`
   （最高 3 级、稀有度 uncommon、`cost` = JE 的 `getMinCost`：15 / 24 / 33），规则在 `Shared/Rules/Backstabbing.py`，`Server/Backstabbing.py` 在 `DamageEvent` 里
   把伤害乘 级 × 0.2 + 1.2：伤害来源是玩家、主手物品的 `modEnchantData` 里有它、伤害来的位置（近战是玩家，弹射物是弹射物）在目标视线背后
-  （来袭方向归一化后去掉竖直分量，和视线的点积 < -0.5）。JE 的魔咒类别是"刀"；网易的自定义魔咒只能从固定槽位里选，刀是 `netease:weapon` 的 sword 类型，
+  （来袭方向归一化后去掉竖直分量，和视线的点积 < -0.5）。JE 的魔咒类别是"刀"；网易的自定义魔咒只能从固定槽位里选，刀的附魔槽位是 sword，
   所以原版的剑在附魔台上也可能出背刺（效果和 JE 一样只看主手物品上有没有它）。实机：`Server/Debug/McdkBackstabTest.py`（背后 5 → 9，正面 5 → 5）。
+
+## 刀：组件式物品、挖掘、磨损（对照 JE）
+
+JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和原版 `Tiers`：耐久、速度、攻击加成、附魔能力、修复材料）。2026-12-09 起五把刀
+（`arris:flint_knife` / `iron_knife` / `golden_knife` / `diamond_knife` / `netherite_knife`，名字没变）是行为包 `bp/items/` 里的**组件式物品**，
+不再是 `netease_items_beh` 的旧格式 `netease:weapon`（对照表 C-048、C-050）。为什么换（主会话 2026-12-09 实机，3.10.0.467018）：
+
+- 旧格式的修复材料由 `level` 定（0 金锭、2 铁锭、3 钻石、4 下界合金锭；官方文档说"大于 3 不能修"是错的），写不出燧石；旧格式里加
+  `minecraft:repairable`、`minecraft:digger` 都不起作用；旧格式的刀挖什么都和原版铁剑一样快。
+- 组件式物品（`format_version` 1.20.50 起；放进 `netease_items_beh/` 注册不上）的 `minecraft:repairable` 指定燧石管用，`minecraft:digger` 按方块名、
+  按 netease_tags 的方块标签（`q.any_tag`）都生效，本包的方块也认；伤害、能带的魔咒和旧格式一样；存档里的旧格式刀换成组件式定义后还在，耐久、魔咒原样。
+
+每个组件照 JE 的什么（`tests/test_knife_items.py` 守着，有 `.refs` 时从 `ModItems.java`、`ModMaterials.java` 重新推）：
+
+- `format_version`：四把是实机量过的 1.20.50；下界合金刀写 1.21.90——它要防火（JE `fireResistant()`），组件式的 `minecraft:fire_resistant` 1.21.90 才有，
+  低于它静默丢掉（Strata 知识库 LOADING.md §5.2）。1.21.60 起分组名必须带命名空间、1.20.60 起图标只认 `textures.default`，这一份照这个写；
+  1.21.90 这一档在游戏里还没量过（Strata 照引擎的读法检查没有问题）。
+- 耐久 `minecraft:durability.max_durability` = JE 的 uses（131 / 250 / 32 / 1561 / 2031；基岩"损伤 > 最大耐久才坏"，能用 N + 1 次，和原版基岩工具同一约定）；
+  `damage_chance` 写 0..100：缺省 100..100 时"耐久"魔咒对组件式物品无效，0..100 是 100 / (级 + 1) %，和 JE 一样（Strata 知识库 durability.md §1.1）。
+- 伤害 `minecraft:damage` 2 / 3 / 1 / 4 / 5：加在玩家基础 1 点上，= JE 总伤害（1 + 刀的 0.5 + 材质加成）向上取整（只能写整数，对照表 C-045）。
+- 附魔 `minecraft:enchantable`：槽位 sword、附魔能力 = 材质的 enchantmentValue（5 / 14 / 22 / 10 / 15）。组件只能写一个槽位，JE 的刀是 DiggerItem
+  （效率、精准采集、耐久都能上），这边是 sword：见「和 JE 的出入」。
+- 修复 `minecraft:repairable`：材料照 JE 的材质档（燧石、铁锭、金锭、钻石、下界合金锭），一个修 `query.max_durability * 0.25`（JE `AnvilMenu` 的
+  `getMaxDamage() / 4`；这里的 `query` 是被修的刀，探针实测 4 个燧石用掉 3 个、修满）；两把同种刀合并修 `context.other->query.remaining_durability +
+  0.12 * context.other->query.max_durability`（`context.other` 是另一把，JE 的剩余相加再加最大耐久的 12%）。
+- 挖掘 `minecraft:digger`：方块标签 `farmersdelight:mineable/knife`（JE 同名标签展开，`Shared/Data/Tags.py`，TAGS.md）按材质速度（4 / 6 / 12 / 8 / 9，
+  JE `DiggerItem.getDestroySpeed`）；竹子、竹笋速度 30（JE 的 `SWORD_DIG`：`BambooStalkBlock` / `BambooSaplingBlock.getDestroyProgress` 给 1.0，一下断；
+  基岩两种的硬度都是 1，每刻进度 = 速度 / 硬度 / 30）。别的方块是空手的速度：JE 的刀不是剑，没有剑对树叶、藤蔓、可可、南瓜、西瓜的 1.5 倍
+  （旧格式的刀有，那是剑的；南瓜、西瓜在刀的标签里，按材质速度更快）；蜘蛛网也在标签里，按材质速度（不是剑的 15）。刀带不了效率，不写 `use_efficiency`。
+- 拿在手里像工具（`hand_equipped`）、一格一把、创造模式拿着拆不了方块（`can_destroy_in_creative` false，JE `KnifeItem.canAttackBlock`，对照表 C-054）。
+- 图标 `minecraft:icon` 是资源包物品图集里的同名键（`rp/textures/item_texture.json`）；资源包 `netease_items_res/` 里旧格式的那份删了。
+- 创造栏：组件式物品的分类只能写原版的几样（construction / nature / equipment / items / none，网易另认 custom），写 netease_tab 的页名整件物品解析失败
+  （Strata 照引擎的读法这么报；知识库 description.md §3.2 是推断），所以写的是装备页 + 刀的分组 `minecraft:itemGroup.name.farmer_knife`（"小刀"），
+  不在"农夫乐事"那一页了。netease_group 里刀的那组还留着（它能不能把组件式物品挪进去、组图标是哪把，知识库没读到）。在哪一页、图标对不对要人看。
+
+磨损（JE：打一下、挖掉硬度不是 0 的方块各 1 点，创造模式不掉，"耐久"魔咒按 1 / (级 + 1) 才掉；对照表 C-052、C-053）：
+
+- 打一下：组件式的刀引擎扣 2 点（实机；知识库 durability.md §1.3：自定义物品被玩家拿着打实体扣 2，耐久魔咒按 `damage_chance` 一次判这 2 点），
+  `ItemDurabilityChangedServerEvent` 里退回 1 点（`Server/Tools.OnKnifeDurability`，和煎锅同一条规则）。旧格式的刀（下游登记的）打一下本来就是 1 点。
+- 挖方块：组件式的刀引擎一点不扣，`Server/Tools.OnKnifeMinesBlock` 在 `DestroyBlockEvent` 里扣：只认农夫乐事自己的五把（`Shared/Rules/KnifeWear.OWN_KNIVES`），
+  硬度看 `GetBlockBasicInfo(方块名)["destroyTime"]`（方块已经没了，按事件给的名字问），不是 0 才扣；创造模式、耐久魔咒免掉的不扣（`KnifeWear.hurt`，随机数由调用方给）；
+  剩余耐久降到 0 以下才碎（引擎自己扣的那一下也是这个约定），碎了在玩家那里响 `random.break`。下游的旧格式刀挖一块引擎扣 2 点，同一条 `OnKnifeDurability` 退成 1。
+- 脚本扣的那一点（经典砧板切一件、菌落收割、锄沃土：`Server/Helpers/Player.SetCarriedDurability`）原来按引擎的物品类型挡掉 `""` 和 `block`，
+  组件式的刀类型是 `""`，会切不掉耐久：改成按最大耐久认"会不会坏"。
+
+代码里认刀的地方都不看物品类型：`Knives.isKnife`（knifeList、`arris:knife`、`common:knife`，五把刀在 knifeList 里）；`GetItemBasicInfo` 对组件式的刀给
+`itemType` 空串、`itemTierLevel` −1、`weaponDamage` 0、`enchant_slot_type` 仍是 16。砧板上插着的刀怎么画按物品类型挑转角（`BoardScene.carvedRoll`），
+`sword` 和空串都落在"别的"那一档（180 度），画法不变；能不能插进板（`BoardStation.canStick`）看 isKnife。下游的刀是旧格式的剑，两种都认。
+
+还没在游戏里量的（`Server/Debug/McdkKnifeTest.py`：`mcdk_test_knife_info` / `mcdk_test_knife_wear`）：五把刀的物品信息、挖掘时间、`q.any_tag` 认不认带 `/` 的方块标签、
+魔咒、打一下 / 挖一块的耐久（挖的那一下要 `DestroyBlockEvent` 和 `PlayerDestoryBlock` 同步才读得到）、蜘蛛网掉线、1.21.90 的下界合金刀加载得上、
+防火（扔进岩浆不烧掉）、铁砧（燧石 / 下界合金锭，主会话量）、锻造台把钻石刀升成下界合金刀（魔咒、磨损跟着走）、附魔台出什么、创造栏和图标。
 
 ## 闪亮沙拉（JE 1.3 盛宴，对照 JE）
 
@@ -1378,14 +1431,19 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   不装就没有。和 JE 不一样的几处：根节点进游戏就给（JE 是背包第一次变化，实际上也是进游戏就给）；"嘘！去！"的袭击者里没有幻术师（基岩版没有）；
   "采田艹加"只认右键摘熟了的绳子上的番茄（JE 是"对 0 级的绳上番茄用了东西"，摘完正好回 0 级，别的用法几乎碰不到）；标题和描述只有中文
   （用户 2026-11-26 定了"成就仅支持中文即可"）。
+- 附魔台、铁砧给刀上什么魔咒（对照表 C-051）：JE 的刀照 `KnifeItem.canApplyAtEnchantingTable` 许锋利、亡灵杀手、节肢杀手、击退、火焰附加、抢夺，不许时运，
+  别的看类别（刀是 DiggerItem：效率、精准采集、耐久、经验修补、消失诅咒、背刺）；组件式物品的 `minecraft:enchantable` 只能写一个槽位，写的是 sword，
+  所以剑能上的都能上、效率和精准采集上不了（引擎按槽位验，见上一条）。写成 `g_digging` 之类挖掘槽位又上不了锋利、抢夺这些（JE 的刀主要用它们），没换。
+- 创造栏里刀在装备页的"小刀"组，不在"农夫乐事"那一页（2026-12-09 刀改成组件式物品，见「刀」）：组件式物品的分类只能写原版的几样，网易的自定义页名写不进去
+  （Strata 照引擎的读法：整件物品解析失败）。netease_group 里刀那一组能不能把它们挪回农夫乐事页没核实。
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - 帆布地毯不画挖掘裂纹（JE `HideBlockBreakProgressMixin`）：引擎没有按方块关掉裂纹的开关。
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
 - 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示；六种盛宴的物品是方块物品，没有物品 JSON 可写 `netease:customtips`。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
-- 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀是 `netease:weapon` 的 sword 型，
-  引擎按物品类型验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
-  铁镐带效率可以；战利品箱里追加的这种刀进了箱、魔咒被丢掉，是一把白刀）。留在池里只会开出白刀（JE 抽出来的刀一定带一种），所以池子是另外 10 种
+- 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀附魔槽位是 sword（2026-12-09 起是组件式物品，
+  之前是 `netease:weapon` 的 sword 型），引擎按槽位验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
+  铁镐带效率可以；战利品箱里追加的这种刀进了箱、魔咒被丢掉，是一把白刀；2026-12-09 的探针：组件式、槽位 sword 的刀也一样发不出来）。留在池里只会开出白刀（JE 抽出来的刀一定带一种），所以池子是另外 10 种
   （见「战利品、刀与喂养」）；游戏内自检 `McdkChestLootTest.mcdk_test_chest_knives` 每次都把这三种各发一把，哪天发得出来了就是引擎放开了。
 - 粘液块带着走的方块里挨着厨锅、煎锅、炉灶、砧板、橱柜、篮子时（JE 的 `PistonStructureResolver.addBranchingBlocks`：粘着的方块推不动就留下、别的照推）：
   引擎把挨着的这些方块也算进 `blockList`，`PistonActionServerEvent` 只能整个取消（官方文档里能写回的只有 `cancel`），所以整个活塞都推不动
@@ -1481,7 +1539,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 鹦鹉收番茄种子、卷心菜种子、稻米）；派、菌落、填馅南瓜、野生作物点堆肥桶（3 层入桶、不放成方块，7 层不扣不放，8 层取骨粉、不放）；
 装了机械动力时七种土豆加农炮弹药两端都登记上了（没开炮）；锻造台配方引擎收了（后来第九、十轮在锻造台界面里做过，见上面"下界合金刀"）。
 还要进游戏看的（写好了、离线测过）：真的右键驯服鹦鹉 / 喂狼、吃下的滋养不冒粒子、效果颜色、方块音效、提示、创造栏、可燃、真的右键（拿绳子点绳子、
-熟番茄拿骨粉）、烂番茄的声音和飞行、土豆加农炮真的开炮；还有铁砧修刀、刀挖掘的速度、橱柜 / 篮子 / 厨锅拆下来留不留名字。
+熟番茄拿骨粉）、烂番茄的声音和飞行、土豆加农炮真的开炮；还有橱柜 / 篮子 / 厨锅拆下来留不留名字。铁砧修刀、刀挖掘的速度 2026-12-09 量过（旧格式的刀：燧石刀只认金锭、
+下界合金刀认钻石，挖什么都和铁剑一样快），同一天刀改成了组件式物品，见「刀」。
 
 ## 引擎坑（踩过的）
 
@@ -1495,6 +1554,13 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   炸得掉的门槛和 JE 的数同升同降，本包的方块全按写的数 × 0.2 落位（写 6.0 的炉灶、厨锅、煎锅和书架 1.5 同档；写 0.8 的榻榻米是新写法，一样比玻璃还脆）。
   官方文档 `destructible_by_explosion` 一节那句"实际爆炸抗性 = 5 × explosion_resistance"照字面读是反的，以实测为准。2026-12-07 之前全包写的是 JE 的数，抗爆只有 JE 的五分之一。
   `tests/test_block_strength.py` 守着：表里是 JE 的数，比的是 JSON = JE × 5，`bp/netease_blocks` 里每个方块都要在表里。
+- 组件式物品（行为包 `items/`）和网易旧格式物品（`netease_items_beh/`，1.10）不一样的地方，2026-12-09 主会话实机（3.10.0.467018，探针包）：
+  放进 `netease_items_beh/` 的 1.20.50 文件注册不上（没有报错）；旧格式 `netease:weapon` 的铁砧修复材料由 `level` 定（0 金锭、2 铁锭、3 钻石、4 下界合金锭），
+  里面加 `minecraft:repairable` / `minecraft:digger` 不起作用。组件式的 `repairable` 管用（1.20.50、1.21.40 都试过）；`digger.destroy_speeds` 按方块名、按 netease_tags
+  方块标签的 `q.any_tag(...)` 都生效，本包的方块也认，不在表里的方块按空手的速度（剑自带的加成没有了）。`GetItemBasicInfo`：`itemType` 空串、`itemTierLevel` −1、
+  `weaponDamage` 0、`enchant_slot_type` 照槽位（sword 是 16）。`minecraft:damage` 写 N 实打 N + 1（和旧格式的 `attack_damage` 一样）；能带的魔咒和旧格式的剑一样
+  （锋利、抢夺、耐久、背刺发得出来，效率、精准采集、时运发不出来）。被玩家拿着打一下扣 2 点，挖方块一点不扣（旧格式的剑：打一下 1 点、挖一块 2 点）。
+  存档里背包中的旧格式物品，定义换成同名的组件式以后还在，耐久、魔咒原样。`menu_category.category` 写网易的自定义页名：Strata 照引擎的读法报整件物品解析失败（没在游戏里试）。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。

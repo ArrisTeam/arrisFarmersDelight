@@ -125,7 +125,7 @@ def testEachFileIsOneWellFormedTag():
 
 
 def testMembersAreOursOrVanillaAndExist():
-    items = _definitions("netease_items_beh", "minecraft:item")
+    items = _definitions("netease_items_beh", "minecraft:item") | _definitions("items", "minecraft:item")     # items：组件式物品（五把刀）
     blocks = _definitions("netease_blocks", "minecraft:block")
     for name, doc in _tagFiles().items():
         own = blocks if doc["type"] == "block" else items | blocks         # 方块也是物品（方块物品）
@@ -177,7 +177,13 @@ JE_BLOCKS = {
     "minecraft:magma_block": ("minecraft:magma",),
     "farmersdelight:organic_compost": tuple("arris:organic_compost_stage%d" % stage for stage in range(4)),
     "farmersdelight:rich_soil_farmland": ("arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"),
+    # mineable/knife 里的：基岩版的西瓜、南瓜灯、蜘蛛网另有名字；长垫是两格（脚、头），短垫叫 tatami_half_mat
+    "minecraft:melon": ("minecraft:melon_block",), "minecraft:jack_o_lantern": ("minecraft:lit_pumpkin",), "minecraft:cobweb": ("minecraft:web",),
+    "farmersdelight:full_tatami_mat": ("arris:tatami_full_mat", "arris:tatami_full_mat_head"),
+    "farmersdelight:half_tatami_mat": ("arris:tatami_half_mat",),
 }
+WOOL_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
+               "green", "red", "black")
 # JE 原版自己的方块标签：.refs 里只有农夫乐事往里加的那几个，原版的成员照 1.20.1 换成基岩版的名字抄在这里；
 # Forge 1.20.1 自己的物品标签里的原版部分（Forge 仓库 src/generated/resources/data/forge/tags/items/crops.json、seeds.json，
 # 引的 crops/* / seeds/* 展开）：JE 里 forge:crops / forge:seeds = Forge 给的这些 + 农夫乐事文件里的
@@ -187,6 +193,10 @@ JE_VANILLA = {
     ("blocks", "minecraft:campfires"): ("minecraft:campfire", "minecraft:soul_campfire"),
     ("blocks", "minecraft:fire"): ("minecraft:fire", "minecraft:soul_fire"),
     ("blocks", "minecraft:tall_flowers"): ("minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony", "minecraft:pitcher_plant"),
+    # mineable/knife 引的三个原版标签（原版 1.20.1 的数据：16 色羊毛、16 色地毯、无色加 16 色的蜡烛蛋糕；基岩版名字一样）
+    ("blocks", "minecraft:wool"): tuple("minecraft:%s_wool" % color for color in WOOL_COLORS),
+    ("blocks", "minecraft:wool_carpets"): tuple("minecraft:%s_carpet" % color for color in WOOL_COLORS),
+    ("blocks", "minecraft:candle_cakes"): ("minecraft:candle_cake",) + tuple("minecraft:%s_candle_cake" % color for color in WOOL_COLORS),
 }
 
 
@@ -344,6 +354,8 @@ LISTED = {
     Tags.UNAFFECTED_BY_RICH_SOIL: lambda: fdtest.load("Shared.Data.Farming").UNAFFECTED_BY_RICH_SOIL,
     Tags.MUSHROOM_COLONY_GROWABLE_ON: lambda: fdtest.load("Shared.Rules.ColonyRules").GROWABLE_ON,
     Tags.DROPS_CAKE_SLICE: lambda: fdtest.load("Shared.Data.Slicing").CANDLE_CAKES,
+    # 刀的挖掘标签没有脚本里的名单：读它的是五把刀物品 JSON 的 minecraft:digger（tests/test_knife_items.py 核），成员只对 JE（下面逐个比）
+    Tags.MINEABLE_KNIFE: lambda: Tags.BLOCK_TAGS[Tags.MINEABLE_KNIFE],
 }
 
 # JE 标签里的方块、基岩版是"另一个方块 + 状态条件"的：熔岩炼药锅。3.10 实机里没有 minecraft:lava_cauldron 这个方块（SetBlockNew("minecraft:lava_cauldron")

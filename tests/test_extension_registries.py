@@ -131,7 +131,7 @@ def testTagsAreItemTagsWithTheVocabularyNames():
     old = ("SEEDS", "CROPS", "FLOWERS", "CABBAGE_SEEDS", "TOMATO_SEEDS", "MUTTON_CHOPS", "COOKED_MUTTON_CHOPS")
     assert not [name for name in old if hasattr(tags, name)] and "common:seeds" not in tags.names()
     assert tags.has("minecraft:wheat_seeds", tags.SEED) and tags.has("arris:cabbage_seeds", tags.SEED)
-    odd = sorted(name for name, value in vars(tags).items() if name.isupper() and value.split(":", 1)[1].upper() != name)
+    odd = sorted(name for name, value in vars(tags).items() if name.isupper() and value.split(":", 1)[1].replace("/", "_").upper() != name)
     assert odd == ["ANY_EGG", "LEGACY_KNIFE"], "EXTENSION-API.md §7：常量名是冒号后那段的大写，例外就这两个（%s）" % odd
 
 

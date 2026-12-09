@@ -100,9 +100,9 @@ def variantsOf(kind, body):
 
 
 def packIdentifiers():
-    """包里定义的物品和方块标识符（方块有子目录）。"""
+    """包里定义的物品和方块标识符（方块有子目录；items 是组件式物品：五把刀）。"""
     found = set()
-    for folder in ("netease_items_beh", "netease_blocks"):
+    for folder in ("netease_items_beh", "items", "netease_blocks"):
         for root, _dirs, files in os.walk(os.path.join(fdtest.BP, folder)):
             for name in files:
                 if not name.endswith(".json"):

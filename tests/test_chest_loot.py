@@ -71,7 +71,7 @@ def testTheFourteenJeTablesAreCovered():
 
 def testEveryItemExists():
     names = set()
-    for folder in ("netease_items_beh", "netease_blocks"):
+    for folder in ("netease_items_beh", "items", "netease_blocks"):         # items：组件式物品（五把刀）
         for path in glob.glob(os.path.join(fdtest.BP, folder, "*.json")):
             with io.open(path, encoding="utf-8") as f:
                 data = json.load(f)

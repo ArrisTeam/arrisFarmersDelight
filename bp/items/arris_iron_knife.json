@@ -1,0 +1,66 @@
+{
+    "format_version": "1.20.50",
+    "minecraft:item": {
+        "description": {
+            "identifier": "arris:iron_knife",
+            "menu_category": {
+                "category": "equipment",
+                "group": "minecraft:itemGroup.name.farmer_knife"
+            }
+        },
+        "components": {
+            "minecraft:icon": {
+                "texture": "arris:iron_knife"
+            },
+            "minecraft:max_stack_size": 1,
+            "minecraft:hand_equipped": true,
+            "minecraft:durability": {
+                "max_durability": 250,
+                "damage_chance": {
+                    "min": 0,
+                    "max": 100
+                }
+            },
+            "minecraft:damage": 3,
+            "minecraft:enchantable": {
+                "slot": "sword",
+                "value": 14
+            },
+            "minecraft:can_destroy_in_creative": false,
+            "minecraft:repairable": {
+                "repair_items": [
+                    {
+                        "items": [
+                            "minecraft:iron_ingot"
+                        ],
+                        "repair_amount": "query.max_durability * 0.25"
+                    },
+                    {
+                        "items": [
+                            "arris:iron_knife"
+                        ],
+                        "repair_amount": "context.other->query.remaining_durability + 0.12 * context.other->query.max_durability"
+                    }
+                ]
+            },
+            "minecraft:digger": {
+                "destroy_speeds": [
+                    {
+                        "block": {
+                            "tags": "q.any_tag('farmersdelight:mineable/knife')"
+                        },
+                        "speed": 6
+                    },
+                    {
+                        "block": "minecraft:bamboo",
+                        "speed": 30
+                    },
+                    {
+                        "block": "minecraft:bamboo_sapling",
+                        "speed": 30
+                    }
+                ]
+            }
+        }
+    }
+}
