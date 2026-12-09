@@ -4,7 +4,9 @@
     "description": {
       "identifier": "arris:patch_red_mushroom_colony_feature"
     },
+    "early_out": "first_failure",
     "features": [
+      "arris:clear_above_feature",
       "arris:scatter_red_mushroom_colony_feature",
       "arris:scatter_companion_red_mushroom_feature"
     ]

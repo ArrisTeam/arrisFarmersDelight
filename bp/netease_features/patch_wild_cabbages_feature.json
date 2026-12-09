@@ -4,7 +4,9 @@
     "description": {
       "identifier": "arris:patch_wild_cabbages_feature"
     },
+    "early_out": "first_failure",
     "features": [
+      "arris:clear_above_feature",
       "arris:scatter_wild_cabbages_feature",
       "arris:scatter_sandy_shrub_feature"
     ]

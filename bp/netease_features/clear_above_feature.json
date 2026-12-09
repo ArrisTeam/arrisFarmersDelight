@@ -1,0 +1,23 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:search_feature": {
+    "description": {
+      "identifier": "arris:clear_above_feature"
+    },
+    "places_feature": "arris:clear_above_cell_feature",
+    "search_volume": {
+      "min": [
+        0,
+        3,
+        0
+      ],
+      "max": [
+        0,
+        32,
+        0
+      ]
+    },
+    "search_axis": "+y",
+    "required_successes": 30
+  }
+}
