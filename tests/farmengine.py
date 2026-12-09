@@ -45,6 +45,7 @@ class Level(object):
         self.actors = {}            # 实体 id → {"identifier", "dimensionId", "pos"（脚下）, "motion", "living", "item"}：addActor 放
         self.maxDurability = {}     # 物品名 → GetItemBasicInfo 的 maxDurability（没写的是 0：不会坏）
         self.collisions = {}        # (维度, x, y, z) → GetBlockCollision 的 {"min", "max"}（世界坐标）；没写的六个数全是 0（没有碰撞盒）
+        self.basic = {}             # 方块名 → GetBlockBasicInfo 给的字典（"solid"、"blockLightAbsorption"……）；没写的给空字典
 
     # ---- 摆世界 ----
     def put(self, pos, name, dim=0, **states):
@@ -114,6 +115,9 @@ class _BlockInfo(object):
 
     def GetBlockCollision(self, pos, dim=0):
         return self.level.collisions.get((dim,) + tuple(pos), {"min": [0.0, 0.0, 0.0], "max": [0.0, 0.0, 0.0]})
+
+    def GetBlockBasicInfo(self, blockName):
+        return dict(self.level.basic.get(blockName, {}))
 
 
 class _Item(object):

@@ -19,7 +19,7 @@ from .MushroomColony import PlaceColony
 from ..Shared.Data import Tips
 from ..Shared.Data.Farming import cropsDict
 from ..Shared.Rules import CropTick, FarmEdits, TomatoVine
-from ..Shared.Rules.ColonyRules import COLONY_BLOCKS, GROWABLE_ON, GROWTH_STATE, MUSHROOM_TO_COLONY, SPROUT_GROWTH
+from ..Shared.Rules.ColonyRules import GROWABLE_ON, GROWTH_STATE, MUSHROOM_TO_COLONY, SPROUT_GROWTH
 from ..Shared.Rules.CropGrowth import splitStage
 from ..Shared.Rules.Ticks import probability
 
@@ -106,13 +106,6 @@ def OnRiceSupportingNeighborChanged(args):
         # 稻穗没了：下半回到成熟的稻苗
         if neighborName not in _RICE_UPPER:
             _setBlock(blockPos, "arris:rice_stage3", args["dimensionId"])
-
-
-@registerHandler("BlockNeighborChangedServerEvent", match=COLONY_BLOCKS)
-def OnMushroomColonyNeighborChanged(args):
-    neighborPos = (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"])
-    if neighborPos == _below(args):
-        _setBlock((args["posX"], args["posY"], args["posZ"]), "minecraft:air", args["dimensionId"], handling=1)
 
 
 # ---------------- 对方块使用物品 ----------------
