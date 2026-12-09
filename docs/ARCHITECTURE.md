@@ -1408,6 +1408,10 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   创造模式手里的留着；潜行拿着东西时引擎不发方块使用，所以挂在 `ServerItemUseOnEvent` 上。插着工具的板拿着东西点它什么都不做（放不上去、也切不了，JE 的 `canAddItem` / `processStoredItemUsingTool` 开头就返回），空手取回。
   实机（3.10.0.467018，`d:/tmp/mcdk-multi/checks/chk_batch1119.py carve`、`chk_carve_input.py`）：投递的 Shift 按住 + 右键，铁刀插进空板——标记 1、创造模式手里的刀还在、客户端画一件立着的、没有开站点；
   取回后标记清掉；平常放上去的铁剑躺着（标记 0）；区块卸载再加载标记还在、空板重新加载不报错。
+- **空手取回进背包**（对照表 B-165）：JE 的 `CuttingBoardBlock.use`（java:63-74）`player.getInventory().add`——先叠到背包里同种的格子上，叠不上放第一个空格；
+  2026-12-09 之前一律塞进主手。现在交给 `Helpers/Player.GiveOrDropItem`（引擎的 `SpawnItemToPlayerInv`，放不下掉在脚下；JE 放不下的那一部分就没了），
+  整件还回去（`ItemData.restored`：附魔、耐久、改名）。引擎往哪一格放、叠不叠到同种上照它自己的规矩，没量；2026-12 实机写测试时撞见过它会把同名不同 aux 的并成一叠
+  （砧板上很少有带 aux 的东西）。取回的声音照旧 `hit.wood` 0.25 / 0.5，创造模式不给。`tests/test_classic_cutting_board.py` 守着。
 - **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物是缩小的立体小模型。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
   砧板上的那一件画成它（`BoardStation.shownItem`：站点里 `BoardThing`、世界里 `Client/BlockItems._layoutOf`），手上的经前置包的可选钩子 `shownAs`（`Compat/Diegesis/FlatSprites`）。板上存的、取回的仍是蘑菇丛本身。

@@ -167,16 +167,43 @@ def testEachCutIsReportedAsADeedAndNothingElseIs():
 
 # ---------------------------------------------------------------- 空手取回
 
-def testAnEmptyHandTakesTheStackBackAndCreativeDoesNotGetIt():
+def _given():
+    return world.players["p1"]["given"]
+
+
+def testAnEmptyHandTakesTheStackBackIntoTheInventoryAndCreativeDoesNotGetIt():
+    """JE CuttingBoardBlock.java:69 的 player.getInventory().add：进背包（先叠到同种的格子、叠不上放第一个空格），不是塞进手里（对照表 B-165）；
+    这边交给引擎的 SpawnItemToPlayerInv（Helpers/Player.GiveOrDropItem，放不下掉在脚下）。"""
     data = _setUp(board=_item("arris:cabbage", 5))
     _use()
-    assert data["cuttingDict"] is None and _hand()["newItemName"] == "arris:cabbage" and _hand()["count"] == 5
+    assert data["cuttingDict"] is None and _hand() is None and _given() == [_item("arris:cabbage", 5)]
+    data = _setUp(board=_item("minecraft:iron_sword", 1, durability=100, enchantData=[(9, 2)], userData={"display": {"Name": "x"}}))
+    _use()
+    given, = _given()
+    assert given["durability"] == 100 and given["enchantData"] == [(9, 2)] and given["userData"] == {"display": {"Name": "x"}}, "整件还回去：耐久、附魔、改名"
     data = _setUp(board=_item("arris:cabbage", 5), creative=True)
     _use()
-    assert data["cuttingDict"] is None and _hand() is None, "JE CuttingBoardBlock.java:68：创造模式取回的东西不给玩家"
+    assert data["cuttingDict"] is None and _hand() is None and _given() == [], "JE CuttingBoardBlock.java:68：创造模式取回的东西不给玩家"
     data = _setUp(creative=True)
     _use()
-    assert data["cuttingDict"] is None and _hand() is None, "空板空手：什么也没有"
+    assert data["cuttingDict"] is None and _hand() is None and _given() == [], "空板空手：什么也没有"
+
+
+def testWhatDoesNotFitIntoTheInventoryIsDroppedAtTheFeet():
+    data = _setUp(board=_item("arris:cabbage", 5))
+    base = world._Item
+
+    def _full(target):
+        methods = dict(base(target))
+        methods["SpawnItemToPlayerInv"] = lambda itemDict, playerId: False
+        return methods
+
+    world._Item = _full
+    try:
+        _use()
+    finally:
+        world._Item = base
+    assert data["cuttingDict"] is None and world.spawnedNames() == [("arris:cabbage", 5)] and world.spawned[0][2] == world.players["p1"]["pos"]
 
 
 # ---------------------------------------------------------------- 声音和碎屑

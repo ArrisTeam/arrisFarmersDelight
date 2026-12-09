@@ -152,7 +152,8 @@ def testTakingTheToolBackClearsTheFlag():
     data = T._setUp(board=T._item(KNIFE))
     Store.setCarved(data, True)
     T._use()
-    assert data["cuttingDict"] is None and data[FLAG] is None and Store.carvedOf(data) is None and T._hand()["newItemName"] == KNIFE
+    assert data["cuttingDict"] is None and data[FLAG] is None and Store.carvedOf(data) is None
+    assert [item["newItemName"] for item in world.players["p1"]["given"]] == [KNIFE], "拔回来的工具进背包（JE 的 Inventory.add）"
     assert "carved" not in _published(), "板空了：不带标记"
 
 

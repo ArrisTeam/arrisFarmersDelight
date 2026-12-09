@@ -5,7 +5,8 @@
 潜行着拿工具对着空板使用是把它插进板里（ToolCarvingEvent / carveToolOnBoard：有材质等级的工具、三叉戟、剪刀），板上记一个 IsItemCarved 标记（Helpers/BoardDish.carvedOf）：
 插着工具的板放不上别的、也切不了，空手取回才清掉；平常放上去的工具是躺着的（标记为假）。
 板上有东西、放不上去的（别的东西、同一种但叠满了或数据不一样）就当是拿工具来切：工具不对提示换工具（判定和站点同一套：Shared/Rules/CuttingStation.fitsTool），
-带 chance 的产物按概率给，从板的侧面带着初速弹出去（CuttingBoardBlockEntity:89-92，Helpers/Drops.PopFromBoard）。空手取回，创造模式取回的东西不给玩家（:68）。
+带 chance 的产物按概率给，从板的侧面带着初速弹出去（CuttingBoardBlockEntity:89-92，Helpers/Drops.PopFromBoard）。空手取回进背包（:69 的 Inventory.add：
+先叠到同种的格子上、叠不上放第一个空格；这边交给引擎的 SpawnItemToPlayerInv，放不下掉在脚下，Helpers/Player.GiveOrDropItem），创造模式取回的东西不给玩家（:68）。
 放上去、取回、切一件各响 FD 自己的那一声（Shared/Rules/BoardSounds 的 FD_PLACE / FD_TAKE / processed），切一件还飞出 5 颗这件东西的碎屑（Client/Endpoints.PlayCrumbs）。
 拆了板：板上的东西从方块里随机一点掉出来（CuttingBoardBlock.onRemove 的 Containers.dropItemStack，Helpers/Drops.ScatterItem），摆着的菜的每一层也是（HoD 的 CuttingBoardBlockMixin）。
 下面撑不住（JE 的 canSurvive：下面那格的顶面正中得有东西托着——空气、液体、花草、火把、地毯、下半砖、耕地、箱子都不行，按引擎给的碰撞盒判，Shared/Rules/BoardSupport）：
@@ -20,7 +21,7 @@ from .Helpers.Drops import PopFromBoard, ScatterItem
 from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetCarriedItem, SetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerCrumbs, ToAllPlayerPlaySound
 from .Helpers.Items import CanStack, GetItemType, GetMaxStack, IsKnife
-from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetCarriedDurability
+from .Helpers.Player import GiveOrDropItem, IsCreative, SetPlayerUsedCD, SetCarriedDurability
 from ..Shared.Data import Tips
 from ..Shared.Rules import BoardSounds, BoardStation, BoardSupport, CuttingStation
 from ..Shared.Rules.HandsOn import ItemData
@@ -107,11 +108,11 @@ def OnServerCuttingBoardBlockUse(args):
     if carriedDict:
         _useWithItem(blockEntityData, carriedDict, blockPos, dimensionId, playerId)
         return
-    # 空手：取回砧板上的东西
+    # 空手：取回砧板上的东西，进背包（JE 的 Inventory.add，不是塞进手里；对照表 B-165）
     cuttingDict = blockEntityData["cuttingDict"]
     if cuttingDict:
         if not IsCreative(playerId):                       # JE CuttingBoardBlock.java:68：创造模式取回的东西不给玩家
-            SetCarriedItem(playerId, ItemData.restored(cuttingDict))
+            GiveOrDropItem(playerId, ItemData.restored(cuttingDict), dimensionId)
         ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.FD_TAKE)
         blockEntityData["cuttingDict"] = None
         BoardDish.setCarved(blockEntityData, None)             # removeItem：isItemCarvingBoard = false
