@@ -6,7 +6,7 @@
 """
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity
 
-AIR = "minecraft:air"
+AIR, STONE, GLASS, FARMLAND = "minecraft:air", "minecraft:stone", "minecraft:glass", "minecraft:farmland"
 ITEM_ENTITY = "minecraft:item"
 
 
@@ -37,6 +37,28 @@ def put(pos, name, dim, aux=0):
 def box(low, high):
     """low..high（两头都含）里的每一格。"""
     return [(x, y, z) for x in range(low[0], high[0] + 1) for y in range(low[1], high[1] + 1) for z in range(low[2], high[2] + 1)]
+
+
+def farmPatch(x0, y, z0, size, crop, groundAux, clear):
+    """一块 size×size 的地的摆法（给 build）：下面一层石头、一层耕地（aux groundAux）、一层作物，作物上面再清空 clear 格。"""
+    plan = []
+    for dx in range(size):
+        for dz in range(size):
+            x, z = x0 + dx, z0 + dz
+            plan += [((x, y + 1 + up, z), AIR, 0) for up in range(clear, 0, -1)]
+            plan += [((x, y - 1, z), STONE, 0), ((x, y, z), FARMLAND, groundAux), ((x, y + 1, z), crop, 0)]
+    return plan
+
+
+def walledPatch(x0, y, z0, size, crop, groundAux, wall):
+    """farmPatch（作物上面清空到耕地以上 wall 格），外圈一圈：两层石头垫着、上面 wall 格高的玻璃墙，放在里面的生物走不出去。"""
+    plan = farmPatch(x0, y, z0, size, crop, groundAux, wall - 1)
+    for dx in range(-1, size + 1):
+        for dz in range(-1, size + 1):
+            if not (0 <= dx < size and 0 <= dz < size):
+                x, z = x0 + dx, z0 + dz
+                plan += [((x, y - 1, z), STONE, 0), ((x, y, z), STONE, 0)] + [((x, y + up, z), GLASS, 0) for up in range(1, wall + 1)]
+    return plan
 
 
 def build(plan, dim):
