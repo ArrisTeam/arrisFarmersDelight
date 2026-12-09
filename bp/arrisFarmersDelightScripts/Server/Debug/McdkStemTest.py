@@ -9,7 +9,9 @@
 平均 7 次随机刻才干，量的这几十秒里不会干）。摆之前记下原来的方块、摆完逐格读回（读回不对报 not_placed、整个收回：进世界头几秒、离玩家太远写方块
 会悄悄失败，过一会儿再调）；randomtickspeed 调成 200，collect 调回 1。各项（ok 只算标了"算进 ok"的）：
 - plant：手里拿南瓜种子 / 西瓜种子，PlayerUseItemToPos 点湿的沃土耕地的顶面。这个接口不发 ItemUseOnAfterServerEvent（实机），所以那一格还是空气时
-  直接调 Server/RichSoil.OnPlantOnRichFarmland（via 是 "handler"，那一格已经种上了是 "event"）。该是 0 龄的茎、种子扣 1（算进 ok）。
+  直接调 Server/RichSoil.OnPlantOnRichFarmland（via 是 "handler"，那一格已经种上了是 "event"）。种的那一下切到生存模式、种完当场切回
+  （GrowthScene.inSurvival：创造模式照 JE 不扣种子，开发世界里玩家是创造模式）。该是 0 龄的茎、种子扣 1（算进 ok）。
+- mode：[start 开头的游戏模式, 种完读到的]，该一样（切回去了，算进 ok：生存模式留到 collect 会挨怪打）。
 - dark：四面、顶上用石头封死的一格湿的沃土耕地，照 plant 种南瓜种子：JE 的茎不看光，该种得上（算进 ok）。
 - grow：南瓜、西瓜各一株满龄的茎（arris:rich_soil_<瓜>_stem7），东、南、西三格放石头、北边空着（北边下面是泥土）：只能往北结瓜。
   collect 时北边该是瓜（南瓜 / 西瓜方块）、茎是 arris:rich_soil_attached_<瓜>_stem_north（算进 ok）。规则值 200 时一株满龄的茎平均约 4 秒结出瓜
@@ -95,16 +97,21 @@ def _above(pos, height=1):
     return (pos[0], pos[1] + height, pos[2])
 
 
+def _sow(playerId, ground, dim):
+    """拿着种子点顶面；PlayerUseItemToPos 不发 ItemUseOnAfterServerEvent（实机），那一格还是空气就直接调处理函数。返回 via。"""
+    compFactory.CreateBlockInfo(playerId).PlayerUseItemToPos(ground, _enum().ItemPosType.CARRIED, 0, UP)
+    if Scene.nameAt(_above(ground), dim) != AIR:
+        return "event"
+    ResetPlayerUsedCD(playerId)
+    RichSoil.OnPlantOnRichFarmland({"itemDict": _held(playerId), "blockName": MOIST, "x": ground[0], "y": ground[1], "z": ground[2],
+                                    "face": UP, "dimensionId": dim, "entityId": playerId})
+    return "handler"
+
+
 def _plant(playerId, fruit, ground, dim):
     _hold(playerId, {"newItemName": SEEDS[fruit], "newAuxValue": 0, "count": 4})
     ResetPlayerUsedCD(playerId)
-    compFactory.CreateBlockInfo(playerId).PlayerUseItemToPos(ground, _enum().ItemPosType.CARRIED, 0, UP)
-    via = "event"
-    if Scene.nameAt(_above(ground), dim) == AIR:
-        via = "handler"
-        ResetPlayerUsedCD(playerId)
-        RichSoil.OnPlantOnRichFarmland({"itemDict": _held(playerId), "blockName": MOIST, "x": ground[0], "y": ground[1], "z": ground[2],
-                                        "face": UP, "dimensionId": dim, "entityId": playerId})
+    via = Scene.inSurvival(playerId, _sow, playerId, ground, dim)
     return {"seen": Scene.nameAt(_above(ground), dim), "count": _held(playerId).get("count"), "via": via}
 
 
@@ -140,9 +147,10 @@ def mcdk_test_stem_start():
     if wrong:
         Scene.restore(saved, dim)
         return {"case": "stem_start", "ok": False, "error": "not_placed", "wrong": wrong[:6]}
-    held = _held(playerId) or None
+    held, mode = _held(playerId) or None, Scene.gameMode(playerId)
     plant = dict((fruit, _plant(playerId, fruit, cells["plant_" + fruit], dim)) for fruit in ("pumpkin", "melon"))
     dark = _plant(playerId, "pumpkin", cells["dark"], dim)
+    mode = [mode, Scene.gameMode(playerId)]
     _hold(playerId, held)
     detach = _above(cells["detach"])
     Scene.put((detach[0] + 1, detach[1], detach[2]), AIR, dim)
@@ -152,10 +160,10 @@ def mcdk_test_stem_start():
     seeds = _seedsDropped(low, high, dim, known)
     checks = {"plant_pumpkin": plant["pumpkin"]["seen"] == PUMPKIN + "0" and plant["pumpkin"]["count"] == 3,
               "plant_melon": plant["melon"]["seen"] == MELON + "0" and plant["melon"]["count"] == 3,
-              "dark_plants": dark["seen"] == PUMPKIN + "0"}
+              "dark_plants": dark["seen"] == PUMPKIN + "0", "mode_back": mode[0] == mode[1]}
     _run["run"] = {"cells": cells, "dim": dim, "saved": saved, "box": (low, high), "known": known, "started": time.time(),
-                   "start": {"plant": plant, "dark": dark, "detach_now": now, "drop_seeds": seeds, "checks": checks}}
-    return {"case": "stem_start", "ok": all(checks.values()), "checks": checks, "plant": plant, "dark": dark, "detach_now": now,
+                   "start": {"plant": plant, "dark": dark, "mode": mode, "detach_now": now, "drop_seeds": seeds, "checks": checks}}
+    return {"case": "stem_start", "ok": all(checks.values()), "checks": checks, "plant": plant, "dark": dark, "mode": mode, "detach_now": now,
             "drop_seeds": seeds, "tick_speed_set": Scene.setTickSpeed(FAST), "collect_after_seconds": 20}
 
 

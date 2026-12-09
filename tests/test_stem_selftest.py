@@ -94,7 +94,9 @@ PLAYER.ResetPlayerUsedCD = lambda playerId: None
 
 
 def _useOne(playerId, itemDict):
-    """真的 SetNotCreateItem：扣一个再写回手里（farmengine 的只改传进来的字典）。"""
+    """真的 SetNotCreateItem：创造模式不扣；扣一个再写回手里（farmengine 的只改传进来的字典）。"""
+    if playerId in LEVEL.creative:
+        return
     itemDict["count"] -= 1
     LEVEL.hands[playerId] = dict(itemDict)
 
@@ -108,10 +110,14 @@ RichSoil = fdtest.load("Server.RichSoil")
 SelfTest = fdtest.load("Server.Debug.McdkStemTest")
 
 
-def _fresh():
+def _fresh(creative=True):
+    """creative：开发世界里玩家是创造模式（2026-12-09 实机就是在创造模式下跑的）。"""
     LEVEL.__init__()
+    SelfTest._run.clear()                                             # 前一个用例断言失败、没走到 collect 时留下的
     LEVEL.hands["p1"] = {"newItemName": "minecraft:stick", "newAuxValue": 0, "count": 1}
     LEVEL.fill("minecraft:grass_block", (18, 63, 28), (36, 63, 42))
+    if creative:
+        LEVEL.creative.add("p1")
     return LEVEL
 
 
@@ -129,12 +135,21 @@ def testTheSelfTestPassesWhenEverythingWorks():
     start = SelfTest.mcdk_test_stem_start()
     assert start["ok"], start
     assert start["plant"]["pumpkin"]["via"] == "handler" and start["detach_now"] == "arris:rich_soil_pumpkin_stem7"
+    assert start["plant"]["pumpkin"]["count"] == 3, "种的那一下在生存模式：创造模式照 JE 不扣种子"
+    assert start["mode"] == [1, 1] and "p1" in level.creative, "种完当场切回创造模式（别留到 collect：生存模式会挨打）"
     _ripen(start)
     collect = SelfTest.mcdk_test_stem_collect()
     assert collect["ok"], collect["checks"]
     assert ("command", "/gamerule randomtickspeed 1") in level.tips and level.hands["p1"]["newItemName"] == "minecraft:stick"
     assert level.nameAt((26, 65, 37)) == "minecraft:air" and level.nameAt((26, 64, 38)) == "minecraft:air", "场地换回原样"
     assert SelfTest.mcdk_test_stem_collect()["error"] == "not started"
+
+
+def testAPlayerInSurvivalStaysInSurvival():
+    level = _fresh(creative=False)
+    start = SelfTest.mcdk_test_stem_start()
+    assert start["ok"] and start["mode"] == [0, 0] and "p1" not in level.creative, start
+    SelfTest.mcdk_test_stem_collect()
 
 
 def testNoFruitIsAFailure():
