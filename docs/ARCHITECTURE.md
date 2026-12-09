@@ -924,6 +924,10 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   （封死的石盒和盒顶的对照，白天调；摆好以后等盒里读到 0 才判，引擎多久算好光没量过；`tests/test_growth_selftest.py` 离线跑一遍）。
   量生长速度：`Server/Debug/McdkCropFieldTest.py` 在玩家西边的上空摆一片 N×N 的作物（作物方块、干 / 湿、原版耕地 / 沃土耕地可选），随时数各阶段几株
   （`tests/test_crop_field_selftest.py` 离线跑一遍）。
+- 番茄这几族的贴图都是 JE 的原图（`tests/test_tomato_textures.py` 有 `.refs` 时逐像素比）：番茄苗那一族每一级照它覆盖的 JE 年龄（`CropGrowth.ageRange`）
+  用 `budding_tomatoes_stage0..3`、地上那株番茄藤用 `tomatoes_stage0..3`（JE blockstate 里 `ropelogged = false` 的那一套）；绳上的番茄藤是
+  `tomatoes_on_rope_stage0..3`，网易模型把绳子画在贴图正中两列（x 7、8），别的像素和 JE 一样。2026-12-10 之前地上那株 0 龄（`budding_tomatoes_stage3.png`）
+  用的是 `tomatoes_on_rope_stage0` 那张（和绑在旧绳子上的 `tomatoes_old_stage0` 一个轮廓），对照表 L-003，换成了 `tomatoes_stage0`。
 
 ## 蘑菇菌落（对照 JE）
 
