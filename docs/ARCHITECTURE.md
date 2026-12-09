@@ -1153,10 +1153,11 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   桶（水 / 岩浆 / 空桶 / 鱼桶 / 奶桶）只有 `use`：JE 的客户端那一侧 `use` 先回 CONSUME，`Minecraft.startUseItem` 就不再发 `useItem`，倒不出来（细雪桶是方块物品，照放）。
   这边引擎先发方块使用（`OnServerSkilletBlockUse` 放食物、提示，放进去了在 `Shared/Rules/UseClaims` 记一笔），再发物品使用（`OnUseItemOnPlacedSkillet`，
   优先级 100）：记过一笔或手里是桶才置 `ret`，别的放过、交给后面的处理和引擎（2026-12-09 之前一律置 `ret`，石头放不到锅旁边）。
-  "方块使用先到"是 2026-11-21 实机看到的（拿石头右键煎锅，先弹提示、石头才放上去），这一版没重量。`tests/test_classic_skillet_use.py`、`tests/test_use_claims.py` 守着。
+  "方块使用先到"是 2026-11-21 实机看到的（拿石头右键煎锅，先弹提示、石头才放上去），这一版没重量。`tests/test_classic_skillet_use.py`、`tests/test_use_claims.py` 守着；
+  游戏内自检 `Server/Debug/McdkClassicUseTest`（石头、生牛肉、水桶各点一口锅；`PlayerUseItemToPos` 走不走物品使用事件没量过，石头放没放上去一看便知）。
 - 断了热（对照表 B-121）：JE 的 `cookingTick`（`SkilletBlockEntity.java:65-67`）不在热源上时进度每刻 -2、不低于 0，热了接着煎；这边 `Skillet._cool` 每一步（0.25 秒）
   把倒数的计时往起点退 2 × 0.25 秒（和熄着的炉灶同一条式子，`GrillBlocks.cooledTimer`），邻居事件刷新热不热时不再动计时（2026-12-09 之前断热那一刻计时直接回到满）。
-  `tests/test_skillet_block.py` 守着。站点手放的那一批（`HandFrying`）照 HoD，不在这一条里。
+  `tests/test_skillet_block.py` 守着、游戏内自检 `McdkClassicUseTest` 的 skillet_cool 一项量。站点手放的那一批（`HandFrying`）照 HoD，不在这一条里。
 - 放下的煎锅（经典玩法）自己的嗞嗞声、蒸汽、火焰附加的星星（`Client/SkilletSteam.py`，概率和位置在 `Shared/Rules/SkilletSteam.py`，和炉灶的火同一种做法）：
   JE 的 `SkilletBlock.animateTick` 只有 `isCooking()`（加热着**而且锅里有东西**）才每次 1/10 响一声 `block.skillet.sizzle`（音量 0.4、音调 0.9~1.1），
   `SkilletBlockEntity.animationTick` 同样条件下每刻 20% 放一颗 FD 的蒸汽、带火焰附加每刻 `level * 5%` 放一颗 `ENCHANTED_HIT`（x、z 在方块中心 ±0.2，y + 0.1）。
@@ -1432,7 +1433,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - **空手取回进背包**（对照表 B-165）：JE 的 `CuttingBoardBlock.use`（java:63-74）`player.getInventory().add`——先叠到背包里同种的格子上，叠不上放第一个空格；
   2026-12-09 之前一律塞进主手。现在交给 `Helpers/Player.GiveOrDropItem`（引擎的 `SpawnItemToPlayerInv`，放不下掉在脚下；JE 放不下的那一部分就没了），
   整件还回去（`ItemData.restored`：附魔、耐久、改名）。引擎往哪一格放、叠不叠到同种上照它自己的规矩，没量；2026-12 实机写测试时撞见过它会把同名不同 aux 的并成一叠
-  （砧板上很少有带 aux 的东西）。取回的声音照旧 `hit.wood` 0.25 / 0.5，创造模式不给。`tests/test_classic_cutting_board.py` 守着。
+  （砧板上很少有带 aux 的东西）。取回的声音照旧 `hit.wood` 0.25 / 0.5，创造模式不给。`tests/test_classic_cutting_board.py` 守着；
+  进了背包哪几格由游戏内自检 `McdkClassicUseTest` 的 board 一项读。
 - **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物是缩小的立体小模型。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
   砧板上的那一件画成它（`BoardStation.shownItem`：站点里 `BoardThing`、世界里 `Client/BlockItems._layoutOf`），手上的经前置包的可选钩子 `shownAs`（`Compat/Diegesis/FlatSprites`）。板上存的、取回的仍是蘑菇丛本身。
