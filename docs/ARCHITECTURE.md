@@ -773,7 +773,8 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   "原始亮度 ≥ 8 或者看得到天"——看得到天是天空光满 15，那时原始亮度也是 15，所以就是原始亮度 ≥ 8（`GrowthRates.SURVIVE_LIGHT`，`CropGrowth` 每族的 `survive`）；
   `RiceBlock`（稻苗）不看光，开了花的火把花（JE 的 `TORCHFLOWER` 是 `FlowerBlock`）不看光（`surviveStages`）。这边：
   种下时——引擎拿种子种的（卷心菜种子、番茄种子、洋葱：物品 JSON 的 `minecraft:seed`，`Crops.SEED_CROPS`）在 `ServerItemUseOnEvent` 里（`Crops.OnServerItemUse`）、
-  沃土耕地上的原版种子在 `RichSoil.OnPlantOnRichFarmland` 里，要种的那一格估出来不到 8 就不种（前者置 `ret` 取消这次使用，种子都不扣）；
+  沃土耕地上的原版种子在 `RichSoil.OnPlantOnRichFarmland` 里，要种的那一格估出来不到 8 就不种（前者置 `ret` 取消这次使用、想的是引擎就不种也不扣种子——`ret` 拦不拦得住引擎的 `minecraft:seed`
+  没在游戏里核过，`McdkGrowthTest` 的 `real_inside` 量它；后者是脚本自己种，不种就是不种）；
   活着时——随机刻里估出来不到 8 就带掉落打掉（`FarmEdits.destroy`：`SetBlockNew` 空气、旧方块处理 1、通知邻居，上面的藤、下面撑着的稻苗跟着变）；
   稻苗长穗、骨粉催出稻穗（`CropTick._riceHead`、`BoneMealRules._rice`）要稻穗那一格（稻苗上面一格）估出来 ≥ 8，不然不长（骨粉照扣）。
   估法只会估高（见上一条），所以只在确定不够时才判不行；夜里只有方块光（或者完全黑）的格子估得太高，那里的作物夜里种得下、活得住，
@@ -1393,7 +1394,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   变暗量和 Java 的 `Level.updateSkyBrightness`（skyDarken）一样：0–12000 刻是 0，12500 / 13000 / 13500 是 3 / 6 / 9，14000–22000 是 11，22500 / 23000 / 23500 回到 9 / 6 / 3；
   正午下雨 3、打雷 5，夜里下雨还是 11；玻璃、树叶不挡天空光（玻璃顶、树叶顶下面和露天读数一样）。实机（2026-12-07，3.10.0.467018）：天上七块 8×8 的成熟洋葱
   （露天、露天插火把、石顶四面敞开、石盒、玻璃顶、树叶顶、石盒里插火把），十六个时刻 / 天气各记一段随机刻事件的亮度，整张表在 `tests/test_raw_light.py`。
-  石顶四面敞开的白天 9–12（天空光从侧面进来）、夜里 0–1；火把旁 12–13，夜里也是。`Shared/Rules/RawLight` 照它把 JE 的原始亮度估回来（见「作物生长与耕地」）。
+  石顶四面敞开的白天 9–12（天空光从侧面进来）、夜里低到 0–1（这一块离插火把的那块只有 7–8 格，有几格是火把漏过来的方块光，夜里读到 2–7）；
+  火把旁 12–13，夜里也是。`Shared/Rules/RawLight` 照它把 JE 的原始亮度估回来（见「作物生长与耕地」）。
 - 原版耕地干透了照样退成泥土，上面是自定义作物（`custom_crop_block`）也一样（原版小麦上面的不退）。退的时候的先后（2026-12-07 实机，3.10.0.467018）：
   耕地先换成泥土 → 上面的作物收到 `BlockNeighborChangedServerEvent`（`fromBlockName` 是耕地、`toBlockName` 是泥土，邻居是脚下那一格）→ 同一趟里紧跟着
   `FarmBlockToDirtBlockServerEvent`（键 `dimension`、`setBlockType`、`x`、`y`、`z`；这时那一格已经是泥土、作物要是被拆了上面已经是空气）。
