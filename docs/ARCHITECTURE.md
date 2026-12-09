@@ -809,6 +809,44 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
   的配方都认，物品写在前、标签写在后的写法没出问题。带前置包时 36 例被拦（砧板菜：料都在、合成事件来了一次、被取消），标签格换成探针包番茄的照常做出来，
   就是「和 JE 的出入」里留着的那个口子。
 
+## 世界生成：野生作物、蘑菇菌落（对照 JE）
+
+JE（FD 1.3.4）：九个 biome modifier（`forge/biome_modifier/*.json`）把 `WildCropGeneration` 的地物加在 `vegetal_decoration` 阶段的最后；一丛是
+`farmersdelight:wild_crop`（先撒砂土地面、再撒主作物、最后撒伴生植物，各试 64 次）或野生稻的 `wild_rice`（96 次）。这边是 `bp/netease_feature_rules/` 的 9 条规则
+和 `bp/netease_features/` 的地物（`aggregate_feature` → `scatter_feature` → `single_block_feature`），稀有度、区块里的落点、三角分布的撒法和 JE 一样
+（对照表 W-020 – W-035）。规则的位置只由世界种子、区块和规则的 identifier 决定（Strata 知识库 FEATURE_ENGINE.md §5），所以规则文件名、identifier 里的
+`after_surface` 不跟着阶段改。
+- 群系（`tests/test_worldgen_biomes.py`）：JE 写"群系标签 + 基础温度区间"，基岩只能按群系标签筛，规则用标签把 JE 那一组群系拼出来；测试从 FD 的条件
+  （`.refs` 在场时逐个核）+ JE 1.20.1 的群系温度和标签推出每个群系该长哪几种，换到对应的基岩群系上，拿它的标签（本机原版行为包在场时逐个核）去算规则。
+  温度 0.5 的海洋群系（冰冻海洋是 0.0，不算）也长野生胡萝卜、洋葱，暖水海洋另长番茄灌木：海里露出水面的小岛、沙洲上（地物的地面条件不变）。
+  深暗之域、溶洞只是 JE 名义上允许：落点先取地表高度再查群系，地表不会是洞穴群系，规则里不写。基岩独有的苍白之园不长（移植基线是 JE 1.20.1）。
+- 地面（`tests/test_worldgen_grounds.py`）：JE 全用方块标签，这边的 `may_attach_to` / `may_replace` 写 JE 1.20.1 标签的成员换成基岩名字
+  （加上 FD 放进去的沃土、沙生灌木），一个不多不少：主作物和伴生植物脚下 `#dirt` / `#sand` / `farmersdelight:terrain`，砂土地面替换 `#dirt`、
+  上面一格是 JE 方块属性 replaceable 的那些（雪层、藤蔓、海草、发光地衣、光源方块……）；野生稻这一格是满的水源——`may_replace` 写名字加状态
+  `{"name": "minecraft:water", "states": {"liquid_depth": 0}}`（流动的水源 `flowing_water` 也是 0），上面空气、脚下 `#dirt` 或 `#sand`。
+  可疑的沙子、沃土、光源方块世界生成时碰不到，照标签写；Strata 离线同一个种子比过沼泽、红树林沼泽、平原三处 11×11 个区块，改前改后野生稻、野生胡萝卜、砂土的格数一样。
+- 树冠下不起丛（W-022，`tests/test_worldgen_canopy.py`）：JE 的原点取 MOTION_BLOCKING 高度图（树叶、原木都算，放地物时跟着已经放下的树更新），
+  头顶最高的挡移动方块比地面高 3 格以上时原点落在树冠顶上，上下 3 格里撒不到地面，整丛落空。基岩的 `query.heightmap` 放地物时不含本区块刚放下的树
+  （2026-12-07 实机：黑森林里树冠下照样满额起丛），原点总在地面上一格。所以六种野生作物、两种菌落的一丛最前面加一道探测 `arris:clear_above_feature`：
+  `search_feature` 在原点正上方第 3 到第 32 格逐格试放 `arris:clear_above_cell_feature`（空气换空气，`may_replace` 只有空气，别的方块那格试不成），
+  30 格全成了才提交（写回去的还是空气），差一格就整个失败；丛的 `aggregate_feature` 写 `early_out: first_failure`，第一项失败就停，整丛不放。
+  引擎的这两样照 Strata 知识库（`kb/engine/bp/01_feature/types/search_feature.md`、`aggregate_feature.md`，反编译读的）：试放写进事务目标、数够了才提交、
+  不够整个丢弃；`first_failure` 是"到目前一个成功都没有"时停。Strata 离线（同一个种子，规则临时改成每个区块都试，18 个落点各 9×9 个区块）：
+  探测通过的丛占试的比例黑森林 15%、桦木林 54%、针叶林 58%、繁花森林 67%、沼泽 69%，平原、草甸、沙漠、蘑菇岛 100%，
+  和实机抽样数的"头顶有 3 格以上挡移动方块的陆地列"占比（黑森林 83%、桦木林 51%、针叶林 49%、繁花森林 34%、沼泽 29%、平原 1%）对得上。
+  一丛的落点不变（规则的位置），丛里每株落在哪会变：探测的 30 次试放在一丛共用的随机数上各抽了一次（`single_block_feature` 挑方块那一下）。
+  没进游戏核过：探测提交时把空气写回空气有没有副作用（邻居更新、区块变脏），游戏里树冠下是不是真的不起丛（自检没有，要拿新世界数，同对照表 2.5 节的量法）。
+  野生稻照 JE 取没算树的水底高度（W-023），不探。
+- 放置阶段（W-024）：九条规则写 `before_sky_pass`（原版一条规则都没用这个阶段，小地物的阶段按引擎写死的顺序一个接一个跑，Strata 知识库 FEATURE_ENGINE.md §2.1），
+  排在原版全部树、草、花之后，和 JE 的"加在 vegetal_decoration 最后"一样。原来写 `after_surface_pass`：原版的一百多条规则（樱花树、高草、花……）也在这个阶段，
+  同一阶段里的先后是引擎哈希表的遍历顺序。照 Strata 的模拟（MSVC unordered_map，插入顺序按读文件的顺序，Strata 自己标着待核），野生胡萝卜、马铃薯、棕色菌落排在
+  平原 / 森林 / 针叶林的高草、花前面，能占到本来长草的格子：规则临时改成每个区块都试，平原那片 9×9 个区块的野生胡萝卜改前 925 株、改后 785 株
+  （洋葱本来就排在后面，736 / 735）。没进游戏核过（换阶段以后规则照常跑、位置不变）。
+- 野生作物、野生稻能放在哪、站得住（对照表 A-082、A-095，`Shared/Data/Farming.WildCropDict`，`Server/WildCrops.py`）：六种野生作物（JE `WildCropBlock`，
+  `FlowerBlock`）放下和存活走 Forge 的 canSustainPlant——`#minecraft:dirt` / `#minecraft:sand`（含可疑的沙子），再加上原版耕地和沃土耕地（干、湿）；
+  野生稻（`WildRiceBlock.canSurvive`）还要它自己的 mayPlaceOn，只认 dirt / sand 两个标签，放的时候这一格要是满的水源（读 `GetBlockStates` 的 `liquid_depth`，
+  水源是 0），上面一格要是空气。测试 `tests/test_farm_data_tables.py`、`tests/test_wild_crops_server.py`；`McdkGroundTest` 在游戏里放一遍、读水的状态。
+
 ## 作物生长与耕地（对照 JE）
 
 JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地都在随机刻里按概率变（`CropBlock.randomTick` 这些）。这边的方块开 `netease:random_tick`，
@@ -893,6 +931,16 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 `tests/test_rich_soil_glue.py`（拿蘑菇点有机肥是 growth 0、上面不是空气不放、沃土的随机刻把它换成年龄 0）、
 `tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
 游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
+- 放得下、站得住（对照表 A-110，规则 `Shared/Rules/ColonyGround.py`）：JE 的 `MushroomColonyBlock.canSurvive`——脚下在 `#minecraft:mushroom_grow_block`
+  （菌丝、灰化土、两种菌岩，FD 加了沃土和有机肥）什么光都行；否则这一格的原始亮度 < 13，并且脚下 canSustainPlant（菌落是 Forge 的 PLAINS 植物：
+  实心渲染的整块、`#minecraft:dirt`、原版耕地、沃土耕地）。JE 放下时（BlockItem）和邻居一变（`updateShape`）都问它，这边 `Server/MushroomColony`
+  在 `ServerEntityTryPlaceBlockEvent` 里问（不行就 `cancel`，物品留在手里）、`BlockNeighborChangedServerEvent` 里再问（任何一个邻居变了；不行就带掉落拆掉。
+  原来在 `Server/Crops` 里，只要脚下变了就拆）。"实心渲染的整块"问引擎的 `GetBlockBasicInfo`：`solid` 是真、`blockLightAbsorption` 是 15——
+  Strata 的原版方块表（从 3.9 的单元测试 DLL 读的）里这两项和 JE 的 isSolidRender 对得上：石头、泥巴、工作台、灵魂沙是，玻璃、树叶、耕地、台阶、
+  楼梯、黏液块、蜂蜜块不是；游戏里接口读回来是不是这样没量过（`McdkGroundTest` 的 basic 一项读）。亮度用引擎给的 `GetBlockLightLevel`
+  （max(方块光, 天空光 − 变暗量)，不会比 JE 的原始亮度高），只在确定太亮时判不行：白天就是 JE 的数，夜里露天的地方会放得下（见「和 JE 的出入」）。
+  旁边放了火把的那一下引擎算没算好光没量过（算好之前读到的是旧的，菌落要等下一次邻居变化才掉）。
+  测试 `tests/test_colony_ground.py`（规则、假引擎里放下 / 邻居变了）；游戏内自检 `Server/Debug/McdkGroundTest.py`（封死的石盒里的石头、露天的石头、石盒里的玻璃，`start` / `collect`）。
 
 ## 沃土与沃土耕地（对照 JE）
 
@@ -1004,7 +1052,22 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
     还没量的：存盘；专用服务器、打包发布以后 `server_resource` 读不读得到定义；触屏下拿着本包的食物对着动物交互按钮出不出（引擎研究说按钮文字是服务端每刻
     用同一段判定算好、经玩家同步数据 #100 发给客户端的，INTERACTION_ENGINE §2.1，3.9 读的代码）。
   马、驴、骡被马饲料吸引、狼的讨食和马 / 狼的喂食记号还是 `Shared/Data/Mobs.py` 里写死的 JSON 串、在实体出现时加（`horseComponentsDict` / `wolfComponentsDict` 是联动契约）。
-  村民没做：拾取（`shareables`）是数据，但要整份覆盖很大的 `villager_v2.json`，JE 的 `FOOD_POINTS`（作物算几点繁殖食物）在基岩没找到对应的数据。
+- 村民、猪灵、蜜蜂（对照表 C-109、C-111 / C-292、C-061 / C-293、C-291，2026-12-09）：同一套（`Shared/Data/Mobs.ANIMAL_FOOD`），条目写成"照着写"的
+  `{"like": 原版的一项, "item": 本包的}`：照定义里那一项的写法换个名字，那一处没有它就不加，一项都没加的那一处不下发（`Rules.patched` / `plan`）。
+  - 村民（`minecraft:villager_v2`）：JE 把卷心菜、番茄、洋葱、稻米、卷心菜种子、番茄种子、稻穗加进 `Villager.WANTED_ITEMS`（会捡），前四样加进 `FOOD_POINTS`。
+    基岩村民捡什么、分什么给别的村民是 `minecraft:shareables`（务农的 `behavior_peasant`、不务农的 `behavior_non_peasant`、农民上班的 `work_schedule_farmer` 三处）：
+    吃的照胡萝卜那一项写（想要几个、多出几个分出去，三处的数量不一样），种子、稻穗照小麦种子那一项（只捡不分；不务农的那一处原版就没有种子，也不加——
+    JE 所有村民都捡种子，这边照基岩原版对小麦种子的分法）。换日程的事件（上班、回家……）一天好几次，每次照旧晚两拍再看要不要补。
+    繁殖要的食物、农民种哪些种子在基岩的引擎里：`behavior.make_love` 没有字段，`behavior.harvest_farm_block` 的字段里没有物品（Strata 引擎研究的 AI 目标总表），
+    JE 的 `FOOD_POINTS`（够 12 点才愿意繁殖）和 `minecraft:villager_plantable_seeds` 这边管不到；农民背包里有卷心菜种子时会不会种到耕地上
+    （引擎认不认旧格式物品的 `minecraft:seed`）没量过。
+  - 猪灵：JE 的 `minecraft:piglin_loved` 加金刀；基岩猪灵的 `shareables` 照金剑那一项写（拿去欣赏、只捡一把、放进背包）。
+  - 蜜蜂：JE 把六种野生作物加进 `minecraft:small_flowers`、野生稻加进 `tall_flowers`（方块、物品都加）：蜜蜂会被吸引、能拿来繁殖、喂小蜜蜂、去采蜜。
+    基岩蜜蜂的这四样都是名单：顶层的 `behavior.tempt`、成年的 `breedable`、小蜜蜂的 `ageable`、找花那一组（`look_for_food`）的 `behavior.move_to_block`，
+    都照虞美人那一项加；找蜂巢那一组（`find_hive`）也是 `move_to_block`，里面没有虞美人，不加、不下发。找花的过滤器是"这一格没含水"：野生稻在水里，
+    算不算含水没量过。蜜蜂给作物催熟（`minecraft:grows_crop`）只有次数和概率两个字段，催哪些方块在引擎里（Strata 知识库没读到这段），农夫乐事的作物算不算没量过。
+  - 游戏内自检 `Server/Debug/McdkMobFoodTest.py`：生成农民、图书管理员、猪灵、两只蜜蜂，读回组件里有没有本包的东西；扔几样东西、喂蜜蜂，记下谁捡了什么、喂没喂上
+    （捡不捡看 AI，几秒里不一定捡；真去种、真去采要人看）。
 - 覆盖原版文件（农民与流浪商人的交易表）：附加包里同路径的文件整份替换原版、不合并，所以是"原版整份拷来，只在列表末尾追加"，
   由 `tools/gen_vanilla_overrides.py` 生成；`tests/test_vanilla_overrides.py` 找得到本机原版行为包时逐字比对，游戏升级后原版变了就失败，重新生成即可。
   整份覆盖的两个风险：玩家的游戏比开发机新时，原版的改动被旧拷贝盖住，要等农夫乐事重新生成、重新出包；别的包也覆盖同一个原版文件时只有一份生效（按包的先后）。
@@ -1648,6 +1711,11 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 滋养期间"总能吃"（JE `NourishmentAlwaysEatMixin`）：`can_always_eat` 只能写死在物品 JSON 里，没找到按身上的效果临时放开的接口。
 - 原版汤（蘑菇煲、甜菜汤、兔肉煲）叠到 16（JE `SoupItemMixin`）：附加包覆盖不了原版物品的定义（网易有没有改原版堆叠的接口没核实）。
 - 村庄里的堆肥堆、村庄农田种上农夫乐事的作物（JE `VillageStructures`）：附加包加不进原版村庄的拼图池（网易有没有替代接口没核实）。
+- 村民把农夫乐事的作物当繁殖食物（JE `Villager.FOOD_POINTS`）、农民种农夫乐事的种子（JE `minecraft:villager_plantable_seeds`；对照表 C-110、C-111）：
+  基岩村民的繁殖意愿和种地写在引擎里，组件没有物品字段（见「战利品、刀与喂养」的村民一条）；捡、分给别的村民做了。农民会不会种没量过。
+- 蜜蜂给农夫乐事的作物催熟（JE 的 `minecraft:crops` → `bee_growables`；对照表 C-290）：基岩的 `minecraft:grows_crop` 只有次数、概率，催哪些方块在引擎里，没量过。
+- 夜里露天的石头 / 泥土上放得下蘑菇菌落（JE 不行；对照表 A-110）：引擎只给带昼夜的亮度，没有原始亮度的接口，只在确定太亮（读到 ≥ 13）时才不让放；
+  白天一样。见「蘑菇菌落」。
 - 进度（JE 21 条 advancements）：原版的进度界面附加包加不进去；装了团队的成就系统（arrisAdvancements）时 21 条都在它那里（见「成就系统联动」），
   不装就没有。和 JE 不一样的几处：根节点进游戏就给（JE 是背包第一次变化，实际上也是进游戏就给）；"嘘！去！"的袭击者里没有幻术师（基岩版没有）；
   "采田艹加"只认右键摘熟了的绳子上的番茄（JE 是"对 0 级的绳上番茄用了东西"，摘完正好回 0 级，别的用法几乎碰不到）；标题和描述只有中文
