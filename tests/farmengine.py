@@ -195,6 +195,14 @@ class _Player(object):
     def isSneaking(self):
         return self.playerId in self.level.sneaking
 
+    def SetPlayerGameType(self, gameType):
+        """1 是创造，别的（0 生存、2 冒险）都不是：_Game.GetPlayerGameType 和假的 Player.IsCreative 都看 level.creative。"""
+        if gameType == 1:
+            self.level.creative.add(self.playerId)
+        else:
+            self.level.creative.discard(self.playerId)
+        return True
+
 
 class _CompFactory(object):
     def __init__(self, level):

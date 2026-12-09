@@ -8,6 +8,7 @@ from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity
 
 AIR, STONE, GLASS, FARMLAND = "minecraft:air", "minecraft:stone", "minecraft:glass", "minecraft:farmland"
 ITEM_ENTITY = "minecraft:item"
+SURVIVAL = 0                    # GetPlayerGameType / SetPlayerGameType 的数：0 生存、1 创造
 
 
 def player():
@@ -19,6 +20,21 @@ def player():
     foot = compFactory.CreatePos(playerId).GetFootPos()
     cell = (int(foot[0] // 1), int(foot[1] // 1), int(foot[2] // 1))
     return playerId, cell, compFactory.CreateDimension(playerId).GetEntityDimensionId()
+
+
+def gameMode(playerId):
+    return compFactory.CreateGame(levelId).GetPlayerGameType(playerId)
+
+
+def inSurvival(playerId, action, *params):
+    """在生存模式下调 action(*params)、返回它的返回，调完当场切回原来的模式（出了错也切回）：扣耐久、扣种子创造模式不扣（JE 和这边都一样），
+    又别把生存模式留到 collect——开发世界里生存模式的玩家会挨怪打。切模式当场生效（McdkKnifeTest 同一次调用里切了再量，实机过了）。"""
+    mode = gameMode(playerId)
+    compFactory.CreatePlayer(playerId).SetPlayerGameType(SURVIVAL)
+    try:
+        return action(*params)
+    finally:
+        compFactory.CreatePlayer(playerId).SetPlayerGameType(mode)
 
 
 def block(pos, dim):

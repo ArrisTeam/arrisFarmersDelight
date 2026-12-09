@@ -10,7 +10,9 @@
 摆之前记下原来的方块，摆完逐格读回（读回不对报 not_placed、整个收回：进世界头几秒、离玩家太远写方块会悄悄失败，过一会儿再调）；
 collect 读完把方块、手里的东西换回去，删掉这一片新掉的掉落物。返回里各项（ok 只算标了"算进 ok"的）：
 - hoe：锄沃土。ItemUseOnAfterServerEvent 脚本发不出来（PlayerUseItemToPos 不发它），直接调 Server/RichSoil.OnHoeRichSoil（via 是 "handler"），
-  每次手里换成一把耐久 100 的铁锄。open（上面是空气）该变沃土耕地、耐久剩 99；covered（上面是玻璃）该还是沃土、耐久还是 100。算进 ok。
+  每次手里换成一把耐久 100 的铁锄。调处理函数那一下切到生存模式、调完当场切回（GrowthScene.inSurvival：创造模式照 JE 不扣耐久，开发世界里玩家是
+  创造模式）。open（上面是空气）该变沃土耕地、耐久剩 99；covered（上面是玻璃）该还是沃土、耐久还是 100。算进 ok。
+- mode：[start 开头的游戏模式, start 量完读到的]，该一样（切回去了，算进 ok：生存模式留到 collect 会挨怪打）。
 - cover：湿的沃土耕地上 SetBlockNew 放（通知邻居）石头、橡木栅栏、南瓜、橡木栅栏门、白地毯；collect 时石头、栅栏下面该是沃土，别的还是沃土耕地（算进 ok）。
   boxes 记下这几样 GetBlockCollision 读回的盒子（格内坐标），对 Shared/Rules/RichSoilRules.covers 的算法用；start 当场读一次 now（该都还是沃土耕地：
   判定在下一刻，算进 ok）。都没变的话多半是邻居事件没来（JSON 没生效：没完整重启）。
@@ -106,7 +108,7 @@ def _hoe(playerId, ground, dim):
     ResetPlayerUsedCD(playerId)
     args = {"itemDict": _held(playerId), "blockName": RICH, "x": ground[0], "y": ground[1], "z": ground[2], "face": UP, "dimensionId": dim,
             "entityId": playerId}
-    RichSoil.OnHoeRichSoil(args)
+    Scene.inSurvival(playerId, RichSoil.OnHoeRichSoil, args)
     return {"ground": Scene.nameAt(ground, dim), "durability": _held(playerId).get("durability"), "via": "handler"}
 
 
@@ -136,7 +138,8 @@ def _verdict(result):
               "hoe_covered": hoe["covered"]["ground"] == RICH and hoe["covered"]["durability"] == HOE_DURABILITY,
               "vine_one_head": vines["one"] == {"name": RichSoilRules.CAVE_VINES_HEAD_BERRIES, "age": 5, "growth": None},
               "vine_two_body": vines["two"] == {"name": RichSoilRules.CAVE_VINES_BODY_BERRIES, "age": 3, "growth": None},
-              "mushroom_blocked": mushroom["blocked"]["above"] == GLASS and mushroom["blocked"]["count"] == 4}
+              "mushroom_blocked": mushroom["blocked"]["above"] == GLASS and mushroom["blocked"]["count"] == 4,
+              "mode_back": result["mode"][0] == result["mode"][1]}
     if "collect" in result:
         checks["covers"] = all(row["ground"] == row["expected"] for row in covers.values())
     else:
@@ -176,7 +179,7 @@ def mcdk_test_rich_soil_start():
     low = tuple(min(pos[axis] for pos in cells.values()) - 3 for axis in range(3))
     high = tuple(max(pos[axis] for pos in cells.values()) + 4 for axis in range(3))
     known = set(_items(low, high, dim))
-    held = _held(playerId) or None
+    held, mode = _held(playerId) or None, Scene.gameMode(playerId)
     result = {"case": "rich_soil_start", "hoe": {"open": _hoe(playerId, cells["hoe_open"], dim)}}
     result["hoe"]["covered"] = _hoe(playerId, cells["hoe_covered"], dim)
     boxes = {}
@@ -199,6 +202,7 @@ def mcdk_test_rich_soil_start():
         mushroom[name] = {"used": used, "count": count, "above": Scene.nameAt(_above(ground), dim), "seen": _look(_above(ground), dim)}
     mushroom["exercised"] = mushroom["compost"]["above"] == RED_COLONY or mushroom["rich"]["above"] == RED_COLONY
     result["mushroom"] = mushroom
+    result["mode"] = [mode, Scene.gameMode(playerId)]
     _hold(playerId, held)
     _run["run"] = {"cells": cells, "dim": dim, "saved": saved, "started": time.time(), "box": (low, high), "known": known, "result": result}
     result["collect_after_seconds"] = 3

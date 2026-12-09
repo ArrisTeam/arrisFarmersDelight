@@ -124,11 +124,15 @@ RichSoil = fdtest.load("Server.RichSoil")
 SelfTest = fdtest.load("Server.Debug.McdkRichSoilTest")
 
 
-def _fresh():
+def _fresh(creative=True):
+    """creative：开发世界里玩家是创造模式（2026-12-09 实机就是在创造模式下跑的）。"""
     LEVEL.__init__()
+    SelfTest._run.clear()                                             # 前一个用例断言失败、没走到 collect 时留下的
     LEVEL.maxDurability["minecraft:iron_hoe"] = 250
     LEVEL.hands["p1"] = {"newItemName": "minecraft:stick", "newAuxValue": 0, "count": 1}
     LEVEL.fill("minecraft:grass_block", (18, 63, 18), (34, 63, 24))
+    if creative:
+        LEVEL.creative.add("p1")
     _Acting.itemUseOn = True
     return LEVEL
 
@@ -137,6 +141,8 @@ def testTheSelfTestPassesWhenEverythingWorks():
     level = _fresh()
     start = SelfTest.mcdk_test_rich_soil_start()
     assert start["ok"], start["checks"]
+    assert start["hoe"]["open"]["durability"] == 99, "锄的那一下在生存模式：创造模式照 JE 不扣"
+    assert start["mode"] == [1, 1] and "p1" in level.creative, "量完当场切回创造模式（别留到 collect：生存模式会挨打）"
     assert start["engine"]["agrees"] and start["mushroom"]["exercised"]
     assert start["boxes"]["minecraft:white_carpet"] == [0.0, 0.0, 0.0, 1.0, 0.0625, 1.0]
     level.runTimers()                                                 # 下一刻：压住的变回沃土
@@ -146,6 +152,13 @@ def testTheSelfTestPassesWhenEverythingWorks():
     assert level.hands["p1"]["newItemName"] == "minecraft:stick", "手里的东西放回去"
     assert level.nameAt((20, 64, 22)) == "minecraft:air" and level.nameAt((20, 63, 22)) == "minecraft:grass_block", "场地换回原样"
     assert SelfTest.mcdk_test_rich_soil_collect()["error"] == "not started"
+
+
+def testAPlayerInSurvivalStaysInSurvival():
+    level = _fresh(creative=False)
+    start = SelfTest.mcdk_test_rich_soil_start()
+    assert start["ok"] and start["mode"] == [0, 0] and "p1" not in level.creative, start["checks"]
+    SelfTest.mcdk_test_rich_soil_collect()
 
 
 def testWithoutTheNeighbourEventTheCoversFail():
