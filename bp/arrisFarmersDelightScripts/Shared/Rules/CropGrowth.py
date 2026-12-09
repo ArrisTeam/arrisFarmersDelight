@@ -12,6 +12,9 @@ rates[a] 是 JE 年龄 a → a+1 那次转变每次随机刻的概率（JE 的�
     ("soil", f)  同上再乘 f（甜菜根、火把花苗）
 survive 是活得住、种得下要的原始亮度（JE 的 canSurvive，见 CropTick.tooDark）；稻苗没有（RiceBlock.canSurvive 不看光），
 surviveStages 限定哪几级看光（开了花的火把花在 JE 是另一种方块 TORCHFLOWER，FlowerBlock，不看光）。
+生长公式里"旁边是不是同种作物"（CropBlock.getGrowthSpeed 的 is(block)）认这一族的方块，rowStages 给了就只认这几级
+（JE 里长到头变成另一种方块的：budding 番茄 → 番茄，火把花苗 → 火把花）；kin 是同样算同种的原版方块：沃土耕地上的原版作物
+在 JE 就是原版作物方块，旁边普通耕地上的原版小麦也是 is(Blocks.WHEAT)（基岩的方块名，tests/test_crop_tick.py 对着原版资源包核）。
 """
 from .GrowthRates import CROP_LIGHT, RICE_LIGHT, SURVIVE_LIGHT, RICE_CHANCE, TOMATO_CHANCE, SLOW_CROP_FACTOR
 
@@ -35,16 +38,17 @@ FAMILIES = {
     "arris:tomatoes_vine_stage": {"starts": (0, 1, 2, 3), "kind": "tomatoVine", "bone": "tomatoVine",
                                   "light": CROP_LIGHT, "survive": SURVIVE_LIGHT, "rates": (TOMATO_CHANCE,) * 3, "climbFrom": 0},
     "arris:rich_soil_wheat": {"starts": _FAST8, "kind": "crop", "bone": "age", "light": CROP_LIGHT, "survive": SURVIVE_LIGHT,
-                              "rates": (SOIL,) * 7},
+                              "rates": (SOIL,) * 7, "kin": ("minecraft:wheat",)},
     "arris:rich_soil_beetroot": {"starts": (0, 1, 2, 3), "kind": "crop", "bone": "slowAge", "light": CROP_LIGHT,
-                                 "survive": SURVIVE_LIGHT, "rates": (_SLOW_SOIL,) * 3},
+                                 "survive": SURVIVE_LIGHT, "rates": (_SLOW_SOIL,) * 3, "kin": ("minecraft:beetroot",)},
     "arris:rich_soil_carrots": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
-                                "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 7},
+                                "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 7, "kin": ("minecraft:carrots",)},
     "arris:rich_soil_potatoes": {"starts": _EIGHT_IN_FOUR, "kind": "crop", "bone": "age", "light": CROP_LIGHT,
-                                 "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 7},
-    # 火把花苗只有 2 个年龄，长到第 3 级就是开花的火把花
+                                 "survive": SURVIVE_LIGHT, "rates": (SOIL,) * 7, "kin": ("minecraft:potatoes",)},
+    # 火把花苗只有 2 个年龄，长到第 3 级就是开花的火把花（JE 的 TorchflowerCropBlock.getStateForAge(2) 是另一种方块 TORCHFLOWER）
     "arris:rich_soil_torchflower": {"starts": (0, 1, 2), "kind": "crop", "bone": "oneAge", "light": CROP_LIGHT,
-                                    "survive": SURVIVE_LIGHT, "surviveStages": (0, 1), "rates": (_SLOW_SOIL,) * 2},
+                                    "survive": SURVIVE_LIGHT, "surviveStages": (0, 1), "rates": (_SLOW_SOIL,) * 2,
+                                    "rowStages": (0, 1), "kin": ("minecraft:torchflower_crop",)},
     # 稻苗泡在水里，光照看上面一格（RiceBlock.tick：getRawBrightness(pos.above(), 0) >= 6）
     "arris:rice_stage": {"starts": (0, 1, 2, 3), "kind": "rice", "bone": "rice", "light": RICE_LIGHT, "lightAbove": True,
                          "rates": (RICE_CHANCE,) * 3},

@@ -50,10 +50,11 @@ def _soilValue(world, mode, cell):
 
 
 def cropSpeed(world, prefix, pos):
-    """CropBlock.getGrowthSpeed：pos 是作物的位置，读脚下 3×3 和四边四角有没有同种作物。"""
+    """CropBlock.getGrowthSpeed：pos 是作物的位置，读脚下 3×3 和四边四角有没有同种作物（这一族的 rowStages 那几级、kin 里的原版方块）。"""
     spec = FAMILIES[prefix]
     mode = spec.get("speed", "farmland")
     rowStages = spec.get("rowStages")
+    kin = spec.get("kin", ())
     x, y, z = pos
     center = 0.0
     ring = []
@@ -66,7 +67,8 @@ def cropSpeed(world, prefix, pos):
                 ring.append(value)
 
     def same(dx, dz):
-        return isFamilyBlock(world.nameAt((x + dx, y, z + dz)), prefix, rowStages)
+        name = world.nameAt((x + dx, y, z + dz))
+        return name in kin or isFamilyBlock(name, prefix, rowStages)
 
     eastWest = same(-1, 0) or same(1, 0)
     northSouth = same(0, -1) or same(0, 1)

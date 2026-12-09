@@ -757,6 +757,9 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   封顶 1 以后平均要等 JE 的 1.28 倍（见「和 JE 的出入」）。2026-12-07 以前按"Bedrock 一格每刻 1 / 4096"乘 3，没封顶的那些长得是 JE 的约 2.35 倍快。
 - 生长公式（JE 的 `CropBlock.getGrowthSpeed`，`CropTick.cropSpeed`）：脚下 3×3 能养它的格子记 1、湿的记 3。稻穗脚下那一层的稻苗记 1，
   同一层的原版耕地、沃土耕地也记（JE 的稻穗是 CROP 类，`Block.canSustainPlant` 认耕地；对照表 A-068）。
+  四边四角有没有"同种作物"照 JE 的 `is(block)`：认这一族的方块，长到头在 JE 变成另一种方块的只认前面那几级（`CropGrowth` 的 `rowStages`：budding 番茄的第 0–2 级、
+  火把花苗的第 0–1 级，开了花的火把花在 JE 是 `TORCHFLOWER`）；沃土耕地上的原版作物在 JE 就是原版作物方块，所以旁边普通耕地上的原版作物
+  （`minecraft:wheat`、`carrots`、`potatoes`、`beetroot`、`torchflower_crop`）也算同种（`kin`；对照表 A-076）。反过来，原版作物自己怎么长是引擎算的，这边不管。
 - 亮度（`Shared/Rules/RawLight`，服务端 `FarmWorld.rawLight` / `rawLightAt`）：JE 看 `getRawBrightness(pos, 0)`——方块光和天空光取大的，天空光不随昼夜、天气变，
   露天的作物夜里照长。引擎给的亮度（随机刻事件的 `brightness`，`GetBlockLightLevel` 读到的是同一个数）是 max(方块光, 天空光 − 变暗量)，
   没有单独读天空光的接口（见「引擎坑」）。所以 JE 的原始亮度估成 min(15, 引擎给的 + 变暗量)：变暗量照 Java 的 `Level.updateSkyBrightness`
@@ -784,7 +787,7 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   别的（0 是生物踩坏）照旧拆作物、带掉落；定时器到了还没等来（指令、接口改成泥土的不发这个事件）、作物还在、脚下还站不住就拆。记录只活到下一刻。
   放回去的耕地还是干的，下一次随机刻引擎还会把它退成泥土、这里再放回去，一直这样（JE 是一直保持湿度 0 的耕地）。别的地面变化（变成空气、石头）照旧当场拆；
   稻苗本来就站得住泥土，绳上的番茄藤看的是下面那一节，都不经这里。
-- 测试：`tests/test_growth_rates.py`（换算常数、封顶、合并几次转变）、`test_crop_tick.py`（每族每一级的概率、长熟的总时间对 JE）、
+- 测试：`tests/test_growth_rates.py`（换算常数、封顶、合并几次转变）、`test_crop_tick.py`（每族每一级的概率、长熟的总时间对 JE、同种作物认哪些方块）、
   `test_farm_misc_rules.py`（有机肥、沃土、菌落的概率和总时间）、`test_farm_server_glue.py` / `test_farm_block_tags.py`（假引擎里随机数落在概率两边；
   夜里、傍晚、下雨、打雷、下界的亮度）、`test_raw_light.py`（变暗量的公式对着 2026-12-07 实机的整张表：七块地 × 十六个时刻 / 天气的随机刻亮度）。
   游戏内自检 `Server/Debug/McdkGrowthTest.py`（调法写在文件头；`tests/test_growth_selftest.py` 离线跑一遍）：`mcdk_test_growth_light()` 报此刻的时刻、天气、

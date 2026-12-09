@@ -7,6 +7,9 @@
 """
 from __future__ import print_function
 
+import io
+import json
+import os
 import random
 
 import fdtest
@@ -187,6 +190,37 @@ def testWheatAndVanillaCropsUseTheSameFormula():
     # 胡萝卜、土豆和洋葱一样 8 个年龄合 4 级
     for prefix in ("arris:rich_soil_carrots", "arris:rich_soil_potatoes"):
         _nearAll(_chances(_wet(), prefix), [RATIO / 6, RATIO / 6, RATIO / 9, 0.0])
+
+
+def testVanillaCropsBesideRichSoilCropsCountAsTheSameCrop():
+    # JE 里沃土耕地上的小麦就是原版小麦（is(Blocks.WHEAT)）：旁边普通耕地上的原版小麦也算同种，两个方向都挨着就减半（对照表 A-076）
+    w = _wet().put((1, 1, 0), "minecraft:wheat").put((0, 1, 1), "minecraft:wheat")
+    _near(CropTick.cropSpeed(w, "arris:rich_soil_wheat", POS), 5.0)
+    for prefix, vanilla in (("arris:rich_soil_carrots", "minecraft:carrots"), ("arris:rich_soil_potatoes", "minecraft:potatoes"),
+                            ("arris:rich_soil_beetroot", "minecraft:beetroot"), ("arris:rich_soil_torchflower", "minecraft:torchflower_crop")):
+        _near(CropTick.cropSpeed(_wet().put((1, 1, 1), vanilla), prefix, POS), 5.0)           # 斜着挨着
+    _near(CropTick.cropSpeed(_wet().put((1, 1, 1), "minecraft:carrots"), "arris:rich_soil_wheat", POS), 10.0)    # 别的作物不算
+    _near(CropTick.cropSpeed(_wet().put((1, 1, 1), "minecraft:wheat"), CABBAGE, POS), 10.0)
+
+
+def testABloomingTorchflowerIsNotTheSameCrop():
+    # JE 的火把花苗长到头变成另一种方块 TORCHFLOWER（花）：同种只认还是苗的那两级
+    torch = "arris:rich_soil_torchflower"
+    _near(CropTick.cropSpeed(_wet().put((1, 1, 1), torch + "2"), torch, POS), 10.0)
+    _near(CropTick.cropSpeed(_wet().put((1, 1, 1), torch + "1"), torch, POS), 5.0)
+
+
+def testTheKinAreRealBedrockBlocks():
+    # 原版作物方块在基岩里的名字（本机原版资源包的 blocks.json 在的话对一遍）
+    kin = [name for spec in CropGrowth.FAMILIES.values() for name in spec.get("kin", ())]
+    assert sorted(kin) == ["minecraft:beetroot", "minecraft:carrots", "minecraft:potatoes", "minecraft:torchflower_crop", "minecraft:wheat"]
+    path = fdtest.vanilla("blocks.json")
+    if path is None or not os.path.isfile(path):
+        return
+    with io.open(path, encoding="utf-8") as handle:
+        blocks = json.load(handle)
+    for name in kin:
+        assert name.split(":")[1] in blocks, name
 
 
 # ---------------- randomTick ----------------
