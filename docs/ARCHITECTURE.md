@@ -1456,8 +1456,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 炉灶上面盖没盖住（`Stove.covered` → `Shared/Rules/StoveCover.covers`；对照表 B-024）：JE 的 isStoveTopCovered（java:206-211）看上面那格的形状（`getShape`，选取框那一套）
   和烤架区 `box(3, 0, 3, 13, 1, 13)` 有没有交集。这边读引擎的 `GetBlockClip`（选取框的包围盒，世界坐标，`BoardSupport.boxOf` 换成相对那一格）：上半砖、合着的上半活板门、
   开着的活板门（贴在一边的薄板）、门碰不到，烤架上的东西留着、照样放得上去；下半砖、地毯、一层雪、火把、锅、煎锅、砧板碰得到。名字就说不盖的（空气、液体、光源方块、
-  结构空位）不去问选取框；火按名字算盖住（JE 的火是贴地一层，基岩版火的选取框没量过）。各种原版方块的选取框读出来是什么没量过：
-  游戏内自检 `Server/Debug/McdkStoveCoverTest` 在炉灶上摆一排读回来。前置包的炉灶站点（`Compat/Diegesis/GrillView`、`GrillOpen`、`GrillLogic`）
+  结构空位）不去问选取框；火按名字算盖住（JE 的火是贴地一层，基岩版火的选取框没量过）。游戏内自检 `Server/Debug/McdkStoveCoverTest` 在炉灶上摆一排读回来
+  （2026-12-09 实机：上半砖 0.5 ~ 1、合着的上半活板门 0.8175 ~ 1、开着的活板门 x 0 ~ 0.1825、结构空位不算盖住，下半砖、地毯、铁轨、火把、厨锅算，各自的盒子都读得回来，
+  和 JE 的判断都对得上；点着的炉灶上摆火、摆一层雪，摆上去立刻就没了，这两样量不了，自检里标成跳过）。前置包的炉灶站点（`Compat/Diegesis/GrillView`、`GrillOpen`、`GrillLogic`）
   这一版没动、只传名字，仍是"除了空气、液体都算"：上半砖底下的炉灶经典玩法能放、站点不开（见「和 JE 的出入」）。`tests/test_stove_cover.py` 守着。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），

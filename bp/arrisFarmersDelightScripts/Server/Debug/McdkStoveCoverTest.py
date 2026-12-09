@@ -2,7 +2,8 @@
 """McdkStoveCoverTest - 炉灶上面那格算不算盖住烤架的游戏内自检（服务端）：测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用
 
 不会自动运行，没有 RPC 端点。JE 的 isStoveTopCovered 看上面那格的形状碰不碰得到烤架区（对照表 B-024）；这边读引擎的 GetBlockClip
-（选取框的包围盒）交给 Shared/Rules/StoveCover（Server/Stove.covered）。各种原版方块的选取框读出来是什么没量过，这里量：
+（选取框的包围盒）交给 Shared/Rules/StoveCover（Server/Stove.covered）。各种原版方块的选取框读出来是什么，这里量（2026-12-09 实机量过一遍：
+摆得上的 10 种方块都回了盒子，连空气那一项共 11 项都和 JE 的判断对得上）：
 在第一个玩家脚边 +z 21 那一行、+x 3 起隔一格摆点着的炉灶（下面一层石头），每座 0 号烤位放一块生牛肉，上面那格各摆一样东西：
     nothing 空气 / top_slab 上半砖 / bottom_slab 下半砖 / trapdoor_open 开着的活板门 / trapdoor_top 合着的上半活板门 / trapdoor_bottom 合着的下半活板门 /
     carpet 白地毯 / snow 一层雪 / torch 火把 / rail 铁轨 / pot 厨锅 / structure_void 结构空位 / fire 火
@@ -12,8 +13,10 @@
     return T.mcdk_test_stove_cover_start()       # 摆场地，核对摆上了没有
     return T.mcdk_test_stove_cover_collect()     # 读回来，还原
 collect 的返回：cases 里每一项 above（上面那格现在的方块名和状态）、clip（GetBlockClip 相对那一格的盒子，没有选取框是 []）、covered（Stove.covered 的判断）、
-kept（牛肉还在不在烤位上）、expect（JE 算不算盖住）、ok（covered == expect 且 kept == not covered）。顶上的 ok = 每一项都 ok。
-expect 对不上的看 clip：多半是那种方块的选取框和 JE 的形状不一样，记下来再按名字补进 StoveCover。fire 那一格的火会自己灭，读的是 collect 那一刻。
+kept（牛肉还在不在烤位上）、expect（JE 算不算盖住）、ok（covered == expect 且 kept == not covered）。
+collect 时上面那格已经不是摆上去的方块的项量不了：标成 skipped（写明"摆不上"和那一格现在是什么），ok 是 None，不算进顶上的 ok。
+2026-12-09 实机：点着的炉灶上摆火（fire）、摆一层雪（snow），摆上去立刻就没了（collect 读回是空气），这两项每次都是 skipped。
+顶上的 ok = 没跳过的每一项都 ok；skipped 列出跳过了哪几项。expect 对不上的看 clip：多半是那种方块的选取框和 JE 的形状不一样，记下来再按名字补进 StoveCover。
 """
 import math
 import time
@@ -126,10 +129,14 @@ def mcdk_test_stove_cover_collect():
         data = GetBlockEntityData(dim, stove)
         kept = bool(data and data["0"] and data["0"].get("itemDict"))
         covered = Stove.covered(dim, stove)
-        cases[case[0]] = {"above": dict(_block(above, dim), states=_states(above, dim)), "clip": list(box) if box is not None else None,
-                          "shaped": run["shaped"][case[0]], "covered": covered, "kept": kept, "expect": case[3],
-                          "ok": covered == case[3] and kept == (not covered)}
-    result = {"case": "stove_cover_collect", "ok": all(case["ok"] for case in cases.values()), "cases": cases,
-              "seconds": round(time.time() - run["started"], 1)}
+        row = {"above": dict(_block(above, dim), states=_states(above, dim)), "clip": list(box) if box is not None else None,
+               "shaped": run["shaped"][case[0]], "covered": covered, "kept": kept, "expect": case[3],
+               "ok": covered == case[3] and kept == (not covered)}
+        if row["above"]["name"] != case[1]:
+            row.update(ok=None, skipped="摆不上：collect 时上面那格是 %s，不是摆上去的 %s" % (row["above"]["name"], case[1]))
+        cases[case[0]] = row
+    judged = [row["ok"] for row in cases.values() if "skipped" not in row]
+    result = {"case": "stove_cover_collect", "ok": bool(judged) and all(judged), "cases": cases,
+              "skipped": sorted(label for label, row in cases.items() if "skipped" in row), "seconds": round(time.time() - run["started"], 1)}
     _restore(run)
     return result
