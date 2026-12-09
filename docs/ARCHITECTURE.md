@@ -64,7 +64,8 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         StoveFlame（点着的炉灶自己的火：火口的火星 / 烟 / 噼啪声、灶上每件东西冒烟的概率和位置，JE 的 animateTick / particleTick）
                         TatamiMat（长榻榻米垫两格怎么摆、另一半在哪、脚下没了方块） RopeFence（绳栅栏门的开关、朝向、声音）
                         TatamiPair（榻榻米方块两两配对：放下时和谁配、另一半没了拆开；方块态 arris:tatami_facing / arris:paired 的取值）
-                        SoundMix（JE 的音量 / 音调换成交给引擎的数：定义里自带音量 / 音调的声音要把那份除掉）
+                        SoundMix（JE 的音量 / 音调换成交给引擎的数：乘上 JE 采样自带的、除掉这边定义里采样自带的，见「声音（对照 JE）」）
+                        JeSounds（橱柜开门、吃派、喂食这几声的数和方块中心） CutMaterials（砧板上被切的东西的材质、它的破坏 / 被敲声、配方自带的切声）
                         ItemDrops（东西从方块里掉出来 / 弹出去的位置和初速，照 JE 的 Containers.dropItemStack / ItemUtils.spawnItemEntity；砧板切出来、煎锅煎好的往方块侧面弹：boardPop / panPop）
     HandsOn/            Hands-On Delight 规则内核的移植：搅锅评星、批量烹饪、刀口、煎锅 / 灶台两面、摆盘（MIT）；
                         厨锅的表现也在这里（纯计算，Pot 开头的那些）：汤面（水位、汤色、沸腾）、勺子的手感、漂着的料、碎料、
@@ -1009,7 +1010,9 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   副手食物在 `CanCookedFoodDict`（= JE 营火配方 16 条，补上了海带），头没泡在水里（脚 + 1.62 那一格的液体层）→ 开始；副手没食物 / 不能煎提示"用另一只手拿着原料！"，
   泡在水里提示"在水里可没法煎啊……"，没热源什么都不说；潜行时不提示（潜行右键方块是放煎锅，JE 那一下不走 `use()`）。按满 6 / 4 / 3 秒做好：副手少 1 件（创造模式也扣，JE 就是这样）、
   成品进背包（`GiveOrDropItem`，满了掉脚下）、不磨损煎锅；中途松手、换主手物品、掉线什么都不做——食物到做好那一刻才从副手拿走，所以不会丢东西
-  （JE 是开始就拿走、松手放回背包）。按住不放，下一次"按着"的报告接着煎下一件（JE 按住右键每 4 刻重新使用）。滋滋声每刻 1/50（每 0.25 步 9.6%），只发给自己（JE 是本地声音）。
+  （JE 是开始就拿走、松手放回背包）。按住不放，下一次"按着"的报告接着煎下一件（JE 按住右键每 4 刻重新使用）。滋滋声每刻 1/50（每 0.25 步 9.6%），音量 0.4、音调 0.9~1.1、
+  位置是脚下 x / z 各加 0.5（`SkilletHandRules.SIZZLE_VOLUME / sizzlePitch / soundSpot`，经 `Fx.ToPlayerPlaySound` 只发给自己；JE 是 `playLocalSound`，
+  见「和 JE 的出入」：JE 里附近别的玩家的客户端也各自放）。
   **翻面**（`SkilletItem` 的 `FLIP_TIME = 12`、`FlipSkilletMessage`、`KeybindEvents`）：按住右键煎的时候点一下左键，客户端（`Client/Input.OnLeftClickDown`，只在右键按着、手里拿着煎锅时）报一个
   `SkilletFlip`（`Server/SkilletHold`，玩家是注入的），服务端（`SkilletHand.onFlip`）核对真在煎、不在翻（JE 的 `FlipTimeStamp` 记着时再点不算），13 刻（0.65 秒）后
   响一声下料（`ambient.skillet.addfood`，音量 0.4、音调 0.9~1.1、位置是玩家脚下 x / z 各加 0.5、`Call(*)` 所有人听得到，JE 是服务端放的声音）；翻的过程中松手、做好了就不响（JE 的 `onUseTick` 只在使用中才走）。
@@ -1018,8 +1021,9 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   修复不动，引擎说不能改（`canChange` 假）时不动。**挖方块不另外扣**：引擎对自定义物品挖方块是扣 0 点还是 2 点这里没法核实，加一道脚本扣可能重复，
   所以交给引擎（扣 2 点时上面的夹取会把它压成 1 点）。
 - 打人：JE 的攻击速度 0.9 次 / 秒、冷却不够伤害变小、击退 +1，基岩版都没有（没有攻击冷却；`DamageEvent` 只能开关击退，`SetMobKnockback` 的方向约定离线核不了，所以没做击退）。
-  只保留 JE 的声音分档：`PlayerAttackEntityEvent` 里按距上次挥煎锅的时间挑 `attack_strong`（够 0.8 × 22.2 刻 ≈ 0.89 秒）或 `attack_weak`（音量 0.8、音调 0.9，
-  `sound_definitions.json` 里补了定义）。JE 里切物品也会重置冷却，这里不管。
+  只保留 JE 的声音分档：`PlayerAttackEntityEvent` 里按距上次挥煎锅的时间挑 `attack_strong`（够 0.8 × 22.2 刻 ≈ 0.89 秒，音量 1.0、音调 0.9~1.1）或 `attack_weak`
+  （音量 0.8、音调 0.9；`SkilletRules.attackSound`，经 Fx 把定义自带的 2.0 / 1.6、0.9 除掉）。JE 里切物品也会重置冷却，这里不管；
+  JE 里怪拿着煎锅打人也响一声重击，这边只管玩家。
 - 没做：JE 的进度条（客户端物品装饰，基岩版画不了）、翻面的画面（手里的锅翻一下，物品模型是静态的；翻面的**声音**做了，见上）、煎锅里的食物在手上的渲染、同种食物往锅里叠加（`ItemStackHandler.insertItem`，现在锅里有东西就不收了）、
   含水放置（现在只往空气里放）。手持煎锅身边的熔岩炼药锅（基岩版是 `cauldron` 加 `cauldron_liquid` 状态）认得：服务端读状态、客户端读 aux，见"厨锅 / 煎锅下面的热源"。
 
@@ -1185,7 +1189,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   碰撞盒是 JE `CrossCollisionBlock(1, 1, 16, 16, 24)`：中间柱 + 四条臂，选取框高 1、碰撞高 1.5（`netease:aabb` 的 `max` 能写到 2）。
 - 绳栅栏门（JE `RopeFenceGateBlock`）是两个方块：`arris:rope_fence_gate`（关着）和 `arris:rope_fence_gate_open`（开着，不进创造栏，
   没有碰撞、`netease:pathable`），右键由 `Server/RopeFences.py` 换成另一个并写回朝向（`Shared/Rules/RopeFence.toggleGate`：从门背面开会先转向，
-  和 JE `FenceGateBlock.use` 一致），声音是 `leashknot.break`（打开）/ `leashknot.place`（关上），即 JE 的 `entity.leash_knot.*`。
+  和 JE `FenceGateBlock.use` 一致），声音是 `leashknot.break`（打开）/ `leashknot.place`（关上），即 JE 的 `entity.leash_knot.*`，
+  在方块中心、音量 1.0、音调 0.9~1.0 随机（`RopeFence.soundPitch`）。
   两个都用 `loot_tables/rope_fence_gate.json`（掉 aux 0 的关着的门；关着的 2026-12-07 之前没写表，物品带着朝向的 aux）。
   两侧都是墙时模型换成"在墙里"的样子（JE `in_wall`，这里按"两侧都是墙"，名单是原版的 26 种墙）。门的碰撞 / 选取框写在 `direction`
   未旋转的坐标里，引擎随朝向转（2026-12-09 实机，`Server/Debug/McdkBlockPropsTest` 的 shapes 一项：aux 0 / 2 读回来选取框 0..16 × 0..14 × 7..9、
@@ -1297,6 +1302,57 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 （用户 2026-11-26 定了"成就仅支持中文即可"，不再是待定）。
 `AdvBridge` 的处理函数只挂一次（attach 再来只换接口），效果事件按效果名匹配。
 
+## 声音（对照 JE）
+
+JE 的声音事件是个名字，音量音调由调用 `level.playSound` 的那一行给；FD 自己 `sounds.json` 里的事件大多指到原版事件（橱柜 = 木桶、切派 = 羊毛破坏、
+摘番茄 = 甜浆果……），这边换成基岩版原版里同一套采样的声音名。各处的数和 JE 的出处写在各自规则的注释里（`Shared/Rules/JeSounds`、`GrillBlocks.fireSound`、
+`SkilletRules`、`SkilletHandRules`、`RopeFence`、`TomatoVine`、`BoardSounds` / `CutMaterials`、`Shared/Data/Slicing`）。几条规矩：
+
+- **听到的照 JE 听到的**（`Shared/Rules/SoundMix.engineArgs`）：两边放一声都是"调用给的 × 采样自带的"（JE 是 `AbstractSoundInstance.getVolume / getPitch`，
+  引擎见 Strata 知识库 SOUND_ENGINE.md §0.2，调用给的音量先钳在 1）。所以交给引擎的 = JE 调用给的 × JE 的 `sounds.json` 里采样自带的（`JAVA_SAMPLES`）
+  ÷ 这边定义里采样自带的（`BUILT_IN`）。`BUILT_IN`：本包的煎锅嗞嗞 20、汤沸 20、下料 2.0、煎锅打人 2.0 / 1.6（弱的音调 0.9）、砧板刀声 1.5，
+  原版的挂灯放置声音调 1.1、暴击声 0.2。`JAVA_SAMPLES`：挂灯放置声音调 1.1（和基岩版抵掉）、下界砖破坏声 0.8、竹悬挂式告示牌破坏 0.8 / 被敲 0.7 且音调 1.1、
+  下界木悬挂式告示牌被敲 0.8、削皮 0.9、暴击声 0.7。音调照 JE 的客户端先钳在 0.5 ~ 2（原版 1.20.1 `SoundEngine.calculatePitch`）：
+  炉灶拿铲子灭火的 2.6 ± 0.8 听到的几乎都是 2，烂番茄扔出去的 0.33 ~ 0.5 听到的都是 0.5。
+- 服务端经 `Server/Helpers/Fx` 放：`ToAllPlayerPlaySound` 广播，`ToPlayerPlaySound` 只给一个人；给了音量或音调才经 `engineArgs`，不给就按定义原值放，
+  所以放 `BUILT_IN` / `JAVA_SAMPLES` 里的声音一定给 JE 的数。站点里砧板 / 煎锅 / 炉灶的客户端也经 `engineArgs`（规则改了站点跟着变）；
+  厨锅站点（`Compat/Diegesis/PotSceneFx`）的声音表写死了除回去的倍数（沸腾、嗞嗞 0.05，下料 0.5），定义的音量改了它要跟着改。
+- **随机音调**：规则给公式、调用方给 [0, 1) 的随机数（测试里换成定值）。**位置**：JE 的 `playSound(null, BlockPos, …)` 在方块中心（原版 `Level.java:419-421`），
+  `entity.blockPosition()` 是实体所在那一格（向下取整）再取中心（`JeSounds.center` / `blockCenterOf`）；手持煎锅的两声在脚下 x、z 各加 0.5（FD 原样）。
+- **方块实体模型的动画放的声音**传不了音量音调（Strata 知识库 ANIMATION_EFFECTS.md §5.1）：JE 的数直接写进定义，记在 `SoundMix.MODEL_ONLY`，脚本不放它们。
+  现在只有厨锅烧着时的水沸声 `ambient.cooking_pot.boil`（JE `CookingPotBlock.animateTick` 的 `block.cooking_pot.boil`，两段水沸声）：每个采样 0.5，
+  JE 每声在 [0.9, 1.1) 里随机的音调拆成五档等概率的变体（0.92 / 0.96 / 1.00 / 1.04 / 1.08），动画 3 秒放一声。JE 是受热时每次 `animateTick` 1/10，
+  `animateTick` 由客户端按 `ClientLevel.animateTick` 的抽法挑方块（每刻 667 × 2 次、每轴两个随机数相减），离玩家越远越稀：紧挨着的锅平均约 2.9 秒一声、
+  隔 3 格约 3.3 秒；这边固定 3 秒、和距离无关。闸门（`rp/entity/cooking_pot.json`）：烧着，且没有站点场景（`mod_open` 0）或场景里锅是空的（`mod_food` 0）；
+  场景里锅里有东西时归场景放汤沸声。原来的 `ambient.cooking_pot.boil_water` 并进了这一条。
+- `tests/test_sound_call_sites.py` 一处一处扫脚本里放声音的地方：Fx 的调用没给音量音调的，声音名得是两边都不自带数的（认不出名字的写进它的例外表、带理由）；
+  发 `OnPlaySound` 只经 Fx；客户端 `PlayCustomMusic` 所在的函数要么经了 `engineArgs`、要么写进例外表；厨锅站点的倍数表和 `BUILT_IN` 一致；
+  模型动画放的本包定义都在 `MODEL_ONLY` 里。游戏内自检 `Server/Debug/McdkSoundTest.py` 核服务端发出去的是什么（声音要人听）。
+
+| 什么时候 | 放的声音 | JE 调用给的音量 / 音调 | 在哪 |
+|---|---|---|---|
+| 手持煎锅按住煎，每刻 1/50 | `ambient.skillet.sizzle`（只发给本人） | 0.4 / 0.9 ~ 1.1 | 脚下 + (0.5, 0, 0.5) |
+| 煎锅打人（玩家） | `ambient.skillet.attack_strong` / `_weak` | 重 1.0 / 0.9 ~ 1.1，轻 0.8 / 0.9 | 玩家脚下 |
+| 刀切派、切蛋糕 | `dig.cloth`（羊毛破坏） | 0.8 / 0.8 | 方块中心 |
+| 吃一块派 | `random.eat` | 0.8 / 0.8 | 方块中心 |
+| 开橱柜（每次右键） | `block.barrel.open` | 0.5 / 0.9 ~ 1.0 | 方块中心 |
+| 炉灶：打火石 / 火焰弹点着 | `fire.ignite` / `mob.ghast.fireball` | 1.0 / 0.8 ~ 1.2；1.0 / 1 ± 0.2 | 方块中心 |
+| 炉灶：铲子 / 水桶灭 | `random.fizz` | 0.5 / 2.6 ± 0.8（钳到 2）；1.0 / 1.0 | 方块中心 |
+| 煎锅放下来 | `block.lantern.place` | 1.0 / 0.8（听到 0.88：两边采样都 × 1.1） | 方块中心 |
+| 喂驯服的狼狗粮 / 马马饲料 | `random.eat` / `mob.horse.eat` | 0.8 / 0.8 | 动物所在那一格的中心 |
+| 背刺 | `game.player.attack.critical` | 1.0 / 1.0（JE 听到 0.7，这边 0.2） | 攻击者脚下 |
+| 绳栅栏门开 / 关 | `leashknot.break` / `leashknot.place` | 1.0 / 0.9 ~ 1.0 | 方块中心 |
+| 摘番茄 | `block.sweet_berry_bush.pick` | 1.0 / 0.8 ~ 1.2 | 方块中心 |
+| 锄沃土 | `use.gravel`（基岩版没有 JE 锄地的采样） | 1.0 / 1.0 | 方块中心 |
+
+砧板切一件的那一声（`Shared/Rules/BoardSounds.processed`，站点的最后一刀同一条；JE `CuttingBoardBlockEntity.playProcessingSound`）：配方自带的
+（削皮 21 条 `use.wood` 1.0 / 1.0，拆运输 / 漏斗 / TNT 矿车 3 条 `dig.stone` 1.0 / 1.0——JE 的 `block.metal.break` 用的就是 `dig/stone1-4`；
+本包配方表没有 sound 字段，前者按 stroke 是 strip 认，后者在 `CutMaterials.RECIPE_SOUNDS`）-> 剪刀 `mob.sheep.shear` 1.0 / 1.0 -> 刀 0.8 / 1.0
+-> 被切的是方块物品就是它自己的方块的破坏声 1.0 / 0.8 -> 木头的破坏声 1.0 / 0.8。材质（`Shared/Rules/CutMaterials`）照 JE 的方块声音类型，名字是基岩版
+`sounds.json` 的 `block_sounds` 的键，破坏 / 被敲的声音是那一项的 break / hit：竹 / 樱花 / 绯红 + 诡异木的家具和橱柜各是 bamboo_wood / cherry_wood /
+nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板岩、下界砖块各有各的，竹篮 bamboo_wood、木篮 wood。方块物品看它自己（基岩版门、告示牌的物品类型
+不是 block，按名字认），不是方块物品的（船、筏、矿车）看切出来的第一件方块物品（站点的材质声用它），都认不出是木头。
+
 ## 和 JE 的出入（2026-11-26 审计）
 
 对照 FD 1.3.4 逐类核过一遍（方块属性、掉落、食物、效果、声音、提示、绳子、番茄、烂番茄……）。改掉的在各自的"对照 JE"一节或提交说明里；
@@ -1345,6 +1401,21 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   沃土上的原版作物）不问 `MayPlace`，不在这一条里。JE 能放：水是 `replaceable()`（`Blocks.WATER`），`BlockItem.place` 只看格子能不能替换
   （`BlockPlaceContext.canPlace`）、`canSurvive` 和有没有实体挡着，不看水（这些方块的 `getStateForPlacement` 也不看），放下去那格的水就没了。
   要被流水冲掉就得写这个组件，两件绑在一起。
+- 声音（见「声音（对照 JE）」）：
+  - 厨锅烧着时的沸腾声是方块实体模型的动画放的，传不了音量音调：JE 每声在 0.9 ~ 1.1 里随机的音调只能拆成定义里五档等概率的变体，
+    节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时 JE 换成汤沸声，模型不知道锅里有没有菜
+    （服务端没往模型推这个；要做就照"加热"那样推一个 molang 变量、方块实体加载时补上），经典玩法的锅一直放水沸声——这一条是没做，不是做不到。
+  - 橱柜的关门声、"第一个人打开才响开门声、最后一个人离开才响关门声"：官方文档里没有服务端的容器打开 / 关上事件；客户端有 `ClientChestCloseEvent`
+    （文档写着小箱子、大箱子、末影箱），对 `netease:block_chest` 的橱柜来不来没量过。现在开门声每次右键都响、放在方块中心（JE 在柜门那一面的中心，
+    橱柜的朝向这边怎么读没量过）；关门不响（橱柜 JSON 的 `netease:block_chest.mute` 是 true，官方文档说它关掉引擎自己的开 / 关箱声）。
+  - 背刺的暴击声：基岩版原版 `game.player.attack.critical` 每个采样自带 0.2（JE 的 0.7），调用给的音量钳在 1，听到的比 JE 小。
+  - JE 同一个事件里一部分采样另带音调的：削皮（`item.axe.strip` 一半采样音调 0.85）、倒桶（`item.bucket.empty` 一个采样 0.9），基岩版的定义里没有这几个变体，
+    只照了音量。锄沃土：基岩版没有 JE 锄地的采样（`item/hoe/till`），用 `use.gravel`。JE 的字幕（`sounds.json` 的 `subtitle`）：引擎不读
+    （Strata 知识库 3.9 的结论，3.10 没重核）。
+  - 手持煎锅的嗞嗞声：JE 的 `playLocalSound` 在每个正在 tick 这个玩家的客户端上都走（`onUseTick` 对别人的客户端里的 `RemotePlayer` 也调），
+    所以附近的玩家各自也听得到；这边只发给本人。
+  - 没做的：怪拿着煎锅打人的那一声（JE 也响重击）；沃土 / 沃土耕地催熟作物时多响一声骨粉声（JE `RichSoilBlock` 只发 2005 号事件，只有粒子；
+    声音在 `Server/BoneMeal.BoostPlant`）。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
@@ -1585,7 +1656,8 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   `McdkBookTest`（食谱书放料）、`McdkPotTest` / `McdkPanTest` / `McdkGrillTest`（三个站点的烹饪；`McdkGrillTest` 还有炉灶四个朝向的自检：服务端读 direction 状态 / aux /
   站点朝向钩子，客户端 `Client/Debug/McdkGrillTest` 读同一格的 aux 和客户端的钩子，在游戏里对起来）、`McdkStoveFireTest`（点火 / 灭火换方块：记下引擎事件到的先后、核对东西带过去，`start` / `collect`）、`McdkPistonTest`（活塞推 / 拉带方块实体的方块：两排活塞，`start` / `collect`）、`McdkBlockPropsTest`（方块 JSON 的属性：活塞推就碎、流水冲掉、放不放得进水里、
   选取框 / 碰撞箱、挖掘时间、拆下来的 aux，`start` / `collect`）、`McdkCraftTest`（工作台合成：摆格子、
-  点结果格、核对剩余物和拦截，要用 mc_input 点）、`McdkBackstabTest`（背刺），调用方法写在各文件头。几个自检别同时跑（共用玩家脚边的位置）。
+  点结果格、核对剩余物和拦截，要用 mc_input 点）、`McdkBackstabTest`（背刺）、`McdkSoundTest`（服务端发出去的放声调用：声音名、音量音调、位置；
+  `start` / `trigger` / `collect`），调用方法写在各文件头。几个自检别同时跑（共用玩家脚边的位置）。
   `McdkTableSyncTest`（服务端 `Server/Debug/` 照下游的写法追加石剑当刀、黏土球的切菜配方、木棍 / 圆石煮钻石的厨锅配方、胡萝卜可煎烤，再补发；客户端 `Client/Debug/` 用
   `is_client` 为真的 `execute_code` 看本端的表和站点判断认不认得）。
 - HoD 的配置（对照 `HandsOnConfig.java`，期望值抄自 JE 代码）：`optkit.py`（`with Config(skillet=False, ...)` 临时改配置表、出来放回原样）、`test_handson_options.py`（随包的表等于 JE 缺省、读法、
