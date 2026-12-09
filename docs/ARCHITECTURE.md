@@ -1033,6 +1033,12 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 - 喂食（马饲料、狗粮）：`Livestock.py` 在 `PlayerInteractServerEvent` 里直接处理并取消（JE 同样用右键事件）。官方文档说这个事件在玩家"可以与实体交互"时才来，
   也就是目标对手里的物品有交互时；所以马和狼身上加了 `minecraft:bribeable` 记号（原版只有海豚用，没有自带行为，见 `Shared/Data/Mobs.py` 开头），
   否则马饲料触发不了事件、能吃的狗粮会被玩家吃掉。野生的目标也由这里接管取消，什么都不发生。
+  喂成功时在它身上冒 5 颗 FD 的星星（对照表 C-039 / C-257，JE `DogFoodItem` / `HorseFeedItem` 的 `addParticle(STAR, …)` + `StarParticle`）：
+  位置照 JE 由服务端算（`Shared/Rules/UseBursts.starPositions`：x、z 在生物位置 ± 碰撞箱的整个宽、y 从脚下往上 碰撞箱高 × 随机 再 + 0.5 + Factory 的 0.3），
+  经 `Helpers/Fx.ToAllPlayerBurst` 广播，客户端 `Client/UseBursts.PlayUseBurst` 每处放一颗 `arris:star`（`rp/particles/arris_star.json`，贴图取 JE 的 `star.png`：
+  往上 0.1 格每刻、每刻乘 0.86——连续写法初速 2.155、阻力 3.016，每一刻末的位置和 JE 对上；活 16 刻、半边长 0.15 ~ 0.3、头半刻里从 0 长到满、跟着光照）。
+  和 JE 不一样的地方：JE 的这个事件两端都跑、服务端的 `addParticle` 什么都不做，只有喂的那个人自己的客户端冒星星；这边广播给附近的人，大家都看得见。
+  JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。演示：`Server/Debug/McdkUseBurstsTest.mcdk_test_feed_stars_show`（要人看）。
 - 烂番茄（JE `RottenTomatoItem` / `RottenTomatoEntity`；`bp/entities/rotten_tomato.json`、`Server/Tools.py`、规则 `Shared/Rules/RottenTomato.py`）：
   打中实体是 `hurt(thrown, 0)`：生物照常挨这一下、被击退（`LivingEntity.hurt` 的 `knockback(0.4, …)`，方向背着扔的人），玩家不被击退（`Player.hurt` 对 0 伤害直接返回 false）。
   基岩的投掷物组件 `impact_damage.knockback` 分不了目标（`filter` 只管伤害，Strata 引擎研究 projectile.md §2.1），所以 JSON 照旧开着击退，

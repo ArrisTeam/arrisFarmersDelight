@@ -33,6 +33,11 @@ def ToAllPlayerCrumbs(dimensionId, blockPos, itemName):
     Call("*", "PlayCrumbs", {"dimensionId": dimensionId, "blockPos": blockPos, "itemName": itemName})
 
 
+def ToAllPlayerBurst(dimensionId, particle, positions):
+    """一小撮粒子：particle 在 positions 的每一处各放一颗（喂狗粮 / 马饲料的星星……；位置在 Shared/Rules/UseBursts，放什么样在 Client/UseBursts.py）。"""
+    Call("*", "PlayUseBurst", {"dimensionId": dimensionId, "particle": particle, "positions": [[float(value) for value in pos] for pos in positions]})
+
+
 def ToAllPlayerGrowthParticle(pos):
     """骨粉 / 作物生长的绿色粒子。"""
     Call("*", "PlayParticle", pos)

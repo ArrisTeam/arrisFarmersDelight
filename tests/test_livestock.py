@@ -16,6 +16,8 @@ import fakeengine
 import fdtest
 
 world = fakeengine.install()
+world.sizes = {}            # 实体 id -> 碰撞箱 (宽, 高)
+world._CollisionBox = lambda target: {"GetSize": lambda: world.sizes.get(target, (1.4, 1.6))}
 Registry = fdtest.load("Server.EventRegistry")
 Livestock = fdtest.load("Server.Livestock")
 Mobs = fdtest.load("Shared.Data.Mobs")
@@ -106,6 +108,32 @@ def testTamedHorseIsHealedBuffedAndTheItemEaten():
     assert horse["effects"] == [("speed", 300, 1), ("jump_boost", 300, 0)]
     assert _count() == 2 and world.players["p1"]["given"] == []
     assert [name for name, pos in world.sounds] == ["mob.horse.eat"]
+
+
+def _stars():
+    return [data for target, endpoint, data in world.calls if endpoint == "PlayUseBurst"]
+
+
+def testAFedAnimalShowsFiveStarsAroundItLikeJava():
+    # C-039 / C-257：JE 喂成功时 5 颗 STAR，在 (getRandomX(1.0), getRandomY() + 0.5, getRandomZ(1.0))，Factory 再往上 0.3；没驯服的不冒
+    for hand, entityType, size in ((HORSE_FEED, "minecraft:horse", (1.4, 1.6)), (DOG_FOOD, "minecraft:wolf", (0.6, 0.8))):
+        _setUp(hand)
+        world.calls[:] = []
+        world.addEntity("v1", entityType, tamed=True, health=2.0, pos=(4.5, 64.0, -2.5))
+        world.sizes["v1"] = size
+        _interact()
+        bursts = _stars()
+        assert len(bursts) == 1 and bursts[0]["particle"] == "arris:star" and bursts[0]["dimensionId"] == 0, entityType
+        width, height = size
+        for x, y, z in bursts[0]["positions"]:
+            assert 4.5 - width <= x <= 4.5 + width and -2.5 - width <= z <= -2.5 + width, (entityType, x, z)
+            assert 64.0 + 0.8 <= y <= 64.0 + height + 0.8, (entityType, y)
+        assert len(bursts[0]["positions"]) == 5
+    _setUp(DOG_FOOD)
+    world.calls[:] = []
+    world.addEntity("v1", "minecraft:wolf", tamed=False, health=2.0)
+    _interact()
+    assert _stars() == [], "没驯服：不冒"
 
 
 def testEveryJeHorseFeedUserAcceptsTheFeedAndTheTraderLlamaDoesNot():
