@@ -128,8 +128,19 @@ class FakeWorld(object):
                 slots.pop(slot, None)
             return True
 
+        def getCustomName(itemDict):
+            """官方接口 GetCustomName：铁砧改的名字。假的照 userData 的 display.Name 读（netease:initial_user_data 的写法）；没有给空串（引擎给什么没量过）。"""
+            name = (((itemDict or {}).get("userData") or {}).get("display") or {}).get("Name")
+            return (name.get("__value__") if isinstance(name, dict) else name) or ""
+
+        def setCustomName(itemDict, name):
+            """官方接口 SetCustomName：改物品字典本身（文档的例子改完直接拿去生成物品）。"""
+            itemDict["userData"] = dict(itemDict.get("userData") or {}, display={"Name": {"__type__": 8, "__value__": name}})
+            return True
+
         return {"GetPlayerItem": getPlayerItem, "SetEntityItem": setEntityItem, "SpawnItemToPlayerInv": spawnToInv,
                 "GetPlayerUIItem": getUiItem, "SetPlayerUIItem": setUiItem,
+                "GetCustomName": getCustomName, "SetCustomName": setCustomName,
                 "GetItemTags": lambda name: self.tags.get(name, []),
                 "GetDroppedItem": lambda entityId, getUserData=False: self.itemEntities.get(entityId),
                 "GetItemBasicInfo": lambda name, aux=0: {"itemType": "food", "maxDurability": 0,

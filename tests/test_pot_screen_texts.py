@@ -132,7 +132,8 @@ def testTheTitleIsTheJavaModsContainerKey():
               and any(isinstance(target, ast.Name) and target.id == "TITLE" for target in node.targets)]
     assert titles == ["container.farmersdelight.cooking_pot"], titles
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "ContainerType"]
-    assert len(calls) == 1 and isinstance(calls[0].args[1], ast.Name) and calls[0].args[1].id == "TITLE", "登记容器类型时的标题就是它"
+    assert len(calls) == 1 and isinstance(calls[0].args[1], ast.Name) and calls[0].args[1].id == "titleOf", \
+        "登记容器类型时给的是标题函数：改过名的锅用名字，没改的是 TITLE（test_pot_in_menu.py 跑它）"
     assert english[titles[0]] == u"Cooking Pot" and chinese[titles[0]] == u"厨锅", "英文照 JE 的 en_us，中文和方块名一样"
 
 

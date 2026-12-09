@@ -66,6 +66,15 @@ class Comp(object):
         slots[slot] = copy.deepcopy(item) if item and item.get("count", 0) > 0 else None
         return True
 
+    def GetCustomName(self, item):
+        """官方接口 GetCustomName（铁砧改的名字）：照 userData 的 display.Name 读，没有给空串（同 fakeengine）。"""
+        name = (((item or {}).get("userData") or {}).get("display") or {}).get("Name")
+        return (name.get("__value__") if isinstance(name, dict) else name) or ""
+
+    def SetCustomName(self, item, name):
+        item["userData"] = dict(item.get("userData") or {}, display={"Name": {"__type__": 8, "__value__": name}})
+        return True
+
     def GetItemBasicInfo(self, name, aux=0):
         return {"maxStackSize": self.fake.stackOf(name), "itemName": "name:" + name, "itemType": "food"}
 

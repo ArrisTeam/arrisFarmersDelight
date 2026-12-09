@@ -616,6 +616,12 @@ JE 的厨锅拆下来菜还在锅里：战利品表的 `copy_meal` 把"盛出格
   漏斗把成品抽走、右键拿容器盛都不给，记着的留着。原来菜一转进成品格就在锅上方弹球，拿漏斗自动化时球堆在锅上。
 - 放置：引擎放方块的时候看不到物品，所以放置前（`ServerEntityTryPlaceBlockEvent`，`ModServer` 新挂的监听）读手里那口锅的 `extraId` 记一笔，
   方块实体建好（`ServerPlaceBlockEntityEvent`）时写进预览槽；记录按位置、5 秒过期（放置被取消就作废）。
+- 改过名的锅（对照表 B-084，JE `CookingPotBlock.setPlacedBy` + 战利品表 `copy_name` + `CookingPotBlockEntity.getName`）：放置前同一笔记录里还记着
+  官方接口 `GetCustomName` 读到的名字，方块实体建好时写进 `customName`（str；py2 的 unicode 换成 utf-8，引擎不存 unicode），拆锅时 `SetCustomName` 写回
+  掉出来的那口（`CookingPotItem.dropPot`）；界面标题是容器类型的标题函数 `CookingPotHost.titleOf`：有 `customName` 时给 `[名字]`（可本地化的文字的列表，
+  原样显示），没有时是 JE 的容器标题键。`GetCustomName` 没名字时给什么、`CreateEngineItemEntity` 带不带着 `userData` 生成掉落物都没量过：
+  游戏内自检 `Server/Debug/McdkPotNameTest`（`PlayerUseItemToPos` 放一口改了名的锅，带掉落地拆，读方块实体、标题和掉出来的锅的名字；
+  顺便量改了名的橱柜、篮子）。
 - 实机核对过（3.10）：装着 3 份番茄酱的厨锅拆掉，背包里是一口带 `extraId` 和"装有3份:番茄酱"的厨锅，没有散落的番茄酱、没有多掉一口锅；
   右键放回去预览槽里还是 3 份。没核对的：爆炸、悬停文字在界面里的样子。活塞推厨锅原来是复制（被推走的同时原地多掉一口锅），现在推不动了（「活塞推不动带方块实体的方块」）。
 - 空锅的悬停文字"空"（对照表 C-270，JE `CookingPotTooltip` 的 `tooltip.farmersdelight.cooking_pot.empty`，灰色）：写在方块 JSON 的 `netease:custom_tips`
@@ -1521,6 +1527,11 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   沃土上的原版作物）不问 `MayPlace`，不在这一条里。JE 能放：水是 `replaceable()`（`Blocks.WATER`），`BlockItem.place` 只看格子能不能替换
   （`BlockPlaceContext.canPlace`）、`canSurvive` 和有没有实体挡着，不看水（这些方块的 `getStateForPlacement` 也不看），放下去那格的水就没了。
   要被流水冲掉就得写这个组件，两件绑在一起。
+- 改了名的橱柜、篮子拆下来不带名字、界面标题是不是名字没量（对照表 A-185、A-197；JE 的战利品表 `copy_name`，`BasketBlock` / `CabinetBlock.setPlacedBy`）：
+  它们是 `netease:block_chest`，掉落归引擎 + 战利品表（基岩的战利品表没有 `copy_name`；2026-12-07 实机：改了名的拆下来不带名字，原版箱子、木桶带）。
+  要照 JE 只能改成脚本掉（厨锅那样：战利品表换成空的、`BlockRemoveServerEvent` 里掉自己并 `SetCustomName`，名字放下时记进方块实体的自定义数据
+  `SetBlockTileEntityCustomData`），要动 13 个方块 JSON、Q 波刚写的战利品表和测试，这一波没做（厨锅做了，见「厨锅物品带着菜」）。
+  引擎放下改了名的箱子类方块时自己会不会把名字给方块实体、标题用不用它，`McdkPotNameTest` 顺便量。
 - 声音（见「声音（对照 JE）」）：
   - 厨锅烧着时的沸腾声是方块实体模型的动画放的，传不了音量音调：JE 每声在 0.9 ~ 1.1 里随机的音调只能拆成定义里五档等概率的变体，
     节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时 JE 换成汤沸声，模型不知道锅里有没有菜
@@ -1586,7 +1597,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 鹦鹉收番茄种子、卷心菜种子、稻米）；派、菌落、填馅南瓜、野生作物点堆肥桶（3 层入桶、不放成方块，7 层不扣不放，8 层取骨粉、不放）；
 装了机械动力时七种土豆加农炮弹药两端都登记上了（没开炮）；锻造台配方引擎收了（后来第九、十轮在锻造台界面里做过，见上面"下界合金刀"）。
 还要进游戏看的（写好了、离线测过）：真的右键驯服鹦鹉 / 喂狼、吃下的滋养不冒粒子、效果颜色、方块音效、提示、创造栏、可燃、真的右键（拿绳子点绳子、
-熟番茄拿骨粉）、烂番茄的声音和飞行、土豆加农炮真的开炮；还有橱柜 / 篮子 / 厨锅拆下来留不留名字。铁砧修刀、刀挖掘的速度 2026-12-09 量过（旧格式的刀：燧石刀只认金锭、
+熟番茄拿骨粉）、烂番茄的声音和飞行、土豆加农炮真的开炮；还有橱柜 / 篮子 / 厨锅拆下来留不留名字（厨锅 2026-12-09 照 JE 改了，橱柜、篮子见上面"做不到"那一条；`McdkPotNameTest`）。铁砧修刀、刀挖掘的速度 2026-12-09 量过（旧格式的刀：燧石刀只认金锭、
 下界合金刀认钻石，挖什么都和铁剑一样快），同一天刀改成了组件式物品，见「刀」。
 
 ## 引擎坑（踩过的）

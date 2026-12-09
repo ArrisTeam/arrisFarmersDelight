@@ -18,13 +18,13 @@ sneakFallback），所以和 JE + HoD 一样：装了前置，经典界面只剩
 from ..dolorContainer.Server import Api
 from ..dolorContainer.Std.Block import Server as Block
 from ..Shared.Menus import CookingPot as PotMenu
-from . import HandCooking, PotServe, PotSupport
+from . import CookingPotItem, HandCooking, PotServe, PotSupport
 from .CookingPot import COOKING_POT, COOK_SECONDS
 from .Helpers.Engine import GetBlockEntityData, compFactory, levelId
 from ..Shared.Rules import CookingPotBook
 
 CONTAINER_TYPE = "arris:cooking_pot"
-# 界面的标题：JE 的容器标题键（container.farmersdelight.cooking_pot，英文 Cooking Pot），客户端按玩家的语言查。
+# 界面的标题：JE 的容器标题键（container.farmersdelight.cooking_pot，英文 Cooking Pot），客户端按玩家的语言查；改过名的锅用它的名字（titleOf）。
 # 原来用的是方块名的键 tile.arris:cooking_pot.name：方块名只有中文的语言文件里有（物品、方块的英文名还没补），英文的游戏里标题露出键名
 TITLE = "container.farmersdelight.cooking_pot"
 # 界面开关：True 时右键厨锅开库的界面；False 时放行给引擎，开方块 JSON 里 netease:block_container 的 screen_name 旧界面
@@ -59,6 +59,15 @@ def taken(playerId, key, stack):
         PotServe.takenFromMenu(playerId, place[0], place[1], stack)
 
 
+def titleOf(key, params=None):
+    """这口锅的界面标题（容器类型的标题函数，库打开时问）：改过名的锅是它的名字（JE CookingPotBlockEntity.getName：customName 优先；
+    放下时记进方块实体的 customName，Server/CookingPotItem），写成可本地化的文字的列表，原样显示、不当语言文件的键查；没改名的是 TITLE。"""
+    place = Block.parseKey(key)
+    data = GetBlockEntityData(place[0], place[1]) if place is not None else None
+    name = data[CookingPotItem.NAME_KEY] if data else None
+    return [name] if name else TITLE
+
+
 def readState(key):
     """界面数据：读厨锅的方块实体数据换成热源、进度、预览（换算见 PotMenu.stateFrom）；读不到（区块没加载）时什么都不给。"""
     place = Block.parseKey(key)
@@ -68,7 +77,7 @@ def readState(key):
 
 PotMenu.setStateReader(readState)
 PotMenu.setTakenHandler(taken)
-Api.registerContainerType(Api.ContainerType(CONTAINER_TYPE, TITLE, PotMenu.MENU,
+Api.registerContainerType(Api.ContainerType(CONTAINER_TYPE, titleOf, PotMenu.MENU,
                                             host=CookingPotHost((COOKING_POT,))))
 
 
