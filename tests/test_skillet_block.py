@@ -94,6 +94,38 @@ def testFireAspectShortensTheCookingTime():
         assert _ticksUntilFirstCooked() == ticks, level
 
 
+def testWithoutHeatTheProgressGoesBackTwiceAsFastAndResumesWhenHeatComesBack():
+    """JE cookingTick（SkilletBlockEntity.java:65-67）：不在热源上时进度每刻 -2、夹在 [0, 总长]（对照表 B-121）；原来断热那一刻计时直接回到满。"""
+    data = _setUp(hand=BEEF)
+    _use()
+    for _ in range(12):
+        _tick()                                              # 煎了 3 秒：计时 7 -> 4
+    assert data["cookTimer"] == 4.0 and world.spawned == []
+    _neighbor("minecraft:stone")
+    assert data["heatEnable"] is False and data["cookTimer"] == 4.0, "断热那一刻进度不清零"
+    _tick()
+    assert data["cookTimer"] == 4.5, "一步（0.25 秒）退 0.5 秒"
+    for _ in range(2):
+        _tick()
+    assert data["cookTimer"] == 5.5
+    _neighbor("minecraft:campfire")
+    _tick()
+    assert data["cookTimer"] == 5.25, "热了接着煎，从退到的地方往下数"
+    data["heatEnable"] = False
+    for _ in range(40):
+        _tick()
+    assert data["cookTimer"] == 7.0 and world.spawned == [], "退到 0 为止（计时回到起点），不会更多"
+
+
+def _neighbor(below):
+    """正下面那格换成 below：方块的邻居变化事件（煎锅按它刷新热不热）。"""
+    world.setBlock(POS[0], POS[1] - 1, POS[2], below)
+    args = {"dimensionId": 0, "posX": POS[0], "posY": POS[1], "posZ": POS[2], "blockName": "arris:skillet", "auxValue": 0,
+            "neighborPosX": POS[0], "neighborPosY": POS[1] - 1, "neighborPosZ": POS[2], "fromBlockName": "minecraft:air", "fromBlockAuxValue": 0,
+            "toBlockName": below, "toAuxValue": 0}
+    Skillet.OnSkilletNeighborChanged(args)
+
+
 def testFoodInTheWaterIsRefusedWithTheUnderwaterTip():
     data = _setUp(hand=BEEF)
     world.water.add((0,) + POS)

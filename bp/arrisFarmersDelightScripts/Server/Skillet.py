@@ -25,7 +25,7 @@ from .Helpers.Heat import RefreshHeat
 from .Helpers.Items import CanStack, GetMaxStack
 from .Helpers.Player import IsCreative, SetPlayerUsedCD
 from ..Shared.Data import Tips
-from ..Shared.Rules import Grilling
+from ..Shared.Rules import GrillBlocks, Grilling
 from ..Shared.Rules import SkilletRules as Rules
 from ..Shared.Rules.BlockDisplay import modelCount
 from ..Shared.Rules.Ticks import Pacer
@@ -134,11 +134,6 @@ def _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
     return True
 
 
-def _refreshSkilletHeat(blockEntityData, blockPos, belowPos, dimensionId, belowName):
-    if not RefreshHeat(blockEntityData, blockPos, belowPos, dimensionId, belowName):
-        blockEntityData["cookTimer"] = _timerStart(blockEntityData)
-
-
 @registerHandler("BlockNeighborChangedServerEvent", match=SKILLET)
 def OnSkilletNeighborChanged(args):
     neighborPos = (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"])
@@ -147,8 +142,8 @@ def OnSkilletNeighborChanged(args):
     blockPos = (args["posX"], args["posY"], args["posZ"])
     blockEntityData = GetBlockEntityData(args["dimensionId"], blockPos)
     if blockEntityData:
-        # 营火点燃 / 熄灭时名字不变，这里每次都重新读状态
-        _refreshSkilletHeat(blockEntityData, blockPos, neighborPos, args["dimensionId"], args["toBlockName"])
+        # 营火点燃 / 熄灭时名字不变，这里每次都重新读状态；断了热进度不清零，每一步慢慢退（_cool）
+        RefreshHeat(blockEntityData, blockPos, neighborPos, args["dimensionId"], args["toBlockName"])
 
 
 @registerHandler("ServerPlaceBlockEntityEvent", match=SKILLET)
@@ -161,7 +156,7 @@ def OnServerSkilletCreate(args):
         SkilletItem.attachPending(blockEntityData, dimensionId, blockPos)
         belowPos = (args["posX"], args["posY"] - 1, args["posZ"])
         blockEntityData["cookTimer"] = _timerStart(blockEntityData)
-        _refreshSkilletHeat(blockEntityData, blockPos, belowPos, dimensionId, GetBlockName(belowPos, dimensionId))
+        RefreshHeat(blockEntityData, blockPos, belowPos, dimensionId, GetBlockName(belowPos, dimensionId))
 
 
 def _floodDrop(blockEntityData, dimensionId, blockPos):
@@ -197,6 +192,7 @@ def _cook(dimensionId, blockPos, blockEntityData):
         _floodDrop(blockEntityData, dimensionId, blockPos)
         return
     if blockEntityData["heatEnable"] is not True:
+        _cool(blockEntityData)
         return
     hand = HandFrying.peek(dimensionId, blockPos)
     if hand is None and blockEntityData[HandFrying.SAVE_KEY]:
@@ -226,6 +222,14 @@ def _cook(dimensionId, blockPos, blockEntityData):
         blockEntityData["cookingDict"] = cookingDict
         if modelCount(cookingDict["count"], stack) != layersBefore:
             PublishSkillet(dimensionId, blockPos, cookingDict)
+
+
+def _cool(blockEntityData):
+    """JE cookingTick（SkilletBlockEntity.java:65-67）：不在热源上时进度每刻 -2、不低于 0（原来断热那一刻计时直接回到满）。
+    这边的计时是"还剩几秒 + 1"，从起点倒数到 1：进度 = 起点 - 计时，退回去用炉灶那条同样的式子（GrillBlocks.cooledTimer，每秒退 2 秒）。"""
+    timer, start = blockEntityData["cookTimer"], _timerStart(blockEntityData)
+    if timer is not None and timer < start:
+        blockEntityData["cookTimer"] = GrillBlocks.cooledTimer(timer - 1.0, TICK_STEP, start - 1.0) + 1.0
 
 
 @registerHandler("BlockRemoveServerEvent", match=SKILLET)

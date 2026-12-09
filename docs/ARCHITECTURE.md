@@ -687,7 +687,7 @@ JE 的厨锅和煎锅都是 `HeatableBlockEntity`（FD 的 `isHeated`，java:15-
   熔岩 1 级、熔岩 6 级四个炼药锅的 aux 是 0 / 6 / 9 / 14，和服务端 `GetBlockNew` 的一样，两端的判断四格一致）。
 - 状态变了怎么知道：邻居事件只来自相邻的方块，正下方变了（放漏斗、拆漏斗、点着 / 熄灭正下方的营火）有原来的处理函数（`OnCookingPotNeighborChanged`、`OnSkilletNeighborChanged`）；
   热源在漏斗再下面一格时那一格变了没有事件，`Server/HeatConduct.py` 对"正下方是漏斗"的锅 / 煎锅每 0.5 秒（真实时间，`Pacer`）重算一次，
-  和存着的不一样就把一个"正下方变了"的 `BlockNeighborChangedServerEvent` 交给那两个处理函数（存状态、同步客户端、煎锅断热时重置计时，一个字不抄）。下面不是漏斗的什么都不查。
+  和存着的不一样就把一个"正下方变了"的 `BlockNeighborChangedServerEvent` 交给那两个处理函数（存状态、同步客户端，一个字不抄；煎锅断了热进度慢慢退，见「煎锅」）。下面不是漏斗的什么都不查。
 - 测试：`tests/test_heat_sources.py`（JE 标签里每一种热源、看着像但不热的、漏斗传热、托盘只看正下方、三个入口对炼药锅答得一样）、
   `tests/test_heat_states.py`（三种条件写法、登记时的写法、按 aux 列出满足条件的 aux：空号不停、越界怎么答都停得下）、`tests/test_heat_tags.py`（标签、
   名单 / 标签里的方块写了条件、客户端没拿到 aux 集合当不热）、`tests/test_heat_aux.py`（服务端照假引擎算 aux）、`tests/test_heat_conduct.py`（真的 `Skillet` / `CookingPot`
@@ -1143,6 +1143,9 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   这边引擎先发方块使用（`OnServerSkilletBlockUse` 放食物、提示，放进去了在 `Shared/Rules/UseClaims` 记一笔），再发物品使用（`OnUseItemOnPlacedSkillet`，
   优先级 100）：记过一笔或手里是桶才置 `ret`，别的放过、交给后面的处理和引擎（2026-12-09 之前一律置 `ret`，石头放不到锅旁边）。
   "方块使用先到"是 2026-11-21 实机看到的（拿石头右键煎锅，先弹提示、石头才放上去），这一版没重量。`tests/test_classic_skillet_use.py`、`tests/test_use_claims.py` 守着。
+- 断了热（对照表 B-121）：JE 的 `cookingTick`（`SkilletBlockEntity.java:65-67`）不在热源上时进度每刻 -2、不低于 0，热了接着煎；这边 `Skillet._cool` 每一步（0.25 秒）
+  把倒数的计时往起点退 2 × 0.25 秒（和熄着的炉灶同一条式子，`GrillBlocks.cooledTimer`），邻居事件刷新热不热时不再动计时（2026-12-09 之前断热那一刻计时直接回到满）。
+  `tests/test_skillet_block.py` 守着。站点手放的那一批（`HandFrying`）照 HoD，不在这一条里。
 - 放下的煎锅（经典玩法）自己的嗞嗞声、蒸汽、火焰附加的星星（`Client/SkilletSteam.py`，概率和位置在 `Shared/Rules/SkilletSteam.py`，和炉灶的火同一种做法）：
   JE 的 `SkilletBlock.animateTick` 只有 `isCooking()`（加热着**而且锅里有东西**）才每次 1/10 响一声 `block.skillet.sizzle`（音量 0.4、音调 0.9~1.1），
   `SkilletBlockEntity.animationTick` 同样条件下每刻 20% 放一颗 FD 的蒸汽、带火焰附加每刻 `level * 5%` 放一颗 `ENCHANTED_HIT`（x、z 在方块中心 ±0.2，y + 0.1）。

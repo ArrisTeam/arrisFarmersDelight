@@ -84,7 +84,7 @@ def testASkilletOnAHopperGoesColdWhenTheFireBelowTheHopperGoesOutAndHeatsAgainWh
     world.setBlock(FURTHER[0], FURTHER[1], FURTHER[2], "minecraft:campfire", states=OUT)
     _due(SKILLET)
     assert data["heatEnable"] is False and data["heatParticleEnable"] == 0.0, "漏斗下面的营火灭了：煎锅断热"
-    assert data["cookTimer"] == Skillet._timerStart(data), "和正下方断热一样：煎锅的计时重置（Skillet.OnSkilletNeighborChanged 的反应，没有另抄）"
+    assert data["cookTimer"] == 3.0, "和正下方断热一样（Skillet.OnSkilletNeighborChanged 的反应，没有另抄）：计时不清零，之后每一步慢慢退（JE 的 cookingTick，对照表 B-121）"
     assert _sent() == {"variable.mod_heat": 0.0, "variable.mod_shelf": 0.0}, _sent()
     world.setBlock(FURTHER[0], FURTHER[1], FURTHER[2], "minecraft:campfire", states=LIT)
     _due(SKILLET)
