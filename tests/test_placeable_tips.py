@@ -30,6 +30,8 @@ FEASTS = ("roast_chicken_block", "stuffed_pumpkin_block", "honey_glazed_ham_bloc
 PLACEABLE_ITEMS = {"apple_pie": ("item", "apple_pie_item"), "sweet_berry_cheesecake": ("item", "sweet_berry_cheesecake_item"),
                    "chocolate_pie": ("item", "chocolate_pie_item")}
 PLACEABLE_ITEMS.update((feast, ("block", "arris:%s_stage0" % feast)) for feast in FEASTS)
+# 别的方块里写 custom_tips 的：厨锅（空锅的悬停写"空"，对照表 C-270；字由 tests/test_pot_item.testAnEmptyPotSaysEmptyLikeJava 管）
+OTHER_BLOCK_TIPS = ("arris:cooking_pot",)
 
 
 def _tipOf(kind, name):
@@ -45,10 +47,11 @@ def testEveryPlaceableItemSaysSoLikeJava():
 
 
 def testTheBlockTipIsWrittenOnlyOnTheWholeFeast():
-    """custom_tips 是方块物品的悬停提示：只有整份盛宴是玩家拿得到的物品，别的阶段、空盘、别的方块都不写；写的格式和派的一样（一个 value）。"""
+    """custom_tips 是方块物品的悬停提示：盛宴只有整份是玩家拿得到的物品，别的阶段、空盘都不写；别的方块只有 OTHER_BLOCK_TIPS 里的写（厨锅）；
+    写的格式和派的一样（一个 value）。"""
     written = sorted(identifier for identifier, (components, _description) in blockkit.blockDefinitions().items()
                      if "netease:custom_tips" in components)
-    assert written == sorted(name for kind, name in PLACEABLE_ITEMS.values() if kind == "block"), written
+    assert written == sorted(OTHER_BLOCK_TIPS + tuple(name for kind, name in PLACEABLE_ITEMS.values() if kind == "block")), written
     for identifier in written:
         assert sorted(blockkit.components(identifier)["netease:custom_tips"]) == ["value"], identifier
         assert "netease:customtips" not in blockkit.components(identifier), "方块的组件名是 custom_tips（物品的才是 customtips）"
