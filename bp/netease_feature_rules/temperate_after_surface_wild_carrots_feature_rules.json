@@ -84,6 +84,27 @@
                   "value": "warm"
                 }
               ]
+            },
+            {
+              "all_of": [
+                {
+                  "test": "has_biome_tag",
+                  "value": "ocean"
+                },
+                {
+                  "any_of": [
+                    {
+                      "test": "has_biome_tag",
+                      "operator": "not",
+                      "value": "frozen"
+                    },
+                    {
+                      "test": "has_biome_tag",
+                      "value": "deep"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
