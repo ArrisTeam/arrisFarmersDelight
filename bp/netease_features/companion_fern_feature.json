@@ -24,7 +24,8 @@
         "minecraft:dirt_with_roots",
         "minecraft:moss_block",
         "minecraft:mud",
-        "minecraft:muddy_mangrove_roots"
+        "minecraft:muddy_mangrove_roots",
+        "arris:rich_soil"
       ]
     }
   }

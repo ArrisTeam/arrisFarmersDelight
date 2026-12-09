@@ -10,7 +10,18 @@
     "enforce_survivability_rules": false,
     "enforce_placement_rules": false,
     "may_replace": [
-      "minecraft:water"
+      {
+        "name": "minecraft:water",
+        "states": {
+          "liquid_depth": 0
+        }
+      },
+      {
+        "name": "minecraft:flowing_water",
+        "states": {
+          "liquid_depth": 0
+        }
+      }
     ],
     "may_attach_to": {
       "auto_rotate": false,
@@ -25,8 +36,10 @@
         "minecraft:moss_block",
         "minecraft:mud",
         "minecraft:muddy_mangrove_roots",
+        "arris:rich_soil",
         "minecraft:sand",
-        "minecraft:red_sand"
+        "minecraft:red_sand",
+        "minecraft:suspicious_sand"
       ],
       "top": [
         "minecraft:air"

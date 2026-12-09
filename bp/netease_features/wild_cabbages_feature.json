@@ -17,7 +17,8 @@
       "min_sides_must_attach": 1,
       "bottom": [
         "minecraft:sand",
-        "minecraft:red_sand"
+        "minecraft:red_sand",
+        "minecraft:suspicious_sand"
       ]
     }
   }
