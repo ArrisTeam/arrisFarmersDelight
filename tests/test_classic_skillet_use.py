@@ -122,11 +122,14 @@ def testAnEmptyPanStillTakesTheWholeStack():
 # ---------------------------------------------------------------- 声音
 
 def _heard():
-    """放过的声音：[(声音名, JE 的音量, JE 的音调, 位置)]。载荷里是交给引擎的数，乘回采样自带的（SoundMix.BUILT_IN）才是听到的。"""
+    """放过的声音：[(声音名, JE 调用给的音量, JE 调用给的音调, 位置)]。载荷里是交给引擎的数，乘回采样自带的（SoundMix.BUILT_IN）才是听到的，
+    再除掉 JE 采样自带的（SoundMix.JAVA_SAMPLES）就是 JE 调用 playSound 给的数。"""
     out = []
     for call in world.soundArgs:
         builtVolume, builtPitch = Mix.BUILT_IN.get(call["soundName"], (1.0, 1.0))
-        out.append((call["soundName"], round(call.get("volume", 1.0) * builtVolume, 9), round(call.get("pitch", 1.0) * builtPitch, 9), call["pos"]))
+        javaVolume, javaPitch = Mix.JAVA_SAMPLES.get(call["soundName"], (1.0, 1.0))
+        out.append((call["soundName"], round(call.get("volume", 1.0) * builtVolume / javaVolume, 9),
+                    round(call.get("pitch", 1.0) * builtPitch / javaPitch, 9), call["pos"]))
     return out
 
 
@@ -150,7 +153,8 @@ def testTheEngineGetsTheNumbersWithTheSamplesOwnVolumeAndPitchDividedOut():
     _use()
     addFood, lantern = world.soundArgs
     assert addFood["volume"] == 0.4 and addFood["pitch"] == 1.0, "下料声的采样自带 2.0，0.8 要给 0.4"
-    assert lantern["volume"] == 0.7 and abs(lantern["pitch"] - 1.0 / 1.1) < 1.0e-12, "原版挂灯放置声的采样自带音调 1.1，JE 的 1.0 要给 1 / 1.1"
+    assert lantern["volume"] == 0.7 and abs(lantern["pitch"] - 1.0) < 1.0e-12, \
+        "原版挂灯放置声的采样两边都自带音调 1.1（JE 的 sounds.json 也是）：JE 的 1.0 原样给，听到的 1.1 和 JE 一样"
 
 
 def testNothingPlaysWhenNothingWasAdded():

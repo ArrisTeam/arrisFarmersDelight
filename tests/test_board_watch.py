@@ -49,7 +49,8 @@ def testTheCookHearsTheKnifeAtPointEightThenTheLastStrokesThreeSounds():
 def testEachToolHasItsOwnSoundForTheCook():
     behavior, view = _open(C.item("minecraft:oak_log", 1), data={"plan": 1, "marks": 0, "style": "across", "spots": [0.5], "angles": [0.0], "stroke": "strip", "dish": ""})
     behavior.onEffect("chopped", _chopped(tool=AXE, item="minecraft:oak_log", stroke="strip", block=True, yields=["minecraft:stripped_oak_log"]))
-    assert C.engine.played[-1][:2] == ("use.wood", 0.8)
+    name, volume = C.engine.played[-1][:2]
+    assert name == "use.wood" and abs(volume - 0.8 * 0.9) < 1.0e-9, "削皮一刀 0.8；JE 的 item.axe.strip 采样自带 0.9（SoundMix.JAVA_SAMPLES）"
     behavior.onEffect("chopped", _chopped(tool="minecraft:iron_pickaxe", item="minecraft:stone", stroke="smash", block=True, yields=["minecraft:cobblestone"]))
     assert C.engine.played[-1][:2] == ("hit.stone", 0.6)
     behavior.onEffect("chopped", _chopped(tool="minecraft:shears", item="minecraft:leather_helmet", stroke="snip", yields=["minecraft:leather"]))

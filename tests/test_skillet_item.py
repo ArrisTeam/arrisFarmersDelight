@@ -104,14 +104,14 @@ def testItemIsRememberedWhenTheBlockEntityIsBuiltLater():
 def testSettingTheSkilletDownSoundsLikeALanternPlacedInTheMiddleOfTheBlock():
     """JE 的 BlockItem.place（原版 1.20.1 BlockItem.java:88-89）：方块声音类型的放置声，音量 (1 + 1) / 2、音调 1 × 0.8；煎锅是 SoundType.LANTERN
     （FD ModBlocks.java:48-49）-> 挂灯放置声 1.0 / 0.8，方块中心。原来放的是石头的破坏声 dig.stone，在方块的角上。
-    交给引擎的音调除掉原版挂灯放置声自带的 1.1（SoundMix）。"""
+    挂灯放置声的采样 JE、基岩版都自带音调 1.1（SoundMix.JAVA_SAMPLES / BUILT_IN）：0.8 原样交给引擎，两边听到的都是 0.88。"""
     _setUp()
     world.blocks[(0,) + ABOVE] = {"name": "arris:skillet", "states": None, "data": skilletkit.EngineData()}
     world.soundArgs[:] = []
     Registry.dispatch("ServerPlaceBlockEntityEvent", {"posX": 5, "posY": 64, "posZ": 5, "dimension": 0, "blockName": "arris:skillet"}, "arris:skillet")
     call, = world.soundArgs
     assert (call["soundName"], call["pos"], call["volume"]) == ("block.lantern.place", (5.5, 64.5, 5.5), 1.0), call
-    assert abs(call["pitch"] * 1.1 - 0.8) < 1e-9, call
+    assert abs(call["pitch"] - 0.8) < 1e-9, call
 
 
 def testNothingIsRememberedWhenTheTargetIsNotAir():

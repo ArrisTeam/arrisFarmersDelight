@@ -182,9 +182,15 @@ def testAnEmptyHandTakesTheStackBackAndCreativeDoesNotGetIt():
 # ---------------------------------------------------------------- 声音和碎屑
 
 def _heard():
-    """放过的声音：[(声音名, JE 的音量, JE 的音调, 位置)]。载荷里的是交给引擎的数，要乘回采样自带的（刀声 1.5）才是听到的；这里按声音名换回 JE 的数。"""
-    built = {"ambient.cutting_board.knife": 1.5}
-    return [(call["soundName"], call.get("volume", 1.0) * built.get(call["soundName"], 1.0), call.get("pitch", 1.0), call["pos"]) for call in world.soundArgs]
+    """放过的声音：[(声音名, JE 调用给的音量, JE 调用给的音调, 位置)]。载荷里的是交给引擎的数，要乘回采样自带的（SoundMix.BUILT_IN：刀声 1.5）才是听到的，
+    再除掉 JE 采样自带的（SoundMix.JAVA_SAMPLES：削皮 0.9、下界砖 0.8……）就是 JE 调用 playSound 给的数。"""
+    Mix = fdtest.load("Shared.Rules.SoundMix")
+    out = []
+    for call in world.soundArgs:
+        builtVolume, builtPitch = Mix.BUILT_IN.get(call["soundName"], (1.0, 1.0))
+        javaVolume, javaPitch = Mix.JAVA_SAMPLES.get(call["soundName"], (1.0, 1.0))
+        out.append((call["soundName"], call.get("volume", 1.0) * builtVolume / javaVolume, call.get("pitch", 1.0) * builtPitch / javaPitch, call["pos"]))
+    return out
 
 
 def _near(got, want):

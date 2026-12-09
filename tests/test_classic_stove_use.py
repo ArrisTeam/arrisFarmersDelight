@@ -96,7 +96,7 @@ def testPlacingPlaysTheLanternPlaceSoundAtHalfVolumeInTheMiddleOfTheBlock():
     F.use()
     call, = _played()
     assert call["soundName"] == "block.lantern.place" and call["volume"] == 0.5, "JE 的 LANTERN_PLACE 0.5"
-    assert abs(call["pitch"] - 1.0 / 1.1) < 1.0e-12, "JE 音调 1.0；原版这条声音每个采样自带 1.1，除掉才是 1.0"
+    assert abs(call["pitch"] - 1.0) < 1.0e-12, "JE 音调 1.0；这条声音的采样 JE、基岩版都自带 1.1，原样给（SoundMix.JAVA_SAMPLES）"
     assert tuple(call["pos"]) == (K.STOVE[0] + 0.5, K.STOVE[1] + 0.5, K.STOVE[2] + 0.5)
     F.use()
     assert len(_played()) == 2, "每放一件响一声"

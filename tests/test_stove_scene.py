@@ -362,11 +362,12 @@ def testARefusedStackBouncesAGhostBackAndTheGrillHits():
 
 
 def testLayingOnPlaysTheLanternSoundOncePerEventWhateverTheNumberOfPieces():
-    """JE 的 EFFECT_PLACED：灯笼放下 0.4 / 1.1，一回一声；基岩版的 block.lantern.place 自带 1.1 倍音调，所以传 1.0 才是 JE 的 1.1。"""
+    """JE 的 EFFECT_PLACED：灯笼放下 0.4 / 1.1，一回一声；block.lantern.place 的采样 JE、基岩版都自带 1.1 倍音调（JE 听到 1.21），
+    所以 1.1 原样给（SoundMix.JAVA_SAMPLES）。"""
     scene = setup({})
     Scenes.OnStoveLook(event("placed", places=[0, 1, 2, 3]))
     heard = sounds("block.lantern.place")
-    assert len(heard) == 1 and abs(heard[0]["volume"] - 0.4) < 1.0e-9 and abs(heard[0]["pitch"] - 1.0) < 1.0e-9
+    assert len(heard) == 1 and abs(heard[0]["volume"] - 0.4) < 1.0e-9 and abs(heard[0]["pitch"] - 1.1) < 1.0e-9
     assert abs(heard[0]["pos"][0] - (POS[0] + 0.5)) < 0.01 and abs(heard[0]["pos"][2] - (POS[2] + 0.5)) < 0.01, "在烤架中心"
 
 

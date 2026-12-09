@@ -221,7 +221,7 @@ def testSneakingWithEmptyHandsSwitchesTheHandleOnAndOffAndPlaysTheLantern():
     assert _molang()["variable.mod_handle"] == 1.0
     call, = _sounds()
     assert call["soundName"] == "block.lantern.place" and abs(call["volume"] - 0.7) < 1e-9, "JE 的 LANTERN_PLACE 0.7"
-    assert abs(call["pitch"] - 1.0 / 1.1) < 1e-9, "JE 音调 1.0；原版这条声音每个采样自带 1.1，除掉才是 1.0"
+    assert abs(call["pitch"] - 1.0) < 1e-9, "JE 音调 1.0；这条声音的采样 JE、基岩版都自带 1.1，原样给（SoundMix.JAVA_SAMPLES）"
     assert tuple(call["pos"]) == (POT[0] + 0.5, POT[1] + 0.5, POT[2] + 0.5), "方块中心"
     assert _click() == Block.BLOCK
     assert data["handleEnable"] == 0.0 and data["shelfEnable"] == 0.0, "下面不是托盘热源：切回没有"

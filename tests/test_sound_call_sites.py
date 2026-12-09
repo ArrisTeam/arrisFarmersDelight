@@ -5,8 +5,8 @@
 本包自己的声音定义里自带音量 / 音调（煎锅嗞嗞 20、厨锅沸腾 20、煎锅打人 2.0 / 1.6、砧板刀声 1.5……，SoundMix.BUILT_IN），
 放的时候要经 SoundMix.engineArgs 把那一份除掉，听到的才是 JE 的数。服务端的 Server/Helpers/Fx 只在调用方给了音量或音调时才除：
 不给就按定义的原值放（原来手持煎锅的嗞嗞、煎锅打人、刀切派和蛋糕都是这样）。这里把脚本里放声音的地方一处一处找出来：
-1. Fx 的 ToAllPlayerPlaySound / ToPlayerPlaySound 没给音量音调的：声音名静态认得出来就不能是自带音量的（BUILT_IN）、也不能是只给模型动画用的
-   （SoundMix.MODEL_ONLY）；认不出来的写进 FX_WITHOUT_VOLUME，带理由；
+1. Fx 的 ToAllPlayerPlaySound / ToPlayerPlaySound 没给音量音调的：声音名静态认得出来就不能是自带音量的（BUILT_IN）、JE 采样自带数的
+   （SoundMix.JAVA_SAMPLES：不经 engineArgs 补不上那一份），也不能是只给模型动画用的（SoundMix.MODEL_ONLY）；认不出来的写进 FX_WITHOUT_VOLUME，带理由；
 2. 发 OnPlaySound 只经 Fx（原来手持煎锅的嗞嗞绕过它直接 Call）；
 3. 客户端的 PlayCustomMusic：所在的函数经了 SoundMix.engineArgs 的自动认，别的写进 PLAY_SITES，带理由；厨锅站点的通用放声函数
    （PotFx.sound / PotFx.Loop）只许经了 engineArgs 的、或是按自己的倍数表除的 PotSceneFx 调，那张倍数表要和 BUILT_IN 一致（站点听到的不变）；
@@ -223,7 +223,7 @@ def testEveryFxCallWithoutVolumeAndPitchPlaysASoundThatCarriesNothingOfItsOwn():
             if (path, scope) not in FX_WITHOUT_VOLUME:
                 unknown.append((path, scope))
             continue
-        wrong.extend((path, scope, name) for name in names if name in Mix.BUILT_IN or name in MODEL_ONLY)
+        wrong.extend((path, scope, name) for name in names if name in Mix.BUILT_IN or name in MODEL_ONLY or name in Mix.JAVA_SAMPLES)
     assert not wrong and not unknown, ("放本包自带音量 / 音调的声音没给 JE 的数（Fx 不会除，听到的是定义的原值）：%r；"
                                        "没给音量音调、声音名也认不出来的（给上 JE 的数，或者写进 FX_WITHOUT_VOLUME 并注明理由）：%r") % (wrong, unknown)
     listed = set((path, scope) for path, scope, given, names in _fxCalls() if not given and names is None)
