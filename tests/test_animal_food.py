@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""原版猫 / 鸡 / 猪 / 兔子 / 鹦鹉 / 狼认农夫乐事的食物：运行时读生效的实体定义、追加条目、按现在的组件组 AddActorComponent
-（规则 Shared/Rules/AnimalFood.py，数据 Shared/Data/Mobs.ANIMAL_FOOD，服务端 Server/AnimalFood.py）。
+"""原版猫 / 鸡 / 猪 / 兔子 / 鹦鹉 / 狼认农夫乐事的食物，村民捡农夫乐事的作物和种子、猪灵喜欢金刀、蜜蜂把野生作物当花：
+运行时读生效的实体定义、追加条目、按现在的组件组 AddActorComponent（规则 Shared/Rules/AnimalFood.py，数据 Shared/Data/Mobs.ANIMAL_FOOD，
+服务端 Server/AnimalFood.py；对照表 C-101–C-107、C-109、C-111、C-061、C-291）。
+- 照着写的条目（{"like": 原版的一项, "item": 本包的}）：照列表里那一项的写法换个名字，那一处没有它就不加；一项都没加的那一处不下发。
 
 - 规则：定义里凡是带这个组件的地方都追加、重复的不加、看不懂的不下发；会换这些组件组的事件（连 trigger 转过去的）；
   定义栈怎么折成"现在每个组件由谁提供"（照引擎：后加的盖掉、减组拿掉组里有的，连顶层同名的一起）。
@@ -138,7 +140,31 @@ PLACES = {
     "minecraft:pig": [("minecraft:ageable", "minecraft:pig_baby"), ("minecraft:behavior.tempt", ""), ("minecraft:breedable", "minecraft:pig_adult")],
     "minecraft:rabbit": [("minecraft:ageable", "baby"), ("minecraft:behavior.tempt", ""), ("minecraft:breedable", "adult")],
     "minecraft:wolf": [("minecraft:ageable", "minecraft:wolf_baby"), ("minecraft:breedable", "minecraft:wolf_adult"), ("minecraft:healable", "")],
+    # 村民：务农的、不务农的、农民上班的三处 shareables；猪灵：顶层的 shareables；
+    # 蜜蜂：顶层的 tempt、成年的 breedable、小蜜蜂的 ageable、找花的 move_to_block（找蜂巢那一组的 move_to_block 里没有虞美人，不补）
+    "minecraft:villager_v2": [("minecraft:shareables", "behavior_non_peasant"), ("minecraft:shareables", "behavior_peasant"),
+                              ("minecraft:shareables", "work_schedule_farmer")],
+    "minecraft:piglin": [("minecraft:shareables", "")],
+    "minecraft:bee": [("minecraft:ageable", "bee_baby"), ("minecraft:behavior.move_to_block", "look_for_food"), ("minecraft:behavior.tempt", ""),
+                      ("minecraft:breedable", "bee_adult")],
 }
+
+
+def _short(name):
+    return name[len("minecraft:"):] if name.startswith("minecraft:") else name
+
+
+def _appended(vanilla, extra):
+    """原版那一处的列表后面该接上的条目（照着写的：照原版那一项换个名字，原版没有那一项就不接）。"""
+    found = []
+    for entry in extra:
+        if isinstance(entry, dict) and "like" in entry:
+            templates = [one for one in vanilla if _short(one["item"] if isinstance(one, dict) else one) == _short(entry["like"])]
+            if not templates:
+                continue
+            entry = dict(templates[0], item=entry["item"]) if isinstance(templates[0], dict) else entry["item"]
+        found.append(json.loads(json.dumps(entry)))
+    return found
 
 
 def testAgainstTheLocalVanillaPackEachPlaceIsVanillaPlusOurItems():
@@ -155,13 +181,58 @@ def testAgainstTheLocalVanillaPackEachPlaceIsVanillaPlusOurItems():
             vanilla = entity["components"][name] if provider == Rules.BASE else entity["component_groups"][provider][name]
             ours, (field, extra) = json.loads(text), fields[name]
             assert dict((k, v) for k, v in ours.items() if k != field) == dict((k, v) for k, v in vanilla.items() if k != field), (entityType, name)
-            assert ours[field] == list(vanilla[field]) + [json.loads(json.dumps(entry)) for entry in extra], (entityType, name, provider)
+            assert ours[field] == list(vanilla[field]) + _appended(vanilla[field], extra), (entityType, name, provider)
         assert not plan.missing and not plan.unreadable, entityType
     # 换组的事件从定义里读，不是写死成鸡的
     assert {"grow_up", "minecraft:entity_born"} <= _plan(_vanillaDefinition("minecraft:rabbit"), "minecraft:rabbit").events
     assert {"minecraft:on_tame", "minecraft:spawn_wild_baby"} <= _plan(_vanillaDefinition("minecraft:cat"), "minecraft:cat").events
     wolf = _plan(_vanillaDefinition("minecraft:wolf"), "minecraft:wolf").events
     assert "minecraft:ageable_set_baby" in wolf and "minecraft:on_tame" not in wolf      # 狼的驯服只换 wolf_wild（里面的 tameable 不补）
+
+
+def testAgainstTheLocalVanillaPackVillagersPiglinsAndBees():
+    if fdtest.vanilla() is None:
+        print("跳过：找不到本机原版行为包")
+        return
+    villager = _plan(_vanillaDefinition("minecraft:villager_v2"), "minecraft:villager_v2")
+    items = dict((provider, json.loads(text)["items"]) for (_name, provider), text in villager.jsons.items())
+    cabbage = [one for one in items["behavior_peasant"] if one["item"] == "arris:cabbage"]
+    assert cabbage == [{"item": "arris:cabbage", "want_amount": 60, "surplus_amount": 24, "stored_in_inventory": True}]   # 照务农的胡萝卜
+    assert [one["want_amount"] for one in items["behavior_non_peasant"] if one["item"] == "arris:cabbage"] == [12]          # 照不务农的胡萝卜
+    seeds = [one for one in items["work_schedule_farmer"] if one["item"] == "arris:cabbage_seeds"]
+    assert seeds and seeds[0]["pickup_only"] is True                                                                      # 照小麦种子：只捡不分
+    assert not any(one["item"] == "arris:cabbage_seeds" for one in items["behavior_non_peasant"])                          # 那一处没有种子
+    assert {"minecraft:schedule_work_farmer", "minecraft:become_farmer", "minecraft:spawn_farmer"} <= villager.events
+    piglin = _plan(_vanillaDefinition("minecraft:piglin"), "minecraft:piglin")
+    knife = [one for one in json.loads(piglin.jsons[("minecraft:shareables", Rules.BASE)])["items"] if one["item"] == "arris:golden_knife"]
+    assert knife == [{"item": "arris:golden_knife", "priority": 2, "admire": True, "pickup_limit": 1, "stored_in_inventory": True}]
+    bee = _plan(_vanillaDefinition("minecraft:bee"), "minecraft:bee")
+    assert "find_hive" in bee.groups and ("minecraft:behavior.move_to_block", "find_hive") not in bee.jsons
+    flowers = ["+minecraft:bee", "+bee_adult", "+look_for_food"]
+    assert sorted(_sent(bee, flowers)) == ["minecraft:behavior.move_to_block", "minecraft:behavior.tempt", "minecraft:breedable"]
+    assert "arris:wild_rice" in _sent(bee, flowers)["minecraft:behavior.move_to_block"]["target_blocks"]
+    assert "minecraft:behavior.move_to_block" not in _sent(bee, flowers + ["-look_for_food", "+find_hive"])               # 回巢时不动它
+
+
+def testLikeEntriesFollowTheTemplateOrAreLeftOut():
+    like = [{"like": "minecraft:carrot", "item": "arris:cabbage"}, {"like": "wheat_seeds", "item": "arris:cabbage_seeds"}]
+    value = json.loads(Rules.patched({"items": [{"item": "carrot", "want_amount": 12}]}, "items", like))
+    assert value["items"] == [{"item": "carrot", "want_amount": 12}, {"item": "arris:cabbage", "want_amount": 12}]
+    flowers = [{"like": "minecraft:poppy", "item": "arris:wild_carrots"}]
+    assert json.loads(Rules.patched({"target_blocks": ["minecraft:poppy"]}, "target_blocks", flowers))["target_blocks"] == \
+        ["minecraft:poppy", "arris:wild_carrots"]
+    assert json.loads(Rules.patched({"target_blocks": ["bee_nest"]}, "target_blocks", flowers))["target_blocks"] == ["bee_nest"]
+    # 一项都没加的那一处不进 jsons；merged 只认这一处真加了的条目
+    definition = {"minecraft:entity": {"description": {"identifier": "minecraft:villager_v2"}, "components": {}, "component_groups": {
+        "worker": {"minecraft:shareables": {"items": [{"item": "minecraft:carrot"}, {"item": "minecraft:wheat_seeds"}]}},
+        "clerk": {"minecraft:shareables": {"items": [{"item": "minecraft:carrot"}]}},
+        "idle": {"minecraft:shareables": {"items": [{"item": "minecraft:bread"}]}}}, "events": {}}}
+    plan = Rules.plan(definition, [("minecraft:shareables", "items", like)])
+    assert sorted(plan.jsons) == [("minecraft:shareables", "clerk"), ("minecraft:shareables", "worker")]
+    sends = Rules.send(plan, ["+minecraft:villager_v2", "+clerk"])
+    now = {"minecraft:shareables": {"items": [{"item": "minecraft:carrot"}, {"item": "arris:cabbage"}]}}
+    assert Rules.merged(plan, sends, now) == [], "这一处的本包条目都在了（种子这一处本来就不加）"
+    assert Rules.merged(plan, Rules.send(plan, ["+minecraft:villager_v2", "+worker"]), now) != []
 
 
 def testAgainstTheLocalVanillaPackTheRightGroupIsSentForEachState():

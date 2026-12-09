@@ -7,7 +7,7 @@
    交易表合乎引擎的加载规则（TRADING.md §1）、用到的物品都存在；
 2. 找得到本机的原版行为包时，重新生成一遍和提交的文件逐字比对：原版随游戏升级变了就失败，提醒重新生成
    （找不到原版目录就跳过这一条；FD_VANILLA_BP 环境变量可以指定目录）。
-六种动物原来也是整文件覆盖，现在是运行时加组件（tests/test_animal_food.py），这里只查它们的物品都存在、实体文件不再覆盖。
+六种动物原来也是整文件覆盖，现在是运行时加组件（tests/test_animal_food.py，村民、猪灵、蜜蜂也是），这里只查它们的物品都存在、实体文件不再覆盖。
 """
 from __future__ import print_function
 
@@ -31,10 +31,12 @@ def _read(relPath):
 
 
 def _items():
+    """本包的物品：旧格式物品、组件式物品（bp/items，刀）、方块自带的物品（野生作物这些放得下的方块）。"""
     names = set()
-    for path in glob.glob(os.path.join(fdtest.BP, "netease_items_beh", "*.json")):
-        with io.open(path, encoding="utf-8") as f:
-            names.add(json.load(f)["minecraft:item"]["description"]["identifier"])
+    for folder, key in (("netease_items_beh", "minecraft:item"), ("items", "minecraft:item"), ("netease_blocks", "minecraft:block")):
+        for path in glob.glob(os.path.join(fdtest.BP, folder, "*.json")):
+            with io.open(path, encoding="utf-8") as f:
+                names.add(json.load(f)[key]["description"]["identifier"])
     return names
 
 

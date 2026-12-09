@@ -1,22 +1,20 @@
 # -*- coding: utf-8 -*-
-"""AnimalFood - 原版动物认农夫乐事的食物：从生效的实体定义算出该给实体加哪几个组件（双端，纯规则）
+"""AnimalFood - 原版生物认农夫乐事的东西：从生效的实体定义算出该给实体加哪几个组件（双端，纯规则）
 
-服务端（Server/AnimalFood.py）读包栈里生效的实体定义，plan() 算一次"每个要补的组件在它的每个出处（顶层 components 或某个组件组）
-在列表末尾追加了本包的条目以后的 JSON 串"，按实体类型记着；实体出现、换了组件组以后，拿 GetEntityDefinitions 给的定义栈折出
-"现在每个组件由谁提供"，send() 给出要 AddActorComponent 的那几个——只给实体现在真有的组件、用它现在那个出处的值
-（给成年的鸡加 ageable 会让它重新变成能长大的，野猫的 tempt 换成驯服猫那一组的值也不对）；merged() 再对着 GetComponents 读回的现值过一遍：
-本包的条目已经都在的不发，要发的接上别的模组加的条目（和同样运行时加组件的模组共存）。
-组件写在哪、哪些事件会换这些组件组，一律从定义里读：别的包改过的定义，就在改过的那份上追加。
+服务端（Server/AnimalFood.py）读包栈里生效的实体定义，plan() 算一次"每个要补的组件在它的每个出处（顶层或某个组件组）的列表末尾追加了本包条目的 JSON 串"
+（照着写的条目 {"like": 定义里的一项, "item": 本包的}：照那一项的写法换个名字，那一处没有它就不加），按实体类型记着；实体出现、换了组件组以后，拿定义栈折出
+"现在每个组件由谁提供"，send() 只给实体现在真有的组件、用它现在那个出处的值（给成年的鸡加 ageable 会让它重新能长大）；merged() 再对着 GetComponents 读回的现值
+过一遍：本包的都在了不发，要发的接上别的模组加的条目。组件写在哪、哪些事件会换这些组件组，一律从定义里读（别的包改过的定义就在那份上追加）。
 
-定义栈的折法照引擎（Strata 引擎研究 11_entities/ENTITY_ENGINE.md §3、§10，3.9 / 3.10 实测）：栈从底往上，"+组"加上组里的组件、
-盖掉同名的；"-组"拿掉组里有的组件，连顶层的同名组件一起拿掉；顶层（实体自己的 identifier）一直在，除非被"-组"拿掉。
-栈里我们认不得的条目（AddActorComponent 自己压的 "##netease::组件名"、别的包的东西）不管。实机读到的栈（2026-11-26）：
-["+minecraft:cat", "+minecraft:cat_adult", "-minecraft:cat_wild", "+minecraft:cat_tame", "+##netease::minecraft:behavior.tempt", ...]。
+定义栈的折法照引擎（Strata 引擎研究 11_entities/ENTITY_ENGINE.md §3、§10，3.9 / 3.10 实测）：从底往上，"+组"加上组里的组件、盖掉同名的；
+"-组"拿掉组里有的组件，连顶层的同名组件一起拿掉；顶层一直在，除非被"-组"拿掉；认不得的条目（"##netease::组件名"、别的包的）不管。
+实机读到的栈（2026-11-26）：["+minecraft:cat", "+minecraft:cat_adult", "-minecraft:cat_wild", "+##netease::minecraft:behavior.tempt", ...]。
 """
 import json
 import re
 
 BASE = ""                       # 出处：顶层 components（组件组的名字不会是空串）
+LIKE = "like"                   # 照着写的条目：{"like": 定义里已有的一项, "item": 本包的物品}
 ENTITIES = "entities"
 _NESTED = ("sequence", "randomize", "first_valid")
 _TOKENS = re.compile(r'"(?:\\.|[^"\\])*"|,(\s*[}\]])')
@@ -65,9 +63,20 @@ def _copy(value):
     return json.loads(json.dumps(value))
 
 
+def _made(entry, items):
+    """要追加的那一项：普通条目原样拷一份；照着写的照列表里那一项的写法换个名字（村民每一处的数量不一样），列表里没有那一项就不加（None）。"""
+    if not (isinstance(entry, dict) and LIKE in entry):
+        return _copy(entry)
+    template = next((one for one in items if _key(one) == _key(entry[LIKE])), None)
+    if not isinstance(template, dict):
+        return None if template is None else entry["item"]
+    made = _copy(template)
+    made["item"] = entry["item"]
+    return made
+
+
 def patched(component, field, extra):
-    """组件的值（dict）在 field 列表的末尾追加 extra 里还没有的条目（按物品名比），给出 JSON 串；
-    field 是单个字符串的当成一项的列表；组件不是 dict、没有 field、field 不是列表 / 字符串：看不懂，None。"""
+    """组件的值（dict）在 field 列表末尾追加 extra 里还没有的条目（按物品名比）的 JSON 串；单个字符串当一项的列表；看不懂（不是 dict、没有 field）是 None。"""
     if not isinstance(component, dict):
         return None
     value = _copy(component)
@@ -79,17 +88,17 @@ def patched(component, field, extra):
     have = set(name for name in (_itemName(entry) for entry in items) if name is not None)
     for entry in extra:
         name = _itemName(entry)
-        if name not in have:
-            items.append(_copy(entry))
+        made = _made(entry, items) if name not in have else None
+        if made is not None:
+            items.append(made)
             have.add(name)
     value[field] = items
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
 class Plan(object):
-    """一种实体的补丁。identifier；base：顶层带着的、要补的组件；groups：{组件组: 组里带着的、要补的组件}；
-    jsons：{(组件, 出处): 拼好的 JSON 串}（看不懂的那一处没有）；events：会加 / 减这些组件组的事件名（含经 trigger 转过去的）；
-    fields：{组件: (列表字段, 追加的条目)}；missing：定义里哪儿都没有的组件；unreadable：[(组件, 出处)] 形状看不懂、不下发的。"""
+    """一种实体的补丁。base / groups：顶层、各组件组带着的要补的组件；jsons：{(组件, 出处): 拼好的 JSON 串}（看不懂、一项没加的那一处没有）；
+    events：会加减这些组件组的事件名（含 trigger 转过去的）；fields：{组件: (列表字段, 追加的条目)}；missing / unreadable：没有的、看不懂的。"""
     __slots__ = ("identifier", "base", "groups", "jsons", "events", "fields", "missing", "unreadable")
 
 
@@ -118,8 +127,8 @@ def plan(definition, patches):
             text = patched(components[name], fields[name][0], fields[name][1])
             if text is None:
                 result.unreadable.append((name, provider))
-            else:
-                result.jsons[(name, provider)] = text
+            elif len(json.loads(text)[fields[name][0]]) > len(_listOf(components[name], fields[name][0])):
+                result.jsons[(name, provider)] = text       # 一项都没加的那一处（蜜蜂找蜂巢的 move_to_block）不下发
         seen.update(found)
         if provider == BASE:
             result.base = found
@@ -170,8 +179,7 @@ def refreshEvents(events, groups):
 
 
 def current(thePlan, stack):
-    """GetEntityDefinitions 给的定义栈（["+minecraft:chicken", "+minecraft:chicken_adult", "-minecraft:chicken_baby", ...]）->
-    {组件: 出处}：现在每个要补的组件由谁提供。栈读不懂（不是列表）是 None。"""
+    """GetEntityDefinitions 给的定义栈（["+minecraft:chicken", "+minecraft:chicken_adult", ...]）-> {组件: 出处}：现在每个要补的组件由谁提供；读不懂是 None。"""
     if not isinstance(stack, (list, tuple)):
         return None
     where = dict((name, BASE) for name in thePlan.base)
@@ -219,10 +227,8 @@ def _plain(entry):
 
 
 def merged(thePlan, sends, current):
-    """send() 给的 [(组件, JSON 串)] 对着引擎现在的组件（GetComponents 读回的 {组件: 值}）再过一遍，返回真要发的 [(组件, JSON 串)]：
-    现在的值里本包要追加的条目都在了 -> 不发（读档、区块加载时不再重建 AI 目标、清组件状态）；要发的，在拼好的列表末尾接上现在的值里有、
-    拼好的里没有的条目（别的模组加的：{"item": 名字} 接成名字，带别的键的原样接）；现在的值读不懂（不是 dict、没有这一项、列表看不懂）照拼好的发。
-    实机读回（2026-11-26）：补过的组件是照发下去的写法，没补过的原版组件是引擎规整过的 [{"item": 名字}]。"""
+    """send() 给的 [(组件, JSON 串)] 对着 GetComponents 读回的现值过一遍：本包的都在了不发（不重建 AI 目标）；要发的在末尾接上现值里有、拼好的里没有的条目
+    （{"item": 名字} 接成名字，带别的键的原样）；现值读不懂照发。实机读回（2026-11-26）：补过的是发下去的写法，没补过的原版组件是规整过的 [{"item": 名字}]。"""
     result = []
     for name, text in sends:
         field, extra = thePlan.fields[name]
@@ -230,12 +236,11 @@ def merged(thePlan, sends, current):
         if now is None:
             result.append((name, text))
             continue
-        have = set(_key(item) for item in now)
-        if all(_key(entry) in have for entry in extra):
-            continue
         value = json.loads(text)
         items = value[field]
         ours = set(_key(entry) for entry in items)
+        if ours.intersection(_key(entry) for entry in extra) <= set(_key(item) for item in now):
+            continue                                        # 拼好的里本包的那几项（照着写的只算这一处真加了的）现在都在
         for entry in now:
             if _key(entry) is not None and _key(entry) not in ours:
                 items.append(_plain(entry))

@@ -6,8 +6,9 @@
 追加的 tempt / beg 会整个盖掉原版同名组件，所以这几个 JSON 都是原版（3.10）的同名组件加上本模组的物品，原版没动的字段原样抄来
 （horse / wolf 两张是对外联动契约，下游可以往里加，所以照旧是写死的 JSON 串）。
 
-猫、鸡、猪、兔子、鹦鹉、狼认农夫乐事的食物（吸引、繁殖、喂小崽、驯服、治疗）是 ANIMAL_FOOD：不写死 JSON，
-服务端读生效的实体定义、在定义里的列表末尾追加这些条目，按实体现在的组件组下发（Server/AnimalFood.py，规则 Shared/Rules/AnimalFood.py）。
+猫、鸡、猪、兔子、鹦鹉、狼认农夫乐事的食物（吸引、繁殖、喂小崽、驯服、治疗），村民捡农夫乐事的作物和种子、猪灵喜欢金刀、蜜蜂把野生作物当花，
+都在 ANIMAL_FOOD：不写死 JSON，服务端读生效的实体定义、在定义里的列表末尾追加这些条目，按实体现在的组件组下发
+（Server/AnimalFood.py，规则 Shared/Rules/AnimalFood.py；{"like": 原版的一项, "item": 本包的} 是照原版那一项的写法换个名字、那一处没有它就不加）。
 
 喂食要靠 bribeable 这个"记号"组件：官方文档说"玩家右键实体"事件（PlayerInteractServerEvent）在玩家"可以与实体交互"时才来，
 也就是目标对手里的物品有交互时；没有交互的话马饲料触发不了这个事件，狗粮（现在是能吃的）还会被玩家吃掉。bribeable 是原版
@@ -90,6 +91,24 @@ def _healing(pairs):
     return tuple({"item": name, "heal_amount": amount} for name, amount in pairs)
 
 
+def _like(template, names):
+    return tuple({"like": template, "item": name} for name in names)
+
+
+# 村民（JE CommonSetup：Villager.WANTED_ITEMS 加卷心菜、番茄、洋葱、稻米、卷心菜种子、番茄种子、稻穗，FOOD_POINTS 加卷心菜、番茄、洋葱、稻米）：
+# 基岩村民捡什么、分什么给别的村民是 minecraft:shareables（务农的 behavior_peasant、不务农的 behavior_non_peasant、农民上班的 work_schedule_farmer 三处），
+# 吃的照胡萝卜那一项的写法（想要几个、多出几个分出去），种子、稻穗照小麦种子那一项（只捡不分；不务农的那一处没有种子，也就不加）。
+# 繁殖要的食物、农民种哪些种子在引擎里（make_love / harvest_farm_block 没有物品字段），这里管不到
+VILLAGER_FOOD = ("arris:cabbage", "arris:tomato", "arris:onion", "arris:rice")
+VILLAGER_SEEDS = ("arris:cabbage_seeds", "arris:tomato_seeds", "arris:rice_panicle")
+# 猪灵（JE 物品标签 minecraft:piglin_loved 加金刀）：照金剑那一项的写法（拿去欣赏、只捡一把、放进背包）
+PIGLIN_LOVED = ("arris:golden_knife",)
+# 蜜蜂（JE 方块 / 物品标签 minecraft:small_flowers 加六种野生作物、tall_flowers 加野生稻）：吸引、繁殖、喂小蜜蜂的物品，找花采蜜的方块，
+# 都照虞美人那一项加（找蜂巢的 move_to_block 里没有虞美人，不加）
+BEE_FLOWERS = ("arris:wild_cabbages", "arris:wild_onions", "arris:wild_tomatoes", "arris:wild_carrots", "arris:wild_potatoes",
+               "arris:wild_beetroots", "arris:wild_rice")
+
+
 # 实体 -> ((组件, 列表字段, 追加的条目), ...)。组件在顶层还是哪个组件组里不写在这里：定义里凡是带这个组件的地方都追加
 # （原版 3.10：猫的 tempt 在野生 / 驯服两组、tameable 在野生组、healable 在顶层；鸡、猪、兔子的 tempt 在顶层、ageable 在幼年组、
 # breedable 在成年组；鹦鹉的 tameable 在野生组；狼的 breedable / ageable 在成年 / 幼年组、healable 在顶层）。
@@ -123,5 +142,17 @@ ANIMAL_FOOD = {
         ("minecraft:breedable", "breed_items", WOLF_FOOD),
         ("minecraft:ageable", "feed_items", WOLF_FOOD),
         ("minecraft:healable", "items", _healing((name, food * 2) for name, food in WOLF_MEATS)),
+    ),
+    "minecraft:villager_v2": (
+        ("minecraft:shareables", "items", _like("minecraft:carrot", VILLAGER_FOOD) + _like("minecraft:wheat_seeds", VILLAGER_SEEDS)),
+    ),
+    "minecraft:piglin": (
+        ("minecraft:shareables", "items", _like("minecraft:golden_sword", PIGLIN_LOVED)),
+    ),
+    "minecraft:bee": (
+        ("minecraft:behavior.tempt", "items", _like("minecraft:poppy", BEE_FLOWERS)),
+        ("minecraft:breedable", "breed_items", _like("minecraft:poppy", BEE_FLOWERS)),
+        ("minecraft:ageable", "feed_items", _like("minecraft:poppy", BEE_FLOWERS)),
+        ("minecraft:behavior.move_to_block", "target_blocks", _like("minecraft:poppy", BEE_FLOWERS)),
     ),
 }
