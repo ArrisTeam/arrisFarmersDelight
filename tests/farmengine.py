@@ -105,7 +105,10 @@ class _BlockInfo(object):
         return True
 
     def GetLiquidBlock(self, pos, dim):
-        return {"name": "minecraft:water"} if (dim,) + tuple(pos) in self.level.water else None
+        """level.water 里的格子（只有液体那一层），和整格放了水源方块（SetBlockNew 放的 minecraft:water）的格子。"""
+        if (dim,) + tuple(pos) in self.level.water or self.level.nameAt(pos, dim) == "minecraft:water":
+            return {"name": "minecraft:water"}
+        return None
 
     def GetTopBlockHeight(self, pos, dim=0):
         return self.level.top(pos[0], pos[1], dim)

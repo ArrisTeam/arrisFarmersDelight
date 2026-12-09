@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 # runner: both
 """沃土耕地上的南瓜茎、西瓜茎的游戏内自检（Server/Debug/McdkStemTest）离线跑一遍：不是测规则（那在 test_stems_*），是保证自检代码没有拼写错误、
-返回里的字段名和判定对得上文件头写的。假引擎在 farmengine 上多做几样：SetBlockNew 通知邻居时给四周发 BlockNeighborChangedServerEvent；
-PlayerUseItemToPos 什么都不发（实机：它不发 ItemUseOnAfterServerEvent，自检退到直接调处理函数）；随机刻由测试自己发。"""
+返回里的字段名和判定对得上文件头写的。假引擎在 farmengine 上多做几样：SetBlockNew 通知邻居时给四周发 BlockNeighborChangedServerEvent，
+石头、地毯记下碰撞盒（沃土耕地上面压了东西的判定要读）；PlayerUseItemToPos 什么都不发（实机：它不发 ItemUseOnAfterServerEvent，
+自检退到直接调处理函数）；随机刻、下一刻的定时器由测试自己发。"""
 from __future__ import print_function
 
 import fdtest
@@ -13,6 +14,8 @@ LEVEL = farmengine.Level()
 ENGINE, _FX, _ITEMS, PLAYER = farmengine.install(LEVEL)
 FOOT = (20.5, 64.0, 30.5)
 SIDES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+BOXES = {"minecraft:stone": ((0, 0, 0), (1, 1, 1)), "minecraft:white_carpet": ((0, 0, 0), (1, 0.0625, 1))}
+MOIST, STEM7 = "arris:rich_soil_farmland_moist", "arris:rich_soil_pumpkin_stem7"
 
 
 class _Enum(object):
@@ -40,6 +43,11 @@ class _Acting(object):
     def SetBlockNew(self, pos, blockDict, handling=0, dimensionId=0, isLegacy=False, updateNeighbors=True):
         before = LEVEL.nameAt(pos, dimensionId)
         self.base.SetBlockNew(pos, blockDict, handling, dimensionId, isLegacy, updateNeighbors)
+        if blockDict["name"] in BOXES:
+            low, high = BOXES[blockDict["name"]]
+            LEVEL.collisions[(dimensionId,) + tuple(pos)] = {"min": [pos[i] + low[i] for i in range(3)], "max": [pos[i] + high[i] for i in range(3)]}
+        else:
+            LEVEL.collisions.pop((dimensionId,) + tuple(pos), None)
         if not updateNeighbors:
             return True
         for dx, dy, dz in SIDES:
@@ -121,13 +129,28 @@ def _fresh(creative=True):
     return LEVEL
 
 
+def _tick(pos):
+    """pos 那一格来一次随机刻（亮度 15）。"""
+    name = LEVEL.nameAt(pos)
+    args = {"fullName": name, "blockName": name, "posX": pos[0], "posY": pos[1], "posZ": pos[2], "dimensionId": 0, "brightness": 15, "auxValue": 0}
+    Registry.dispatch("BlockRandomTickServerEvent", args, name)
+
+
 def _ripen(start):
-    """两株满龄的茎各来一次掷中、挑北边的随机刻（游戏里是规则值 200 等 20 秒）。"""
+    """两株满龄的茎各来一次掷中、挑北边的随机刻（游戏里是规则值 200 等 25 秒）。"""
     CropTicks.random = ScriptRng(randoms=[0.0], ints=[0])
     for x in (26, 29):
-        name = LEVEL.nameAt((x, 65, 38))
-        args = {"fullName": name, "blockName": name, "posX": x, "posY": 65, "posZ": 38, "dimensionId": 0, "brightness": 15, "auxValue": 0}
-        Registry.dispatch("BlockRandomTickServerEvent", args, name)
+        _tick((x, 65, 38))
+
+
+def _cells():
+    return SelfTest._cells((20, 64, 30))
+
+
+def _growGround(fruit):
+    """那株茎脚下 3×3 里的耕地：北边那格是泥土，不算，8 格。"""
+    x, y, z = _cells()["grow_" + fruit]
+    return [(x + dx, y, z + dz) for dx in (-1, 0, 1) for dz in (-1, 0, 1) if (dx, dz) != (0, -1)]
 
 
 def testTheSelfTestPassesWhenEverythingWorks():
@@ -150,6 +173,57 @@ def testAPlayerInSurvivalStaysInSurvival():
     start = SelfTest.mcdk_test_stem_start()
     assert start["ok"] and start["mode"] == [0, 0] and "p1" not in level.creative, start
     SelfTest.mcdk_test_stem_collect()
+
+
+def testTheGroundUnderTheGrowingStemsStaysWetFarmland():
+    """实机：没水的湿沃土耕地规则值 200 时几秒就干，干了长得慢，20 秒里结不出瓜的不少；挡在东、南、西的要是石头，下一刻那三格就变回沃土（A-143）。
+    这边：一格水源让 8 格耕地一直湿着，挡的是地毯（不算压住）。"""
+    level = _fresh()
+    SelfTest.mcdk_test_stem_start()
+    level.runTimers()                                                # 下一刻：压住的沃土耕地变回沃土
+    ground = _growGround("pumpkin") + _growGround("melon")
+    assert [level.nameAt(pos) for pos in ground] == [MOIST] * 16, "东、南、西挡着的不压住耕地"
+    previous = RichSoil.random
+    RichSoil.random = ScriptRng(randoms=[0.0])                       # 0.0 < dryChance：没水的话这一下就干了
+    try:
+        for pos in ground:
+            _tick(pos)
+    finally:
+        RichSoil.random = previous
+    assert [level.nameAt(pos) for pos in ground] == [MOIST] * 16, "旁边有水：不干"
+    collect = SelfTest.mcdk_test_stem_collect()
+    assert collect["checks"]["grow_wet"] and collect["grow"]["pumpkin"]["moist"] == 8 and collect["grow"]["melon"]["moist"] == 8
+    assert collect["grow"]["pumpkin"]["sides"] == ["minecraft:white_carpet"] * 3
+
+
+def testTheWaterCannotFlowAnywhere():
+    level = _fresh()
+    SelfTest.mcdk_test_stem_start()
+    water = [pos for pos, name in [(key[1:], name) for key, name in level.blocks.items()] if name == "minecraft:water"]
+    assert len(water) == 1, water
+    x, y, z = water[0]
+    for side in ((x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1), (x, y - 1, z)):
+        assert level.nameAt(side) not in (farmengine.AIR, "minecraft:water"), side
+    for pos in _growGround("pumpkin") + _growGround("melon"):
+        assert max(abs(pos[0] - x), abs(pos[2] - z)) <= 4 and pos[1] == y, "水平 4 格以内、同一层（RichSoilRules.hydrationCells）"
+    SelfTest.mcdk_test_stem_collect()
+    assert level.nameAt((x, y, z)) == farmengine.AIR, "水换回原来的"
+
+
+def testTheDetachedStemCannotFruitAgain():
+    """实机：摘掉东边的瓜以后茎当场变回满龄，规则值 200 下 20 秒里又往东结了一个。这边摘完东边堵上，北、南、西本来就堵着：
+    哪个方向都结不出来。地形起伏时旁边那一层可能是草方块（瓜结得下去），这里垫上试。"""
+    level = _fresh()
+    x, y, z = _cells()["detach"]
+    for pos in ((x - 1, y, z), (x, y, z - 1), (x, y, z + 1)):
+        level.put(pos, "minecraft:grass_block")
+    start = SelfTest.mcdk_test_stem_start()
+    assert start["detach_now"] == STEM7
+    for facing in range(4):                                          # 北、东、南、西各挑一次，每次都掷中
+        CropTicks.random = ScriptRng(randoms=[0.0], ints=[facing])
+        _tick((x, y + 1, z))
+    collect = SelfTest.mcdk_test_stem_collect()
+    assert collect["detach_later"] == STEM7 and collect["checks"]["detach_later"], collect["detach_later"]
 
 
 def testNoFruitIsAFailure():

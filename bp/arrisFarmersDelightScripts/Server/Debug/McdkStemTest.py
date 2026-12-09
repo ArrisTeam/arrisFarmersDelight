@@ -4,21 +4,29 @@
 不会自动运行，没有 RPC 端点。茎的方块、模型、贴图是新加的，要完整重启游戏以后再量。离线测试在 tests/test_stem_*.py；这里看引擎真的怎么做。
     from arrisFarmersDelightScripts.Server.Debug import McdkStemTest as T
     return T.mcdk_test_stem_start()
-    return T.mcdk_test_stem_collect()      # 约 20 秒后（start 返回 collect_after_seconds）
-场地在第一个玩家脚下往南 8 格那一排（x .. x + 13，z + 8）：下面一层石头、一层湿的沃土耕地（四周的格子不种东西，不放水：湿的沃土耕地断水以后
-平均 7 次随机刻才干，量的这几十秒里不会干）。摆之前记下原来的方块、摆完逐格读回（读回不对报 not_placed、整个收回：进世界头几秒、离玩家太远写方块
-会悄悄失败，过一会儿再调）；randomtickspeed 调成 200，collect 调回 1。各项（ok 只算标了"算进 ok"的）：
+    return T.mcdk_test_stem_collect()      # 约 25 秒后（start 返回 collect_after_seconds）
+场地在第一个玩家脚下往南 8 格那一排（x .. x + 13，z + 8）：下面一层石头、一层湿的沃土耕地。没水的湿沃土耕地每次随机刻有 RichSoilRules.dryChance()
+（约 0.18）的概率变干，规则值 200 时每格每秒约 2.3 次随机刻，几秒就干了（2026-12-09 实机）：要一直湿着的 grow 旁边放了水（见 grow）。
+摆之前记下原来的方块、摆完逐格读回（读回不对报 not_placed、整个收回：进世界头几秒、离玩家太远写方块会悄悄失败，过一会儿再调）；
+randomtickspeed 调成 200，collect 调回 1。各项（ok 只算标了"算进 ok"的）：
 - plant：手里拿南瓜种子 / 西瓜种子，PlayerUseItemToPos 点湿的沃土耕地的顶面。这个接口不发 ItemUseOnAfterServerEvent（实机），所以那一格还是空气时
   直接调 Server/RichSoil.OnPlantOnRichFarmland（via 是 "handler"，那一格已经种上了是 "event"）。种的那一下切到生存模式、种完当场切回
   （GrowthScene.inSurvival：创造模式照 JE 不扣种子，开发世界里玩家是创造模式）。该是 0 龄的茎、种子扣 1（算进 ok）。
 - mode：[start 开头的游戏模式, 种完读到的]，该一样（切回去了，算进 ok：生存模式留到 collect 会挨怪打）。
 - dark：四面、顶上用石头封死的一格湿的沃土耕地，照 plant 种南瓜种子：JE 的茎不看光，该种得上（算进 ok）。
-- grow：南瓜、西瓜各一株满龄的茎（arris:rich_soil_<瓜>_stem7），东、南、西三格放石头、北边空着（北边下面是泥土）：只能往北结瓜。
-  collect 时北边该是瓜（南瓜 / 西瓜方块）、茎是 arris:rich_soil_attached_<瓜>_stem_north（算进 ok）。规则值 200 时一株满龄的茎平均约 4 秒结出瓜
-  （周围 3×3 都是湿的沃土耕地：公式 1/3，换算后 0.43，四个方向挑中北边 1/4；每刻 2.35 / 4096 × 200 次随机刻），20 秒里结不出的概率约 1%。
+- grow：南瓜、西瓜各一株满龄的茎（arris:rich_soil_<瓜>_stem7），脚下 3×3 是湿的沃土耕地、只有北边那格是泥土；东、南、西三格放白地毯、北边空着：
+  只能往北结瓜。挡的是地毯不是石头：石头压在沃土耕地上，下一刻那格就变回沃土（A-143，RichSoilRules.covers），3×3 少三格耕地；
+  地毯不算压住（2026-12-09 实机：McdkRichSoilTest 的 cover）。南瓜那株往东 1 格、往南 2 格（地面那一层）放一格水源，四周、下面是石头和耕地，
+  流不出去；两株脚下的耕地都在它水平 4 格以内（RichSoilRules.hydrationCells），一直是湿的。
+  collect 时北边该是瓜（南瓜 / 西瓜方块）、茎是 arris:rich_soil_attached_<瓜>_stem_north（算进 ok）。moist 是脚下 8 格耕地里还湿着的格数，
+  两株都该是 8（grow_wet，算进 ok：不是 8 就是水没让沃土耕地吸上水）；sides 是东、南、西三格读回的方块（只记，该还是地毯）。
+  概率：脚下 8 格都是湿的沃土耕地时 CropBlock.getGrowthSpeed = 1 + 3 + 7 × 3/4 = 9.25，JE 每次随机刻 1/3，换成 Bedrock 0.43（GrowthRates.TICK_RATIO），
+  四个方向挑中北边 1/4；规则值 200 时每格每秒 2.35 / 4096 × 200 × 20 ≈ 2.3 次随机刻：一株平均约 4 秒结出瓜，25 秒里结不出约 0.2%
+  （两株有一株结不出约 0.4%）。耕地全干了是 1/7，25 秒里结不出约 7%。
 - young：一株 0 龄的南瓜茎，collect 时读几龄（只记，不算进 ok；该比 0 大）。
-- detach：一株连着瓜的南瓜茎（瓜在东边），start 里把东边的南瓜 SetBlockNew 成空气（通知邻居）：当场读一次（now）、collect 再读（later），
-  该变回满龄的茎 arris:rich_soil_pumpkin_stem7（later 算进 ok；now 照实记：邻居事件是不是当场来）。
+- detach：一株连着瓜的南瓜茎（瓜在东边），北、南、西三格放石头（下面不是沃土耕地）。start 里把东边的南瓜 SetBlockNew 成空气（通知邻居），
+  当场读一次（now：该变回满龄的茎 arris:rich_soil_pumpkin_stem7，2026-12-09 实机是当场来的），读完往东边那格放石头：四面都堵上，规则值 200 下
+  它没法再结瓜（不堵的话 20 秒里又往东结了一个，2026-12-09 实机）。collect 再读（later），该还是满龄的茎（算进 ok）。
 - drop：start 里八株满龄的南瓜茎带掉落打掉（SetBlockNew 空气、旧方块处理 1），数掉出来的南瓜种子（JE：每株 binomial(3, 8/15)，平均 1.6 个；
   八株一共 0..24，只记 seeds，不算进 ok），掉落物读完删掉。
 collect 读完把方块换回去、删掉这一片新掉的掉落物、手里的东西放回去。
@@ -32,10 +40,11 @@ from .. import RichSoil
 from ...Shared.Rules import Stems
 
 MOIST, STONE, DIRT, AIR = "arris:rich_soil_farmland_moist", "minecraft:stone", "minecraft:dirt", "minecraft:air"
+CARPET, WATER = "minecraft:white_carpet", "minecraft:water"
 PUMPKIN, MELON = "arris:rich_soil_pumpkin_stem", "arris:rich_soil_melon_stem"
 SEEDS = {"pumpkin": "minecraft:pumpkin_seeds", "melon": "minecraft:melon_seeds"}
 FRUITS = {"pumpkin": "minecraft:pumpkin", "melon": "minecraft:melon_block"}
-FAST, UP, ROW_Z, DROPS = 200, 1, 8, 8
+FAST, UP, ROW_Z, DROPS, WAIT = 200, 1, 8, 8, 25
 _run = {}
 
 
@@ -72,19 +81,39 @@ def _plan(cells):
             for dz in (-1, 0, 1):
                 if dx or dz:
                     plan += [((x + dx, y - 1, z + dz), STONE, 0), ((x + dx, y, z + dz), MOIST, 0)]
-        plan += [((x + 1, y + 1, z), STONE, 0), ((x, y + 1, z + 1), STONE, 0), ((x - 1, y + 1, z), STONE, 0),
+        plan += [((x + 1, y + 1, z), CARPET, 0), ((x, y + 1, z + 1), CARPET, 0), ((x - 1, y + 1, z), CARPET, 0),
                  ((x, y, z - 1), DIRT, 0), ((x, y + 1, z - 1), AIR, 0), ((x, y + 1, z), (PUMPKIN if name.endswith("pumpkin") else MELON) + "7", 0)]
+    plan += _waterPlan(_water(cells))
     x, y, z = cells["dark"]
     plan += [((x + dx, y + 1, z + dz), STONE, 0) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))] + [((x, y + 2, z), STONE, 0)]
     x, y, z = cells["young"]
     plan += [((x, y + 1, z), PUMPKIN + "0", 0)]
     x, y, z = cells["detach"]
     plan += [((x + 1, y - 1, z), STONE, 0), ((x + 1, y, z), DIRT, 0), ((x + 1, y + 1, z), FRUITS["pumpkin"], 0),
+             ((x, y + 1, z - 1), STONE, 0), ((x, y + 1, z + 1), STONE, 0), ((x - 1, y + 1, z), STONE, 0),
              ((x, y + 1, z), Stems.STEMS[PUMPKIN][1] + "east", 0)]
     for index in range(DROPS):
         x, y, z = cells["drop%d" % index]
         plan += [((x, y + 1, z), PUMPKIN + "7", 0)]
     return _lastWins(plan)
+
+
+def _water(cells):
+    """水源那一格：南瓜那株往东 1 格、往南 2 格，地面那一层。两株茎脚下 3×3（x - 1 .. x + 4、z - 1 .. z + 1）都在它水平 4 格以内。"""
+    x, y, z = cells["grow_pumpkin"]
+    return (x + 1, y, z + 2)
+
+
+def _waterPlan(water):
+    """水源的东、西、南、下面垫石头（北边是南瓜那株脚下 3×3 的东南角耕地），水流不出去；水排在它们后面——收回是倒着放的，水最先换回去。"""
+    x, y, z = water
+    return [((x - 1, y, z), STONE, 0), ((x + 1, y, z), STONE, 0), ((x, y, z + 1), STONE, 0), ((x, y - 1, z), STONE, 0), (water, WATER, 0)]
+
+
+def _growGround(ground):
+    """那株茎脚下 3×3 里的耕地：北边那格是泥土，不算，8 格。"""
+    x, y, z = ground
+    return [(x + dx, y, z + dz) for dx in (-1, 0, 1) for dz in (-1, 0, 1) if (dx, dz) != (0, -1)]
 
 
 def _lastWins(plan):
@@ -133,7 +162,7 @@ def _seedsDropped(low, high, dim, known):
 
 
 def mcdk_test_stem_start():
-    """测试函数：摆场地、种、拆、打掉；规则值调成 200；约 20 秒后调 collect。"""
+    """测试函数：摆场地、种、拆、打掉；规则值调成 200；约 25 秒后调 collect。"""
     if "run" in _run:
         return {"case": "stem_start", "ok": False, "error": "already running"}
     playerId, foot, dim = Scene.player()
@@ -153,8 +182,10 @@ def mcdk_test_stem_start():
     mode = [mode, Scene.gameMode(playerId)]
     _hold(playerId, held)
     detach = _above(cells["detach"])
-    Scene.put((detach[0] + 1, detach[1], detach[2]), AIR, dim)
+    east = (detach[0] + 1, detach[1], detach[2])
+    Scene.put(east, AIR, dim)
     now = Scene.nameAt(detach, dim)
+    Scene.put(east, STONE, dim)                              # 四面都堵上：规则值 200 下它不会再往空出来的东边结瓜
     for index in range(DROPS):
         compFactory.CreateBlockInfo(levelId).SetBlockNew(_above(cells["drop%d" % index]), {"name": AIR}, 1, dim)
     seeds = _seedsDropped(low, high, dim, known)
@@ -164,7 +195,7 @@ def mcdk_test_stem_start():
     _run["run"] = {"cells": cells, "dim": dim, "saved": saved, "box": (low, high), "known": known, "started": time.time(),
                    "start": {"plant": plant, "dark": dark, "mode": mode, "detach_now": now, "drop_seeds": seeds, "checks": checks}}
     return {"case": "stem_start", "ok": all(checks.values()), "checks": checks, "plant": plant, "dark": dark, "mode": mode, "detach_now": now,
-            "drop_seeds": seeds, "tick_speed_set": Scene.setTickSpeed(FAST), "collect_after_seconds": 20}
+            "drop_seeds": seeds, "tick_speed_set": Scene.setTickSpeed(FAST), "collect_after_seconds": WAIT}
 
 
 def mcdk_test_stem_collect():
@@ -175,14 +206,17 @@ def mcdk_test_stem_collect():
     cells, dim = run["cells"], run["dim"]
     reset = Scene.setTickSpeed(1)
     grow = {}
-    for fruit, prefix in (("pumpkin", PUMPKIN), ("melon", MELON)):
-        stem = _above(cells["grow_" + fruit])
-        grow[fruit] = {"stem": Scene.nameAt(stem, dim), "north": Scene.nameAt((stem[0], stem[1], stem[2] - 1), dim)}
+    for fruit in ("pumpkin", "melon"):
+        x, y, z = stem = _above(cells["grow_" + fruit])
+        grow[fruit] = {"stem": Scene.nameAt(stem, dim), "north": Scene.nameAt((x, y, z - 1), dim),
+                       "moist": sum(1 for pos in _growGround(cells["grow_" + fruit]) if Scene.nameAt(pos, dim) == MOIST),
+                       "sides": [Scene.nameAt(pos, dim) for pos in ((x + 1, y, z), (x, y, z + 1), (x - 1, y, z))]}
     young = Scene.nameAt(_above(cells["young"]), dim)
     later = Scene.nameAt(_above(cells["detach"]), dim)
     checks = dict(run["start"]["checks"])
-    checks.update({"grow_pumpkin": grow["pumpkin"] == {"stem": Stems.STEMS[PUMPKIN][1] + "north", "north": FRUITS["pumpkin"]},
-                   "grow_melon": grow["melon"] == {"stem": Stems.STEMS[MELON][1] + "north", "north": FRUITS["melon"]},
+    for fruit, prefix in (("pumpkin", PUMPKIN), ("melon", MELON)):
+        checks["grow_" + fruit] = grow[fruit]["stem"] == Stems.STEMS[prefix][1] + "north" and grow[fruit]["north"] == FRUITS[fruit]
+    checks.update({"grow_wet": all(grow[fruit]["moist"] == len(_growGround(cells["grow_" + fruit])) for fruit in grow),
                    "detach_later": later == PUMPKIN + "7"})
     result = {"case": "stem_collect", "ok": all(checks.values()), "checks": checks, "grow": grow, "young": young, "detach_later": later,
               "start": run["start"], "seconds": round(time.time() - run["started"], 1), "tick_speed_reset": reset}
