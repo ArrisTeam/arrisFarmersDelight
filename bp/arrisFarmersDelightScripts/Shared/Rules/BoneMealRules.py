@@ -15,7 +15,7 @@ world 接口：nameAt(pos)、growthAt(pos)（蘑菇菌落的 arris:growth）、r
 from . import FarmEdits
 from .ColonyRules import COLONY_BLOCKS, GROWTH_STATE, boneMealGrowth
 from .CropGrowth import FAMILIES, maxAge, ageRange, stageOfAge, stageName, lastStage, splitStage
-from .CropTick import ROPE, VINE_PREFIX, climbEdit, cropSpeed, isVine, tooDark
+from .CropTick import VINE_PREFIX, canClimb, climbEdit, cropSpeed, isVine, tooDark
 from .GrowthRates import vanillaChance
 from .Stems import fruitEdits
 from .WildSpread import WILD_CROPS, WILD_RICE, SANDY_SHRUB, wildBoneMeal
@@ -62,12 +62,12 @@ def _tomatoName(onVine, age):
 
 
 def isTomatoTarget(world, pos, name):
-    """TomatoBlock.isValidBonemealTarget：没熟都行；熟了要上面两格以内有绳子或没熟的藤。"""
+    """TomatoBlock.isValidBonemealTarget：没熟都行；熟了要上面两格以内有能爬的绳子（canClimb）或没熟的藤。"""
     if _tomatoAge(name) < TOMATO_MAX_AGE:
         return True
     for height in (1, 2):
         upName = world.nameAt(FarmEdits.above(pos, height))
-        if upName == ROPE:
+        if canClimb(upName):
             return True
         if not isVine(upName):
             return False
@@ -87,7 +87,7 @@ def _tomatoGrow(world, pos, name, rnd, edits):
         return
     upPos = FarmEdits.above(pos)
     upName = world.nameAt(upPos)
-    if upName == ROPE:
+    if canClimb(upName):
         _addClimb(world, pos, onVine, edits)
     elif isVine(upName) and isTomatoTarget(world, upPos, upName):
         _tomatoGrow(world, upPos, upName, rnd, edits)

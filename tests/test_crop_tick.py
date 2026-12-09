@@ -322,5 +322,36 @@ def testGrowthAndClimbHappenInTheSameTick():
     assert edits == [FarmEdits.block(POS, BUDDING + "6"), FarmEdits.block((0, 2, 0), VINE + "0")]
 
 
+class _RopeTagPort(object):
+    """只答方块标签的反查：farmersdelight:ropes 里多一根别的模组的绳子。"""
+
+    def __init__(self, members):
+        self.members = members
+
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return self.members.get(tag)
+
+    def blockTagsOf(self, blockName):
+        return None
+
+
+def testTomatoClimbsEveryRopeInTheRopesTag():
+    # JE TomatoBlock.canClimbBlock（配置 enableTomatoVineClimbingTaggedRopes 缺省开）：上面是 #farmersdelight:ropes 里的方块就爬（对照表 A-055、C-186）
+    ItemTags = fdtest.load("Shared.Rules.ItemTags")
+    Tags = fdtest.load("Shared.Data.Tags")
+    assert Tags.BLOCK_TAGS[Tags.ROPES] == ("arris:rope",) and CropTick.ROPES == ("arris:rope",)
+    w = _column(BUDDING + "6", rope=False).put((0, 2, 0), "quark:rope")
+    assert CropTick.climbEdit(w, (0, 1, 0), False) is None, "没登记进标签的方块不爬"
+    try:
+        ItemTags.setPort("server", _RopeTagPort({Tags.ROPES: ["arris:rope", "quark:rope"]}))
+        assert CropTick.canClimb("quark:rope") and CropTick.canClimb("arris:rope") and not CropTick.canClimb("minecraft:chain")
+        assert CropTick.climbEdit(w, (0, 1, 0), False) == FarmEdits.block((0, 2, 0), VINE + "0")
+    finally:
+        ItemTags.setPort("server", None)
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

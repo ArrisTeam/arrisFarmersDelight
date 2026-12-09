@@ -9,14 +9,18 @@ light 是这一族作物看的那一格 JE 的原始亮度（服务端从引擎�
 活不住（tooDark：JE 的 canSurvive 要原始亮度 ≥ 8）的在随机刻里带掉落打掉；JE 是在邻居更新时判（updateShape → canSurvive），
 这边没有每次邻居更新都读光，挪到随机刻。种下时也判（Server/Crops、RichSoil）。
 """
-from . import FarmEdits, Stems
+from . import FarmEdits, ItemTags, Stems
 from .CropGrowth import FAMILIES, SOIL, splitStage, stageName, lastStage, isFamilyBlock
 from .GrowthRates import growthSpeed, vanillaChance, bedrockChance, bedrockChanceOf, RICE_CHANCE
+from ..Data import Tags
 
 FARMLAND = "minecraft:farmland"
 RICH_FARMLAND = "arris:rich_soil_farmland"
 RICH_FARMLAND_MOIST = "arris:rich_soil_farmland_moist"
 ROPE = "arris:rope"
+# 番茄藤能爬的绳子：这张名单 ∪ 方块标签 farmersdelight:ropes（JE TomatoBlock.canClimbBlock，配置 enableTomatoVineClimbingTaggedRopes 缺省开）。
+# 藤没了放回去的还是本包的绳子（JE 的 defaultTomatoVineRope，TomatoVine.ROPE）
+ROPES = (ROPE,)
 RICE_PREFIX = "arris:rice_stage"
 RICE_SUPPORTING = "arris:rice_supporting"
 PANICLE_PREFIX = "arris:rice_upper_crop_stage"
@@ -101,10 +105,15 @@ def growChance(world, prefix, stage, pos):
     return bedrockChanceOf([_jeRate(rate, vanilla) for rate in rates])
 
 
+def canClimb(name):
+    """TomatoBlock.canClimbBlock：番茄藤能爬上这个方块（ROPES ∪ 标签 farmersdelight:ropes）。"""
+    return ItemTags.blockListed(name, ROPES, Tags.ROPES)
+
+
 def climbEdit(world, pos, isVineBlock):
-    """TomatoBlock.climbRopeAbove：上面是绳子就在绳子位置长一节藤。pos 是地上那株（isVineBlock 假）或一节藤（真）。"""
+    """TomatoBlock.climbRopeAbove：上面是能爬的绳子（canClimb）就在那一格长一节藤。pos 是地上那株（isVineBlock 假）或一节藤（真）。"""
     top = FarmEdits.above(pos)
-    if world.nameAt(top) != ROPE:
+    if not canClimb(world.nameAt(top)):
         return None
     hanging = 0
     if isVineBlock:

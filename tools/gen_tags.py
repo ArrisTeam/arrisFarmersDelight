@@ -60,6 +60,7 @@ MEANINGS = {
     "farmersdelight:mushroom_colony_growable_on": "蘑菇菌落在它上面才长",
     "farmersdelight:planted_from_below": "倒挂着长的植物（洞穴藤蔓）：沃土在它上面时才催熟",
     "farmersdelight:drops_cake_slice": "拿刀右键切得下一片蛋糕的方块（插蜡烛的蛋糕）",
+    "farmersdelight:ropes": "番茄藤能爬的绳子",
     "farmersdelight:mineable/knife": "刀挖得快的方块（按刀的材质速度挖：燧石 4、铁 6、金 12、钻石 8、下界合金 9）",
     "farmersdelight:meals": "饭菜（盛在碗里的一份；原版的蘑菇煲、甜菜汤、兔肉煲也算）", "farmersdelight:snacks": "小吃（三明治、汉堡、卷、饺子……）",
     "farmersdelight:sweets": "甜食（蛋糕、曲奇、派的切片、冰棍……）", "farmersdelight:drinks": "饮料（瓶装的）",
@@ -85,6 +86,7 @@ READS = {
     "farmersdelight:mushroom_colony_growable_on": "蘑菇菌落长不长（Server/MushroomColony）",
     "farmersdelight:planted_from_below": "沃土 / 沃土耕地催熟时上面的不催、下面的催（Server/RichSoil._tryBoost；能催的只有洞穴藤蔓：结上发光浆果）",
     "farmersdelight:drops_cake_slice": "拿刀右键切蛋糕（Server/KnifeSlicing.cutsLikeACake）",
+    "farmersdelight:ropes": "番茄藤往上爬、骨粉催熟番茄时看上面是不是绳子（Shared/Rules/CropTick.canClimb）",
     "farmersdelight:mineable/knife": "五把刀的挖掘速度（bp/items 里物品 JSON 的 minecraft:digger 用 q.any_tag 认它，不是脚本读）",
 }
 

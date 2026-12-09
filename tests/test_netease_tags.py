@@ -363,6 +363,7 @@ LISTED = {
     Tags.MUSHROOM_COLONY_GROWABLE_ON: lambda: fdtest.load("Shared.Rules.ColonyRules").GROWABLE_ON,
     Tags.PLANTED_FROM_BELOW: lambda: fdtest.load("Shared.Data.Farming").PLANTED_FROM_BELOW,
     Tags.DROPS_CAKE_SLICE: lambda: fdtest.load("Shared.Data.Slicing").CANDLE_CAKES,
+    Tags.ROPES: lambda: fdtest.load("Shared.Rules.CropTick").ROPES,
     # 刀的挖掘标签没有脚本里的名单：读它的是五把刀物品 JSON 的 minecraft:digger（tests/test_knife_items.py 核），成员只对 JE（下面逐个比）
     Tags.MINEABLE_KNIFE: lambda: Tags.BLOCK_TAGS[Tags.MINEABLE_KNIFE],
 }
@@ -398,7 +399,7 @@ def testFarmersDelightsOwnBlockTagsAreTheirListsAndCoverJava():
         assert expanded is not None, tag
         missing = sorted(set(expanded) - set(Tags.BLOCK_TAGS[tag]))
         assert not missing, "%s：JE 有、这边没有 %s" % (tag, missing)
-    assert optional == ["create:chute"], optional
+    assert sorted(optional) == ["create:chute", "quark:rope", "supplementaries:rope"], optional
     written = _json(os.path.join(JE_DATA, "farmersdelight", "tags", "blocks", "heat_sources.json"))["values"]
     assert set(BY_STATE) <= set(written), "按状态认的成员 JE 的标签里得真有"
 

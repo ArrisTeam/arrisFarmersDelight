@@ -380,11 +380,13 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 - **词表**：`Shared/Data/Tags.py` 一张表说了算（标签名常量、`ITEM_TAGS` / `BLOCK_TAGS` 的成员、原版自带的 `VANILLA_TAGS`、JE 标签名的对照 `JE_NAMES`）；
   `py -3 tools/gen_tags.py` 从它生成 `bp/netease_tags/`（一个标签一个文件）和 docs/TAGS.md 里的词表，`tests/test_netease_tags.py` 核对是不是最新。
 - **JE 农夫乐事自己的 `farmersdelight:` 标签**照 JE 的名字，带 `/` 的照抄（`farmersdelight:cabinets/wooden`，3.10 实机标签名可以有 `/`；名字常量把 `/` 写成 `_`：
-  `Tags.CABINETS_WOODEN`）。读的方块标签七个（热源、导热、托盘、堆肥催化剂、沃土不催熟、菌落长在哪、切蛋糕），每个对着一张原来的名单；
+  `Tags.CABINETS_WOODEN`）。读的方块标签九个（热源、导热、托盘、堆肥催化剂、沃土不催熟、菌落长在哪、倒挂着长的植物、切蛋糕、番茄藤爬的绳子），每个对着一张原来的名单；
   分类的物品标签十一个、方块标签六个（`Tags.CATEGORY_BLOCK_TAGS`：feasts、pies、wild_crops、mushroom_colonies、cabinets、cabinets/wooden，2026-12-09 补的，对照表 C-299），
   给别的模组用、农夫乐事自己不读；分类标签物品、方块两份同名（`testTheVocabulary` 只许这六个两边同名），方块那份的成员是这边的方块名——盛宴的每一份、空盘各一个方块，都列上。
   JE 用 `#` 引分类标签的地方这边也引（堆肥催化剂引 `mushroom_colonies`、沃土不催熟引 `wild_crops`、`cabinets` 只引 `cabinets/wooden`）。
-  JE 另外五个方块标签（`ropes`、`planted_from_below`、`campfire_signal_smoke`、`straw_blocks`、`terrain`）没登记：它们管的玩法这边要么不读标签、要么没做，登记了也不起作用（TAGS.md 有一句）。
+  `farmersdelight:ropes`（2026-12-10，对照表 A-055、C-186）对着 `CropTick.ROPES`，番茄藤随机刻往上爬、骨粉催熟番茄时都经 `CropTick.canClimb` 认（JE `TomatoBlock.canClimbBlock`，
+  配置 `enableTomatoVineClimbingTaggedRopes` 缺省开）；藤没了放回去的仍是本包的绳子（JE 的 `defaultTomatoVineRope`）。
+  JE 另外三个方块标签（`campfire_signal_smoke`、`straw_blocks`、`terrain`）没登记：它们管的玩法这边要么不读标签、要么没做，登记了也不起作用（TAGS.md 有一句）。
 - **查询**一律经 `Shared/Rules/ItemTags`（`has` / `itemsOf` / `tagsOf` / `blockHas` / `blocksOf` / `generation` / `refresh`），不直接调引擎。
   引擎口是 `Shared/Rules/TagPort.EnginePort`，两端的 `Tags` 模块（`Server/Helpers/Tags.py`、`Client/Tags.py`）装上它，由两端入口最先导入；
   单机时两端在一个进程里，两个口都在用服务端的。

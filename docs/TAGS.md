@@ -271,10 +271,10 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 照写 `#`（`farmersdelight:heat_sources` 引 `#farmersdelight:tray_heat_sources`；方块标签里的 `#` 引擎也展开，3.10 实机：反查 `heat_sources`
 是炉灶、营火、灵魂营火、火、灵魂火、熔岩、流动的熔岩、岩浆块 8 个——这是加炼药锅之前量的，加了以后没反查过——营火按方块问同时带 `heat_sources` 和 `tray_heat_sources`），引的是这边没有的（`#minecraft:campfires`、`#minecraft:tall_flowers`……）展开写成员；只写农夫乐事自己的和原版的东西，JE 里别的模组的可选成员不写（`heat_conductors` 里机械动力的溜槽由机械动力自己登记）。
 
-农夫乐事用的方块标签有八个（另有六个分类的方块标签，农夫乐事不读，见下面）。前七个农夫乐事读它们的地方都是"原来的名单 ∪ 标签"：名单原样留着，不在名单里、带了标签的方块也算。
-热源的名单 `CanProvideHeatBlockList` 在 `linkage.md` 的接口里，另外六张不在，别的模组要加进来就用标签。
+农夫乐事用的方块标签有九个（另有六个分类的方块标签，农夫乐事不读，见下面）。除了 `mineable/knife`，农夫乐事读它们的地方都是"原来的名单 ∪ 标签"：名单原样留着，不在名单里、带了标签的方块也算。
+热源的名单 `CanProvideHeatBlockList` 在 `linkage.md` 的接口里，另外七张不在，别的模组要加进来就用标签。
 `compost_activators` 照 JE 用 `#` 引 `mushroom_colonies`、`unaffected_by_rich_soil` 用 `#` 引 `wild_crops`（下面的分类方块标签）：别的模组登记进那两个分类的方块也跟着算。
-第八个 `farmersdelight:mineable/knife` 照 JE 的路径带 `/`，没有名单：读它的是五把刀物品 JSON 里的 `minecraft:digger`（`q.any_tag`），
+`farmersdelight:mineable/knife` 照 JE 的路径带 `/`，没有名单：读它的是五把刀物品 JSON 里的 `minecraft:digger`（`q.any_tag`），
 别的模组的方块登记进来，农夫乐事的刀挖它就按刀的速度挖（JE 留给别的模组的 `forge:mineable/knife` 是空的，这边不另登记，直接用这一个）。
 
 | 标签 | 方块在这个标签里时 | 农夫乐事登记的 |
@@ -287,6 +287,7 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 | `farmersdelight:mushroom_colony_growable_on` | 蘑菇菌落在它上面才会长 | 沃土 |
 | `farmersdelight:planted_from_below` | 倒挂着长的植物：沃土、湿的沃土耕地催熟时上面的这种不催、下面的这种催（能催的只有洞穴藤蔓，结上发光浆果；别的模组登记进来的这边没有办法催） | 洞穴藤蔓（没结果的、结了果的身和头） |
 | `farmersdelight:drops_cake_slice` | 拿刀右键：变成少一片的蛋糕，掉一片蛋糕 | 插蜡烛的蛋糕（17 种） |
+| `farmersdelight:ropes` | 番茄藤能沿着它往上爬（随机刻、骨粉）；藤被拆掉时放回去的仍是农夫乐事的绳子（JE 的配置 `defaultTomatoVineRope` 缺省就是它） | 绳子 |
 | `farmersdelight:mineable/knife` | 农夫乐事的刀挖它按刀的材质速度挖（燧石 4、铁 6、金 12、钻石 8、下界合金 9 倍） | 仙人掌、西瓜、南瓜、雕刻南瓜、南瓜灯、蜘蛛网、蛋糕、插蜡烛的蛋糕、羊毛、地毯、米袋、四种派、绳子、安全网、帆布地毯、榻榻米、两种垫子 |
 
 `drops_cake_slice` 里别的模组的方块被切时不掉蜡烛，也不掉它自己战利品表里的东西（JE 会掉）。
@@ -297,7 +298,7 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 其中 `feasts`、`pies`、`wild_crops`、`mushroom_colonies`、`cabinets`、`cabinets/wooden` 照 JE 还各有一个同名的方块标签（同样不读），成员是方块：
 JE 的一种盛宴是一个方块，这边每一份、空盘各是一个方块，都在 `feasts` 里；`pies` 里是四种派的方块（含农夫乐事自己的南瓜派方块，原版的南瓜派基岩版放不成方块）。
 JE 的刀标签 `farmersdelight:tools/knives` 就是这边的 `common:knife`，不另登记。
-JE 另外几个方块标签这边没有登记：`ropes`（番茄爬哪些绳子：这边只认农夫乐事的绳子）、
+JE 另外几个方块标签这边没有登记：
 `campfire_signal_smoke`（营火下面是稻草捆冒信号烟：这边没做）、`straw_blocks`、`terrain`（JE 只在别的标签和野生番茄的生成里引它们）——
 农夫乐事不读，登记了别的模组往里加东西也不起作用。
 
@@ -390,6 +391,7 @@ JE 另外几个方块标签这边没有登记：`ropes`（番茄爬哪些绳子�
 | `farmersdelight:mushroom_colony_growable_on` | 方块 | 蘑菇菌落在它上面才长 | `farmersdelight:mushroom_colony_growable_on` | `farmersdelight:mushroom_colony_growable_on` | `arris:rich_soil` | 蘑菇菌落长不长（Server/MushroomColony） |
 | `farmersdelight:planted_from_below` | 方块 | 倒挂着长的植物（洞穴藤蔓）：沃土在它上面时才催熟 | `farmersdelight:planted_from_below` | `farmersdelight:planted_from_below` | `minecraft:cave_vines`、`minecraft:cave_vines_body_with_berries`、`minecraft:cave_vines_head_with_berries` | 沃土 / 沃土耕地催熟时上面的不催、下面的催（Server/RichSoil._tryBoost；能催的只有洞穴藤蔓：结上发光浆果） |
 | `farmersdelight:drops_cake_slice` | 方块 | 拿刀右键切得下一片蛋糕的方块（插蜡烛的蛋糕） | `farmersdelight:drops_cake_slice` | `farmersdelight:drops_cake_slice` | `minecraft:candle_cake`、`minecraft:white_candle_cake`、`minecraft:orange_candle_cake`、`minecraft:magenta_candle_cake`、`minecraft:light_blue_candle_cake`、`minecraft:yellow_candle_cake`、`minecraft:lime_candle_cake`、`minecraft:pink_candle_cake`、`minecraft:gray_candle_cake`、`minecraft:light_gray_candle_cake`、`minecraft:cyan_candle_cake`、`minecraft:purple_candle_cake`、`minecraft:blue_candle_cake`、`minecraft:brown_candle_cake`、`minecraft:green_candle_cake`、`minecraft:red_candle_cake`、`minecraft:black_candle_cake` | 拿刀右键切蛋糕（Server/KnifeSlicing.cutsLikeACake） |
+| `farmersdelight:ropes` | 方块 | 番茄藤能爬的绳子 | `farmersdelight:ropes` | `farmersdelight:ropes` | `arris:rope` | 番茄藤往上爬、骨粉催熟番茄时看上面是不是绳子（Shared/Rules/CropTick.canClimb） |
 | `farmersdelight:mineable/knife` | 方块 | 刀挖得快的方块（按刀的材质速度挖：燧石 4、铁 6、金 12、钻石 8、下界合金 9） | `farmersdelight:mineable/knife` | `farmersdelight:mineable/knife` | `minecraft:cactus`、`minecraft:melon_block`、`minecraft:pumpkin`、`minecraft:carved_pumpkin`、`minecraft:lit_pumpkin`、`minecraft:web`、`minecraft:cake`、`arris:rice_bag`、`arris:apple_pie`、`arris:sweet_berry_cheesecake`、`arris:chocolate_pie`、`arris:pumpkin_pie`、`minecraft:white_carpet`、`minecraft:orange_carpet`、`minecraft:magenta_carpet`、`minecraft:light_blue_carpet`、`minecraft:yellow_carpet`、`minecraft:lime_carpet`、`minecraft:pink_carpet`、`minecraft:gray_carpet`、`minecraft:light_gray_carpet`、`minecraft:cyan_carpet`、`minecraft:purple_carpet`、`minecraft:blue_carpet`、`minecraft:brown_carpet`、`minecraft:green_carpet`、`minecraft:red_carpet`、`minecraft:black_carpet`、`minecraft:white_wool`、`minecraft:orange_wool`、`minecraft:magenta_wool`、`minecraft:light_blue_wool`、`minecraft:yellow_wool`、`minecraft:lime_wool`、`minecraft:pink_wool`、`minecraft:gray_wool`、`minecraft:light_gray_wool`、`minecraft:cyan_wool`、`minecraft:purple_wool`、`minecraft:blue_wool`、`minecraft:brown_wool`、`minecraft:green_wool`、`minecraft:red_wool`、`minecraft:black_wool`、`minecraft:candle_cake`、`minecraft:white_candle_cake`、`minecraft:orange_candle_cake`、`minecraft:magenta_candle_cake`、`minecraft:light_blue_candle_cake`、`minecraft:yellow_candle_cake`、`minecraft:lime_candle_cake`、`minecraft:pink_candle_cake`、`minecraft:gray_candle_cake`、`minecraft:light_gray_candle_cake`、`minecraft:cyan_candle_cake`、`minecraft:purple_candle_cake`、`minecraft:blue_candle_cake`、`minecraft:brown_candle_cake`、`minecraft:green_candle_cake`、`minecraft:red_candle_cake`、`minecraft:black_candle_cake`、`arris:rope`、`arris:safety_net`、`arris:canvas_rug`、`arris:tatami`、`arris:tatami_full_mat`、`arris:tatami_full_mat_head`、`arris:tatami_half_mat` | 五把刀的挖掘速度（bp/items 里物品 JSON 的 minecraft:digger 用 q.any_tag 认它，不是脚本读） |
 | `farmersdelight:feasts` | 方块 | 大餐的方块（每一份、空盘都算） | `farmersdelight:feasts` | `farmersdelight:feasts` | `arris:roast_chicken_block_stage0`、`arris:roast_chicken_block_stage1`、`arris:roast_chicken_block_stage2`、`arris:roast_chicken_block_stage3`、`arris:roast_chicken_block_leftover`、`arris:stuffed_pumpkin_block_stage0`、`arris:stuffed_pumpkin_block_stage1`、`arris:stuffed_pumpkin_block_stage2`、`arris:stuffed_pumpkin_block_stage3`、`arris:shepherds_pie_block_stage0`、`arris:shepherds_pie_block_stage1`、`arris:shepherds_pie_block_stage2`、`arris:shepherds_pie_block_stage3`、`arris:shepherds_pie_block_leftover`、`arris:honey_glazed_ham_block_stage0`、`arris:honey_glazed_ham_block_stage1`、`arris:honey_glazed_ham_block_stage2`、`arris:honey_glazed_ham_block_stage3`、`arris:honey_glazed_ham_block_leftover`、`arris:gleaming_salad_block_stage0`、`arris:gleaming_salad_block_stage1`、`arris:gleaming_salad_block_stage2`、`arris:gleaming_salad_block_stage3`、`arris:gleaming_salad_block_leftover`、`arris:rice_roll_medley_block_stage0`、`arris:rice_roll_medley_block_stage1`、`arris:rice_roll_medley_block_stage2`、`arris:rice_roll_medley_block_stage3`、`arris:rice_roll_medley_block_stage4`、`arris:rice_roll_medley_block_stage5`、`arris:rice_roll_medley_block_stage6`、`arris:rice_roll_medley_block_stage7`、`arris:rice_roll_medley_block_leftover` | — |
 | `farmersdelight:pies` | 方块 | 派的方块（含农夫乐事的南瓜派方块） | `farmersdelight:pies` | `farmersdelight:pies` | `arris:apple_pie`、`arris:sweet_berry_cheesecake`、`arris:chocolate_pie`、`arris:pumpkin_pie` | — |

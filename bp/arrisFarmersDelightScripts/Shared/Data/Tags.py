@@ -132,6 +132,7 @@ UNAFFECTED_BY_RICH_SOIL = "farmersdelight:unaffected_by_rich_soil"     # 沃土�
 MUSHROOM_COLONY_GROWABLE_ON = "farmersdelight:mushroom_colony_growable_on"     # 蘑菇菌落在上面才长：ColonyRules.GROWABLE_ON
 PLANTED_FROM_BELOW = "farmersdelight:planted_from_below"   # 倒挂着长、沃土在上面才催熟的植物（洞穴藤蔓）：Farming.PLANTED_FROM_BELOW
 DROPS_CAKE_SLICE = "farmersdelight:drops_cake_slice"       # 拿刀右键切下一片蛋糕（JE 的 KnifeItem.onCakeInteraction）：Slicing.CANDLE_CAKES
+ROPES = "farmersdelight:ropes"                             # 番茄藤能爬的绳子（JE 的 TomatoBlock.canClimbBlock）：CropTick.ROPES
 # 刀挖得快的方块（JE 的刀是 DiggerItem，在这个标签里的按材质速度挖）。名字照 JE 的路径带 /（主会话 2026-12-09 定）。
 # 读它的不是脚本，是五把刀物品 JSON 里 minecraft:digger 的 q.any_tag（bp/items）；没有"原来的名单"
 MINEABLE_KNIFE = "farmersdelight:mineable/knife"
@@ -290,6 +291,8 @@ BLOCK_TAG_FILES = {
     DROPS_CAKE_SLICE: tuple("minecraft:%scandle_cake" % color for color in (
         "", "white_", "orange_", "magenta_", "light_blue_", "yellow_", "lime_", "pink_", "gray_", "light_gray_", "cyan_", "purple_",
         "blue_", "brown_", "green_", "red_", "black_")),                   # 插了蜡烛的蛋糕：无色加 16 种颜色
+    # JE：农夫乐事的绳子，另有 quark、supplementaries 的绳子（可选成员：别的模组的名字不写，它们自己登记）
+    ROPES: ("arris:rope",),
     # JE 1.3.4 的 mineable/knife：仙人掌、西瓜、南瓜、雕刻南瓜、南瓜灯、蜘蛛网、蛋糕、米袋、四种派，#minecraft:wool_carpets、#minecraft:wool、
     # #minecraft:candle_cakes、#farmersdelight:straw_blocks（绳子、安全网、帆布地毯、榻榻米、长垫、短垫）——这几个标签这边没有，展开写成员；
     # #forge:mineable/knife 在 JE 里是空的、留给别的模组，这边别的模组直接登记进这个同名标签。基岩版的名字：西瓜 melon_block、南瓜灯 lit_pumpkin、
@@ -405,6 +408,7 @@ JE_NAMES = {
     MUSHROOM_COLONY_GROWABLE_ON: (MUSHROOM_COLONY_GROWABLE_ON,),
     PLANTED_FROM_BELOW: (PLANTED_FROM_BELOW,),
     DROPS_CAKE_SLICE: (DROPS_CAKE_SLICE,),
+    ROPES: (ROPES,),
     MINEABLE_KNIFE: (MINEABLE_KNIFE,),
 }
 

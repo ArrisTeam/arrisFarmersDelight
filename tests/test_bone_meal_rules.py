@@ -145,6 +145,41 @@ def testMatureTomatoNeedsRopeOrYoungVineAbove():
     assert Bone.boneMeal(_tomatoColumn(base, [VINE + "2"], rope=False), base, POS, ScriptRng())[0] is True
 
 
+class _RopeTagPort(object):
+    """只答方块标签的反查。"""
+
+    def __init__(self, members):
+        self.members = members
+
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return self.members.get(tag)
+
+    def blockTagsOf(self, blockName):
+        return None
+
+
+def testTomatoBoneMealSeesEveryRopeInTheRopesTag():
+    # JE TomatoBlock.isValidBonemealTarget / performBonemeal 也是 canClimbBlock：#farmersdelight:ropes 里的绳子都算（对照表 A-055）
+    ItemTags = fdtest.load("Shared.Rules.ItemTags")
+    Tags = fdtest.load("Shared.Data.Tags")
+    base = BUDDING + "6"
+    world = _tomatoColumn(base, rope=False).put((0, 2, 0), "quark:rope")
+    assert Bone.boneMeal(world, base, POS, ScriptRng())[0] is False
+    try:
+        ItemTags.setPort("server", _RopeTagPort({Tags.ROPES: ["arris:rope", "quark:rope"]}))
+        valid, edits = Bone.boneMeal(world, base, POS, ScriptRng())
+        assert valid and edits == [FarmEdits.block((0, 2, 0), VINE + "0")]
+        young = BUDDING + "5"
+        world.put(POS, young)
+        valid, edits = Bone.boneMeal(world, young, POS, ScriptRng(ints=[5]))
+        assert valid and edits == [FarmEdits.block((0, 2, 0), VINE + "0")], "长不下了改去爬标签里的绳子"
+    finally:
+        ItemTags.setPort("server", None)
+
+
 def testVineGrowsAndClimbsLikeTheCrop():
     world = _tomatoColumn(BUDDING + "6", [VINE + "0"])
     pos = (0, 2, 0)
