@@ -22,8 +22,10 @@ collect 的返回：cases 里每一项 cell（那一格现在的方块名）、d
 2026-12-09 实机：除了 ham（那时期望只写了碗）都过了；ham 掉的是 1 根骨头 + 1 个碗，和 JE 的战利品表一样，期望照它改了。
 place_side / pie_side 两项那次 PlayerUseItemToPos 回 False、西边那格还是空气（同一次 place_top 回 True、放上去了）。
 
-寻路当障碍（JE 的 isPathfindable 假，方块 JSON 写 netease:pathable false；对照表 B-216、B-243）只把引擎认下的值读回来，生物真的绕不绕没量：
-    return T.mcdk_test_feast_pathable()          # 一步：GetBlockBasicInfo(方块名) 的 pathable，ok = 37 个方块都读回 False
+寻路当障碍（JE 的 FeastBlock / PieBlock / BasketBlock isPathfindable 假，方块 JSON 写 netease:pathable false；对照表 B-216、B-243）
+只把引擎认下的值读回来，生物真的绕不绕没量：
+    return T.mcdk_test_feast_pathable()          # 一步：GetBlockBasicInfo(方块名) 的 pathable，ok = 37 个盛宴 / 派方块和两种篮子都读回 False
+2026-12-09 实机：37 个盛宴 / 派方块读回都是 False（两种篮子是之后加的，还没读过）。
 """
 import math
 import time
@@ -36,6 +38,7 @@ ROW_Z = 13
 AIR, STONE, DIRT, CARPET = "minecraft:air", "minecraft:stone", "minecraft:dirt", "minecraft:white_carpet"
 CHICKEN, HAM, PIE, PIE_ITEM = "arris:roast_chicken_block_stage0", "arris:honey_glazed_ham_block_stage2", "arris:apple_pie", "arris:apple_pie_item"
 UP, WEST = 1, 4
+BASKETS = ("arris:basket", "arris:wooden_basket")   # 竹篮（JE 的 bamboo_basket）、木篮：JE 的 BasketBlock 也是 isPathfindable 假
 # (项, x 偏移, 那一格摆什么, 下面那格, 下面再下一格, break 时怎么做, 期望那一格是什么, 期望的掉落 None = 不核)
 CASES = (
     ("feast", 3, CHICKEN, STONE, None, ("below", AIR), AIR, None),
@@ -178,8 +181,9 @@ def mcdk_test_feast_support_collect():
 
 
 def mcdk_test_feast_pathable():
-    """测试函数：六种盛宴各级、空盘和四种派，引擎读回来的 pathable（官方文档：方块基本信息字典里只有写了 netease:pathable 的方块有这个数据）。"""
-    names = sorted(set(list(platePackagedFoodDict) + list(pieList)))
+    """测试函数：六种盛宴各级、空盘、四种派和两种篮子，引擎读回来的 pathable（官方文档：方块基本信息字典里只有写了 netease:pathable 的方块有这个数据）。"""
+    food = sorted(set(list(platePackagedFoodDict) + list(pieList)))
+    names = food + list(BASKETS)
     info = compFactory.CreateBlockInfo(levelId)
     read = dict((name, (info.GetBlockBasicInfo(name) or {}).get("pathable")) for name in names)
-    return {"case": "feast_pathable", "ok": len(names) == 37 and all(value is False for value in read.values()), "pathable": read}
+    return {"case": "feast_pathable", "ok": len(food) == 37 and all(value is False for value in read.values()), "pathable": read}

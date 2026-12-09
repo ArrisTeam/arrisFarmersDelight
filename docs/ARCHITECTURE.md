@@ -1249,8 +1249,9 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 寻路当障碍（对照表 B-216、B-243）：JE 的 `isPathfindable` 一律假，原版 `WalkNodeEvaluator` 据此把这一格当 BLOCKED（不从这一格穿过去，上面那格算能站的地面）。
   同一批 37 个方块 JSON 写 `netease:pathable {"value": false}`（官方文档：false 寻路时当障碍物、可在上方行走；true 当空气）。不写时引擎按什么算没核实
   （Strata 知识库：和原版 `CakeBlock` / `CarpetBlock::checkIsPathable` 同一个判定点，原版这两样答的是可走），所以明着写上。`tests/test_block_pathable.py` 守着
-  （有 `.refs` 时再核 JE 那两个类返回 false）；引擎读回来的值由 `McdkFeastTest.mcdk_test_feast_pathable` 读，生物真的绕不绕没量。
-  JE 的篮子（`BasketBlock`）也是 `isPathfindable` 假，这一批没动。
+  （有 `.refs` 时再核 JE 那几个类返回 false）；引擎读回来的值由 `McdkFeastTest.mcdk_test_feast_pathable` 读（2026-12-09 实机：37 个都读回 False），
+  生物真的绕不绕没量。JE 的篮子（`BasketBlock`）也是 `isPathfindable` 假：两种篮子（`arris:basket` = JE 的 bamboo_basket，`arris:wooden_basket`）
+  的 JSON 同样写上（同一张测试表、同一个自检读回；篮子写上以后还没进过游戏）。
 
 ## 煎锅（对照 JE，FD 1.3.4）
 

@@ -166,6 +166,9 @@
             "netease:on_entity_inside": {
                 "send_python_event": true
             },
+            "netease:pathable": {
+                "value": false
+            },
             "netease:render_layer": {
                 "value": "blend"
             },
