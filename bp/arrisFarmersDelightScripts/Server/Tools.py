@@ -4,7 +4,7 @@
 刀的额外掉落和洋葱掉落照 JE 的战利品修饰器，概率与掉落表在 Shared/Data/MobLoot.py，结算在 Shared/Rules/MobLoot.py。
 刀的磨损照 JE（打一下、挖掉硬度不是 0 的方块各 1 点）：引擎多扣的退回去（OnKnifeDurability），引擎不扣的自己扣（OnKnifeMinesBlock，规则 Shared/Rules/KnifeWear.py）。
 煎锅打人的音效照 JE 的 playSkilletAttackSound（重击 / 轻击，挑法在 Shared/Rules/SkilletRules.AttackClock，音量音调 attackSound）。
-烂番茄扔出去、砸中东西的声音照 JE 的 RottenTomatoItem / RottenTomatoEntity（Shared/Rules/RottenTomato.py）。
+烂番茄扔出去、砸中东西的声音照 JE 的 RottenTomatoItem / RottenTomatoEntity（Shared/Rules/RottenTomato.py），打中玩家不击退（OnRottenTomatoKnock）。
 """
 import random
 import time
@@ -103,6 +103,15 @@ def OnThrowRottenTomato(args):
     ToAllPlayerPlaySound(dimensionId, compFactory.CreatePos(playerId).GetFootPos(), RottenTomato.THROW_SOUND,
                          RottenTomato.THROW_VOLUME, RottenTomato.throwPitch(random.random()))
     compFactory.CreateProjectile(levelId).CreateProjectileEntity(playerId, RottenTomato.ITEM)
+
+
+@registerHandler("DamageEvent")
+def OnRottenTomatoKnock(args):
+    # JE：烂番茄打中玩家不击退（Player.hurt 对 0 伤害直接返回），打中生物照常击退。基岩投掷物组件的击退分不了目标：打中玩家的这一下在这里关掉击退。
+    # 伤害 0、不击退、不点火的一下引擎整个不算（Strata 引擎研究 COMBAT_ENGINE §2.1），和 JE 的"玩家这一下什么都没发生"一样
+    projectileId = args.get("projectileId")
+    if projectileId and GetEngineTypeStr(projectileId) == RottenTomato.ITEM and not RottenTomato.knocksBack(GetEngineTypeStr(args["entityId"])):
+        args["knock"] = False
 
 
 @registerHandler("ProjectileDoHitEffectEvent")

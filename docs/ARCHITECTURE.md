@@ -1033,6 +1033,11 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 - 喂食（马饲料、狗粮）：`Livestock.py` 在 `PlayerInteractServerEvent` 里直接处理并取消（JE 同样用右键事件）。官方文档说这个事件在玩家"可以与实体交互"时才来，
   也就是目标对手里的物品有交互时；所以马和狼身上加了 `minecraft:bribeable` 记号（原版只有海豚用，没有自带行为，见 `Shared/Data/Mobs.py` 开头），
   否则马饲料触发不了事件、能吃的狗粮会被玩家吃掉。野生的目标也由这里接管取消，什么都不发生。
+- 烂番茄（JE `RottenTomatoItem` / `RottenTomatoEntity`；`bp/entities/rotten_tomato.json`、`Server/Tools.py`、规则 `Shared/Rules/RottenTomato.py`）：
+  打中实体是 `hurt(thrown, 0)`：生物照常挨这一下、被击退（`LivingEntity.hurt` 的 `knockback(0.4, …)`，方向背着扔的人），玩家不被击退（`Player.hurt` 对 0 伤害直接返回 false）。
+  基岩的投掷物组件 `impact_damage.knockback` 分不了目标（`filter` 只管伤害，Strata 引擎研究 projectile.md §2.1），所以 JSON 照旧开着击退，
+  打中玩家的那一下由 `Tools.OnRottenTomatoKnock` 在 `DamageEvent` 里把 `knock` 关掉（对照表 C-086）；伤害 0、不击退、不点火的一下引擎整个不算（COMBAT_ENGINE §2.1）。
+  生物被击退的方向和大小是引擎的（基岩的投掷物顺着飞的方向推），没照 JE 的"背着扔的人、0.4"改。游戏内自检 `Server/Debug/McdkRottenTomatoTest.py`（`mcdk_test_tomato_knock_*`）。
 - 原版动物认农夫乐事的东西（JE `CommonSetup` / `RabbitsEatCabbageMixin` / 猫的 `TEMPT_INGREDIENT` / 狼吃 isMeat）：猫（两种鱼片）的吸引 / 驯服 / 繁殖 /
   喂小崽 / 治疗（一片回 1 点），鸡（两种种子、稻米）、猪（卷心菜、番茄）、兔子（卷心菜、卷心菜叶）的吸引 / 繁殖 / 喂小崽，鹦鹉（三种种子）的驯服，
   狼（十种肉）的繁殖 / 喂小崽 / 治疗（治疗量照原版狼 = 饱食度 × 2）。2026-11-26 起**不覆盖原版实体文件**，照森罗物语（厨房）的做法运行时加组件

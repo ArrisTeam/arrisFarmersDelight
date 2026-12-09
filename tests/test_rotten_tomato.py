@@ -3,6 +3,7 @@
 """烂番茄（Server/Tools.py 的 OnThrowRottenTomato / OnRottenTomatoHit + Shared/Rules/RottenTomato.py + bp/entities/rotten_tomato.json）
 对照 JE 的 RottenTomatoItem / RottenTomatoEntity（FD 1.3.4）：扔的时候 random.bow（JE 的雪球投掷声）音量 0.5、音调 0.4/(r×0.4+0.8)；
 砸中 mob.slime.attack（JE 的史莱姆攻击声）音量 1、音调 (r−r)×0.2+1，砸中实体两声、方块一声；飞行照基岩原版雪球（power 1.5、gravity 0.03）。
+打中生物击退、打中玩家不击退（Server/Tools.OnRottenTomatoKnock）。
 """
 from __future__ import print_function
 
@@ -94,6 +95,35 @@ def testThrowingPlaysTheSnowballThrowAtTheFeet():
 def _hit(projectileId, kind):
     args = {"id": projectileId, "hitTargetType": kind, "targetId": "m1", "x": 3.0, "y": 65.0, "z": 4.0, "srcId": "p1"}
     Registry.dispatch("ProjectileDoHitEffectEvent", args)
+
+
+def _damage(projectileId, targetId):
+    args = {"srcId": "p1", "projectileId": projectileId, "entityId": targetId, "damage": 0, "absorption": 0, "cause": "projectile",
+            "knock": True, "ignite": False, "customTag": None}
+    Registry.dispatch("DamageEvent", args)
+    return args
+
+
+def testAPlayerHitByARottenTomatoIsNotKnockedBackButAMobIs():
+    # C-086：JE 的 hurt(thrown, 0) 让生物被击退（LivingEntity.hurt 的 knockback 0.4），Player.hurt 对 0 伤害直接返回、不击退。
+    # 基岩的投掷物组件对谁都击退：JSON 照旧开着（给生物），打中玩家的那一下在 DamageEvent 里把 knock 关掉
+    assert RottenTomato.knocksBack("minecraft:pig") and RottenTomato.knocksBack("minecraft:zombie")
+    assert not RottenTomato.knocksBack("minecraft:player")
+    projectile = _json(os.path.join(fdtest.BP, "entities", "rotten_tomato.json"))["minecraft:entity"]["components"]["minecraft:projectile"]
+    assert projectile["on_hit"]["impact_damage"]["damage"] == 0 and projectile["on_hit"]["impact_damage"]["knockback"] is True
+    Registry.clearAll()
+    Registry.registerHandler("DamageEvent")(Tools.OnRottenTomatoKnock)
+    world.players.clear()
+    world.entities.clear()
+    world.addPlayer("p1")
+    world.addPlayer("p2")
+    world.addEntity("t1", ITEM)
+    world.addEntity("pig", "minecraft:pig")
+    world.addEntity("a1", "minecraft:arrow")
+    assert _damage("t1", "p2")["knock"] is False, "打中玩家：不击退"
+    assert _damage("t1", "pig")["knock"] is True, "打中生物：照常击退"
+    assert _damage("a1", "p2")["knock"] is True, "别的投射物不管"
+    assert _damage("-1", "p2")["knock"] is True and _damage(None, "p2")["knock"] is True, "不是投射物打的（近战）不管"
 
 
 def testHittingAnEntitySoundsTwiceAndABlockOnce():
