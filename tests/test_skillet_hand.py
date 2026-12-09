@@ -277,11 +277,13 @@ def _sizzles(roll):
     return heard
 
 
-def testSizzleSoundIsPlayedOnlyToTheCookAtJavasVolumeAndPitch():
-    """JE SkilletItem.onUseTick（java:179-186）：playLocalSound(x + 0.5, y, z + 0.5, BLOCK_SKILLET_SIZZLE, 0.4, nextFloat() * 0.2 + 0.9)，
-    只有自己听得到：只发给这个玩家；经 Fx 把定义自带的 20 倍除掉（原来绕过 Fx 直接 Call，按定义的 20 倍放）。"""
+def testSizzleSoundIsHeardByEveryoneNearbyAtJavasVolumeAndPitch():
+    """JE SkilletItem.onUseTick（java:179-186）：playLocalSound(x + 0.5, y, z + 0.5, BLOCK_SKILLET_SIZZLE, 0.4, nextFloat() * 0.2 + 0.9)。
+    playLocalSound 在每个正在 tick 这个玩家的客户端上都走：别人的客户端里的 RemotePlayer 也跑 LivingEntity.tick → updatingUsingItem →
+    updateUsingItem → onUseTick（原版 1.20.1 LivingEntity.java:2321-2322、2959-2980），附近的人各自也听得到。
+    所以广播（Call(*)：每个客户端按维度过滤、引擎按距离衰减）；经 Fx 把定义自带的 20 倍除掉。"""
     heard = _sizzles(0.0)
-    assert [(target, endpoint) for target, endpoint, data in heard] == [("p1", "OnPlaySound")]
+    assert [(target, endpoint) for target, endpoint, data in heard] == [("*", "OnPlaySound")]
     payload = heard[0][2]
     assert payload["soundName"] == "ambient.skillet.sizzle" and payload["pos"] == (1.0, 64.0, 1.0), "玩家 (0.5, 64, 0.5) 脚下，x、z 各加 0.5"
     assert abs(payload["volume"] * 20.0 - 0.4) < 1e-9 and abs(payload["pitch"] - 0.9) < 1e-9, "听到的 = 交给引擎的 × 定义自带的 20：0.4；骰子 0 = 音调 0.9"
@@ -316,8 +318,7 @@ def testAClickOfTheLeftButtonWhileCookingFlipsThirteenTicksLaterWithTheAddFoodSo
         Fx.Call = original
     flips = [(target, endpoint, data) for target, endpoint, data in heard if data["soundName"] == "ambient.skillet.addfood"]
     assert [(target, endpoint) for target, endpoint, data in flips] == [("*", "OnPlaySound")], "Call(*)：每个客户端按维度过滤、引擎按距离衰减"
-    assert [data["soundName"] for target, endpoint, data in heard if target != "*"] in ([], ["ambient.skillet.sizzle"]), \
-        "同一步里骰子 0 也让滋滋响了：那一声只发给本人（经 Fx 的 ToPlayerPlaySound）"
+    assert [data["soundName"] for target, endpoint, data in heard if target != "*"] == [], "下料声、滋滋声都是广播"
     payload = flips[0][2]
     assert payload["soundName"] == "ambient.skillet.addfood" and payload["pos"] == (1.0, 64.0, 1.0), "玩家 (0.5, 64, 0.5) 脚下，x、z 各加 0.5（FD 原样）"
     assert abs(payload["volume"] - 0.4 / 2.0) < 1e-9 and abs(payload["pitch"] - 0.9) < 1e-9, "定义里每个采样自带 2 倍音量，除回去：听到的是 0.4；骰子 0 = 音调 0.9"

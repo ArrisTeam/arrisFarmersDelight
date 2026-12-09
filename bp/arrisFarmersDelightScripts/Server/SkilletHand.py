@@ -9,7 +9,8 @@ JE SkilletItem.use / getUseDuration / onUseTick / releaseUsing / finishUsingItem
 - 煎一件的时间 = SkilletBlock.getSkilletCookingTime(营火配方 600 刻, 这把煎锅的火焰附加)：6 / 4 / 3 秒；
 - 另一只手没有能煎的食物：提示"用另一只手拿着原料！"；头泡在水里：提示"在水里可没法煎啊……"（潜行时不提示：潜行右键方块是放煎锅，
   那一下 JE 不走 use()，总不能每放一次煎锅都冒一句）；
-- 按住期间每刻 1/50 的概率响一声滋滋（JE 是本地声音，只有自己听得到）；
+- 按住期间每刻 1/50 的概率响一声滋滋（JE 是 playLocalSound，但每个正在 tick 这个玩家的客户端都走 onUseTick，附近的人各自也听得到；
+  这里由服务端掷一次、广播给所有人）；
 - 按住时点一下左键翻面（FlipSkilletMessage）：13 刻之后响一声下料（音量 0.4，音调 0.9 ~ 1.1，所有人听得到，JE 是服务端放的声音），翻的过程中再点不算；
   JE 翻的是煎锅里的 Flipped 记号、画面上手里的锅翻一下，这里画不了（物品模型是静态的），只有那一声；
 - 松手什么都不发生。JE 把那一件放回背包；这里食物到做好那一刻才从拿原料的那只手拿走，所以掉线、死亡、换物品都不会丢东西；
@@ -23,7 +24,7 @@ import time
 
 from .Helpers import Deeds
 from .Helpers.Engine import compFactory, levelId, ItemPosType, GetCarriedItem, ShowTip
-from .Helpers.Fx import ToAllPlayerPlaySound, ToPlayerPlaySound
+from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Heat import IsNearHeat
 from .Helpers.Player import GiveOrDropItem
 from ..Shared.Data import Tips
@@ -141,10 +142,11 @@ def _step(playerId):
 
 
 def _sizzle(playerId):
-    """JE onUseTick 的滋滋：只发给本人（playLocalSound），音量 0.4、音调 0.9 ~ 1.1，经 Fx 把定义自带的 20 倍除掉。"""
+    """JE onUseTick 的滋滋：音量 0.4、音调 0.9 ~ 1.1，经 Fx 把定义自带的 20 倍除掉。JE 是 playLocalSound，可别人的客户端里的
+    RemotePlayer 也跑 onUseTick（原版 1.20.1 LivingEntity.tick → updatingUsingItem → updateUsingItem），附近的人各自听得到：广播。"""
     dimensionId = compFactory.CreateDimension(playerId).GetEntityDimensionId()
-    ToPlayerPlaySound(playerId, dimensionId, Hand.soundSpot(compFactory.CreatePos(playerId).GetFootPos()), SIZZLE_SOUND,
-                      Hand.SIZZLE_VOLUME, Hand.sizzlePitch(random.random()))
+    ToAllPlayerPlaySound(dimensionId, Hand.soundSpot(compFactory.CreatePos(playerId).GetFootPos()), SIZZLE_SOUND,
+                         Hand.SIZZLE_VOLUME, Hand.sizzlePitch(random.random()))
 
 
 def _finish(playerId, session):

@@ -2,7 +2,8 @@
 """Fx - 声音、粒子、方块实体 molang 的广播（服务端 → 全体客户端）
 
 都是单次 Call("*") 广播，由客户端按维度过滤（见 Client/Endpoints.py）：
-比在服务端给每个玩家建一次维度组件查询要便宜。只给一个人听的声音（JE 的 playLocalSound）走 ToPlayerPlaySound。
+比在服务端给每个玩家建一次维度组件查询要便宜。只给一个人听的声音走 ToPlayerPlaySound（JE 的 playLocalSound 不一定是这种：
+手持煎锅的嗞嗞在别人的客户端里也放，见 Server/SkilletHand._sizzle）。
 发给客户端的 OnPlaySound 只经这里（tests/test_sound_call_sites.py 守着）：本包自带音量的声音不给 JE 的数就按定义的原值放。
 """
 from .Engine import Call
@@ -23,7 +24,7 @@ def ToAllPlayerPlaySound(dimensionId, pos, soundName, volume=None, pitch=None):
 
 
 def ToPlayerPlaySound(playerId, dimensionId, pos, soundName, volume=None, pitch=None):
-    """只有 playerId 一个人听得到的一声（JE 的 playLocalSound：本人的客户端自己放，别人听不到），音量音调和 ToAllPlayerPlaySound 一样经 SoundMix。"""
+    """只有 playerId 一个人听得到的一声，音量音调和 ToAllPlayerPlaySound 一样经 SoundMix。"""
     Call(playerId, "OnPlaySound", _payload(dimensionId, pos, soundName, volume, pitch))
 
 

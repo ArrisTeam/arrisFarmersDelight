@@ -136,7 +136,7 @@ def testTheServerSendsOnlyWhatWasAskedFor():
 
 
 def testASoundForOnePlayerGoesOnlyToThatPlayerWithTheSameMixing():
-    """JE 的 playLocalSound（手持煎锅的嗞嗞）只有本人听得到：ToPlayerPlaySound 只发给他，音量音调和广播的一样经 SoundMix。"""
+    """只给一个人的一声：ToPlayerPlaySound 只发给他，音量音调和广播的一样经 SoundMix（拿自带 20 倍音量的嗞嗞声当例子）。"""
     heard = []
     original = Fx.Call
     Fx.Call = lambda target, endpoint, data=None: heard.append((target, endpoint, data))

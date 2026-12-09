@@ -13,7 +13,8 @@ JE 的手持烹饪靠"按住使用"（startUsingItem，用满 getUseDuration 刻
 TICKS_PER_SECOND = 20
 HOLD_BEAT = 0.2
 HOLD_TIMEOUT = 0.8
-# JE onUseTick：每刻 1/50 的概率播一声滋滋（SkilletItem.java:184-185：BLOCK_SKILLET_SIZZLE，音量 0.4，音调 0.9 ~ 1.1，playLocalSound 只有自己听得到）
+# JE onUseTick：每刻 1/50 的概率播一声滋滋（SkilletItem.java:184-185：BLOCK_SKILLET_SIZZLE，音量 0.4，音调 0.9 ~ 1.1；playLocalSound，
+# 但别人的客户端里的 RemotePlayer 也跑 onUseTick，附近的人各自听得到）
 SIZZLE_PER_TICK = 1.0 / 50
 SIZZLE_VOLUME = 0.4
 SIZZLE_PITCH = (0.9, 0.2)

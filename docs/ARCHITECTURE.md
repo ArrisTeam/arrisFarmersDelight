@@ -1020,8 +1020,10 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   泡在水里提示"在水里可没法煎啊……"，没热源什么都不说；潜行时不提示（潜行右键方块是放煎锅，JE 那一下不走 `use()`）。按满 6 / 4 / 3 秒做好：副手少 1 件（创造模式也扣，JE 就是这样）、
   成品进背包（`GiveOrDropItem`，满了掉脚下）、不磨损煎锅；中途松手、换主手物品、掉线什么都不做——食物到做好那一刻才从副手拿走，所以不会丢东西
   （JE 是开始就拿走、松手放回背包）。按住不放，下一次"按着"的报告接着煎下一件（JE 按住右键每 4 刻重新使用）。滋滋声每刻 1/50（每 0.25 步 9.6%），音量 0.4、音调 0.9~1.1、
-  位置是脚下 x / z 各加 0.5（`SkilletHandRules.SIZZLE_VOLUME / sizzlePitch / soundSpot`，经 `Fx.ToPlayerPlaySound` 只发给自己；JE 是 `playLocalSound`，
-  见「和 JE 的出入」：JE 里附近别的玩家的客户端也各自放）。
+  位置是脚下 x / z 各加 0.5（`SkilletHandRules.SIZZLE_VOLUME / sizzlePitch / soundSpot`），经 `Fx.ToAllPlayerPlaySound` 广播：JE 是 `playLocalSound`，
+  可每个正在 tick 这个玩家的客户端都走 `onUseTick`（别人的客户端里的 `RemotePlayer` 也跑 `LivingEntity.tick` → `updatingUsingItem` → `updateUsingItem`，
+  原版 1.20.1 `LivingEntity.java:2321-2322`、`2959-2980`），附近的人各自听得到。JE 是各个客户端各掷各的 1/50，这边服务端掷一次、大家听同一声，
+  每个人听到的平均次数一样。
   **翻面**（`SkilletItem` 的 `FLIP_TIME = 12`、`FlipSkilletMessage`、`KeybindEvents`）：按住右键煎的时候点一下左键，客户端（`Client/Input.OnLeftClickDown`，只在右键按着、手里拿着煎锅时）报一个
   `SkilletFlip`（`Server/SkilletHold`，玩家是注入的），服务端（`SkilletHand.onFlip`）核对真在煎、不在翻（JE 的 `FlipTimeStamp` 记着时再点不算），13 刻（0.65 秒）后
   响一声下料（`ambient.skillet.addfood`，音量 0.4、音调 0.9~1.1、位置是玩家脚下 x / z 各加 0.5、`Call(*)` 所有人听得到，JE 是服务端放的声音）；翻的过程中松手、做好了就不响（JE 的 `onUseTick` 只在使用中才走）。
@@ -1340,7 +1342,7 @@ JE 的声音事件是个名字，音量音调由调用 `level.playSound` 的那�
 
 | 什么时候 | 放的声音 | JE 调用给的音量 / 音调 | 在哪 |
 |---|---|---|---|
-| 手持煎锅按住煎，每刻 1/50 | `ambient.skillet.sizzle`（只发给本人） | 0.4 / 0.9 ~ 1.1 | 脚下 + (0.5, 0, 0.5) |
+| 手持煎锅按住煎，每刻 1/50 | `ambient.skillet.sizzle`（附近的人都听得到，见「煎锅」） | 0.4 / 0.9 ~ 1.1 | 脚下 + (0.5, 0, 0.5) |
 | 煎锅打人（玩家） | `ambient.skillet.attack_strong` / `_weak` | 重 1.0 / 0.9 ~ 1.1，轻 0.8 / 0.9 | 玩家脚下 |
 | 刀切派、切蛋糕 | `dig.cloth`（羊毛破坏） | 0.8 / 0.8 | 方块中心 |
 | 吃一块派 | `random.eat` | 0.8 / 0.8 | 方块中心 |
@@ -1425,7 +1427,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
     只照了音量。锄沃土：基岩版没有 JE 锄地的采样（`item/hoe/till`），用 `use.gravel`。JE 的字幕（`sounds.json` 的 `subtitle`）：引擎不读
     （Strata 知识库 3.9 的结论，3.10 没重核）。
   - 手持煎锅的嗞嗞声：JE 的 `playLocalSound` 在每个正在 tick 这个玩家的客户端上都走（`onUseTick` 对别人的客户端里的 `RemotePlayer` 也调），
-    所以附近的玩家各自也听得到；这边只发给本人。
+    每个客户端各掷各的 1/50；这边服务端掷一次、广播给附近的人（见「煎锅」），大家同一时刻听到同一声，每个人听到的平均次数和 JE 一样。
   - 没做的：怪拿着煎锅打人的那一声（JE 也响重击）。
 
 有意不做：
