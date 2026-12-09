@@ -48,6 +48,9 @@
 
                 ]
             },
+            "netease:neighborchanged_sendto_script": {
+                "value": true
+            },
             "netease:random_tick": {
                 "enable": true,
                 "tick_to_script": true

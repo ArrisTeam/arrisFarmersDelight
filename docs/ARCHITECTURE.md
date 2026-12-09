@@ -901,6 +901,14 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   锄成了响 `use.gravel`（基岩版没有 JE 锄地的采样，见「声音」），锄头照 JE 的 `hurtAndBreak(1)` 掉一点（`_wearHoe`：`Shared/Rules/KnifeWear.hurt`——创造模式、
   不会坏的不扣，"耐久"魔咒每级有 `nextInt(level + 1) > 0` 的概率免掉，剩余耐久降到 0 以下才碎、碎了响 `random.break`）。
   测试 `tests/test_rich_soil_glue.py`（假引擎 `farmengine`）。
+- 上面压了东西变回沃土（对照表 A-143）：JE 的 `RichSoilFarmlandBlock.canSurvive` = `FarmBlock.canSurvive`（上面那一格 `!isSolid()`、或者是栅栏门、移动中的活塞）
+  或者上面是南瓜 / 西瓜（`StemGrownBlock`）；上面那一格变了、活不住就排一个 1 刻后的 tick，那时还活不住就 `turnToRichSoil`。这边两块沃土耕地开
+  `netease:neighborchanged_sendto_script`，`RichSoil.OnRichFarmlandNeighborChanged` 只看上面那一格的变化，排一个 0 秒的定时器（下一刻），那时还是沃土耕地、
+  上面压住了（`RichSoilRules.covers`）就换成沃土（不通知邻居）。`isSolid` 照 `BlockStateBase.calculateSolid` 算：引擎的 `GetBlockCollision`
+  （`BoardSupport.boxOf` 换成格内坐标）三边平均 ≥ 0.7291666… 或者高 ≥ 1 就算；JE `forceSolidOff` 的（梯子、雪层、末地烛、紫颂植物、两种杜鹃丛、大型垂滴叶）
+  怎样都不算，`forceSolidOn` 的按名字算（派、盛宴、蛋糕和插蜡烛的蛋糕、灯笼、钟、蜘蛛网、锁链、海龟蛋、潮涌核心、竹子、避雷针、滴水石锥、幽匿脉络、
+  告示牌、失活的珊瑚——基岩版碰撞盒不够的那些；栅栏、墙按碰撞盒就够）。不算压住的：基岩版的 `fence_gate` / `*_fence_gate`、农夫乐事的绳栅栏门（开、关两个方块）、
+  `minecraft:moving_block`、`minecraft:pumpkin`、`minecraft:melon_block`。测试 `tests/test_rich_soil_rules.py`、`test_rich_soil_glue.py`。
 
 ## 战利品、刀与喂养（对照 JE）
 
@@ -1641,6 +1649,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 夜里看不到天的格子亮度估高（对照表 A-003 的边界）：JE 的作物看不随昼夜变的原始亮度，引擎只给带昼夜的亮度、没有单独读天空光的接口，
   这边估成 min(15, 引擎给的 + 变暗量)（见「作物生长与耕地」）。天空光占上风的格子是准的；夜里只有方块光（或者什么光都没有）的格子估高，
   最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长、种得下、活得住（JE 都不行），白天的随机刻才掉、白天才种不下。
+- 沃土耕地上面压了东西变回沃土（对照表 A-143，见「沃土与沃土耕地」）："实心"拿引擎的碰撞盒照 JE 的公式算，基岩版的碰撞盒和 Java 的不一样的方块照基岩版的算；
+  JE `forceSolidOn` 的原版方块只按名字认了放得到耕地上面、碰撞盒又不够的那些，名单外的照碰撞盒算；
+  变回沃土时 JE 把站在上面的实体往上推 1 像素（`pushEntitiesUp`），这边没做（上面压着实心方块，站不上去）。
 - 站在干耕地上的生物某一刻竖直速度正好是 0 时（2026-12-09 的样本里没见到过，`McdkFarmlandTest` 的站立一项在量），耕地正好在那一刻自然干掉
   就会被当成踩坏：那一格变泥土、作物掉了（JE 保持耕地）。引擎把生物踩坏和自然干掉报成同一个原因（`FarmBlockToDirtBlockServerEvent` 的 1），
   这边靠耕地原来的湿度和上面生物刚落地时竖直速度是 0 分开（见「作物生长与耕地」的干耕地一条）。

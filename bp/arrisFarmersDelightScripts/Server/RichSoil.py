@@ -15,7 +15,7 @@ from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import GetItemType
 from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem
 from .MushroomColony import PlaceColony
-from ..Shared.Rules import ColonyRules, CropTick, FarmEdits, KnifeWear, RichSoilRules
+from ..Shared.Rules import BoardSupport, ColonyRules, CropTick, FarmEdits, KnifeWear, RichSoilRules
 from ..Shared.Rules.CropGrowth import splitStage
 
 RICH_SOIL = "arris:rich_soil"
@@ -78,6 +78,26 @@ def OnMoistFarmlandRandomTick(args):
         _tryBoost(world, pos)
     elif random.random() < RichSoilRules.dryChance():
         world.apply([FarmEdits.block(pos, FARMLAND)])
+
+
+def _checkCover(pos, dimensionId):
+    """JE RichSoilFarmlandBlock.tick：还是沃土耕地、上面那一格把它压住了（RichSoilRules.covers）就变回沃土。"""
+    world = FarmWorld(dimensionId)
+    if world.nameAt(pos) not in (FARMLAND, FARMLAND_MOIST):
+        return
+    above = FarmEdits.above(pos)
+    box = BoardSupport.boxOf(compFactory.CreateBlockInfo(levelId).GetBlockCollision(above, dimensionId), above)
+    if RichSoilRules.covers(world.nameAt(above), box):
+        world.apply([FarmEdits.block(pos, RICH_SOIL)])
+
+
+@registerHandler("BlockNeighborChangedServerEvent", match=(FARMLAND, FARMLAND_MOIST))
+def OnRichFarmlandNeighborChanged(args):
+    # JE FarmBlock.updateShape：上面那一格变了、活不住，排一个 1 刻后的 tick 再判（栅栏门、移动中的活塞、南瓜 / 西瓜不算压住）。
+    # 这边下一刻（0 秒的定时器）读那一格的名字和碰撞盒再判
+    pos = (args["posX"], args["posY"], args["posZ"])
+    if (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"]) == FarmEdits.above(pos):
+        compFactory.CreateGame(levelId).AddTimer(0.0, _checkCover, pos, args["dimensionId"])
 
 
 def _wearHoe(playerId, dimensionId, center):

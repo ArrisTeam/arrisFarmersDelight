@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""沃土 / 沃土耕地的服务端接线（Server/RichSoil）对着假引擎（farmengine）跑：锄沃土。"""
+"""沃土 / 沃土耕地的服务端接线（Server/RichSoil）对着假引擎（farmengine）跑：锄沃土、上面压了实心方块。规则本身在 test_rich_soil_rules 里。"""
 from __future__ import print_function
 
 import fdtest
@@ -11,10 +11,8 @@ LEVEL = farmengine.Level()
 farmengine.install(LEVEL)
 
 Registry = fdtest.load("Server.EventRegistry")
-Crops = fdtest.load("Server.Crops")
 BoneMeal = fdtest.load("Server.BoneMeal")
 RichSoil = fdtest.load("Server.RichSoil")
-MushroomColony = fdtest.load("Server.MushroomColony")
 
 RICH_SOIL, FARMLAND, MOIST = "arris:rich_soil", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"
 HOE = "minecraft:iron_hoe"
@@ -90,6 +88,56 @@ def testHoeWearFollowsItemStackHurt():
     _hold(level, "p1", "arris:unbreakable_hoe", durability=0)
     _hoe(level)                                          # 引擎说最大耐久是 0：不会坏，不扣
     assert level.nameAt((0, 0, 0)) == FARMLAND and level.hands["p1"]["durability"] == 0
+
+
+# ---------------- 上面压了实心方块（A-143）----------------
+
+def _neighbor(level, pos, neighbor, toName, name=MOIST):
+    args = {"blockName": name, "posX": pos[0], "posY": pos[1], "posZ": pos[2], "neighborPosX": neighbor[0], "neighborPosY": neighbor[1],
+            "neighborPosZ": neighbor[2], "fromBlockName": "minecraft:air", "toBlockName": toName, "fromBlockAuxValue": 0,
+            "toBlockAuxValue": 0, "dimensionId": 0}
+    Registry.dispatch("BlockNeighborChangedServerEvent", args, name)
+
+
+def _box(level, pos, low, high):
+    level.collisions[(0,) + tuple(pos)] = {"min": [pos[i] + low[i] for i in range(3)], "max": [pos[i] + high[i] for i in range(3)]}
+
+
+def testASolidBlockPutOnRichFarmlandTurnsItBackNextTick():
+    # JE FarmBlock.updateShape（上面那一格变了、活不住）排一个 1 刻的 tick，tick 里再判一次 canSurvive、变回沃土
+    for name in (FARMLAND, MOIST):
+        level = _fresh().put((0, 0, 0), name).put((0, 1, 0), "minecraft:stone")
+        _box(level, (0, 1, 0), (0, 0, 0), (1, 1, 1))
+        _neighbor(level, (0, 0, 0), (0, 1, 0), "minecraft:stone", name)
+        assert level.nameAt((0, 0, 0)) == name and len(level.timers) == 1          # 当场不变，等下一刻
+        level.runTimers()
+        assert level.nameAt((0, 0, 0)) == RICH_SOIL, name
+
+
+def testCarpetsFenceGatesFruitsAndSideNeighboursLeaveItAlone():
+    level = _fresh().put((0, 0, 0), MOIST).put((0, 1, 0), "minecraft:white_carpet")
+    _box(level, (0, 1, 0), (0, 0, 0), (1, 0.0625, 1))
+    _neighbor(level, (0, 0, 0), (0, 1, 0), "minecraft:white_carpet")
+    level.put((0, 1, 0), "minecraft:pumpkin")
+    _box(level, (0, 1, 0), (0, 0, 0), (1, 1, 1))
+    _neighbor(level, (0, 0, 0), (0, 1, 0), "minecraft:pumpkin")
+    level.runTimers()
+    assert level.nameAt((0, 0, 0)) == MOIST
+    level.put((1, 0, 0), "minecraft:stone")                                         # 旁边的：不管
+    _neighbor(level, (0, 0, 0), (1, 0, 0), "minecraft:stone")
+    level.runTimers()
+    assert level.nameAt((0, 0, 0)) == MOIST and level.timers == []
+
+
+def testTheCheckLooksAtTheWorldWhenTheTickComes():
+    # 放下又马上拿走（或者活塞推过去还在动）：下一刻上面已经不实心了，不变
+    level = _fresh().put((0, 0, 0), MOIST).put((0, 1, 0), "minecraft:stone")
+    _box(level, (0, 1, 0), (0, 0, 0), (1, 1, 1))
+    _neighbor(level, (0, 0, 0), (0, 1, 0), "minecraft:stone")
+    level.put((0, 1, 0), "minecraft:air")
+    level.collisions.clear()
+    level.runTimers()
+    assert level.nameAt((0, 0, 0)) == MOIST
 
 
 if __name__ == "__main__":
