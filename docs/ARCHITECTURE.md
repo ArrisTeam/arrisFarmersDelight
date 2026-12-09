@@ -49,6 +49,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         PistonPush（活塞推不动、粘性活塞拉不走的方块：JE 里带方块实体的那些，名单用各自现成的表，见「活塞推不动带方块实体的方块」）
                         MobLoot（刀杀死生物的额外掉落、洋葱掉落的概率结算） Slicing（刀切派 / 蛋糕 / 南瓜：剩几片、切片单） Eating（吃一份食物的饥饿 / 饱和度）
                         KnifeWear（刀挖方块 / 雕南瓜掉的那 1 点：硬度 0 不掉、创造模式不掉、耐久魔咒、剩余降到 0 以下才碎，见「刀」）
+                        PumpkinCarve（拿刀雕南瓜：脸朝哪、种子从哪弹出去、初速，见「刀」）
                         Livestock（马饲料 / 狗粮喂给谁、有什么效果） ChestLoot（战利品箱追加物品的掷骰）
                         AnimalFood（原版六种动物认本包的食物：生效的实体定义 -> 每个组件每个出处追加以后的 JSON、换组的事件、定义栈折成现在该下发哪几个、
                         对着读回的现值合并：本包的都在就不发、接上别的模组加的）
@@ -123,6 +124,7 @@ Server/                 服务端
   TableSync             下游在服务端追加的表发给客户端：玩家进服发一次累计的差异，之后每 5 秒看表变没变、补发（客户端的站点表现读的是客户端那一份表）
   Basket                篮子吸掉落物（事件 + 每 0.25 秒轮询，由 Storage 导入来登记）；RopeAndNet 另管卷绳子、安全网弹跳、两种捆的摔落减伤，Stove 另管站上去的烫伤
   KnifeSlicing          刀切蛋糕、用刀拆派 / 蛋糕 / 南瓜掉切片（拆的时候先记切片单、方块真没了才兑现）
+  PumpkinCarving        拿刀右键南瓜雕成雕刻南瓜、弹出 4 颗南瓜种子（ServerItemUseOnEvent 优先级 60，见「刀」）
   ChestLoot             战利品箱第一次打开时追加 FD 的物品（JE 的 add_loot_table），原版战利品表一个字不动
   CraftReturns          工作台合成后补还无序配方的剩余物（读合成格，照 JE 放回原格 / 进背包）
   Backstabbing          背刺魔咒：玩家从背后打中目标时在 DamageEvent 里加伤害
@@ -983,9 +985,17 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 `itemType` 空串、`itemTierLevel` −1、`weaponDamage` 0、`enchant_slot_type` 仍是 16。砧板上插着的刀怎么画按物品类型挑转角（`BoardScene.carvedRoll`），
 `sword` 和空串都落在"别的"那一档（180 度），画法不变；能不能插进板（`BoardStation.canStick`）看 isKnife。下游的刀是旧格式的剑，两种都认。
 
-还没在游戏里量的（`Server/Debug/McdkKnifeTest.py`：`mcdk_test_knife_info` / `mcdk_test_knife_wear`）：五把刀的物品信息、挖掘时间、`q.any_tag` 认不认带 `/` 的方块标签、
+拿刀雕南瓜（`Server/PumpkinCarving.py`，规则 `Shared/Rules/PumpkinCarve.py`；对照表 C-056）：JE 的刀带 `SHEARS_CARVE`，原版 `PumpkinBlock.use` 对它和对剪刀一样——
+点侧面朝那一面、点顶面 / 底面朝着玩家（`player.getDirection().getOpposite()`），换成雕刻南瓜，响 `pumpkin.carve`（1.0 / 1.0，方块中心），从脸那面弹出 4 颗南瓜种子
+（离中心 0.65、离底 0.1，初速 0.05 × 朝向 + 0..0.02、往上 0.05），刀磨 1 点（`Tools.WearHeldKnife`，同挖方块那一点）。潜行拿着东西右键 JE 不调方块的 use，不雕。
+基岩的雕刻南瓜朝向是方块状态 `minecraft:cardinal_direction`（south / west / north / east，Strata 知识库的原版方块表）：先放雕刻南瓜、再 `SetBlockStates` 写朝向；
+值是脸朝的方向、玩家朝向从偏航角算（偏航 0 朝南、90 朝西）这两条是推断，自检读回来核。在 `ServerItemUseOnEvent` 里做（优先级 60），刀本身对方块没有用法，`ret` 取消。
+是不是刀照 `IsKnife`（下游的刀也雕）。
+
+还没在游戏里量的（`Server/Debug/McdkKnifeTest.py`：`mcdk_test_knife_info` / `mcdk_test_knife_wear` / `mcdk_test_knife_carve`）：五把刀的物品信息、挖掘时间、`q.any_tag` 认不认带 `/` 的方块标签、
 魔咒、打一下 / 挖一块的耐久（挖的那一下要 `DestroyBlockEvent` 和 `PlayerDestoryBlock` 同步才读得到）、蜘蛛网掉线、1.21.90 的下界合金刀加载得上、
-防火（扔进岩浆不烧掉）、铁砧（燧石 / 下界合金锭，主会话量）、锻造台把钻石刀升成下界合金刀（魔咒、磨损跟着走）、附魔台出什么、创造栏和图标。
+防火（扔进岩浆不烧掉）、铁砧（燧石 / 下界合金锭，主会话量）、锻造台把钻石刀升成下界合金刀（魔咒、磨损跟着走）、附魔台出什么、创造栏和图标；
+雕南瓜的朝向、`PlayerUseItemToPos` 发不发 `ServerItemUseOnEvent`（不发时自检直接调处理函数核剩下的）、真人右键的手感。
 
 ## 闪亮沙拉（JE 1.3 盛宴，对照 JE）
 

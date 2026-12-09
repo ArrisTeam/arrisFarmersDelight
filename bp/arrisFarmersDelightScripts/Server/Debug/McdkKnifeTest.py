@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""McdkKnifeTest - 五把刀（组件式物品）的游戏内自检（服务端）
+"""McdkKnifeTest - 五把刀（组件式物品）和拿刀雕南瓜的游戏内自检（服务端）
 
-测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用，不会自动运行，没有 RPC 端点。tests/test_knife_items.py、test_knife_wear.py
-管 JSON 和规则写了什么，这里看引擎拿它们做了什么。两个都是一次调完，不用等：
+测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用，不会自动运行，没有 RPC 端点。tests/test_knife_items.py、test_knife_wear.py、
+test_pumpkin_carving.py 管 JSON 和规则写了什么，这里看引擎拿它们做了什么。三个都是一次调完，不用等：
     from arrisFarmersDelightScripts.Server.Debug import McdkKnifeTest as T
     return T.mcdk_test_knife_info()      # 物品信息、标签、挖掘时间、魔咒（只动第一个玩家背包第 0 格，量完清掉）
     return T.mcdk_test_knife_wear()      # 生存模式下打猪、挖方块各掉几点耐久（量完改回创造、清掉刷的猪和掉落物）
+    return T.mcdk_test_knife_carve()     # 拿刀点南瓜的四个侧面和顶面（量完放回空气、清掉掉落物）
 返回里各项（ok 只算标了"算进 ok"的）：
 - info.basic：每把刀 GetItemBasicInfo 的 itemType、maxDurability、maxStackSize、itemCategory、itemTierLevel、weaponDamage、enchant_slot_type、
   customItemType 照实列出；算进 ok：maxDurability = JE 的耐久、maxStackSize 1（整件物品解析失败时是 64、0）。itemCategory 只记下来：
@@ -19,12 +20,14 @@
 - wear：每把刀（燧石刀 1.20.50、下界合金刀 1.21.90 两种格式各一把）：打猪一下掉几点耐久（该是 1：引擎扣 2、Tools.OnKnifeDurability 退回）、
   掉几点血（燧石 3、下界合金 6）、挖羊毛掉几点（该是 1：Tools.OnKnifeMinesBlock，DestroyBlockEvent 要是不是同步来的这里读到 0）、
   挖虞美人（硬度 0）掉 0、挖蜘蛛网掉 1 且掉线（drops）；算进 ok。
+- carve：PlayerUseItemToPos 拿铁刀点南瓜：via 是 "event"（ServerItemUseOnEvent 来了）或 "handler"（没来，直接调处理函数核剩下的）；
+  侧面的脸朝点到的那面、顶面朝着玩家（玩家先转成朝南看，该是 north），cardinal_direction 读回、各掉 4 颗种子、刀各磨 1 点；算进 ok。
 """
 import time
 
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetEngineTypeStr
 from ...Shared.Data import Tags
-from ...Shared.Rules import Knives
+from ...Shared.Rules import Knives, PumpkinCarve
 
 KNIVES = {"arris:flint_knife": (131, 4), "arris:iron_knife": (250, 6), "arris:golden_knife": (32, 12), "arris:diamond_knife": (1561, 8),
           "arris:netherite_knife": (2031, 9)}
@@ -38,6 +41,7 @@ ENCHANTS = (("sharpness", [(9, 2)], None, True), ("looting", [(14, 1)], None, Tr
             ("fortune", [(18, 1)], None, False))
 WEAR_KNIVES = (("arris:flint_knife", 3.0), ("arris:netherite_knife", 6.0))
 AIR = "minecraft:air"
+CD_ATTR = "arrisUsedCD"         # Server/Helpers/Player 的交互冷却
 
 
 def _player():
@@ -156,3 +160,40 @@ def mcdk_test_knife_wear():
     return {"case": "knife_wear", "ok": all(row["ok"] for row in rows), "rows": rows,
             "mode": compFactory.CreateGame(levelId).GetPlayerGameType(playerId), "duration_ms": int((time.time() - started) * 1000)}
 
+
+def mcdk_test_knife_carve():
+    playerId = _player()
+    dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
+    x, y, z = [int(value) for value in compFactory.CreatePos(playerId).GetFootPos()]
+    compFactory.CreateRot(playerId).SetRot((0.0, 0.0))                   # 朝南看：点顶面雕出来的脸该朝北
+    compFactory.CreatePlayer(playerId).SetPlayerGameType(0)               # 生存模式：创造模式刀不磨
+    faces = ((2, "north"), (3, "south"), (4, "west"), (5, "east"), (1, "north"))
+    try:
+        rows = [_carveRow(playerId, face, facing, (x + 3, y, z - 4 + 2 * k), dim) for k, (face, facing) in enumerate(faces)]
+    finally:
+        compFactory.CreatePlayer(playerId).SetPlayerGameType(1)
+        compFactory.CreateItem(playerId).SetEntityItem(_enum().ItemPosType.CARRIED, None, 0)
+    return {"case": "knife_carve", "ok": all(row["ok"] for row in rows), "rows": rows}
+
+
+def _carveRow(playerId, face, facing, pos, dim):
+    from .. import PumpkinCarving
+    placed = _put(pos, PumpkinCarve.PUMPKIN, dim)
+    before = _carry(playerId, "arris:iron_knife")[1]
+    compFactory.CreateBlockInfo(playerId).PlayerUseItemToPos(pos, _enum().ItemPosType.CARRIED, 0, face)
+    via = "event"
+    if (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name") != PumpkinCarve.CARVED:
+        via = "handler"                                                    # PlayerUseItemToPos 没发 ServerItemUseOnEvent：直接调，核剩下的
+        compFactory.CreateModAttr(playerId).SetAttr(CD_ATTR, False)
+        PumpkinCarving.OnCarvePumpkin({"entityId": playerId, "itemDict": {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1},
+                                       "blockName": PumpkinCarve.PUMPKIN, "x": pos[0], "y": pos[1], "z": pos[2], "face": face,
+                                       "dimensionId": dim, "ret": False})
+    block = compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}
+    states = compFactory.CreateBlockState(levelId).GetBlockStates(pos, dim) or {}
+    row = {"face": face, "placed": placed, "via": via, "block": block.get("name"), "facing": states.get(PumpkinCarve.FACING_STATE),
+           "expected": facing, "wear": before - _carried(playerId)[1], "drops": _drops(pos, dim)}
+    row["ok"] = (row["block"] == PumpkinCarve.CARVED and row["facing"] == facing and row["wear"] == 1
+                 and (PumpkinCarve.SEEDS, PumpkinCarve.SEED_COUNT) in row["drops"])
+    _put(pos, AIR, dim)
+    compFactory.CreateModAttr(playerId).SetAttr(CD_ATTR, False)           # 交互冷却：下一面接着点
+    return row
