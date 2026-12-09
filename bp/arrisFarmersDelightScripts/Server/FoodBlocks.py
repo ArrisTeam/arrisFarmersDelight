@@ -7,7 +7,8 @@
 照战利品表掉东西（JE 的 updateShape 返回空气 -> destroyBlock(pos, true)：整份掉自己、吃过的掉碗……，派什么都不掉）。
 """
 from .EventRegistry import registerHandler
-from .Helpers.Engine import compFactory, levelId, System, GetBlockEntityData, GetCarriedItem, ShowTip
+from .Helpers.Drops import PopItem
+from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerBlockMolang
 from .Helpers.Items import IsKnife
 from .Helpers.Placement import FacingOfAux
@@ -15,7 +16,8 @@ from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem, GiveO
 from ..Shared.Data import Tips
 from ..Shared.Data.Food import pieList, platePackagedFoodDict
 from ..Shared.Data.Slicing import PIE_BITES, SLICE_SOUND, pieSliceItems
-from ..Shared.Rules import BoardSupport, JeSounds, RigidSupport
+from ..Shared.Rules import BoardSupport, JeSounds, RigidSupport, Slicing
+from ..Shared.Rules.Placement import facingOfYaw
 from ..Shared.Rules.Eating import SATURATION, canEat, eatenFood
 
 AIR = {"name": "minecraft:air"}
@@ -61,10 +63,10 @@ def OnEatPie(args):
     if not blockEntityData:
         return
     if cutting:
-        # 手里拿着刀：切下一片掉在派上，不吃、不耗刀（JE 的 PieBlock.cutSlice）
+        # 手里拿着刀：切下一片朝玩家那边飞出来，不吃、不耗刀（JE 的 PieBlock.cutSlice；原来没有初速）
         _takeBite(dimensionId, blockPos, blockEntityData)
-        System.CreateEngineItemEntity({"newItemName": sliceItem, "newAuxValue": 0, "count": 1}, dimensionId,
-                                      (blockPos[0] + 0.5, blockPos[1] + 0.3, blockPos[2] + 0.5))
+        offset, motion = Slicing.pieSliceDrop(facingOfYaw(compFactory.CreateRot(playerId).GetRot()[1]))
+        PopItem(dimensionId, tuple(corner + shift for corner, shift in zip(blockPos, offset)), {"newItemName": sliceItem, "newAuxValue": 0, "count": 1}, motion)
         ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *SLICE_SOUND)
         return
     ToAllPlayerPlaySound(dimensionId, JeSounds.center(blockPos), *JeSounds.PIE_EAT)

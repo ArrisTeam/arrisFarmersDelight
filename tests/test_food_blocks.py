@@ -153,6 +153,19 @@ def testKnifeSlicingIgnoresHungerAndCreativeAlwaysEats():
     assert world.blocks[(0,) + POS]["data"]["blockStatus"] == 1.0 and world.entities["p1"]["effects"] == [("speed", 30, 0)]
 
 
+def testTheCutSliceFliesOutTowardsThePlayer():
+    """JE PieBlock.cutSlice（java:167-169）：(x + 0.5, y + 0.3, z + 0.5)，初速朝玩家那边 0.15（玩家面朝方向的反方向）、向上 0.05（对照表 B-238）；原来没有初速。"""
+    for yaw, motion in ((0.0, (0.0, 0.05, -0.15)), (90.0, (0.15, 0.05, 0.0)), (180.0, (0.0, 0.05, 0.15)), (-90.0, (-0.15, 0.05, 0.0))):
+        _pie(KNIFE)
+        world.motions.clear()
+        world.itemEntities.clear()
+        world.entities["p1"]["rot"] = (10.0, yaw)
+        _click()
+        (_item, _dim, pos), = world.spawned
+        (entityId,) = list(world.itemEntities)
+        assert pos == (POS[0] + 0.5, POS[1] + 0.3, POS[2] + 0.5) and world.motions[entityId] == motion, (yaw, world.motions)
+
+
 def testThePieIsGoneAfterTheFourthBite():
     _pie(None, eaten=3.0)
     _click()

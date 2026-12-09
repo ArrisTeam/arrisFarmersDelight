@@ -11,6 +11,7 @@
 import time
 
 from .EventRegistry import registerHandler
+from .Helpers.Drops import PopItem
 from .Helpers.Engine import compFactory, levelId, System, DestroyEntity, GetBlockEntityData, GetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import IsKnife
@@ -65,12 +66,29 @@ def OnKnifeOnCake(args):
     args["cancel"] = True          # 手里拿着刀不吃蛋糕
     if SetPlayerUsedCD(playerId) is True:
         return
-    blockName = args["blockName"]
-    blockPos = (args["x"], args["y"], args["z"])
-    dimensionId = args["dimensionId"]
+    _cutCake(args["blockName"], (args["x"], args["y"], args["z"]), args["dimensionId"], args.get("aux"))
+
+
+# 优先级 60（和拿刀雕南瓜一样，只认蛋糕）：JE 的 onCakeInteraction 挂在 RightClickBlock 事件上，在"潜行拿着东西不调方块的 use"之前，潜行照样切；
+# 潜行拿着东西时引擎不发方块使用（ServerBlockUseEvent），只有物品使用这一个事件，在这里切（对照表 B-251）。不潜行时切在上面的方块使用里，这里不管
+@registerHandler("ServerItemUseOnEvent", match=cutsLikeACake, priority=60)
+def OnSneakKnifeOnCake(args):
+    playerId = args["entityId"]
+    if compFactory.CreatePlayer(playerId).isSneaking() is not True or _knifeInHand(playerId) is None:
+        return None
+    args["ret"] = True
+    if SetPlayerUsedCD(playerId) is not True:
+        _cutCake(args["blockName"], (args["x"], args["y"], args["z"]), args["dimensionId"], args.get("blockAuxValue"))
+    return True
+
+
+def _cutCake(blockName, blockPos, dimensionId, aux):
+    """刀切下一片：蛋糕少一口（最后一口切完没了），插蜡烛的变成少一口的蛋糕、掉出蜡烛；切下的那片从切口往西飞出来、响切声。"""
     blockInfo = compFactory.CreateBlockInfo(levelId)
+    bites = 0                      # 插蜡烛的蛋糕：JE 的切片写在 pos.getX()，当已吃 0 口
     if blockName == Data.CAKE:
-        nextBites = Rules.cakeAfterCut(_cakeBites(blockPos, dimensionId, args.get("aux")))
+        bites = _cakeBites(blockPos, dimensionId, aux)
+        nextBites = Rules.cakeAfterCut(bites)
         if nextBites is None:
             blockInfo.SetBlockNew(blockPos, AIR, 0, dimensionId)
         else:
@@ -83,7 +101,8 @@ def OnKnifeOnCake(args):
         candle = Rules.candleOf(blockName)
         if candle:
             _spawn(dimensionId, blockPos, candle, 1)
-    _spawn(dimensionId, blockPos, Data.CAKE_SLICE, 1)
+    offset, motion = Rules.cakeSliceDrop(bites)       # 从切口那边往西飞出来（KnifeItem.onCakeInteraction；原来在方块中心、没有初速）
+    PopItem(dimensionId, tuple(corner + shift for corner, shift in zip(blockPos, offset)), {"newItemName": Data.CAKE_SLICE, "newAuxValue": 0, "count": 1}, motion)
     ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *Data.SLICE_SOUND)
 
 

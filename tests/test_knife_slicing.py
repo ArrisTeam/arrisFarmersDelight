@@ -17,6 +17,17 @@ ItemTags = fdtest.load("Shared.Rules.ItemTags")
 Tags = fdtest.load("Shared.Data.Tags")
 
 KNIFE = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
+SNEAKING = set()
+_basePlayer = world._Player
+
+
+def _playerWithSneaking(target):
+    methods = dict(_basePlayer(target))
+    methods["isSneaking"] = lambda: target in SNEAKING
+    return methods
+
+
+world._Player = _playerWithSneaking
 POS = (3, 64, 3)
 CAKE_SLICE = "arris:cake_slice"
 
@@ -47,6 +58,9 @@ def _setUp(hand=KNIFE, creative=False):
             ("DestroyBlockEvent", KnifeSlicing.SLICEABLE, KnifeSlicing.OnBrokeSliceable),
             ("DestroyBlockEvent", "minecraft:pumpkin", KnifeSlicing.OnBrokePumpkin)):
         Registry.registerHandler(event, match=match)(handler)
+    Registry.registerHandler("ServerItemUseOnEvent", match=KnifeSlicing.cutsLikeACake, priority=60)(KnifeSlicing.OnSneakKnifeOnCake)
+    SNEAKING.clear()
+    world.motions.clear()
     world.players.clear()
     world.entities.clear()
     world.blocks.clear()
@@ -83,6 +97,61 @@ def testKnifeOnCakeCutsASliceInsteadOfEating():
     assert args["cancel"] is True
     assert world.blocks[(0,) + POS]["states"] == {"bite_counter": 1}
     assert world.spawnedNames() == [(CAKE_SLICE, 1)]
+
+
+def _slice():
+    """切下来的那一片：(生成的位置, 初速)。"""
+    (pos,) = [pos for item, _dim, pos in world.spawned if item["newItemName"] == CAKE_SLICE]
+    (entityId,) = [entityId for entityId, item in world.itemEntities.items() if item["newItemName"] == CAKE_SLICE]
+    return pos, world.motions.get(entityId)
+
+
+def testTheCakeSliceFliesOutWestFromTheCutSide():
+    """JE KnifeItem.onCakeInteraction（java:113-115）：(x + 已吃口数 × 0.1, y + 0.2, z + 0.5)，初速 (-0.05, 0, 0)；插蜡烛的蛋糕（java:96-98）写的是 x，
+    当已吃 0 口（对照表 B-250）。原来在方块中心 (x + 0.5, y + 0.5, z + 0.5)、没有初速。"""
+    for bites in (0, 3, 6):
+        _setUp()
+        world.setBlock(POS[0], POS[1], POS[2], "minecraft:cake", states={"bite_counter": bites})
+        _use("minecraft:cake")
+        pos, motion = _slice()
+        assert abs(pos[0] - (POS[0] + bites * 0.1)) < 1e-9 and pos[1:] == (POS[1] + 0.2, POS[2] + 0.5) and motion == (-0.05, 0.0, 0.0), (bites, pos, motion)
+    _setUp()
+    world.setBlock(POS[0], POS[1], POS[2], "minecraft:red_candle_cake", states={"lit": False})
+    _use("minecraft:red_candle_cake")
+    assert _slice() == ((POS[0], POS[1] + 0.2, POS[2] + 0.5), (-0.05, 0.0, 0.0))
+
+
+def _sneakUse(blockName, aux=0, hand=KNIFE):
+    args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "blockName": blockName, "blockAuxValue": aux,
+            "itemDict": dict(hand) if hand else None, "face": 1, "ret": False}
+    handled = Registry.dispatch("ServerItemUseOnEvent", args, blockName)
+    world.runTimers()
+    return args, handled
+
+
+def testSneakingWithAKnifeStillCutsTheCake():
+    """JE 的 onCakeInteraction 挂在 RightClickBlock 事件上，在"潜行拿着东西不调方块的 use"之前：潜行照样切（对照表 B-251）。
+    这边潜行拿着东西时引擎不发方块使用，只有物品使用：在那里切、置 ret。不潜行时那一下归方块使用，物品使用这里不再切一次。"""
+    _setUp()
+    SNEAKING.add("p1")
+    world.setBlock(POS[0], POS[1], POS[2], "minecraft:cake", states={"bite_counter": 2})
+    args, handled = _sneakUse("minecraft:cake", aux=2)
+    assert args["ret"] is True and handled is True and world.blocks[(0,) + POS]["states"] == {"bite_counter": 3}
+    assert world.spawnedNames() == [(CAKE_SLICE, 1)]
+    _setUp()
+    SNEAKING.add("p1")
+    world.setBlock(POS[0], POS[1], POS[2], "minecraft:red_candle_cake", states={"lit": False})
+    _sneakUse("minecraft:red_candle_cake")
+    assert world.blockName(*POS) == "minecraft:cake" and sorted(world.spawnedNames()) == sorted([("minecraft:red_candle", 1), (CAKE_SLICE, 1)])
+    _setUp()
+    world.setBlock(POS[0], POS[1], POS[2], "minecraft:cake", states={"bite_counter": 2})
+    args, handled = _sneakUse("minecraft:cake", aux=2)
+    assert args["ret"] is False and not handled and world.spawned == [], "不潜行：切在方块使用里"
+    _setUp(hand={"newItemName": "minecraft:wheat", "newAuxValue": 0, "count": 1})
+    SNEAKING.add("p1")
+    world.setBlock(POS[0], POS[1], POS[2], "minecraft:cake", states={"bite_counter": 2})
+    args, handled = _sneakUse("minecraft:cake", aux=2, hand={"newItemName": "minecraft:wheat", "newAuxValue": 0, "count": 1})
+    assert args["ret"] is False and not handled and world.spawned == [], "潜行但手里不是刀：不管"
 
 
 def testTheCakeSliceSoundIsWoolBreakingAtPointEightInTheMiddleOfTheBlock():

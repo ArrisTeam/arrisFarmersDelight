@@ -26,6 +26,22 @@ def testCakeSlicesLeftIsSevenMinusBitesEaten():
     assert Rules.cakeSlicesLeft(None) == 7
 
 
+def testTheCakeSliceComesOutOfTheCutSideFlyingWest():
+    """KnifeItem.onCakeInteraction（java:113-115）：(x + 已吃口数 × 0.1, y + 0.2, z + 0.5)，初速 (-0.05, 0, 0)（对照表 B-250）。"""
+    assert Rules.cakeSliceDrop(0) == ((0.0, 0.2, 0.5), (-0.05, 0.0, 0.0))
+    at, motion = Rules.cakeSliceDrop(6)
+    assert abs(at[0] - 0.6) < 1e-12 and at[1:] == (0.2, 0.5) and motion == (-0.05, 0.0, 0.0)
+    assert Rules.cakeSliceDrop(None) == Rules.cakeSliceDrop(0)
+
+
+def testThePieSliceFliesTowardsThePlayer():
+    """PieBlock.cutSlice（java:167-169）：方块中心 (0.5, 0.3, 0.5)，初速是玩家面朝方向的反方向 × 0.15、向上 0.05（对照表 B-238）。"""
+    south, west, north, east = 0, 1, 2, 3                 # Placement.facingOfYaw 的下标
+    assert Rules.pieSliceDrop(south) == ((0.5, 0.3, 0.5), (0.0, 0.05, -0.15)), "面朝南的玩家站在派的北边：往北飞"
+    assert Rules.pieSliceDrop(north) == ((0.5, 0.3, 0.5), (0.0, 0.05, 0.15))
+    assert Rules.pieSliceDrop(west)[1] == (0.15, 0.05, 0.0) and Rules.pieSliceDrop(east)[1] == (-0.15, 0.05, 0.0)
+
+
 def testCakeLosesOneBiteUntilTheLastSliceIsCutAway():
     assert [Rules.cakeAfterCut(bites) for bites in range(7)] == [1, 2, 3, 4, 5, 6, None]
 

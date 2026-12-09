@@ -27,8 +27,8 @@ _placed = []
 # tests/test_selftest_registry.py 对着源码里登记的函数名核对这张表有没有漏
 ITEM_USE_ORDER = ["OnUseItemOnPlacedSkillet", "OnServerCuttingBoardItemUse", "OnUseItemOnHarvestable", "OnUseItemOnComposter",
                   "OnPlaceWildCrop", "OnUseSkilletItem",
-                  "OnPlaceItemAsBlock", "OnPlaceRopeOnRope", "OnPlaceFullMat", "OnPlaceHalfMat", "OnCarvePumpkin", "OnServerItemUse", "OnStoveFire",
-                  "OnServerStoveItemUse"]
+                  "OnPlaceItemAsBlock", "OnPlaceRopeOnRope", "OnPlaceFullMat", "OnPlaceHalfMat", "OnSneakKnifeOnCake", "OnCarvePumpkin",
+                  "OnServerItemUse", "OnStoveFire", "OnServerStoveItemUse"]
 
 
 def _player():

@@ -26,6 +26,16 @@ PUMPKIN = "minecraft:pumpkin"
 PUMPKIN_SLICE = "arris:pumpkin_slice"
 PUMPKIN_SLICES = 4
 
+# 刀切下的那一片从哪、带着什么初速出来（初速的单位同 JE 的 setDeltaMovement：每刻几格；位置是离方块角的距离，占方块边长的比例）：
+# 蛋糕（KnifeItem.onCakeInteraction java:107-120 / 93-105）：(已吃口数 × 0.1, 0.2, 0.5)，初速 (-0.05, 0, 0)——往西飞，JE 的蛋糕从西边吃起；
+# 插蜡烛的蛋糕写的是 pos.getX()，即已吃口数当 0
+CAKE_SLICE_STEP = 0.1
+CAKE_SLICE_HEIGHT = 0.2
+CAKE_SLICE_MOTION = (-0.05, 0.0, 0.0)
+# 派（PieBlock.cutSlice java:167-169）：方块中心 (0.5, 0.3, 0.5)，初速朝玩家那边（玩家面朝方向的反方向）0.15、向上 0.05
+PIE_SLICE_AT = (0.5, 0.3, 0.5)
+PIE_SLICE_SPEED, PIE_SLICE_UP = 0.15, 0.05
+
 # 刀切下一片派 / 蛋糕的声音 (声音名, 音量, 音调)：FD 的 block.food.slice 就是原版羊毛的破坏声（sounds.json；采样 dig/cloth1-4，基岩版 dig.cloth 同），
 # 0.8 / 0.8（PieBlock.cutSlice java:170、KnifeItem.onCakeInteraction java:100 / 117），在方块中心放。原来放的是砧板的刀声（定义自带 1.5 倍）
 SLICE_SOUND = ("dig.cloth", 0.8, 0.8)
