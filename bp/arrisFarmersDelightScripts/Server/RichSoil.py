@@ -80,9 +80,12 @@ def OnRichSoilRandomTick(args):
     pos = (args["posX"], args["posY"], args["posZ"])
     world = FarmWorld(args["dimensionId"])
     abovePos = FarmEdits.above(pos)
-    colony = ColonyRules.MUSHROOM_TO_COLONY.get(world.nameAt(abovePos))
+    aboveName = world.nameAt(abovePos)
+    colony = ColonyRules.MUSHROOM_TO_COLONY.get(aboveName)
+    if colony is None and aboveName in ColonyRules.COLONY_BLOCKS and world.growthAt(abovePos) in ColonyRules.SPROUT_GROWTH:
+        colony = aboveName                    # 菌落"单个蘑菇"那一档（有机肥上放的蘑菇，有机肥堆成了沃土）：JE 这里是原版蘑菇
     if colony is not None:
-        PlaceColony(world, abovePos, colony)
+        PlaceColony(world, abovePos, colony)  # JE convertMushroomToColony：变成年龄 0 的菌落，这一刻不再催熟
         return
     _tryBoost(world, pos)
 

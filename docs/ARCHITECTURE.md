@@ -884,11 +884,13 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 - 放下菌落物品（剪刀剪下的满龄菌落、创造栏拿的）：满龄，growth 7（JE `MushroomColonyItem.getPlacementState`）。引擎放下的是方块的缺省状态 growth 0，物品的 aux 不管用
   （3.10 实机：aux 0 和 7 放下都是 0，剪刀剪下的菌落物品 aux 是 0），`Server/MushroomColony.OnMushroomColonyPlaced` 在 `EntityPlaceBlockAfterServerEvent`
   （实体拿方块物品放下方块之后来，`fullName` 是菌落；3.10 实机：玩家放下时来，脚本 `SetBlockNew` 放的不来）里把那一格改成 `ColonyRules.PLACED_GROWTH`。
-- 沃土把上面的蘑菇变成菌落（沃土的随机刻）、玩家拿蘑菇点沃土 / 有机肥的顶面（`Server/Crops`）：`PlaceColony`，年龄 0（growth 2）。都是脚本放的，不会被改成满龄。
+- 沃土把上面的蘑菇变成菌落（沃土的随机刻）、玩家拿蘑菇点沃土的顶面（`Server/Crops`）：`PlaceColony`，年龄 0（growth 2）。都是脚本放的，不会被改成满龄。
+- 玩家拿蘑菇点有机肥的顶面（`Server/Crops`）：growth 0，单个蘑菇那一档（JE 有机肥上一直是一颗原版蘑菇，见「沃土与沃土耕地」）。
 - 世界生成（`bp/netease_features/*_mushroom_colony_feature.json`）：growth 2–7 按权重放，四个年龄各占四分之一（JE 是 0–3 均匀取）。
-- growth 0–1 只剩旧存档里放下的（改成满龄以前放下的菌落物品都是它）和不带状态的 `/setblock`、`/fill` 放出来的：脚下是沃土时第一次随机刻换成年龄 0 的样子，
-  别的地面上不长、一直是单个蘑菇（骨粉催得动）。
-测试：`tests/test_farm_server_glue.py`（放置事件 → growth 7，两种菌落、物品 aux 0 / 7；拿蘑菇点沃土 / 有机肥仍是 growth 2；沃土的随机刻、生长、收获）、
+- growth 0–1 是有机肥上的蘑菇、旧存档里放下的（改成满龄以前放下的菌落物品都是它）和不带状态的 `/setblock`、`/fill` 放出来的：脚下是沃土时第一次随机刻
+  （菌落自己的、或者沃土的）换成年龄 0 的样子，别的地面上不长、一直是单个蘑菇（骨粉催得动）。
+测试：`tests/test_farm_server_glue.py`（放置事件 → growth 7，两种菌落、物品 aux 0 / 7；拿蘑菇点沃土仍是 growth 2；沃土的随机刻、生长、收获）、
+`tests/test_rich_soil_glue.py`（拿蘑菇点有机肥是 growth 0、上面不是空气不放、沃土的随机刻把它换成年龄 0）、
 `tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
 游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
 
@@ -916,6 +918,11 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   原版的藤蔓没有可调用的骨粉接口，照基岩版的 `CaveVinesBlock::onFertilized`（Strata 知识库的 3.9 反编译）直接换方块：下面一格还是洞穴藤蔓的换成结了果的身，
   不然换成结了果的头，`growing_plant_age` 带过去（`RichSoilRules.berriedVine`），只冒骨粉的粒子；已经结了果的不是合法目标。别的模组登记进这个标签的倒挂植物
   这边没有办法催，不动。没在游戏里核过的：换成的两个方块名对不对得上头 / 身、粒子在不在那一格。
+- 蘑菇放在沃土 / 有机肥上（对照表 A-125）：JE 放下的是原版蘑菇（两种地面都在 `mushroom_grow_block` 里，什么光照都放得下），沃土的下一次随机刻才把它变成
+  年龄 0 的菌落，有机肥上一直是一颗蘑菇。基岩版的原版蘑菇站不住自定义方块（2026-12-07 实机，见「和 JE 的出入」），所以 `Server/Crops._putMushroom` 自己放：
+  沃土上当场放年龄 0 的菌落；有机肥上放菌落"单个蘑菇"那一档（growth 0：样子是一颗蘑菇、打掉掉 1 个、不在沃土上不长，见「蘑菇菌落」），有机肥堆成沃土以后
+  沃土的随机刻照 JE 的 `convertMushroomToColony` 把它换成年龄 0、这一刻不再催熟（`RichSoil.OnRichSoilRandomTick`）。上面那一格得是空气（原来不看，
+  野生作物、菌落这些会被换掉还扣一个蘑菇）。测试 `tests/test_rich_soil_glue.py`。
 
 ## 战利品、刀与喂养（对照 JE）
 
@@ -1656,6 +1663,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 夜里看不到天的格子亮度估高（对照表 A-003 的边界）：JE 的作物看不随昼夜变的原始亮度，引擎只给带昼夜的亮度、没有单独读天空光的接口，
   这边估成 min(15, 引擎给的 + 变暗量)（见「作物生长与耕地」）。天空光占上风的格子是准的；夜里只有方块光（或者什么光都没有）的格子估高，
   最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长、种得下、活得住（JE 都不行），白天的随机刻才掉、白天才种不下。
+- 蘑菇放在沃土 / 有机肥上（对照表 A-125，见「沃土与沃土耕地」）：JE 放下的是原版蘑菇，基岩版的原版蘑菇站不住自定义方块
+  （2026-12-07 实机：脚本把蘑菇放在沃土 / 沃土耕地上，一有邻居更新就掉），所以放成菌落：沃土上当场就是年龄 0 的菌落（JE 要等沃土的下一次随机刻，
+  平均 4096 / 3 刻、约 68 秒——这边少等这一段）；有机肥上是菌落"单个蘑菇"那一档，和 JE 的一颗蘑菇不一样的地方：骨粉把它催成菌落
+  （JE 对原版蘑菇用骨粉是试着长成巨型蘑菇）；有机肥堆成沃土后菌落自己的随机刻也会把它换成年龄 0、同一刻还可能再长一龄（JE 只有沃土的随机刻变，这一刻不长）。
 - 沃土耕地上面压了东西变回沃土（对照表 A-143，见「沃土与沃土耕地」）："实心"拿引擎的碰撞盒照 JE 的公式算，基岩版的碰撞盒和 Java 的不一样的方块照基岩版的算；
   JE `forceSolidOn` 的原版方块只按名字认了放得到耕地上面、碰撞盒又不够的那些，名单外的照碰撞盒算；
   变回沃土时 JE 把站在上面的实体往上推 1 像素（`pushEntitiesUp`），这边没做（上面压着实心方块，站不上去）。

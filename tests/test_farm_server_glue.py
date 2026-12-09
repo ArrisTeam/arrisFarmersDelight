@@ -431,9 +431,10 @@ def testAPlacedColonyItemIsAMatureColonyWhateverItsAux():
     assert level.statesAt((0, 1, 0)) is None, "放下的是原版蘑菇：不管"
 
 
-def testAMushroomPutOnRichSoilOrCompostIsStillAnAgeZeroColony():
-    # 玩家拿蘑菇点沃土 / 有机肥的顶面：Crops 在 ServerItemUseOnEvent 里当场用 PlaceColony 放成年龄 0（growth 2），脚本放的不发放置事件
-    for ground in ("arris:rich_soil", "arris:organic_compost_stage0"):
+def testAMushroomPutOnRichSoilIsStillAnAgeZeroColony():
+    # 玩家拿蘑菇点沃土的顶面：Crops 在 ServerItemUseOnEvent 里当场用 PlaceColony 放成年龄 0（growth 2），脚本放的不发放置事件
+    # （有机肥上是单个蘑菇那一档：tests/test_rich_soil_glue.py）
+    for ground in ("arris:rich_soil",):
         for mushroom, colony in (("minecraft:brown_mushroom", "arris:brown_mushroom_colony"),
                                  ("minecraft:red_mushroom", "arris:red_mushroom_colony")):
             level = _fresh().put((0, 0, 0), ground)

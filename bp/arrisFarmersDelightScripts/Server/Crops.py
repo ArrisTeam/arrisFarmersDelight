@@ -18,8 +18,8 @@ from .BoneMeal import ApplyBoneMeal
 from .MushroomColony import PlaceColony
 from ..Shared.Data import Tips
 from ..Shared.Data.Farming import cropsDict
-from ..Shared.Rules import CropTick, TomatoVine
-from ..Shared.Rules.ColonyRules import COLONY_BLOCKS
+from ..Shared.Rules import CropTick, FarmEdits, TomatoVine
+from ..Shared.Rules.ColonyRules import COLONY_BLOCKS, GROWABLE_ON, GROWTH_STATE, MUSHROOM_TO_COLONY, SPROUT_GROWTH
 from ..Shared.Rules.CropGrowth import splitStage
 from ..Shared.Rules.Ticks import probability
 
@@ -145,15 +145,26 @@ def OnServerItemUse(args):
         if SetPlayerUsedCD(playerId) is True:
             return
         ApplyBoneMeal(playerId, itemDict, blockName, (x, y, z), dimensionId)
-    elif face == 1 and blockName in _MUSHROOM_GROUND and itemName in ("minecraft:brown_mushroom", "minecraft:red_mushroom"):
-        # 蘑菇放在有机肥 / 沃土上长成蘑菇菌落
-        if SetPlayerUsedCD(playerId) is True:
-            return
-        SetNotCreateItem(playerId, itemDict)
-        ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), "dig.grass")
-        colony = "arris:brown_mushroom_colony" if itemName == "minecraft:brown_mushroom" else "arris:red_mushroom_colony"
-        PlaceColony(FarmWorld(dimensionId), (x, y + 1, z), colony)
-        Deeds.done(playerId, Deeds.PLACED_BLOCK, colony)
+    elif face == 1 and blockName in _MUSHROOM_GROUND and itemName in MUSHROOM_TO_COLONY:
+        _putMushroom(playerId, itemDict, blockName, (x, y + 1, z), dimensionId)
+
+
+def _putMushroom(playerId, itemDict, ground, pos, dimensionId):
+    """玩家拿蘑菇点沃土 / 有机肥的顶面（JE：放下的是原版蘑菇，两种地面都在 mushroom_grow_block 里、什么光照都放得下）。
+    基岩版原版蘑菇站不住自定义方块（2026-12-07 实机：脚本放上去，一有邻居更新就掉），放成菌落：沃土上当场是年龄 0（JE 是沃土下一次随机刻才变）；
+    有机肥上 JE 一直是一颗蘑菇，用菌落"单个蘑菇"那一档（growth 0，不在沃土上不长；有机肥堆成沃土后沃土的随机刻再变年龄 0，见 Server/RichSoil）。
+    上面那一格得是空气（不换掉别的东西）。"""
+    if GetBlockName(pos, dimensionId) != "minecraft:air" or SetPlayerUsedCD(playerId) is True:
+        return
+    SetNotCreateItem(playerId, itemDict)
+    ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1] - 0.5, pos[2] + 0.5), "dig.grass")
+    colony = MUSHROOM_TO_COLONY[itemDict["newItemName"]]
+    world = FarmWorld(dimensionId)
+    if ground in GROWABLE_ON:
+        PlaceColony(world, pos, colony)
+    else:
+        world.apply([FarmEdits.block(pos, colony), FarmEdits.states(pos, {GROWTH_STATE: SPROUT_GROWTH[0]})])
+    Deeds.done(playerId, Deeds.PLACED_BLOCK, colony)
 
 
 def _refuseInTheDark(args, cropName, blockName, face, pos, dimensionId):

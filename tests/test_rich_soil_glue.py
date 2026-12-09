@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""沃土 / 沃土耕地的服务端接线（Server/RichSoil）对着假引擎（farmengine）跑：锄沃土、上面压了实心方块、下面倒挂的洞穴藤蔓。规则本身在 test_rich_soil_rules 里。"""
+"""沃土 / 沃土耕地的服务端接线（Server/RichSoil、Server/Crops 放蘑菇那一段）对着假引擎（farmengine）跑：锄沃土、上面压了实心方块、
+下面倒挂的洞穴藤蔓、蘑菇放在沃土 / 有机肥上。规则本身在 test_rich_soil_rules 里。"""
 from __future__ import print_function
 
 import fdtest
@@ -11,8 +12,10 @@ LEVEL = farmengine.Level()
 farmengine.install(LEVEL)
 
 Registry = fdtest.load("Server.EventRegistry")
+Crops = fdtest.load("Server.Crops")
 BoneMeal = fdtest.load("Server.BoneMeal")
 RichSoil = fdtest.load("Server.RichSoil")
+MushroomColony = fdtest.load("Server.MushroomColony")
 
 RICH_SOIL, FARMLAND, MOIST = "arris:rich_soil", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"
 HOE = "minecraft:iron_hoe"
@@ -194,6 +197,54 @@ def testMoistRichFarmlandBoostsTheVineBelowToo():
     _roll(0.0)
     _tick(MOIST)
     assert level.nameAt((0, -1, 0)) == HEAD and level.statesAt((0, -1, 0))[AGE] == 2
+
+
+# ---------------- 蘑菇放在沃土 / 有机肥上（A-125）----------------
+
+COMPOSTS = tuple("arris:organic_compost_stage%d" % stage for stage in range(4))
+BROWN, RED = "arris:brown_mushroom_colony", "arris:red_mushroom_colony"
+
+
+def _putMushroom(level, ground, mushroom, player="p1"):
+    _hold(level, player, mushroom)
+    level.hands[player]["count"] = 4
+    args = {"itemDict": level.hands[player], "blockName": ground, "x": 0, "y": 0, "z": 0, "face": 1, "dimensionId": 0, "entityId": player,
+            "ret": False}
+    Registry.dispatch("ServerItemUseOnEvent", args, ground)
+    return args
+
+
+def testAMushroomOnCompostIsASingleMushroomThatDoesNotSpread():
+    # JE：放下的就是原版蘑菇，有机肥不把它变成菌落（只有沃土的随机刻变）。基岩版原版蘑菇站不住自定义方块（2026-12-07 实机），
+    # 用菌落"单个蘑菇"那一档（growth 0：样子是一个蘑菇、打掉掉 1 个、不在沃土上不长）代替
+    for ground in COMPOSTS:
+        for mushroom, colony in (("minecraft:brown_mushroom", BROWN), ("minecraft:red_mushroom", RED)):
+            level = _fresh().put((0, 0, 0), ground)
+            _putMushroom(level, ground, mushroom)
+            assert level.nameAt((0, 1, 0)) == colony and level.statesAt((0, 1, 0))["arris:growth"] == 0, (ground, mushroom)
+            assert level.hands["p1"]["count"] == 3
+            MushroomColony.random = ScriptRng(randoms=[0.0])
+            _tick(colony, (0, 1, 0))
+            assert level.statesAt((0, 1, 0))["arris:growth"] == 0, "有机肥上不长"
+
+
+def testTheCellAboveMustBeAir():
+    # 原来不看上面那一格，野生作物、菌落、火把会被换掉还扣一个蘑菇（对照表 3.21 第 2 条）
+    for ground in (RICH_SOIL, COMPOSTS[0]):
+        level = _fresh().put((0, 0, 0), ground).put((0, 1, 0), RED, **{"arris:growth": 7})
+        _putMushroom(level, ground, "minecraft:brown_mushroom")
+        assert level.nameAt((0, 1, 0)) == RED and level.statesAt((0, 1, 0))["arris:growth"] == 7 and level.hands["p1"]["count"] == 4
+
+
+def testRichSoilTurnsTheSingleMushroomIntoAnAgeZeroColony():
+    # 有机肥堆成沃土以后：JE 是沃土的下一次随机刻把原版蘑菇变成年龄 0 的菌落、这一刻不再催熟；这边沃土的随机刻把单个蘑菇那一档换成年龄 0
+    level = _fresh().put((0, 0, 0), RICH_SOIL).put((0, 1, 0), BROWN, **{"arris:growth": 0})
+    _roll(0.0, 2)
+    _tick(RICH_SOIL)
+    assert level.statesAt((0, 1, 0))["arris:growth"] == 2 and level.particles == []
+    level.put((0, 1, 0), BROWN, **{"arris:growth": 1})
+    _tick(RICH_SOIL)
+    assert level.statesAt((0, 1, 0))["arris:growth"] == 2
 
 
 if __name__ == "__main__":
