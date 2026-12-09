@@ -121,5 +121,50 @@ def testAMissingFloorIsReportedAndPutBack():
     assert start["ok"] is False and start["not_placed"] and world.timers == [] and world.modes.get("p1", 1) == 1
 
 
+def testTheDispenserSelfTestLoadsTwoDispensersPowersThemAndPutsEverythingBack():
+    _setUp()
+    Registry.registerHandler("AddEntityServerEvent", priority=-100)(T._noteDispensed)
+    containers = {}
+    baseItem = world._Item
+
+    def _Item(target):
+        methods = dict(baseItem(target))
+
+        def spawn(itemDict, slot, pos, dim=0):
+            if itemDict:
+                containers.setdefault(tuple(pos), {})[slot] = dict(itemDict)
+            else:
+                containers.get(tuple(pos), {}).pop(slot, None)
+            return True
+
+        methods.update(SpawnItemToContainer=spawn,
+                       GetContainerItem=lambda pos, slot, dim=0, getUserData=False: containers.get(tuple(pos), {}).get(slot))
+        return methods
+
+    world._Item = _Item
+    try:
+        start = T.mcdk_test_tomato_dispense_start()
+        assert start["ok"] is True and sorted(start["cells"]) == ["snowball", "tomato"], start
+        tomato, snowball = start["cells"]["tomato"], start["cells"]["snowball"]
+        assert world.blockName(*tomato) == T.DISPENSER and containers[tomato][0]["itemName"] == T.RottenTomato.ITEM
+        world.runTimers()                                                   # 0.5 秒：旁边放红石块
+        assert world.blockName(tomato[0], tomato[1], tomato[2] - 1) == T.REDSTONE
+        # 假装引擎：雪球那台射出一个雪球，烂番茄那台吐出一个掉落物（现在的样子）
+        containers[snowball][0]["count"] -= 1
+        containers[tomato][0]["count"] -= 1
+        Registry.dispatch("AddEntityServerEvent", {"id": "e1", "posX": snowball[0] + 0.5, "posY": snowball[1] + 1.2, "posZ": snowball[2] + 0.5,
+                                                   "dimensionId": 0, "engineTypeStr": "minecraft:snowball"})
+        Registry.dispatch("AddEntityServerEvent", {"id": "e2", "posX": tomato[0] + 0.5, "posY": tomato[1] + 1.2, "posZ": tomato[2] + 0.5,
+                                                   "dimensionId": 0, "engineTypeStr": "minecraft:item", "itemName": T.RottenTomato.ITEM})
+        world.runTimers()                                                   # 2.5 秒后：读数、还原
+        result = T.mcdk_test_tomato_dispense_collect()
+    finally:
+        world._Item = baseItem
+    assert result["ok"] is True and result["tomato_shot"] is False and result["tomato_dropped"] is True, result
+    assert result["left"] == {"tomato": 3, "snowball": 3} and "e2" in world.destroyed, "吐出来的掉落物删掉"
+    assert world.blockName(*tomato) == "minecraft:air" and world.blockName(tomato[0], tomato[1], tomato[2] - 1) == "minecraft:air"
+    assert not any(containers.get(tomato, {}).values()), "发射器清空了再拆"
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

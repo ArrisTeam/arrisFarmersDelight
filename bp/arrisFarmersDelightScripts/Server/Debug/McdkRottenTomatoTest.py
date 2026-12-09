@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""McdkRottenTomatoTest - 烂番茄打中玩家 / 生物的击退（对照表 C-086）的游戏内自检（服务端）：测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用
+"""McdkRottenTomatoTest - 烂番茄打中玩家 / 生物的击退（对照表 C-086）、发射器射不射得出烂番茄（C-090）的游戏内自检（服务端）
 
-不会自动运行，没有 RPC 端点。规则在 Shared/Rules/RottenTomato.knocksBack，接线在 Server/Tools.OnRottenTomatoKnock（DamageEvent 里把打中玩家的 knock 关掉）。
+测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用，不会自动运行，没有 RPC 端点。
+一、击退：规则在 Shared/Rules/RottenTomato.knocksBack，接线在 Server/Tools.OnRottenTomatoKnock（DamageEvent 里把打中玩家的 knock 关掉）。
 两步，中间等约 2 秒：
     from arrisFarmersDelightScripts.Server.Debug import McdkRottenTomatoTest as T
     return T.mcdk_test_tomato_knock_start()     # 摆场地、核对摆上了没有；1 秒后两发烂番茄（一发打玩家、一发打猪），再过 1 秒记位置、全部还原
@@ -14,6 +15,14 @@ start：第一个玩家头顶上方 30 格摆一条 11 × 3 的石头地面（�
 collect 返回：moved {player, pig: 水平挪了几格}、damage_events [(目标类型, 投射物类型, knock)]。
 算过的标准（ok）：探针记到打中玩家、打中猪各一次（投射物都是 arris:rotten_tomato），玩家那次 knock 是 False、猪那次是 True；
 玩家水平挪动不到 0.05 格，猪挪了 0.2 格以上（JE 的 knockback 0.4；猪自己走 0.8 秒挪不了这么多，读数照实列出）。
+二、发射器（C-090 没改，量的是现在的样子；两步，中间等约 3.5 秒）：
+    return T.mcdk_test_tomato_dispense_start()     # 摆两台朝上的发射器（aux 1），各装 4 个烂番茄 / 雪球（原版的对照），核对摆上了、装上了
+    return T.mcdk_test_tomato_dispense_collect()   # 约 3.5 秒后：交回结果；太早调说 too early
+start：第一个玩家头顶上方 30 格、往南 6 格起摆，0.5 秒后在两台北边各放一块红石块（激活一次），再过 2.5 秒读发射器里剩几个、删掉吐出来的掉落物、
+清空发射器、还原场地。另挂一个只记不改的 AddEntityServerEvent 探针：发射器 3 格以内新出来的实体（类型、掉落物的物品名、id）。
+collect 返回：added {tomato, snowball: [(类型, 物品名, id)]}、left（各剩几个）、tomato_shot（出来了 arris:rotten_tomato 投掷物）、
+tomato_dropped（出来的是装着烂番茄的掉落物）。ok 只看对照：雪球那台射出了 minecraft:snowball、剩 3 个（场景和读法是对的）；
+烂番茄那台照推断是 tomato_dropped（旧格式物品没有 minecraft:projectile，发射器原样吐出来），读数照实交回，不算进 ok。
 """
 import math
 
@@ -125,3 +134,100 @@ def mcdk_test_tomato_knock_collect():
           and moved["pig"] is not None and moved["pig"] > 0.2)
     return {"case": "tomato_knock", "ok": ok, "moved": moved, "damage_events": run["events"], "shots": run["shots"],
             "before": run["before"], "after": run["after"]}
+
+
+# ---- 发射器（对照表 C-090）----
+DISPENSER, REDSTONE = "minecraft:dispenser", "minecraft:redstone_block"
+DISPENSER_UP = 1                               # 发射器的 aux：facing_direction 1 朝上
+DISPENSE_CASES = (("tomato", RottenTomato.ITEM), ("snowball", "minecraft:snowball"))
+LOADED, POWER_AFTER, WATCH, NEAR = 4, 0.5, 2.5, 3.0
+DISPENSER_SLOTS = 9
+
+
+@registerHandler("AddEntityServerEvent", priority=-100)
+def _noteDispensed(args):
+    # 只记：发射器旁边 3 格里新出来的实体（投掷物、掉落物）
+    run = _run.get("dispense")
+    if run is None or run["done"] or args.get("dimensionId") != run["dim"]:
+        return
+    pos = (args.get("posX"), args.get("posY"), args.get("posZ"))
+    for key, cell in run["cells"].items():
+        if all(abs(pos[axis] - (cell[axis] + 0.5)) <= NEAR for axis in range(3)):
+            run["added"][key].append((args.get("engineTypeStr"), args.get("itemName"), args.get("id")))
+
+
+def _dispenserCount(pos, dim):
+    item = compFactory.CreateItem(levelId)
+    return sum((item.GetContainerItem(pos, slot, dim) or {}).get("count", 0) for slot in range(DISPENSER_SLOTS))
+
+
+def _emptyDispenser(pos, dim):
+    item = compFactory.CreateItem(levelId)
+    for slot in range(DISPENSER_SLOTS):
+        item.SpawnItemToContainer({}, slot, pos, dim)
+
+
+def _powerUp():
+    run = _run.get("dispense")
+    for key, (x, y, z) in run["cells"].items():
+        _put((x, y, z - 1), REDSTONE, run["dim"])
+    compFactory.CreateGame(levelId).AddTimer(WATCH, _stopDispense)
+
+
+def _stopDispense():
+    run = _run.get("dispense")
+    dim = run["dim"]
+    for key, cell in run["cells"].items():
+        run["left"][key] = _dispenserCount(cell, dim)
+        _emptyDispenser(cell, dim)
+    for key, added in run["added"].items():
+        for _type, _item, entityId in added:
+            if _type == "minecraft:item" and entityId:
+                DestroyEntity(entityId)
+    _restore(run)
+    run["done"] = True
+
+
+def mcdk_test_tomato_dispense_start():
+    """发射器里装 4 个烂番茄 / 4 个雪球（对照），旁边放红石块激活一次；读出来的是现在的样子（C-090 还没改，见 docs/ARCHITECTURE.md）。"""
+    players = serverApi.GetPlayerList()
+    if not players:
+        return {"case": "tomato_dispense_start", "ok": False, "error": "no player"}
+    playerId = players[0]
+    dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
+    home = compFactory.CreatePos(playerId).GetFootPos()
+    x, y, z = int(math.floor(home[0])), int(math.floor(home[1])) + ABOVE, int(math.floor(home[2])) + 6
+    cells = dict((key, (x + 2 + 4 * k, y, z)) for k, (key, _item) in enumerate(DISPENSE_CASES))
+    touched = [pos for cell in cells.values() for pos in (cell, (cell[0], cell[1], cell[2] - 1))]
+    run = {"dim": dim, "cells": cells, "original": [(pos, _name(pos, dim)) for pos in touched], "added": dict((key, []) for key in cells),
+           "left": {}, "done": False}
+    problems = []
+    for key, itemName in DISPENSE_CASES:
+        cell = cells[key]
+        compFactory.CreateBlockInfo(levelId).SetBlockNew(cell, {"name": DISPENSER, "aux": DISPENSER_UP}, 0, dim)
+        compFactory.CreateItem(levelId).SpawnItemToContainer({"itemName": itemName, "auxValue": 0, "count": LOADED}, 0, cell, dim)
+        if _name(cell, dim) != DISPENSER or _dispenserCount(cell, dim) != LOADED:
+            problems.append(key)
+    if problems:
+        for cell in cells.values():
+            _emptyDispenser(cell, dim)
+        _restore(run)
+        return {"case": "tomato_dispense_start", "ok": False, "not_placed": problems}
+    _run["dispense"] = run
+    compFactory.CreateGame(levelId).AddTimer(POWER_AFTER, _powerUp)
+    return {"case": "tomato_dispense_start", "ok": True, "cells": cells, "collect_after": POWER_AFTER + WATCH + 0.5}
+
+
+def mcdk_test_tomato_dispense_collect():
+    run = _run.get("dispense")
+    if run is None:
+        return {"case": "tomato_dispense", "ok": False, "error": "先调 mcdk_test_tomato_dispense_start"}
+    if not run["done"]:
+        return {"case": "tomato_dispense", "ok": False, "error": "too early"}
+    _run.pop("dispense")
+    added = run["added"]
+    snowballShot = any(kind == "minecraft:snowball" for kind, _item, _id in added["snowball"])
+    return {"case": "tomato_dispense", "ok": snowballShot and run["left"]["snowball"] == LOADED - 1,
+            "tomato_shot": any(kind == RottenTomato.ITEM for kind, _item, _id in added["tomato"]),
+            "tomato_dropped": any(kind == "minecraft:item" and item == RottenTomato.ITEM for kind, item, _id in added["tomato"]),
+            "added": added, "left": run["left"]}

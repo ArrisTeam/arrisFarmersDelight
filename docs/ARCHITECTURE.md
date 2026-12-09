@@ -1040,6 +1040,7 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   生物被击退的方向和大小是引擎的（基岩的投掷物顺着飞的方向推），没照 JE 的"背着扔的人、0.4"改。游戏内自检 `Server/Debug/McdkRottenTomatoTest.py`（`mcdk_test_tomato_knock_*`）。
   砸中东西冒的碎块照 JE 的 12 颗（`handleEntityEvent(3)` 的 `ItemParticleOption`；JSON 的 `particle_on_hit.num_particles`，原来 6 颗，对照表 C-088）：
   基岩的 `iconcrack` 也是这件物品图标的碎块，往哪儿飞、飞多快是引擎的（JE 是各向 ±0.1、往上再 +0.1），没对。
+  发射器射不出烂番茄（对照表 C-090），见「和 JE 的出入」。
 - 原版动物认农夫乐事的东西（JE `CommonSetup` / `RabbitsEatCabbageMixin` / 猫的 `TEMPT_INGREDIENT` / 狼吃 isMeat）：猫（两种鱼片）的吸引 / 驯服 / 繁殖 /
   喂小崽 / 治疗（一片回 1 点），鸡（两种种子、稻米）、猪（卷心菜、番茄）、兔子（卷心菜、卷心菜叶）的吸引 / 繁殖 / 喂小崽，鹦鹉（三种种子）的驯服，
   狼（十种肉）的繁殖 / 喂小崽 / 治疗（治疗量照原版狼 = 饱食度 × 2）。2026-11-26 起**不覆盖原版实体文件**，照森罗物语（厨房）的做法运行时加组件
@@ -1785,6 +1786,12 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
   arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
 - 帆布地毯不画挖掘裂纹（JE `HideBlockBreakProgressMixin`）：引擎没有按方块关掉裂纹的开关。
+- 发射器射不出烂番茄（JE `CommonSetup.registerDispenserBehaviors` 给它登记了投掷物的发射行为；对照表 C-090）：基岩的发射器只给组件式物品的
+  `minecraft:projectile` 组件射投掷物（`ComponentItem::dispense` 的先后：projectile → entity_placer → wearable → 原样吐出，Strata 引擎研究 09_items projectiles.md §1.2）。
+  本包的烂番茄是旧格式物品（`bp/netease_items_beh/`：`Item::initServer` 只读一小套键，没有这个组件），扔出去靠脚本（`ItemUseAfterServerEvent` 里 `CreateProjectileEntity`）。
+  网易旧格式另有 `custom_item_type: projectile_item` + `netease:projectile`（官方文档「自定义远程武器」3.3.1，右键就射），3.9 的反编译里这个类只改写了 `use`，
+  没看到发射器那一支，多半照样吐物品（没量）。改成组件式物品就进不了「农夫乐事」创造栏页签（刀就是因为这个去了原版装备页，见「刀」），这一波没改，等用户定。
+  发射器现在怎么吐它没量过：游戏内自检 `McdkRottenTomatoTest.mcdk_test_tomato_dispense_*`（带一台装雪球的作对照）读得出来。
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
 - 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示（六种盛宴是本包的方块物品，"可放置"写在方块 JSON 的 `netease:custom_tips`，见「闪亮沙拉」一节末尾）。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
