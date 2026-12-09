@@ -892,6 +892,16 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 `tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
 游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
 
+## 沃土与沃土耕地（对照 JE）
+
+JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和随机刻的换算见「作物生长与耕地」；服务端在 `Server/RichSoil.py`，规则在 `Shared/Rules/RichSoilRules.py`。
+
+- 锄沃土（对照表 A-131）：JE 的 `getToolModifiedState`（锄头的 HOE_TILL，上面那一格是空气才变沃土耕地，点哪一面都行——Forge 的 `HoeItem` 只问方块、不看面），
+  不然 `HoeItem` 返回 PASS：不响、不掉耐久。这边在 `ItemUseOnAfterServerEvent` 里（`RichSoil.OnHoeRichSoil`）：引擎给的物品类型是 `hoe`、上面是空气才锄；
+  锄成了响 `use.gravel`（基岩版没有 JE 锄地的采样，见「声音」），锄头照 JE 的 `hurtAndBreak(1)` 掉一点（`_wearHoe`：`Shared/Rules/KnifeWear.hurt`——创造模式、
+  不会坏的不扣，"耐久"魔咒每级有 `nextInt(level + 1) > 0` 的概率免掉，剩余耐久降到 0 以下才碎、碎了响 `random.break`）。
+  测试 `tests/test_rich_soil_glue.py`（假引擎 `farmengine`）。
+
 ## 战利品、刀与喂养（对照 JE）
 
 - 刀杀死生物的额外掉落、玩家杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
@@ -1041,8 +1051,8 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 挖方块：组件式的刀引擎一点不扣，`Server/Tools.OnKnifeMinesBlock` 在 `DestroyBlockEvent` 里扣：只认农夫乐事自己的五把（`Shared/Rules/KnifeWear.OWN_KNIVES`），
   硬度看 `GetBlockBasicInfo(方块名)["destroyTime"]`（方块已经没了，按事件给的名字问），不是 0 才扣；创造模式、耐久魔咒免掉的不扣（`KnifeWear.hurt`，随机数由调用方给）；
   剩余耐久降到 0 以下才碎（引擎自己扣的那一下也是这个约定），碎了在玩家那里响 `random.break`。下游的旧格式刀挖一块引擎扣 2 点，同一条 `OnKnifeDurability` 退成 1。
-- 脚本扣的那一点（经典砧板切一件、菌落收割、锄沃土：`Server/Helpers/Player.SetCarriedDurability`）原来按引擎的物品类型挡掉 `""` 和 `block`，
-  组件式的刀类型是 `""`，会切不掉耐久：改成按最大耐久认"会不会坏"。
+- 脚本扣的那一点（经典砧板切一件、菌落收割：`Server/Helpers/Player.SetCarriedDurability`）原来按引擎的物品类型挡掉 `""` 和 `block`，
+  组件式的刀类型是 `""`，会切不掉耐久：改成按最大耐久认"会不会坏"。锄沃土照 `KnifeWear.hurt` 扣（看耐久魔咒，见「沃土与沃土耕地」）。
 
 代码里认刀的地方都不看物品类型：`Knives.isKnife`（knifeList、`arris:knife`、`common:knife`，五把刀在 knifeList 里）；`GetItemBasicInfo` 对组件式的刀给
 `itemType` 空串、`itemTierLevel` −1、`weaponDamage` 0、`enchant_slot_type` 仍是 16。砧板上插着的刀怎么画按物品类型挑转角（`BoardScene.carvedRoll`），

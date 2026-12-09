@@ -43,6 +43,7 @@ class Level(object):
         self.timers = []            # AddTimer 排上的 (秒, 函数, 参数)，runTimers 跑
         self.sneaking = set()
         self.actors = {}            # 实体 id → {"identifier", "dimensionId", "pos"（脚下）, "motion", "living", "item"}：addActor 放
+        self.maxDurability = {}     # 物品名 → GetItemBasicInfo 的 maxDurability（没写的是 0：不会坏）
 
     # ---- 摆世界 ----
     def put(self, pos, name, dim=0, **states):
@@ -109,6 +110,14 @@ class _BlockInfo(object):
 
     def GetBlockLightLevel(self, pos, dim):
         return self.level.light.get((dim,) + tuple(pos), 15)
+
+
+class _Item(object):
+    def __init__(self, level):
+        self.level = level
+
+    def GetItemBasicInfo(self, itemName, auxValue=0, isEnchanted=False):
+        return {"itemName": itemName, "maxDurability": self.level.maxDurability.get(itemName, 0)}
 
 
 class _BlockState(object):
@@ -207,6 +216,9 @@ class _CompFactory(object):
     def CreateActorMotion(self, entityId):
         return _Actor(self.level, entityId)
 
+    def CreateItem(self, levelId):
+        return _Item(self.level)
+
 
 def install(level):
     """把假的 Helpers 模块放进 sys.modules（要在导入 Server 模块之前调）；返回各假模块。"""
@@ -227,6 +239,15 @@ def install(level):
     engine.System = System
     engine.GetBlockName = lambda pos, dim: level.nameAt(pos, dim)
     engine.GetCarriedItem = lambda playerId, getUserData=False: level.hands.get(playerId)
+
+    def setCarried(playerId, itemDict):
+        if itemDict:
+            level.hands[playerId] = dict(itemDict)
+        else:
+            level.hands.pop(playerId, None)
+        return True
+
+    engine.SetCarriedItem = setCarried
     engine.ShowTip = lambda playerId, tip, *values: level.tips.append((playerId, fdtest.tipText(tip, values)))
     engine.DestroyEntity = lambda entityId: level.destroyed.append(entityId)
     engine.IsLiving = lambda entityId: bool((level.actors.get(entityId) or {}).get("living"))

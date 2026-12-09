@@ -10,12 +10,12 @@ from .BoneMeal import BoostPlant
 from .EventRegistry import registerHandler
 from .FarmWorld import FarmWorld
 from .Helpers import Deeds
-from .Helpers.Engine import GetBlockName
+from .Helpers.Engine import compFactory, levelId, GetBlockName, GetCarriedItem, SetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import GetItemType
-from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem, SetCarriedDurability
+from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem
 from .MushroomColony import PlaceColony
-from ..Shared.Rules import ColonyRules, CropTick, FarmEdits, RichSoilRules
+from ..Shared.Rules import ColonyRules, CropTick, FarmEdits, KnifeWear, RichSoilRules
 from ..Shared.Rules.CropGrowth import splitStage
 
 RICH_SOIL = "arris:rich_soil"
@@ -80,17 +80,40 @@ def OnMoistFarmlandRandomTick(args):
         world.apply([FarmEdits.block(pos, FARMLAND)])
 
 
+def _wearHoe(playerId, dimensionId, center):
+    """锄头照 JE 的 hurtAndBreak(1) 磨一点（ItemStack.hurt：创造模式、不会坏的不扣，耐久魔咒按概率免掉；规则 Shared/Rules/KnifeWear.hurt），
+    剩余耐久降到 0 以下就碎了。拿带 userData 的整件物品，写回去别的数据原样。"""
+    held = GetCarriedItem(playerId, True)
+    if not held:
+        return
+    info = compFactory.CreateItem(levelId).GetItemBasicInfo(held["newItemName"], held.get("newAuxValue") or 0) or {}
+    outcome, left = KnifeWear.hurt(held.get("durability"), info.get("maxDurability"), KnifeWear.unbreakingOf(held), IsCreative(playerId),
+                                   random.randint)
+    if outcome == KnifeWear.WEAR:
+        held["durability"] = left
+        SetCarriedItem(playerId, held)
+    elif outcome == KnifeWear.BREAK:
+        SetCarriedItem(playerId, None)
+        ToAllPlayerPlaySound(dimensionId, center, "random.break")
+
+
 @registerHandler("ItemUseOnAfterServerEvent", match=RICH_SOIL)
 def OnHoeRichSoil(args):
+    # JE RichSoilBlock.getToolModifiedState：锄头（HOE_TILL）、上面是空气才锄成沃土耕地，点哪一面都行（Forge 的 HoeItem 不看面）；
+    # 不然 HoeItem 返回 PASS：不响、锄头不掉耐久。锄成了响锄地声、锄头 hurtAndBreak(1)
+    if GetItemType(args["itemDict"]) != "hoe":
+        return
+    pos = (args["x"], args["y"], args["z"])
+    dimensionId = args["dimensionId"]
+    if GetBlockName(FarmEdits.above(pos), dimensionId) != FarmEdits.AIR:
+        return
     playerId = args["entityId"]
     if SetPlayerUsedCD(playerId) is True:
         return
-    itemDict = args["itemDict"]
-    if GetItemType(itemDict) == "hoe":
-        pos = (args["x"], args["y"], args["z"])
-        SetCarriedDurability(playerId, itemDict, args["dimensionId"], pos)
-        _setBlock(pos, FARMLAND, args["dimensionId"])
-        ToAllPlayerPlaySound(args["dimensionId"], (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5), "use.gravel", 1.0, 1.0)
+    center = (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5)
+    _setBlock(pos, FARMLAND, dimensionId)
+    ToAllPlayerPlaySound(dimensionId, center, "use.gravel", 1.0, 1.0)
+    _wearHoe(playerId, dimensionId, center)
 
 
 @registerHandler("ItemUseOnAfterServerEvent", match=(FARMLAND, FARMLAND_MOIST))
