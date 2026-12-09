@@ -798,6 +798,8 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   种下和存活要有光：`tests/test_crop_light.py`（每族哪几级看光、有 `.refs` 时对着 JE 源码核哪些类的 `canSurvive` 看光、随机刻打掉、夜里估高不掉、
   稻苗长穗和骨粉要稻穗那一格的光、种子和沃土耕地上的种下、种子表对着物品 JSON）；游戏内自检 `McdkGrowthTest.mcdk_test_growth_dark_start` / `_check` / `_collect`
   （封死的石盒和盒顶的对照，白天调；摆好以后等盒里读到 0 才判，引擎多久算好光没量过；`tests/test_growth_selftest.py` 离线跑一遍）。
+  量生长速度：`Server/Debug/McdkCropFieldTest.py` 在玩家西边的上空摆一片 N×N 的作物（作物方块、干 / 湿、原版耕地 / 沃土耕地可选），随时数各阶段几株
+  （`tests/test_crop_field_selftest.py` 离线跑一遍）。
 
 ## 蘑菇菌落（对照 JE）
 

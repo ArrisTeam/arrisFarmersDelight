@@ -33,6 +33,8 @@
    check 最后把规则 randomtickspeed 调成 40。collect 看盒里另一株（只等真的随机刻）：expect_dark 时该没了；盒顶那株还在；seeds 是盒子周围
    卷心菜种子掉落物的个数（盒里被打掉的两株各掉 1 个）。ok 照这两条（seeds 只报）。collect 把规则改回 1、删掉盒子周围的掉落物、场景放回去；
    没做成 check 就调 collect 时只收场景，报 not checked。
+
+3. 摆一片作物量生长速度：在 Debug/McdkCropFieldTest（调法写在它的文件头）。
 """
 import time
 
