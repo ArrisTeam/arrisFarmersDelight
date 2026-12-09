@@ -1244,7 +1244,8 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
     撑不住时 `SetBlockNew(空气, 1)`——照战利品表掉（JE 的 `updateShape` 返回空气 → `destroyBlock(pos, true)`）：整份掉自己、吃过的掉碗（烤鸡 / 火腿另加骨粉 / 骨头），
     派的战利品表是空的什么都不掉（用刀拆派掉切片的是玩家拆，`KnifeSlicing` 只认玩家的破坏）。
   - 和 JE 不一样的：JE 的 `BlockItem` 也能放进能替换的格子（草丛、一层雪），这边派只放进空气（同煎锅的 B-108）；`/setblock`、结构放出来的不问下面（JE 也不问，
-    要等邻居变了才掉）。`tests/test_feast_support.py` 守着；游戏里拆掉下面那格的样子由 `Server/Debug/McdkFeastTest` 量（写这一版时没进过游戏）。
+    要等邻居变了才掉）。`tests/test_feast_support.py` 守着；游戏里拆掉下面那格的样子由 `Server/Debug/McdkFeastTest` 量（2026-12-09 实机：侧面放不下，
+    下面没了就掉——整份的烤鸡掉它自己、吃过两份的火腿掉 1 根骨头 + 1 个碗、派什么都不掉，换成地毯也掉，换成泥土的还在）。
 - 寻路当障碍（对照表 B-216、B-243）：JE 的 `isPathfindable` 一律假，原版 `WalkNodeEvaluator` 据此把这一格当 BLOCKED（不从这一格穿过去，上面那格算能站的地面）。
   同一批 37 个方块 JSON 写 `netease:pathable {"value": false}`（官方文档：false 寻路时当障碍物、可在上方行走；true 当空气）。不写时引擎按什么算没核实
   （Strata 知识库：和原版 `CakeBlock` / `CarpetBlock::checkIsPathable` 同一个判定点，原版这两样答的是可走），所以明着写上。`tests/test_block_pathable.py` 守着

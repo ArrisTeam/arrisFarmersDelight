@@ -5,7 +5,8 @@
 （Server/FoodBlocks.py 的 OnTryPlaceFeast / OnFoodBlockNeighborChanged，Server/ItemToBlock.py 放派之前问 standsOn；对照表 B-202、B-231）。
 在第一个玩家脚边 +z 13 那一行、+x 3 起隔一格摆（原来的方块记着，collect 放回去）：
     feast       石头上一份整份的烤鸡                    break：石头换成空气      期望：烤鸡没了，掉出它的战利品（整份的物品）
-    ham         石头上吃了两份的蜂蜜火腿（stage2）      break：石头换成空气      期望：火腿没了，掉一个碗（战利品表 honey_glazed_ham.json）
+    ham         石头上吃了两份的蜂蜜火腿（stage2）      break：石头换成空气      期望：火腿没了，掉一个碗、一根骨头（战利品表 honey_glazed_ham.json；
+                                                                                       JE 的 honey_glazed_ham_block 不是整份时掉碗 + 骨头）
     pie         石头上一个苹果派                        break：石头换成空气      期望：派没了，什么都不掉（战利品表是空的）
     carpet      石头上一个苹果派，石头下面再一块石头    break：石头换成白地毯    期望：派没了（地毯盖不住外圈）
     control     石头上一个苹果派                        break：石头换成泥土      期望：派还在
@@ -17,8 +18,9 @@
     return T.mcdk_test_feast_support_start()     # 摆场地，核对摆上了没有（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）
     return T.mcdk_test_feast_support_break()     # 换掉下面那格、两次放置；返回 used（PlayerUseItemToPos 的返回）
     return T.mcdk_test_feast_support_collect()   # 读每一格、附近新掉的东西（名字 x 数量），还原场地和手上的东西
-collect 的返回：cases 里每一项 cell（那一格现在的方块名）、drops、expect、ok；顶上的 ok = 每一项都 ok（掉落只核 ham 的碗和 pie 什么都不掉）。
-place_side / pie_side 没过时看 used：PlayerUseItemToPos 走不走 ServerEntityTryPlaceBlockEvent / ServerItemUseOnEvent 没量过（走的话这两项该过）。
+collect 的返回：cases 里每一项 cell（那一格现在的方块名）、drops、expect、ok；顶上的 ok = 每一项都 ok（掉落只核 ham 的碗和骨头、pie 什么都不掉）。
+2026-12-09 实机：除了 ham（那时期望只写了碗）都过了；ham 掉的是 1 根骨头 + 1 个碗，和 JE 的战利品表一样，期望照它改了。
+place_side / pie_side 两项那次 PlayerUseItemToPos 回 False、西边那格还是空气（同一次 place_top 回 True、放上去了）。
 
 寻路当障碍（JE 的 isPathfindable 假，方块 JSON 写 netease:pathable false；对照表 B-216、B-243）只把引擎认下的值读回来，生物真的绕不绕没量：
     return T.mcdk_test_feast_pathable()          # 一步：GetBlockBasicInfo(方块名) 的 pathable，ok = 37 个方块都读回 False
@@ -37,7 +39,7 @@ UP, WEST = 1, 4
 # (项, x 偏移, 那一格摆什么, 下面那格, 下面再下一格, break 时怎么做, 期望那一格是什么, 期望的掉落 None = 不核)
 CASES = (
     ("feast", 3, CHICKEN, STONE, None, ("below", AIR), AIR, None),
-    ("ham", 5, HAM, STONE, None, ("below", AIR), AIR, [("minecraft:bowl", 1)]),
+    ("ham", 5, HAM, STONE, None, ("below", AIR), AIR, [("minecraft:bone", 1), ("minecraft:bowl", 1)]),
     ("pie", 7, PIE, STONE, None, ("below", AIR), AIR, []),
     ("carpet", 9, PIE, STONE, STONE, ("below", CARPET), AIR, None),
     ("control", 11, PIE, STONE, None, ("below", DIRT), PIE, []),
