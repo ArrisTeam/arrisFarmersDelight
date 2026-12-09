@@ -1009,11 +1009,12 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 - 刀切下的那一片怎么出来（对照表 B-250、B-238；`Shared/Rules/Slicing.cakeSliceDrop / pieSliceDrop`，数在 `Shared/Data/Slicing`，经 `Helpers/Drops.PopItem` 带初速生成）：
   蛋糕照 `KnifeItem.onCakeInteraction`——`(x + 已吃口数 × 0.1, y + 0.2, z + 0.5)`、初速 `(-0.05, 0, 0)`，从切口那边往西飞（JE 的蛋糕从西边吃起）；
   插蜡烛的蛋糕写的是 `pos.getX()`，当已吃 0 口；派照 `PieBlock.cutSlice`——方块中心往上 0.3、初速朝玩家那边 0.15（玩家面朝方向的反方向，
-  `Placement.facingOfYaw` 读服务端的 `GetRot`）、向上 0.05。2026-12-09 之前两样都在方块里、没有初速。基岩版的蛋糕是不是也从西边吃起没量过：
-  不是的话蛋糕片会从完好的那一边飞出来，看 `Server/Debug/McdkSliceTest` 读回来的蛋糕选取框。
+  `Placement.facingOfYaw` 读服务端的 `GetRot`）、向上 0.05。2026-12-09 之前两样都在方块里、没有初速。2026-12-09 实机（`Server/Debug/McdkSliceTest`）：
+  基岩版的蛋糕也从西边吃起（吃了 3 口的选取框 minX 0.4375），四片的 x、z、初速都和 JE 的一样；`GetPos` 读掉落物实体的中心，比生成的位置（脚下）高 0.125。
 - 潜行拿刀右键蛋糕（对照表 B-251）：JE 的 `onCakeInteraction` 挂在 `RightClickBlock` 事件上，在"潜行拿着东西不调方块的 use"之前，潜行照样切；
   这边潜行拿着东西时引擎不发方块使用，`KnifeSlicing.OnSneakKnifeOnCake`（`ServerItemUseOnEvent` 优先级 60，只认蛋糕和插蜡烛的蛋糕）在物品使用里切、置 `ret`；
-  不潜行时照旧在方块使用里切，物品使用这里不管。潜行时这个事件对原版蛋糕来不来没量过（潜行拿刀点砧板时它来，实机量过，见「砧板和站点的几处补齐」），由 `McdkSliceTest` 量。
+  不潜行时照旧在方块使用里切，物品使用这里不管。潜行时这个事件对原版蛋糕照样来（2026-12-09 实机，`McdkSliceTest` 的潜行两步：拿铁刀投递 Shift + 右键，
+  `bite_counter` 1、掉 1 片）。
   `tests/test_knife_slicing.py`、`tests/test_food_blocks.py`、`tests/test_slicing_rules.py` 守着。
 - 南瓜派（JE 1.3 的 PieBlock + PlacePumpkinPieMixin）：方块 `arris:pumpkin_pie` 和另三个派走同一套（`Food.pieList` 吃一口、`Slicing.pieSliceItems` 刀切 / 刀拆），
   但它的物品是**原版的** `minecraft:pumpkin_pie`，没有自己的 `*_item`：`Food.itemChangeBlockDict` 里挂着它，`ItemToBlock.py` 对方块使用时放成方块，

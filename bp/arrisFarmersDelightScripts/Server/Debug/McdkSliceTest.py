@@ -9,12 +9,15 @@
     return T.mcdk_test_slice_cut()        # 玩家转向正南（yaw 0），手拿铁刀，PlayerUseItemToPos 依次点四格的顶面；当场读新出来的切片的位置和初速
     return T.mcdk_test_slice_collect()    # 再读一次切片的位置（看往哪边飞了），还原场地、手上的东西和朝向
     cut 的返回 slices：每一格新出来的切片 [名字, 位置, 初速]；expect 是 JE 的（蛋糕 (x + 已吃口数 × 0.1, y + 0.2, z + 0.5)、初速 (-0.05, 0, 0)；
-    插蜡烛的当已吃 0 口；派在 (x + 0.5, y + 0.3, z + 0.5)、玩家面朝南所以往北飞 (0, 0.05, -0.15)）。ok = 每一格只有一片、位置差不过 0.01、
-    初速差不过 0.01（引擎生成后要是马上算了一刻的重力 / 摩擦，初速会差一点，看 collect 里切片挪到了哪边就行）。
+    插蜡烛的当已吃 0 口；派在 (x + 0.5, y + 0.3, z + 0.5)、玩家面朝南所以往北飞 (0, 0.05, -0.15)），位置的 y 再加 0.125：GetPos 读的是掉落物实体的中心
+    （掉落物高 0.25），生成给的是脚下（2026-12-09 实机：x、z、初速都和 JE 的一样，y 读出来蛋糕 71.325 对生成的 71.2、派 71.425 对 71.3）。
+    ok = 每一格只有一片、位置差不过 0.01、初速差不过 0.01；不看 used（2026-12-09 实机：四格的 PlayerUseItemToPos 都回 False，片照样切出来了）。
+    2026-12-09 实机：吃了 3 口的蛋糕的 clip3 的 minX 是 0.4375（基岩版的蛋糕也从西边吃起），四格都过了位置以外的项。
 二、潜行拿刀右键蛋糕（要人投递 Shift，两步）：
     return T.mcdk_test_slice_sneak_start()   # 玩家脚边正南 2 格（+z 2）摆一个整蛋糕，手里放一把铁刀，玩家转向它（yaw 0、俯 40°）；返回 cake 坐标
     # ……投递：按住 Shift、右键一下、松开 Shift（准星要在蛋糕上）……
     return T.mcdk_test_slice_sneak_collect() # bite_counter（JE：1）、蛋糕旁新出来的切片数（JE：1）；还原
+    2026-12-09 实机：拿铁刀潜行投递 Shift + 右键，bite_counter 1、掉 1 片（潜行时 ServerItemUseOnEvent 对原版蛋糕照样来）。
 """
 import math
 import time
@@ -27,6 +30,7 @@ from ...Shared.Rules import BoardSupport, Slicing
 ROW_Z, UP = 25, 1
 KNIFE, STONE, CAKE = "arris:iron_knife", "minecraft:stone", "minecraft:cake"
 SLICES = ("arris:cake_slice", "arris:apple_pie_slice")
+ITEM_CENTER = 0.125                          # GetPos 读掉落物实体的中心：比生成的位置（脚下）高半个掉落物（0.25 高），2026-12-09 实机
 # (项, x 偏移, 摆的方块, 蛋糕的已吃口数（派是 None）)
 CASES = (("cake0", 3, CAKE, 0), ("cake3", 6, CAKE, 3), ("candle", 9, "minecraft:candle_cake", 0), ("pie", 12, "arris:apple_pie", None))
 _run = {}
@@ -81,11 +85,13 @@ def _restore(run):
 
 
 def _expect(case, pos):
+    """[GetPos 该读到的位置, 初速]：JE 生成在哪、初速多少（Shared/Rules/Slicing），位置的 y 加 ITEM_CENTER。"""
     if case[3] is None:
         offset, motion = Slicing.pieSliceDrop(0)                  # 玩家面朝南（Placement.facingOfYaw(0) == 0）
     else:
         offset, motion = Slicing.cakeSliceDrop(case[3])
-    return [pos[axis] + offset[axis] for axis in range(3)], list(motion)
+    at = [pos[axis] + offset[axis] for axis in range(3)]
+    return [at[0], at[1] + ITEM_CENTER, at[2]], list(motion)
 
 
 def _close(got, want, tolerance=0.01):
