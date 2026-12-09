@@ -145,10 +145,11 @@ def testNothingCooksInTheWaterEvenOnAHeatSource():
     assert world.spawnedNames() == [("minecraft:beef", 2)]   # 浮出来的是生肉，一件熟的都没有
 
 
-def testBlockedItemsAreStillCancelled():
+def testBoardsPotsAndSkilletItemsGetTheInvalidItemTipLikeAnyOtherThing():
+    """JE 的 addItemToCook 对没有营火配方的一律提示 invalid_item（对照表 B-117）；原来这三样不提示、置 cancel（方块使用的 cancel 本来就拦不住）。"""
     for name in ("arris:cutting_board", "arris:skillet_item", "arris:cooking_pot"):
         _setUp(hand={"newItemName": name, "newAuxValue": 0, "count": 1})
-        assert _use()["cancel"] is True, name
+        assert _use()["cancel"] is False and _tips() == ["这东西可不能被烹饪……"], name
 
 
 if __name__ == "__main__":

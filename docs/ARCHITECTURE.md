@@ -1137,6 +1137,12 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   没存过的（/setblock、旧存档）掉一把新的。方块的火焰附加读 `skilletItem`，`Skillet._timerStart` 换成倒计时起点（秒数 + 1）。
 - 含水的煎锅（液体层 `GetLiquidBlock` 有水）：放食物提示"被水泡着可没法烹饪啊……"，锅里已有的东西浮出来（JE `cookingTick`）；
   放非食物仍是"这东西可不能被烹饪……"（JE 先查配方，所以泡着水也先报这句；锅里有东西时同样报）。
+- 右键放下的煎锅时手里的东西用不用出去（对照表 B-117）：JE 的 `SkilletBlock.use`（java:64-88）放进去了是 SUCCESS，煎不了（提示）、泡着水（提示）、
+  放不进去（同种满了、别的东西）都是 PASS，服务端照常 `useOn`——方块放到锅旁边、打火石在锅边点火、刷怪蛋出怪；锅、砧板、煎锅物品也照提示"不能被烹饪"。
+  桶（水 / 岩浆 / 空桶 / 鱼桶 / 奶桶）只有 `use`：JE 的客户端那一侧 `use` 先回 CONSUME，`Minecraft.startUseItem` 就不再发 `useItem`，倒不出来（细雪桶是方块物品，照放）。
+  这边引擎先发方块使用（`OnServerSkilletBlockUse` 放食物、提示，放进去了在 `Shared/Rules/UseClaims` 记一笔），再发物品使用（`OnUseItemOnPlacedSkillet`，
+  优先级 100）：记过一笔或手里是桶才置 `ret`，别的放过、交给后面的处理和引擎（2026-12-09 之前一律置 `ret`，石头放不到锅旁边）。
+  "方块使用先到"是 2026-11-21 实机看到的（拿石头右键煎锅，先弹提示、石头才放上去），这一版没重量。`tests/test_classic_skillet_use.py`、`tests/test_use_claims.py` 守着。
 - 放下的煎锅（经典玩法）自己的嗞嗞声、蒸汽、火焰附加的星星（`Client/SkilletSteam.py`，概率和位置在 `Shared/Rules/SkilletSteam.py`，和炉灶的火同一种做法）：
   JE 的 `SkilletBlock.animateTick` 只有 `isCooking()`（加热着**而且锅里有东西**）才每次 1/10 响一声 `block.skillet.sizzle`（音量 0.4、音调 0.9~1.1），
   `SkilletBlockEntity.animationTick` 同样条件下每刻 20% 放一颗 FD 的蒸汽、带火焰附加每刻 `level * 5%` 放一颗 `ENCHANTED_HIT`（x、z 在方块中心 ±0.2，y + 0.1）。

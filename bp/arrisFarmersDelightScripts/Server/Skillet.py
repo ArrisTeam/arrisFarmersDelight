@@ -10,6 +10,7 @@
 （SkilletBlock.onRemove 的 Containers.dropItemStack，Helpers/Drops.ScatterItem）。
 右键放食物照 JE 的 addItemToCook：锅空着、或锅里是同一种（数据也一样）就放进去，叠到一叠的最大数量为止、剩下的留在手里，每放进去一次这一件的计时从头算；
 别的放不进去，什么也不发生。放进去响一声挂灯，锅原本是空的又在热源上再响一声下料，空手取回不响（Shared/Rules/SkilletRules 的 SOUND_*）。
+放进去了、空手取回了是 SUCCESS，这一下归煎锅；煎不了（提示）、泡着水（提示）、放不进去都是 PASS，手里的东西照常对着锅用出去（见 OnUseItemOnPlacedSkillet）。
 """
 import time
 
@@ -28,17 +29,19 @@ from ..Shared.Rules import Grilling
 from ..Shared.Rules import SkilletRules as Rules
 from ..Shared.Rules.BlockDisplay import modelCount
 from ..Shared.Rules.Ticks import Pacer
+from ..Shared.Rules.UseClaims import UseClaims
 
 SKILLET = "arris:skillet"
 # 每件食物煎 6 秒：计时从 7 倒数到 1（没有火焰附加时；有的话起点见 _timerStart）
 COOK_TIMER = 7
 # 液体层里的水：JE 的 WATERLOGGED（含水的煎锅不能煎，锅里的东西浮出来）
 _WATER = ("minecraft:water", "minecraft:flowing_water")
-# 手里拿着这些物品点煎锅时拦截交互：不把它们当食物、也不提示（锅上不放方块是 OnUseItemOnPlacedSkillet 拦的，方块使用的 cancel 拦不住）
-_BLOCKED_ITEMS = ("arris:cutting_board", "arris:cooking_pot", "arris:skillet_item")
+POWDER_SNOW_BUCKET = "minecraft:powder_snow_bucket"
 # 每个煎锅每 TICK_STEP 秒处理一次（真实时间节拍，不受 /time set、doDaylightCycle false 影响），计时按步长累加
 TICK_STEP = 0.25
 _pacer = Pacer(TICK_STEP)
+# 方块使用把这一下认领了（放进去了）：同一下的物品使用看到才拦（OnUseItemOnPlacedSkillet）
+_claims = UseClaims()
 
 
 def _timerStart(blockEntityData):
@@ -52,13 +55,22 @@ def _isWaterlogged(dimensionId, blockPos):
     return bool(liquid) and liquid.get("name") in _WATER
 
 
-# 优先级 100（和砧板一样）：对着放下的煎锅用手里的东西，这一下归煎锅——JE 的 SkilletBlock.use 只要方块实体在就是 SUCCESS / CONSUME、从不 PASS，
-# 手里的东西不再对着锅用出去：方块不放到锅上、水桶不倒水、打火石不点火、刷怪蛋不出怪（放食物、提示由下面的方块使用做，它先到）。
-# 实机量过：拦得住的是 ServerItemUseOnEvent 的 ret；ServerBlockUseEvent 的 cancel 拦不住，方块照样放上去。
-# 潜行拿着东西时原版不调 use：放过，照常用出去（潜行拿着煎锅是再放一口锅，Server/SkilletItem.py 接着放）
+def _onlyUsedInTheAir(itemName):
+    """JE 里只有 use、没有 useOn 的桶（BucketItem / MobBucketItem / MilkBucketItem；细雪桶是 BlockItem，不算）：
+    客户端那一侧 SkilletBlock.use 先回 CONSUME，Minecraft.startUseItem 就不再发 useItem，对着锅倒不出来。"""
+    return itemName.endswith("bucket") and itemName != POWDER_SNOW_BUCKET
+
+
+# 优先级 100（和砧板一样）。JE 的 SkilletBlock.use（java:64-88）：放进去了是 SUCCESS，手里的东西不再对着锅用出去；煎不了 / 泡着水（提示）、
+# 放不进去是 PASS，服务端照常 useOn（方块放到锅旁边、打火石在锅边点火，原来一律拦掉）；桶只有 use，JE 的客户端那一侧先回了 CONSUME，倒不出来，照旧拦。
+# 方块使用先到（OnServerSkilletBlockUse 认领了记一笔 _claims），拦得住的是这里的 ret（方块使用的 cancel 拦不住）。潜行时原版不调 use：放过（Server/SkilletItem.py 再放一口锅）
 @registerHandler("ServerItemUseOnEvent", match=SKILLET, priority=100)
 def OnUseItemOnPlacedSkillet(args):
-    if compFactory.CreatePlayer(args["entityId"]).isSneaking() is True:
+    playerId = args["entityId"]
+    if compFactory.CreatePlayer(playerId).isSneaking() is True:
+        return None
+    place = (args["dimensionId"], (args["x"], args["y"], args["z"]))
+    if not _claims.take(playerId, place, time.time()) and not _onlyUsedInTheAir(args["itemDict"]["newItemName"]):
         return None
     args["ret"] = True
     return True
@@ -77,13 +89,10 @@ def OnServerSkilletBlockUse(args):
     DropLegacyDisplays(blockEntityData)
     carriedDict = GetCarriedItem(playerId, True)
     if carriedDict:
-        if Grilling.canCook(carriedDict["newItemName"], carriedDict.get("newAuxValue") or 0):   # 营火配方：表，或引擎的配方
-            _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId)
-        elif carriedDict["newItemName"] in _BLOCKED_ITEMS:
-            # ServerBlockUseEvent 的拦截字段是 cancel（ret 属于 ServerItemUseOnEvent）
-            args["cancel"] = True
-        else:
-            ShowTip(playerId, Tips.SKILLET_INVALID_ITEM)
+        if not Grilling.canCook(carriedDict["newItemName"], carriedDict.get("newAuxValue") or 0):    # 营火配方：表，或引擎的配方
+            ShowTip(playerId, Tips.SKILLET_INVALID_ITEM)          # JE 的 addItemToCook：煎不了的都提示（锅、砧板、煎锅物品也是），PASS
+        elif _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
+            _claims.claim(playerId, (dimensionId, blockPos), time.time())
         return
     cookingDict = blockEntityData["cookingDict"]
     if cookingDict:
@@ -96,17 +105,18 @@ def OnServerSkilletBlockUse(args):
 
 
 def _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
-    """JE SkilletBlockEntity.addItemToCook：含水的提示；锅空着、或锅里是同一种（数据也一样）就放进去，叠到一叠的最大数量为止，剩下的留在手里。"""
+    """JE SkilletBlockEntity.addItemToCook：含水的提示；锅空着、或锅里是同一种（数据也一样）就放进去，叠到一叠的最大数量为止，剩下的留在手里。
+    返回放进去了没有（JE 的 SkilletBlock.use：数量变了才是 SUCCESS）。"""
     if _isWaterlogged(dimensionId, blockPos):
         ShowTip(playerId, Tips.SKILLET_UNDERWATER)
-        return
+        return False
     pan = blockEntityData["cookingDict"]
     have = pan["count"] if pan else 0
     if pan and not CanStack(pan, carriedDict):
-        return
+        return False
     moved = min(carriedDict["count"], GetMaxStack(carriedDict) - have)
     if moved <= 0:
-        return
+        return False
     HandFrying.byFarmersDelight(dimensionId, blockPos, blockEntityData)
     stack = dict(pan) if pan else dict(carriedDict)
     stack["count"] = have + moved
@@ -121,6 +131,7 @@ def _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
     if not pan and blockEntityData["heatEnable"] is True:          # 锅原本是空的又在热源上：先一声下料（SkilletBlockEntity.java:188-190）
         ToAllPlayerPlaySound(dimensionId, center, *Rules.SOUND_ADD_FOOD)
     ToAllPlayerPlaySound(dimensionId, center, *Rules.SOUND_PLACE)  # 每次放进去都再一声挂灯（SkilletBlock.java:83）
+    return True
 
 
 def _refreshSkilletHeat(blockEntityData, blockPos, belowPos, dimensionId, belowName):

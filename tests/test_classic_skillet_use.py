@@ -29,6 +29,7 @@ def _item(name, count=1, **extra):
 
 def _setUp(hand=None, creative=False, pan=None, heated=True, below="minecraft:campfire"):
     world.reset()
+    Skillet._claims.clear()                    # 上一个用例的方块使用认领过的那一下（0.2 秒内还算数）
     data = skilletkit.EngineData(heatEnable=heated)
     if pan is not None:
         data["cookingDict"] = dict(pan)
@@ -188,30 +189,65 @@ def testAnEmptyHandTakesTheWholeStackBackAndCreativeDoesNotGetIt():
     assert _published()[-1] == {}, "锅里清空了，客户端的展示也清掉"
 
 
-# ---------------------------------------------------------------- 手里的东西不再对着锅用出去（JE SkilletBlock.use：方块实体在就 SUCCESS / CONSUME）
+# ---------------------------------------------------------------- 手里的东西用不用出去（JE SkilletBlock.use：放进去了 SUCCESS，煎不了 / 放不进去 PASS；对照表 B-117）
 
-def _useItemOn(hand, sneaking=False):
-    """对着放下的煎锅用手里的东西：引擎先发方块使用（放食物、提示），再发物品使用（ServerItemUseOnEvent：ret 为真就不再用出去）。"""
-    _setUp(hand=hand)
+def _click(hand, sneaking=False, pan=None):
+    """一下右键：引擎先发方块使用（放食物、提示；潜行拿着东西时不发），再发物品使用（ServerItemUseOnEvent：ret 为真就不再用出去）。
+    返回 (物品使用处理函数的返回, 物品使用的参数)。"""
+    _setUp(hand=hand, pan=pan)
     if sneaking:
         world.sneaking.add("p1")
+    else:
+        _use()
     args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "itemDict": dict(hand), "ret": False}
     return Skillet.OnUseItemOnPlacedSkillet(args), args
 
 
-def testWhatIsHeldIsNotUsedOnThePlacedSkillet():
-    # 实机（2026-11-21，不装前置包）：拿着石头右键放下的煎锅，提示之后石头还放到了锅上；水桶倒出水、打火石在锅上点火、刷怪蛋出了一头猪。
-    # 方块使用的 cancel 拦不住（实机量过），要在物品使用上 ret：这一下归煎锅，后面的物品使用处理也不再看（返回真）
-    for name in ("minecraft:stone", "minecraft:water_bucket", "minecraft:flint_and_steel", "minecraft:pig_spawn_egg", "arris:skillet_item",
-                 "minecraft:beef"):
-        handled, args = _useItemOn(_item(name))
+def testFoodThatWentInIsNotUsedOnThePlacedSkilletAnyMore():
+    handled, args = _click(_item("minecraft:beef", 3))
+    assert args["ret"] is True and handled is True and _hand() is None, "放进去了：这一下归煎锅，后面的物品使用处理也不再看"
+
+
+def testWhatCannotGoInIsUsedAsUsualAfterTheTip():
+    """JE：煎不了的提示 invalid_item 后 PASS，服务端照常 useOn——方块放到锅旁边、打火石在锅边点火、刷怪蛋出怪；锅、砧板、煎锅物品也提示（原来不提示、一律拦掉）。"""
+    for name in ("minecraft:stone", "minecraft:flint_and_steel", "minecraft:pig_spawn_egg", "arris:cooking_pot", "arris:cutting_board",
+                 "arris:skillet_item"):
+        handled, args = _click(_item(name))
+        assert args["ret"] is False and handled is None and _tips() == [INVALID], name
+
+
+def testFoodThatDoesNotFitIsUsedAsUsualToo():
+    for hand, pan in ((_item("minecraft:beef", 3), _item("minecraft:beef", 64)), (_item("minecraft:chicken", 3), _item("minecraft:beef", 2))):
+        handled, args = _click(hand, pan=pan)
+        assert args["ret"] is False and handled is None and _tips() == [], (hand, pan)
+
+
+def testBucketsAreStillHeldBack():
+    """JE 的桶只有 use（BucketItem / MobBucketItem / MilkBucketItem）：客户端那一侧 SkilletBlock.use 先回 CONSUME，Minecraft.startUseItem 就不发 useItem，
+    倒不出来。细雪桶是 BlockItem（useOn），照常放。"""
+    for name in ("minecraft:water_bucket", "minecraft:lava_bucket", "minecraft:bucket", "minecraft:cod_bucket", "minecraft:milk_bucket"):
+        handled, args = _click(_item(name))
         assert args["ret"] is True and handled is True, name
+    handled, args = _click(_item("minecraft:powder_snow_bucket"))
+    assert args["ret"] is False and handled is None
+
+
+def testAClaimForAnotherBlockOrAnAlreadyAnsweredOneDoesNotHoldTheNextUseBack():
+    _setUp(hand=_item("minecraft:beef", 3))
+    _use()                                                     # 方块使用：放进去了，认领这一下
+    other = {"x": POS[0] + 1, "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "itemDict": _item("minecraft:stone"), "ret": False}
+    assert Skillet.OnUseItemOnPlacedSkillet(other) is None and other["ret"] is False, "认领的是另一口锅"
+    _setUp(hand=_item("minecraft:beef", 3))
+    _use()
+    here = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "itemDict": _item("minecraft:beef"), "ret": False}
+    assert Skillet.OnUseItemOnPlacedSkillet(dict(here)) is True
+    assert Skillet.OnUseItemOnPlacedSkillet(here) is None and here["ret"] is False, "认领问一次就清掉：按住右键每刻重发的、下一下都不算"
 
 
 def testSneakingLeavesTheHeldItemToItsOwnUse():
     # 潜行拿着东西时原版不调方块的 use（JE 同）：方块放到锅旁边、潜行拿煎锅是再放一口锅（Server/SkilletItem.py），照常
-    for name in ("minecraft:stone", "arris:skillet_item"):
-        handled, args = _useItemOn(_item(name), sneaking=True)
+    for name in ("minecraft:stone", "arris:skillet_item", "minecraft:water_bucket"):
+        handled, args = _click(_item(name), sneaking=True)
         assert args["ret"] is False and handled is None, name
 
 
