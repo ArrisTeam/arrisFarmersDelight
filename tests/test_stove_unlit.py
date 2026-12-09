@@ -59,23 +59,22 @@ def testSixPiecesFillTheUnlitStoveAndTheSeventhStaysInTheHand():
     assert K.items(data) == [(BEEF, 1)] * 6 and F.held()["count"] == 2 and not fake.tips, "满了：什么也不发生（和点着的一样）"
 
 
-def testTheSameTipsOnABlockedTopAndOnThingsThatCannotBeCooked():
+def testTheSameSilenceOnABlockedTopAndForThingsThatCannotBeCooked():
+    """JE 的 tryToPlaceFoodItem：盖住了、烤不了都安静地 PASS（对照表 B-022、B-023），点着熄着一样：不提示、不置 ret、不占交互冷却。"""
     for blockName in (LIT, UNLIT):
         manager, data = F.setup(covered="minecraft:stone", look=False)
         F.setBlock(blockName)
         F.give("a", BEEF, 1)
-        F.use()
-        assert fake.tips == [("a", "炉灶上方被挡住了……")] and K.names(data) == [None] * 6, blockName
+        args, handled = F.use()
+        assert not fake.tips and K.names(data) == [None] * 6 and not args["ret"] and not handled, blockName
+        assert F.held()["count"] == 1 and not fake.attrs.get(("a", "arrisUsedCD")), blockName
     for blockName in (LIT, UNLIT):
         manager, data = F.setup(look=False)
         F.setBlock(blockName)
-        for name, tipped in (("minecraft:apple", True), (STICK, True), ("arris:cutting_board", False), ("arris:cooking_pot", False),
-                             ("arris:skillet_item", False)):
-            del fake.tips[:]
+        for name in ("minecraft:apple", STICK, "minecraft:stone", "arris:cutting_board", "arris:cooking_pot", "arris:skillet_item"):
             F.give("a", name, 1)
-            F.use()
-            assert bool(fake.tips) is tipped and K.names(data) == [None] * 6, (blockName, name)
-            assert not tipped or fake.tips == [("a", "这东西可不能被烹饪……")]
+            args, handled = F.use()
+            assert not fake.tips and K.names(data) == [None] * 6 and not args["ret"] and not handled, (blockName, name)
 
 
 def testTheStovesOwnToolsAreNotToldTheyCannotBeCooked():

@@ -48,6 +48,21 @@ def testWhenTheLowestSlotsAreFullTheNextOneIsTheFirstFreeAfterThem():
     assert K.names(data) == [BEEF] * 5 + [None], "2 号、再 4 号"
 
 
+# ---------------------------------------------------------------- 潜行拿着东西：方块的 use 不调（对照表 B-016）
+
+def testSneakingWithFoodInHandPutsNothingOnTheStove():
+    """原版 ServerPlayerGameMode.useItemOn（java:342-346）：潜行、手里有东西时不调方块的 use，物品自己的用法照走——生肉不放上去、不占交互冷却、不置 ret。"""
+    data = _stove()
+    F.give("a", BEEF, 3)
+    fake.sneaking.add("a")
+    args, handled = F.use()
+    assert K.names(data) == [None] * 6 and F.held()["count"] == 3 and not args["ret"] and not handled
+    assert not fake.attrs.get(("a", "arrisUsedCD")), "这一下不归炉灶"
+    fake.sneaking.discard("a")
+    F.use()
+    assert K.names(data)[0] == BEEF and F.held()["count"] == 2, "不潜行照常放"
+
+
 # ---------------------------------------------------------------- 烤好弹出、盖住 / 拆了丢出来
 
 def testTheCookedFoodPopsOutOfTheGrillWithALittleSidewaysAndUpwardSpeed():

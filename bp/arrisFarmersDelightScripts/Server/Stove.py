@@ -18,11 +18,9 @@ from . import HandGrill, StoveLook, StoveSwap
 from .EventRegistry import registerHandler
 from .Helpers.BlockItems import DropLegacyDisplays, Publish, PublishStove
 from .Helpers.Drops import PopOut, ScatterItem
-from .Helpers.Engine import compFactory, GetBlockEntityData, GetBlockName, GetEngineTypeStr, IsLiving, ShowTip
+from .Helpers.Engine import compFactory, GetBlockEntityData, GetBlockName, GetEngineTypeStr, IsLiving
 from .Helpers.Fx import ToAllPlayerPlaySound
-from .Helpers.Items import GetItemType
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
-from ..Shared.Data import Tips
 from ..Shared.Data.Cooking import StoveList
 from ..Shared.Rules import GrillBlocks, Grilling, StoveBurn, StoveCover
 from ..Shared.Rules.BlockDisplay import KIND_STOVE
@@ -31,8 +29,6 @@ from ..Shared.Rules.Ticks import Pacer
 STOVE_SLOTS = 6
 # 每个烤位 30 秒（JE：炉灶按营火配方的 600 刻）：计时从 30 倒数到 0
 COOK_TIMER = HandGrill.COOK_TIMER
-# 拿着这些物品点炉灶时什么都不做（它们是要放到炉灶上的方块）
-_PASS_ITEMS = ("arris:cutting_board", "arris:cooking_pot", "arris:skillet_item")
 # 每个炉灶每 TICK_STEP 秒处理一次（真实时间节拍，不受 /time set、doDaylightCycle false 影响），计时按步长累加
 TICK_STEP = 0.25
 _pacer = Pacer(TICK_STEP)
@@ -71,43 +67,41 @@ def _freeSlot(blockEntityData):
     return None
 
 
-# 优先级 10：ServerItemUseOnEvent 里最后处理（与旧版模块加载顺序一致，见 Server/ModServer.py）
+# 优先级 10：ServerItemUseOnEvent 里最后处理（与旧版模块加载顺序一致，见 Server/ModServer.py）。
+# JE 的 AbstractStoveBlock.tryToPlaceFoodItem（java:130-142）：上面盖住了、手里的东西没有营火配方，都安静地 PASS——不提示、不置 ret，手里的东西照常用出去
+# （往灶顶搭方块、倒水）；潜行拿着东西时原版不调方块的 use（ServerPlayerGameMode.useItemOn），也不放。放满了是 CONSUME（什么也不做）。
 @registerHandler("ServerItemUseOnEvent", match=GrillBlocks.isGrill, priority=10)
 def OnServerStoveItemUse(args):
     itemDict = args["itemDict"]
     x, y, z = args["x"], args["y"], args["z"]
     dimensionId = args["dimensionId"]
     playerId = args["entityId"]
-    if SetPlayerUsedCD(playerId) is True:
+    if compFactory.CreatePlayer(playerId).isSneaking() is True:
         return
     blockEntityData = GetBlockEntityData(dimensionId, (x, y, z))
-    if not blockEntityData:
+    if not blockEntityData or not Grilling.canCook(itemDict["newItemName"], itemDict.get("newAuxValue") or 0):    # 营火配方：表，或引擎的配方
         return
     EnsureStoveData(blockEntityData)
     DropLegacyDisplays(blockEntityData)
     if StoveCover.covers(GetBlockName((x, y + 1, z), dimensionId)):
-        ShowTip(playerId, Tips.STOVE_BLOCKED)
         return
     freeIndex = _freeSlot(blockEntityData)
-    if freeIndex is None:
+    if freeIndex is None or SetPlayerUsedCD(playerId) is True:
         return
-    if Grilling.canCook(itemDict["newItemName"], itemDict.get("newAuxValue") or 0):       # 营火配方：表，或引擎的配方
-        # 烤位上只放一件；先存一份数量为 1 的拷贝，SetNotCreateItem 会就地改手里那件的数量
-        slotItem = dict(itemDict)
-        slotItem["count"] = 1
-        blockEntityData[str(freeIndex)] = {"itemDict": slotItem, "cookTimer": COOK_TIMER}
-        hand = HandGrill.peek(dimensionId, (x, y, z))
-        if hand is not None:
-            hand.grill.farmersDelightsWay(freeIndex)
-        SetNotCreateItem(playerId, itemDict)
-        PublishStove(dimensionId, (x, y, z), blockEntityData)
-        if StoveLook.enabled():
-            StoveLook.event(dimensionId, (x, y, z), "placed", {"places": [freeIndex]})
-            StoveLook.tick(dimensionId, (x, y, z), blockEntityData, hand, time.time())
-        else:
-            ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), *GrillBlocks.SOUND_FOOD)       # FD 的 LANTERN_PLACE 0.5 / 1.0
-    elif itemDict["newItemName"] not in _PASS_ITEMS and not GrillBlocks.isTool(itemDict["newItemName"], GetItemType(itemDict)):
-        ShowTip(playerId, Tips.STOVE_INVALID_ITEM)
+    # 烤位上只放一件；先存一份数量为 1 的拷贝，SetNotCreateItem 会就地改手里那件的数量
+    slotItem = dict(itemDict)
+    slotItem["count"] = 1
+    blockEntityData[str(freeIndex)] = {"itemDict": slotItem, "cookTimer": COOK_TIMER}
+    hand = HandGrill.peek(dimensionId, (x, y, z))
+    if hand is not None:
+        hand.grill.farmersDelightsWay(freeIndex)
+    SetNotCreateItem(playerId, itemDict)
+    PublishStove(dimensionId, (x, y, z), blockEntityData)
+    if StoveLook.enabled():
+        StoveLook.event(dimensionId, (x, y, z), "placed", {"places": [freeIndex]})
+        StoveLook.tick(dimensionId, (x, y, z), blockEntityData, hand, time.time())
+    else:
+        ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), *GrillBlocks.SOUND_FOOD)       # FD 的 LANTERN_PLACE 0.5 / 1.0
 
 
 def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):

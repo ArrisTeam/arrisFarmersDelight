@@ -1285,6 +1285,10 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （Strata 知识库读的 `Player::causeFallDamageToActor`，式子里还乘着一个没认出来的数，当它是 1）。不学原版干草块的"距离 × 0.2"：那样算出来是 ceil(0.2 × 距离 − 3)，
   摔 10 格 JE 掉 2 点、它 0 点。2026-12-09 主会话实机（`Server/Debug/McdkBaleFallTest.py`：玩家生存模式从 10 格高摔下）：石头掉 7 点（= ceil(10 − 3)），
   稻草捆、稻米捆各 2 点。跳跃提升那一项（引擎减的是等级还是 amplifier）没量。
+- 炉灶右键放食物（`Stove.OnServerStoveItemUse`，`ServerItemUseOnEvent` 优先级 10），照 AbstractStoveBlock.tryToPlaceFoodItem（java:130-142）：上面盖住了、
+  手里的东西没有营火配方都是安静地 PASS——不提示、不置 `ret`、不占交互冷却，手里的东西照常用出去（往灶顶搭方块、倒水；2026-12-09 之前两种都弹一句提示，
+  对照表 B-022、B-023，那两句也删了）；潜行拿着东西时原版不调方块的 use（`ServerPlayerGameMode.useItemOn`），不放（对照表 B-016；点火 / 灭火原来就判了潜行）。
+  `tests/test_classic_stove_use.py`、`tests/test_stove_unlit.py` 守着。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
   之后靠引擎的无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），

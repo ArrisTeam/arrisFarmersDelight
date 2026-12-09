@@ -81,13 +81,13 @@ def _sample(tip):
 
 def testEverySentenceIsInBothLanguageFilesAndTheChineseOneIsTheCodes():
     chinese, english = _lang("zh_CN.lang"), _lang("en_US.lang")
-    assert len(Tips.SENTENCES) == 13 and len(set(key for key, _ in Tips.SENTENCES)) == 13
+    assert len(Tips.SENTENCES) == 12 and len(set(key for key, _ in Tips.SENTENCES)) == 12
     for key, text in Tips.SENTENCES:
         assert key in chinese and key in english, "两个语言文件里都要有：%s" % key
         assert chinese[key] == _u(text), "中文的语言文件和代码里的那句一样（代码里的是查不到时用的）：%s" % key
         assert _count(english[key]) == _count(text), "占位的个数对得上：%s" % key
         assert english[key] % tuple([1] * _count(english[key])), "英文的那句填得上：%s" % key
-    assert Tips.STOVE_INVALID_ITEM is Tips.SKILLET_INVALID_ITEM, "炉灶烤不了的那句和煎锅的是同一句话、同一个键"
+    assert not hasattr(Tips, "STOVE_BLOCKED") and not hasattr(Tips, "STOVE_INVALID_ITEM"), "炉灶放不上去照 JE 什么也不说（对照表 B-022、B-023）"
 
 
 def testTheJavaModsSentencesKeepItsKeysItsEnglishAndItsChinese():
@@ -95,7 +95,7 @@ def testTheJavaModsSentencesKeepItsKeysItsEnglishAndItsChinese():
     ours = [key for key, _ in Tips.SENTENCES if key.startswith("arris_fd.tip.")]
     java = [key for key, _ in Tips.SENTENCES if key not in ours]
     assert sorted(java) == sorted(JE_ENGLISH), "JE 有的九句用 JE 的键：%r" % (java,)
-    assert sorted(ours) == ["arris_fd.tip.board_unstorable", "arris_fd.tip.dish_on_board", "arris_fd.tip.display_removed", "arris_fd.tip.stove_blocked"]
+    assert sorted(ours) == ["arris_fd.tip.board_unstorable", "arris_fd.tip.dish_on_board", "arris_fd.tip.display_removed"]
     for key, text in Tips.SENTENCES:
         if key in JE_ENGLISH:
             assert english[key] == JE_ENGLISH[key], "英文照 JE：%s" % key
@@ -149,7 +149,7 @@ def testEveryShowTipSaysASentenceFromTheTableWithAsManyValuesAsItHasPlaceholders
                 word = _tipsAttribute(value)
                 assert word is None or word in Tips.WORDS, "值里的词也要在表里：%s" % where
             used.add(tip)
-    assert len(sites) == 14, "砧板 4、炉灶 2、放下的煎锅 2、手里的煎锅 2、盘装的菜、稻米、工作台的砧板菜、展示实体删除器各 1：%r" % (sites,)
+    assert len(sites) == 12, "砧板 4、放下的煎锅 2、手里的煎锅 2、盘装的菜、稻米、工作台的砧板菜、展示实体删除器各 1：%r" % (sites,)
     assert used == set(Tips.SENTENCES), "表里每一句都有人说：没人说的 %r" % (set(Tips.SENTENCES) - used,)
 
 
@@ -187,7 +187,7 @@ def testTheMessageCarriesTheKeyTheChineseAndTheValuesWithinTheEnginesRules():
     assert message == {"key": "block.farmersdelight.feast.use_container", "text": Tips.FEAST_USE_CONTAINER[1],
                        "values": [{"key": "item.bowl.name", "text": Tips.BOWL[1]}]}
     assert TipWire.message(Tips.BOARD_REMAINING, (3,))["values"] == [{"v": 3}]
-    assert TipWire.message(Tips.STOVE_BLOCKED)["values"] == []
+    assert TipWire.message(Tips.BOARD_INVALID_ITEM)["values"] == []
     for tip in Tips.SENTENCES:
         assert not _walk(TipWire.message(tip, _sample(tip))), _walk(TipWire.message(tip, _sample(tip)))
     mixed = TipWire.message(("k", "%d %s"), (2, Tips.BOWL))

@@ -24,9 +24,8 @@ SKILLET_UNDERWATER = ("block.farmersdelight.skillet.underwater", "被水泡着�
 SKILLET_HOW_TO_COOK = ("item.farmersdelight.skillet.how_to_cook", "用另一只手拿着原料！")
 SKILLET_UNDERWATER_HAND = ("item.farmersdelight.skillet.underwater", "在水里可没法煎啊……")
 
-# 炉灶：JE 的炉灶放不上去就什么也不说（StoveBlock.use 返回 PASS），这两句是移植加的。烤不了的那句和煎锅的是同一句话，用同一个键
-STOVE_BLOCKED = ("arris_fd.tip.stove_blocked", "炉灶上方被挡住了……")
-STOVE_INVALID_ITEM = SKILLET_INVALID_ITEM
+# 炉灶放不上去（上面盖住了、手里的东西烤不了）照 JE 什么也不说（AbstractStoveBlock.tryToPlaceFoodItem 返回 PASS），没有句子；
+# 移植时加过的两句（arris_fd.tip.stove_blocked、炉灶用的 invalid_item）2026-12-09 删了（对照表 B-022、B-023）
 
 # 盘装的菜（JE FeastBlock.takeServing）：%s 是盛菜用的容器的名字，这里的菜都用碗盛
 FEAST_USE_CONTAINER = ("block.farmersdelight.feast.use_container", "你需要一个%s以食用它。")
@@ -41,9 +40,9 @@ DISH_ON_BOARD = ("arris_fd.tip.dish_on_board", "这道菜要在砧板上摆: 右
 # 拿展示实体删除器打掉了一个展示实体（Server/DisplayGuard.py）
 DISPLAY_REMOVED = ("arris_fd.tip.display_removed", "§7物品展示实体 §a删除成功!")
 
-# 能单独弹出来的句子（测试按它核对语言文件和每一处调用）；STOVE_INVALID_ITEM 就是 SKILLET_INVALID_ITEM，不另列
+# 能单独弹出来的句子（测试按它核对语言文件和每一处调用）
 SENTENCES = (BOARD_INVALID_ITEM, BOARD_INVALID_TOOL, BOARD_REMAINING, BOARD_UNSTORABLE,
              SKILLET_INVALID_ITEM, SKILLET_UNDERWATER, SKILLET_HOW_TO_COOK, SKILLET_UNDERWATER_HAND,
-             STOVE_BLOCKED, FEAST_USE_CONTAINER, RICE_INVALID_PLACEMENT, DISH_ON_BOARD, DISPLAY_REMOVED)
+             FEAST_USE_CONTAINER, RICE_INVALID_PLACEMENT, DISH_ON_BOARD, DISPLAY_REMOVED)
 # 只填进句子里的词：键在原版的语言文件里，不在我们的
 WORDS = (BOWL,)
