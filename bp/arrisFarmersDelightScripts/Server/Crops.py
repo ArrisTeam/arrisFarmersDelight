@@ -63,7 +63,8 @@ def _setBlock(pos, name, dimensionId, handling=0):
 @registerHandler("BlockNeighborChangedServerEvent", match=cropsDict)
 def OnCropNeighborChanged(args):
     # 下方不再是耕地 / 草方块（稻米：泥土类 / 耕地，水下的草方块会退化成泥土；绳上的番茄藤：番茄或者另一节藤）时作物掉落；
-    # 脚下的原版耕地变成泥土的先不拆：等引擎说是干掉的（放回耕地，作物留着）还是踩坏的（照旧拆），见 FarmlandKeep
+    # 脚下原来是干的原版耕地、变成泥土的先不拆：等引擎的事件分清是干掉的（放回耕地，作物留着）还是踩坏的（照旧拆）；
+    # 原来湿的一定是踩坏的，照旧当场拆。见 FarmlandKeep
     if _below(args) != (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"]):
         return
     name, below = args["blockName"], args["toBlockName"]
@@ -71,7 +72,7 @@ def OnCropNeighborChanged(args):
         holds = TomatoVine.holds(below)
     elif name in _RICE_STAGES:
         holds = below in _RICE_GROUND
-    elif FarmlandKeep.turnsToDirt(args):
+    elif FarmlandKeep.mayHaveDriedOut(args):
         FarmlandKeep.wait(args, _CROP_GROUND)
         return
     else:

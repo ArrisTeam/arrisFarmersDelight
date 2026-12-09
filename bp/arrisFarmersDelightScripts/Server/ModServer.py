@@ -80,7 +80,7 @@ _EVENTS = (
     ("OnStandOnBlockServerEvent", BLOCK),
     ("MobGriefingBlockServerEvent", BLOCK),
     ("PistonActionServerEvent", None),                       # 活塞推 / 拉之前（读回 cancel 可取消）；要挪的方块在 blockList 里，没有匹配键
-    ("FarmBlockToDirtBlockServerEvent", None),               # 原版耕地退成泥土之后（setBlockType：1 自然干掉、0 生物踩坏）；只有坐标，没有匹配键
+    ("FarmBlockToDirtBlockServerEvent", None),               # 原版耕地退成泥土之后（setBlockType：0 玩家踩坏，1 自然干掉和生物踩坏）；只有坐标，没有匹配键
     # ---- 物品：匹配键是物品名 ----
     ("ItemUseAfterServerEvent", _itemName),
     ("PlayerEatFoodServerEvent", _itemName),

@@ -64,8 +64,10 @@ def testTheVineBlocksTellTheScriptWhenRemoved():
 # ---- 服务端 ----
 
 def _neighbor(name, pos, toName, fromName=None):
+    # 引擎的事件总带着变化前后的 aux（官方文档）；这里的耕地原来都是干的（0）
     args = {"blockName": name, "posX": pos[0], "posY": pos[1], "posZ": pos[2], "dimensionId": 0,
-            "neighborPosX": pos[0], "neighborPosY": pos[1] - 1, "neighborPosZ": pos[2], "fromBlockName": fromName, "toBlockName": toName}
+            "neighborPosX": pos[0], "neighborPosY": pos[1] - 1, "neighborPosZ": pos[2], "fromBlockName": fromName, "fromBlockAuxValue": 0,
+            "toBlockName": toName, "toAuxValue": 0}
     Registry.dispatch("BlockNeighborChangedServerEvent", args, name)
 
 
@@ -93,7 +95,7 @@ def testOtherCropsStillNeedFarmland():
     assert level.setCalls == []
     _neighbor("arris:cabbages_stage2", (0, 1, 0), "minecraft:stone", "minecraft:farmland")
     assert level.nameAt((0, 1, 0)) == AIR
-    # 原版耕地变成泥土的先不拆，等引擎说是干掉还是踩坏（Server/FarmlandKeep，tests/test_farmland_keep.py）；没等来就下一刻拆
+    # 干的原版耕地变成泥土的先不拆，等引擎的事件分清是干掉还是踩坏（Server/FarmlandKeep，tests/test_farmland_keep.py）；没等来就下一刻拆
     level = _fresh().put((0, 1, 0), "arris:cabbages_stage2").put((0, 0, 0), "minecraft:dirt")
     _neighbor("arris:cabbages_stage2", (0, 1, 0), "minecraft:dirt", "minecraft:farmland")
     assert level.nameAt((0, 1, 0)) == "arris:cabbages_stage2"

@@ -42,6 +42,7 @@ class Level(object):
         self.tips = []
         self.timers = []            # AddTimer 排上的 (秒, 函数, 参数)，runTimers 跑
         self.sneaking = set()
+        self.actors = {}            # 实体 id → {"identifier", "dimensionId", "pos"（脚下）, "motion", "living", "item"}：addActor 放
 
     # ---- 摆世界 ----
     def put(self, pos, name, dim=0, **states):
@@ -71,6 +72,15 @@ class Level(object):
         timers, self.timers = self.timers, []
         for _seconds, func, params in timers:
             func(*params)
+
+    def addActor(self, identifier, pos, dim=0, motion=(0.0, 0.0, 0.0), living=True, item=None):
+        """放一个实体（pos 是脚下）；返回实体 id。living：引擎类型带不带 Mob 那一位（Helpers.Engine.IsLiving）。"""
+        entityId = "e%d" % (len(self.actors) + 1)
+        while entityId in self.actors:
+            entityId += "x"
+        self.actors[entityId] = {"identifier": identifier, "dimensionId": dim, "pos": tuple(pos), "motion": tuple(motion),
+                                 "living": living, "item": item}
+        return entityId
 
     # ---- 引擎接口 ----
     def top(self, x, z, dim):
@@ -144,6 +154,22 @@ class _Game(object):
     def AddTimer(self, seconds, func, *params):
         self.level.timers.append((seconds, func, params))
 
+    def GetEntitiesInSquareArea(self, entityId, startPos, endPos, dimensionId=-1):
+        """区域里的实体（引擎按实体的碰撞盒和区域有没有重合算；这里粗略地看脚下那一点在不在 [startPos, endPos) 里）。"""
+        return [actorId for actorId, actor in sorted(self.level.actors.items()) if actor["dimensionId"] == dimensionId
+                and all(startPos[axis] <= actor["pos"][axis] < endPos[axis] for axis in range(3))]
+
+
+class _Actor(object):
+    def __init__(self, level, entityId):
+        self.actor = level.actors.get(entityId)
+
+    def GetFootPos(self):
+        return self.actor["pos"] if self.actor else None
+
+    def GetMotion(self):
+        return self.actor["motion"] if self.actor else None
+
 
 class _Player(object):
     def __init__(self, level, playerId):
@@ -175,6 +201,12 @@ class _CompFactory(object):
     def CreatePlayer(self, playerId):
         return _Player(self.level, playerId)
 
+    def CreatePos(self, entityId):
+        return _Actor(self.level, entityId)
+
+    def CreateActorMotion(self, entityId):
+        return _Actor(self.level, entityId)
+
 
 def install(level):
     """把假的 Helpers 模块放进 sys.modules（要在导入 Server 模块之前调）；返回各假模块。"""
@@ -197,6 +229,8 @@ def install(level):
     engine.GetCarriedItem = lambda playerId, getUserData=False: level.hands.get(playerId)
     engine.ShowTip = lambda playerId, tip, *values: level.tips.append((playerId, fdtest.tipText(tip, values)))
     engine.DestroyEntity = lambda entityId: level.destroyed.append(entityId)
+    engine.IsLiving = lambda entityId: bool((level.actors.get(entityId) or {}).get("living"))
+    engine.GetEngineTypeStr = lambda entityId: (level.actors.get(entityId) or {}).get("identifier")
 
     fx = types.ModuleType(PACKAGE + ".Fx")
     fx.ToAllPlayerPlaySound = lambda dim, pos, name, volume=None, pitch=None: level.sounds.append((dim, tuple(pos), name))
