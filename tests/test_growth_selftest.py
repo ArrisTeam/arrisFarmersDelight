@@ -152,14 +152,17 @@ def _spawnSeedWhereACropWasDropped(level, before):
 def testInDaylightTheBoxRefusesSeedsAndDropsItsCrops():
     level = _fresh()
     x0, y, z0 = _darkBox(level)
-    calls = len(level.setCalls)
     start = SelfTest.mcdk_test_growth_dark_start()
-    assert start["ok"] is True and start["expect_dark"] is True and start["inside_reading"] == 0, start
-    assert start["seen"]["refused_inside"] is True and start["seen"]["refused_outside"] is False, start
-    assert start["seen"]["dark_tick_after"] == farmengine.AIR and start["seen"]["open_tick_after"].startswith("arris:cabbages_stage"), start
-    assert start["seen"]["real_inside"] == [True, farmengine.AIR], start
-    assert start["seen"]["real_outside"] == [True, "arris:cabbages_stage0"], start
+    assert start["ok"] is True and start["box_at"] == [x0, y - 1, z0] and not COMMANDS, start      # start 只摆、不判
+    calls = len(level.setCalls)
+    check = SelfTest.mcdk_test_growth_dark_check()
+    assert check["ok"] is True and check["expect_dark"] is True and check["inside_reading"] == 0, check
+    assert check["seen"]["refused_inside"] is True and check["seen"]["refused_outside"] is False, check
+    assert check["seen"]["dark_tick_after"] == farmengine.AIR and check["seen"]["open_tick_after"].startswith("arris:cabbages_stage"), check
+    assert check["seen"]["real_inside"] == [True, farmengine.AIR], check
+    assert check["seen"]["real_outside"] == [True, "arris:cabbages_stage0"], check
     assert COMMANDS == ["/gamerule randomtickspeed 40"] and LEVEL.hands.get("p1") is None
+    assert SelfTest.mcdk_test_growth_dark_check()["error"] == "already checked"
     _spawnSeedWhereACropWasDropped(level, calls)
     wait = (x0 + 3, y + 1, z0 + 1)                               # 真的随机刻来了：盒里另一株也掉了
     before = len(level.setCalls)
@@ -177,11 +180,35 @@ def testAtNightTheBoxIsEstimatedTooBrightAndThatIsExpected():
     level = _fresh()
     _darkBox(level)
     level.time = 18000
-    start = SelfTest.mcdk_test_growth_dark_start()
-    assert start["ok"] is True and start["expect_dark"] is False, start
-    assert start["seen"]["refused_inside"] is False and start["seen"]["dark_tick_after"].startswith("arris:cabbages_stage"), start
+    assert SelfTest.mcdk_test_growth_dark_start()["ok"] is True
+    check = SelfTest.mcdk_test_growth_dark_check()
+    assert check["ok"] is True and check["expect_dark"] is False, check
+    assert check["seen"]["refused_inside"] is False and check["seen"]["dark_tick_after"].startswith("arris:cabbages_stage"), check
     result = SelfTest.mcdk_test_growth_dark_collect()
     assert result["ok"] is True and result["dark_wait_after"].startswith("arris:cabbages_stage"), result
+
+
+def testTheCheckWaitsUntilTheEngineHasDarkenedTheBox():
+    # 摆好以后引擎要过多久才把盒里的光算好没量过：读到的不是 0 时 check 什么都不做，过一会儿再调
+    level = _fresh()
+    assert SelfTest.mcdk_test_growth_dark_start()["ok"] is True
+    calls = len(level.setCalls)
+    early = SelfTest.mcdk_test_growth_dark_check()
+    assert early["ok"] is False and early["error"] == "not_dark_yet" and early["inside_reading"] == 15, early
+    assert len(level.setCalls) == calls and not COMMANDS, "没判、没种、没改规则值"
+    _darkBox(level)
+    assert SelfTest.mcdk_test_growth_dark_check()["ok"] is True
+    result = SelfTest.mcdk_test_growth_dark_collect()                  # 这里没有真的随机刻：盒里另一株还在，collect 照实判不过
+    assert "error" not in result and result["checks"] == {"dark_wait": False, "open_tick": True}, result
+
+
+def testCollectWithoutACheckOnlyPutsTheSceneBack():
+    level = _fresh()
+    assert SelfTest.mcdk_test_growth_dark_start()["ok"] is True
+    result = SelfTest.mcdk_test_growth_dark_collect()
+    assert result["ok"] is False and result["error"] == "not checked" and not COMMANDS, result
+    assert all(name == farmengine.AIR for key, name in level.blocks.items() if key[2] > 64), "场景换回原来的（空气）"
+    assert SelfTest.mcdk_test_growth_dark_check()["error"] == "not started"
 
 
 def testTheDarkCheckIsReportedWhenTheBoxIsNotPlaced():

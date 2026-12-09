@@ -12,22 +12,27 @@
    （玩家在下界、末地时 darken 不加，ok = raw 等于 reading）。白天、傍晚（12500 / 13000 / 13500）、夜里、下雨、打雷各调一次，每次都该是 ok；
    不 ok 就是引擎的变暗量和 Java 的公式对不上（看 darken 和 15 − reading 差在哪），或者 GetTime / IsRaining / IsThunder 不是想的那样
    （GetTime 要不要 % 24000、打雷时 IsRaining 是不是也是真，都没在游戏里核过）。天气刚变的几秒里引擎的雨量是渐变的，reading 可能差一两级，等十秒再调。
+   别站在火把、萤石这些光源旁边调：夜里方块光比 15 − darken 亮时 reading 是方块光，reading + darken 会超过 15。
 
-2. 种下和存活要有光（对照表 A-005、A-044、A-050；Shared/Rules/CropTick.tooDark、Server/Crops 的种子、Server/CropTicks 的随机刻）：
+2. 种下和存活要有光（对照表 A-005、A-044、A-050；Shared/Rules/CropTick.tooDark、Server/Crops 的种子、Server/CropTicks 的随机刻）：三步，
        return T.mcdk_test_growth_dark_start()
-       return T.mcdk_test_growth_dark_collect()       # 约 20 秒后
+       return T.mcdk_test_growth_dark_check()         # start 之后约 3 秒
+       return T.mcdk_test_growth_dark_collect()       # check 之后约 20 秒
    白天（time_of_day 0–11000）、不下雨时调。start 在第一个玩家南边的上空（脚下往上 DARK_LIFT 格）摆一个封死的 5×5 石盒：盒里 3×3 湿耕地、上面两格空气；
-   盒顶上露天放两格湿耕地（Debug/GrowthScene：原来的方块记下、collect 放回去；摆不上报 not_placed）。盒里两株、盒顶一株卷心菜（第 3 级）。然后当场：
+   盒顶上露天放两格湿耕地（Debug/GrowthScene：原来的方块记下、collect 放回去；摆不上报 not_placed、整个收回）。盒里两株、盒顶一株卷心菜（第 3 级）。
+   start 只摆、不判：引擎要过多久才把盒里的光算好没量过，所以判的事放到 check。
+   check 先读盒里一格的亮度 inside_reading：盒子封死了，没有方块光也照不进天空光，该是 0。不是 0 就报 not_dark_yet、什么都不做，过几秒再调 check
+   （一直不是 0 就是盒子漏光：调 collect 收掉）。是 0 才当场：
    - refused_inside / refused_outside：照引擎的样子发一次"拿卷心菜种子点盒里 / 盒顶那格空着的耕地的顶面"的 ServerItemUseOnEvent（真的处理函数都跑），
      ret 是不是真（真 = 取消这次使用，引擎不种）；
    - dark_tick_after / open_tick_after：照引擎的样子给盒里一株、盒顶那株各发一次随机刻事件（brightness 读 GetBlockLightLevel），之后那一格是什么；
    - real_inside / real_outside：真的拿种子 PlayerUseItemToPos 点那两格，[接口的返回值, 上面那一格之后是什么]。这个接口发不发 ServerItemUseOnEvent、
-     离玩家多远够得着都没在游戏里核过：返回 False、或者盒里也种上了，照实报，不算进 ok；
-   - inside_reading（盒里读到的亮度，该是 0）、darken、expect_dark（盒里估出来的原始亮度 < 8：白天、不下雨时是真；夜里盒里估成 11，是假——
-     这时盒里让种、不掉，是估法的边界，见 Shared/Rules/RawLight）。
+     置 ret 拦不拦得住引擎种下、离玩家多远够得着都没在游戏里核过：返回 False、或者盒里也种上了，照实报，不算进 ok（盒里种上了就是 ret 拦不住，要报给主会话）；
+   - darken、expect_dark（盒里估出来的原始亮度 < 8：白天、不下雨时是真；夜里盒里估成 11，是假——这时盒里让种、不掉，是估法的边界，见 Shared/Rules/RawLight）。
    ok = refused_inside 等于 expect_dark、refused_outside 是假、盒里那株在 expect_dark 时被打掉（空气）不然还在、盒顶那株还在（可能长了一级）。
-   start 最后把规则 randomtickspeed 调成 40。collect 看盒里另一株（只等真的随机刻）：expect_dark 时该没了；盒顶那株还在；seeds 是盒子周围
-   卷心菜种子掉落物的个数（盒里被打掉的两株各掉 1 个）。ok 照这三条。collect 把规则改回 1、删掉盒子周围的掉落物、场景放回去。
+   check 最后把规则 randomtickspeed 调成 40。collect 看盒里另一株（只等真的随机刻）：expect_dark 时该没了；盒顶那株还在；seeds 是盒子周围
+   卷心菜种子掉落物的个数（盒里被打掉的两株各掉 1 个）。ok 照这两条（seeds 只报）。collect 把规则改回 1、删掉盒子周围的掉落物、场景放回去；
+   没做成 check 就调 collect 时只收场景，报 not checked。
 """
 import time
 
@@ -116,7 +121,7 @@ def _realUse(playerId, ground, dim):
 
 
 def mcdk_test_growth_dark_start():
-    """测试函数：摆石盒、当场判种 / 随机刻、真点两下种子、规则调成 40；约 20 秒后调 collect。见文件头第 2 条。"""
+    """测试函数：只摆石盒（摆不上整个收回）；约 3 秒后调 check。见文件头第 2 条。"""
     playerId, foot, dim = Scene.player()
     if playerId is None or "dark" in _run:
         return {"case": "growth_dark_start", "ok": False, "error": "no player" if playerId is None else "already running"}
@@ -126,26 +131,41 @@ def mcdk_test_growth_dark_start():
     if wrong:
         Scene.restore(saved, dim)
         return {"case": "growth_dark_start", "ok": False, "error": "not_placed", "wrong": wrong[:6]}
-    world = FarmWorld(dim)
+    _run["dark"] = {"saved": saved, "dim": dim, "spots": spots, "playerId": playerId, "dark": None, "started": None,
+                    "box": ((x0, y - 1, z0), (x0 + 4, y + 5, z0 + 4))}
+    return {"case": "growth_dark_start", "ok": True, "box_at": [x0, y - 1, z0], "check_after_seconds": 3}
+
+
+def mcdk_test_growth_dark_check():
+    """测试函数：盒里的光算好了（读到 0）才当场判种 / 随机刻、真点两下种子、规则调成 40；约 20 秒后调 collect。见文件头第 2 条。"""
+    run = _run.get("dark")
+    if not run or run["dark"] is not None:
+        return {"case": "growth_dark_check", "ok": False, "error": "already checked" if run else "not started"}
+    dim, spots, playerId = run["dim"], run["spots"], run["playerId"]
     reading = compFactory.CreateBlockInfo(levelId).GetBlockLightLevel(spots["dark_tick"], dim)
+    if reading != 0:
+        return {"case": "growth_dark_check", "ok": False, "error": "not_dark_yet", "inside_reading": reading}
+    world = FarmWorld(dim)
     dark = tooDark(CROP_PREFIX, 3, world.rawLight(reading))
     seen = {"refused_inside": _seedUse(playerId, spots["dark_plant"], dim), "refused_outside": _seedUse(playerId, spots["open_plant"], dim),
             "dark_tick_after": _randomTick(spots["dark_tick"], dim), "open_tick_after": _randomTick(spots["open_tick"], dim),
             "real_inside": _realUse(playerId, spots["dark_plant"], dim), "real_outside": _realUse(playerId, spots["open_plant"], dim)}
-    _run["dark"] = {"saved": saved, "dim": dim, "spots": spots, "dark": dark, "box": ((x0, y - 1, z0), (x0 + 4, y + 5, z0 + 4)),
-                    "started": time.time()}
+    run.update(dark=dark, started=time.time())
     checks = {"refused_inside": seen["refused_inside"] is dark, "allowed_outside": seen["refused_outside"] is False,
               "dark_tick": (seen["dark_tick_after"] == AIR) is dark, "open_tick": (seen["open_tick_after"] or "").startswith(CROP_PREFIX)}
-    return {"case": "growth_dark_start", "ok": all(checks.values()), "checks": checks, "seen": seen, "inside_reading": reading,
+    return {"case": "growth_dark_check", "ok": all(checks.values()), "checks": checks, "seen": seen, "inside_reading": reading,
             "darken": world.darkening(), "expect_dark": dark, "tick_speed_set": Scene.setTickSpeed(40), "collect_after_seconds": 20}
 
 
 def mcdk_test_growth_dark_collect():
-    """测试函数：看只等真随机刻的那一株、规则改回 1、删掉落物、场景放回去。"""
+    """测试函数：看只等真随机刻的那一株、规则改回 1、删掉落物、场景放回去（没做成 check 时只收场景）。"""
     run = _run.pop("dark", None)
     if not run:
         return {"case": "growth_dark_collect", "ok": False, "error": "not started"}
     dim, spots, (low, high) = run["dim"], run["spots"], run["box"]
+    if run["dark"] is None:
+        Scene.restore(run["saved"], dim)
+        return {"case": "growth_dark_collect", "ok": False, "error": "not checked", "restored": True}
     waitAfter, openAfter = Scene.nameAt(spots["dark_wait"], dim), Scene.nameAt(spots["open_tick"], dim)
     drops = Scene.dropsIn(low, high, dim)
     checks = {"dark_wait": (waitAfter == AIR) is run["dark"], "open_tick": (openAfter or "").startswith(CROP_PREFIX)}
