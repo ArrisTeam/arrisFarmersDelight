@@ -13,7 +13,8 @@ VANILLA_* 是原版 1.20.1 源码里用到的几条（行号在注释里）；�
 
 网易：自定义方块不写这个组件时流水冲不掉、也不进它的液体层（2026-12-07 实机：卷心菜、洋葱、番茄苗、番茄藤、野生胡萝卜、菌落、帆布地毯、
 短垫都不动；对照的原版小麦、地毯被冲掉并掉落）。官方文档：写 true 的方块"无法摆放在水源和流水方块中，会被流水摧毁；可以在方块的
-loottable 中设置被水流摧毁后的掉落物"。冲掉时掉不掉战利品、放不放得进水里没在游戏里量过（Server/Debug/McdkBlockPropsTest 的 water 一项）。
+loottable 中设置被水流摧毁后的掉落物"。2026-12-09 实机（Server/Debug/McdkBlockPropsTest 的 water、may_place 两项）：写了的被冲掉、照战利品表
+掉东西；MayPlace 说放不进水源格（JE 能放，见 docs/ARCHITECTURE.md「和 JE 的出入」）。
 稻苗、野生稻本来就长在水里（JE 也是含水的方块），不写。
 """
 from __future__ import print_function

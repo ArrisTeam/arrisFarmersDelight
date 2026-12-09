@@ -249,24 +249,38 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 - 被活塞推就碎（`tests/test_block_push.py`）：JE 的 `PushReaction.DESTROY` 写 `netease:redstone_property {"value": "break_on_push"}`（官方文档只认这一个值，
   不写的自定义方块被推着走）。DESTROY 的：六种盛宴（`feastProperties()`）、短榻榻米垫，照抄小麦的作物（卷心菜、洋葱、番茄苗、稻、稻穗）、照抄高草的（沙生灌木、
   六种野生作物、野生稻）、两种菌落、四种派，沃土耕地上的原版作物；地上的番茄藤、挂绳番茄、地毯 / 羊毛 / 栅栏一类是 NORMAL，不写。长榻榻米垫两半都写是有意差异
-  （见「榻榻米垫与绳栅栏」），推不动的方块不写（见上一节）。
+  （见「榻榻米垫与绳栅栏」），推不动的方块不写（见上一节）。2026-12-09 实机（3.10.0.467018，单机只加载农夫乐事，游戏内自检两轮）：写了的都被推碎、
+  照各自的战利品表掉东西——卷心菜 3 级掉种子、熟的掉卷心菜和种子，熟洋葱掉洋葱（这次 4 个），番茄苗 1 级掉种子，熟稻穗掉稻穗，沃土上的熟小麦掉小麦和种子，六种野生作物各掉各的，
+  菌落按年龄掉 1 / 2 / 3 / 5 个蘑菇，烤鸡满份掉自己，火腿 2 级掉骨头和碗，短垫掉自己；带方块实体的苹果派碎了什么都不掉（JE 派的战利品表本来是空的），
+  脚本那边也没有多掉一份。没写的地上番茄藤、石头被推着走。
 - 被流水冲掉（`tests/test_block_water.py`）：JE 流水进得去的格子里的方块被冲掉、照战利品表掉东西——进得去要方块不会含水（不是 `LiquidBlockContainer`）、
   `BlockBehaviour.calculateSolid` 又不算实心（`forceSolidOn` 的实心；没有碰撞箱的不实心；碰撞箱外接盒三边平均到 0.7292 或者高满一格的实心）。这样的写
   `netease:water_destory {"value": true}`：照抄小麦的作物、地上的番茄藤、挂绳番茄、稻穗、沙生灌木、六种野生作物、两种菌落（都没有碰撞箱）、帆布地毯（1 像素高）、
   长短榻榻米垫（2 像素高，平均 0.708）、沃土上的原版作物。稻苗、野生稻长在水里（JE 也是含水的），不写；派、盛宴、绳栅栏门是 `forceSolidOn`，锅、砧板、篮子、网、
-  绳子、栅栏会含水，整格的和 15 像素高的沃土耕地算实心，都冲不掉。
+  绳子、栅栏会含水，整格的和 15 像素高的沃土耕地算实心，都冲不掉。2026-12-09 实机：卷心菜、地上的番茄藤、野生作物、菌落、帆布地毯、短垫、沃土上的小麦被冲掉、
+  照战利品表掉东西（对照的原版小麦也是）；稻苗、野生稻、苹果派、原版蛋糕不动；长垫没量。写了的方块 `MayPlace` 说放不进水源格（见「和 JE 的出入」）。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
   菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、番茄苗第 2 级、沃土上的胡萝卜 / 土豆）取这几个年龄的外接盒，
-  盛宴取托盘和四个朝向的菜的外接盒、饭卷拼盘取两个朝向的外接盒（见「和 JE 的出入」），菌落多出来的"单个蘑菇"那一档照原版蘑菇（6 × 6 × 6）。沃土耕地的碰撞 15 像素高
+  盛宴取托盘和菜的外接盒（托盘 1..15 见方、菜在它里面，哪个朝向都一样），饭卷拼盘按朝向写外接盒、由引擎跟着 `direction` 转（JSON 写 direction 0 朝南的
+  1..15 × 0..3 × 2..14，见「和 JE 的出入」），菌落多出来的"单个蘑菇"那一档照原版蘑菇（6 × 6 × 6）。沃土耕地的碰撞 15 像素高
   （JE 的耕地形状就是碰撞）：砧板的支撑照碰撞箱判（`BoardSupport`），所以它和原版耕地一样撑不住砧板（照 JE 代码读也撑不住：支撑形状缺省就是碰撞箱）。
+  2026-12-09 实机：`GetBlockClip` / `GetBlockCollision` 读回来的盒子，有预期的 21 个里 20 个和 JSON（也就是这张表）一模一样，剩下那个是沙生灌木的碰撞读成了
+  大小 0 的盒子（就是没有，见「引擎坑」）；绳栅栏门的盒子跟着 `direction` 转。饭卷拼盘改成按朝向以后还没读过。
 - 挖掘工具（`tests/test_block_tools.py`）：JE 生成的 `mineable/axe|hoe|pickaxe|shovel` 标签里的方块写 `netease:tier`（斧是 `hatchet`），`level` 0；只有炉灶（copy 砖块，
   要对的工具才掉）`destroy_special` 为真，别的空手照样掉。硬度 0 的沙生灌木不写。刀的那张（`farmersdelight:mineable/knife`）`netease:tier` 表达不了。
+  2026-12-09 实机，`GetDestroyTotalTime`（引擎按公式算的秒数，空手 / 拿铁的对的工具）：砧板 3.0 / 0.5（铁斧），烤鸡满份 0.75 / 0.12（铁斧），稻草捆、稻米捆都是
+  0.75 / 0.12（铁锄，和原版干草块一样），橡木橱柜 3.75 / 0.62（铁斧）；没写 tier 的米袋拿铁斧不变（1.2 / 1.2）。都等于 JE 的算法（1.5 × 硬度 ÷ 工具速度，铁 6）。
+  真拿工具挖得快不快没量过。
 - 拆下来的物品 aux 是 0（`tests/test_block_drops.py`）：带方块态的方块（`face_directional`、`block_chest`、自己写的方块态）都写战利品表，表里给出这些方块的物品的条目
   都带 `set_data 0`（不写表时引擎掉它自己、方块态进 aux，见「引擎坑」）。11 种橱柜、两种篮子、短垫、砧板各一张只掉自己的表；长垫的脚和头、关着和开着的门、
   点着和熄着的炉灶两两共用一张。厨锅、煎锅的战利品表是空的，物品由脚本掉（厨锅 aux 0；煎锅掉存着的那件煎锅物品）。
+  2026-12-09 实机：放成别的朝向（aux 1–3）再用 `SetBlockNew(…, 1, …)` 带掉落地拆，橱柜、红树橱柜、竹篮、木篮、短垫、长垫的脚、关着的门、砧板、点着的炉灶
+  都掉一个 aux 0 的自己，熄着的炉灶掉 aux 0 的点着的；橡木橱柜里放的苹果照掉、橱柜自己只掉一个。点着的炉灶（`destroy_special`）这样拆也掉，拿空手 / 镐真拆没量。
 - 游戏内自检：`Server/Debug/McdkBlockPropsTest.py`（`mcdk_test_blockprops_start()`，约 8 秒后 `mcdk_test_blockprops_collect()`；摆的方块和预期在同目录的
-  `BlockPropsCases.py`，各项的意思写在文件开头），离线把它整条跑一遍的是 `tests/test_block_props_selftest.py`。写这一节时还没在游戏里跑过：被推碎、被冲掉时掉的东西，
-  写了 `water_destory` 以后放不放得进水里，引擎读回来的盒子，加了 `netease:tier` 以后挖得快不快，`block_chest` 加了战利品表以后箱子里的东西还掉不掉、拆下来的 aux，都等它。
+  `BlockPropsCases.py`，各项的意思写在文件开头），离线把它整条跑一遍的是 `tests/test_block_props_selftest.py`。上面各条 2026-12-09 的实机结果都是它量的
+  （两轮；第二轮把活塞、流水两排换成六种野生作物、菌落四个年龄、红菌落和几种原版植物）。之后按结果改了自检本身：脚下两层石头（沙子下面空着会掉，
+  第一轮沙生灌木因此没测到）、会弹出掉落物的格子用玻璃罩住（第一轮平台 3 格宽、上面敞着，掉落物掉下平台，同一种方块被推、被冲有时读不到掉落）、
+  作物在等的几秒里长一级不算动过、原版箱子只记下来、饭卷拼盘两个朝向都读；改过的这一版还没在游戏里跑。
 
 ## 联动契约与客户端的表（下游追加的内容怎么到站点客户端）
 
@@ -1146,7 +1160,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   展示框这些自己会处理右键的方块时不放、不抢交互冷却，潜行才放（JE：方块的 use 优先；短垫子由引擎放，这个先后引擎自己会排）。
   拆：不挂拆除事件，两个方块都开 `netease:neighborchanged_sendto_script`，一半变成别的方块，另一半在邻居变化里静默清掉（不掉落、不通知邻居）；
   掉落全交给被拆那一半的战利品表（两半共用 `loot_tables/tatami_full_mat.json`，掉一个 aux 0 的长垫子；2026-12-07 之前脚没写表、掉自己，物品带着朝向的 aux），
-  所以整张只掉一个、创造模式一个不掉。两半和短垫子都会被流水冲掉（`netease:water_destory`，JE 2 像素高不算实心）。脚下变空气时先静默清掉另一半，
+  所以整张只掉一个、创造模式一个不掉。两半和短垫子都会被流水冲掉（`netease:water_destory`，JE 2 像素高不算实心；短垫 2026-12-09 实机被冲掉、掉出自己，长垫没量）。脚下变空气时先静默清掉另一半，
   再把这一半以"销毁"（`SetBlockNew` 第三个参数 1）清掉，同样只掉一个；短垫子也走这一条（JE 的 `canSurvive`），放置时下面是空气会被取消。
   与 JE 的差别：两半都 `break_on_push`（被活塞推会碎成一个掉落物；JE 里长垫子能被推，推一半会留下一个孤零零的头）。
 - 榻榻米方块（JE `TatamiBlock`）像床一样**两两配对**，不是连成一片的连接纹理：一对拼成一张两格长的榻榻米（接缝没有边框、席纹接得上），两头是正方形的单块，
@@ -1174,8 +1188,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   和 JE `FenceGateBlock.use` 一致），声音是 `leashknot.break`（打开）/ `leashknot.place`（关上），即 JE 的 `entity.leash_knot.*`。
   两个都用 `loot_tables/rope_fence_gate.json`（掉 aux 0 的关着的门；关着的 2026-12-07 之前没写表，物品带着朝向的 aux）。
   两侧都是墙时模型换成"在墙里"的样子（JE `in_wall`，这里按"两侧都是墙"，名单是原版的 26 种墙）。门的碰撞 / 选取框写在 `direction`
-  未旋转的坐标里，靠引擎随朝向转（本机别的附加包里带 `direction` 的竖半砖等方块都是这么写不对称碰撞盒的，引擎源码里盒子也是存成以方块中心为原点的，
-  但这一条没有实机核实过；`Server/Debug/McdkBlockPropsTest` 的 shapes 一项把门四个朝向的盒子读回来）。
+  未旋转的坐标里，引擎随朝向转（2026-12-09 实机，`Server/Debug/McdkBlockPropsTest` 的 shapes 一项：aux 0 / 2 读回来选取框 0..16 × 0..14 × 7..9、
+  碰撞 0..16 × 0..24 × 7..9，和 JSON 一样；aux 1 / 3 转成 7..9 × 0..16）。
 - 模型里的零厚度片（栅栏的臂、门的布）用一个面双面渲染：栅栏臂贴图左右镜像对称，所以背面和 JE 的另一个面完全一样；门的布两面颜色略有差别，
   所以北、南各出一片并错开 1/16 像素（网易模型坐标的最小刻度）。
 - 没做的：拴绳（JE 的 `use` 里 `LeadItem.bindPlayerMobs`）、红石开关门、`waterlogged`、栅栏只连"门轴向对得上"的门（现在连所有朝向）、
@@ -1313,15 +1327,24 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 派吃一块少四分之一的形状（JE `PieBlock.SHAPES`，跟着朝向转；对照表 B-241）：吃了几口记在方块实体里（`blockStatus`，画面靠 `mod_pie`），不是方块态；
   `netease:aabb` 的盒子能按 `enable` 开关，可官方文档写明 `enable` 只支持 `query.is_connect`，读不到方块实体。所以盒子只有一个：没吃过的整个派
   （2..14 × 0..4），吃了也不变。要照 JE 得把口数改成方块态（脚本那一侧），没做。
-- 盛宴、饭卷拼盘的形状取外接盒（对照表 B-214）：JE 是托盘加菜几个盒子拼起来、菜跟着朝向转（`RotatedFeastBlock`），饭卷拼盘按朝向是 14 × 12 或 12 × 14；
-  这边取托盘和四个朝向的菜的外接盒（烤鸡 1..15 × 0..8 等），饭卷拼盘取两个朝向的外接盒 14 × 14 × 3。`netease:aabb` 能写几个盒子，可随不随 `direction` 转
-  没量过（`McdkBlockPropsTest` 的 shapes 一项读绳栅栏门四个朝向就是量这个），量出来会转，再照 JE 拆开写。闪亮沙拉的两个盒子不随朝向，照 JE 写了两个。
+- 盛宴、饭卷拼盘的形状取外接盒（对照表 B-214）：JE 是托盘加菜几个盒子拼起来、菜跟着朝向转（`RotatedFeastBlock`），这边一个方块写一个盒子。
+  烤鸡、火腿、牧羊人派取托盘和菜的外接盒（烤鸡满份 1..15 × 0..8 × 1..15 等）：托盘 1..15 见方、菜在它里面，所以哪个朝向外接盒都一样，不用转；差别是托盘上
+  菜旁边的空处这边也点得中、撞得上。饭卷拼盘 JE 按朝向是底板加两条腿（外接盒 1..15 × 0..3 × 2..14 或 2..14 × 0..3 × 1..15，空盘一样），这边按朝向写外接盒：
+  JSON 写 direction 0（正面朝南，JE 的 FACING 也朝南）的那个，引擎跟着 `direction` 转（2026-12-09 实机量的是绳栅栏门：aux 0 / 2 原样、1 / 3 转 90°；
+  饭卷拼盘自己的读数还没量）；腿下面的空处算实的。`netease:aabb` 写成数组能拼几个盒子，数组里的盒子跟不跟着转没量，没照 JE 拆开写。
+  闪亮沙拉的两个盒子不随朝向，照 JE 写了两个。
 - JE 一次随机刻里必定发生的事——番茄藤爬上头顶的绳子（`TomatoBlock.climbRopeAbove`）、沃土把上面的蘑菇变成菌落（`RichSoilBlock`）、沃土耕地一有水就湿
   （`RichSoilFarmlandBlock`）——这边也是每次随机刻必成，但 Bedrock 一格方块轮到的随机刻只有 JE 的 2.35 / 3（见「作物生长与耕地」），概率封顶 1 补不回来，
   平均要等 JE 的 1.28 倍（对照表 A-039、A-124、A-141）。
 - 夜里看不到天的格子亮度估高（对照表 A-003 的边界）：JE 的作物看不随昼夜变的原始亮度，引擎只给带昼夜的亮度、没有单独读天空光的接口，
   这边估成 min(15, 引擎给的 + 变暗量)（见「作物生长与耕地」）。天空光占上风的格子是准的；夜里只有方块光（或者什么光都没有）的格子估高，
   最多高出 11：完全黑的地窖夜里估成 11，作物夜里照长、种得下、活得住（JE 都不行），白天的随机刻才掉、白天才种不下。
+- 写了 `netease:water_destory` 的方块放不进水源格（对照表 A-013、L-004 用它做流水冲掉）：官方文档说写了它的"无法摆放在水源和流水方块中"，
+  2026-12-09 实机 `MayPlace` 对卷心菜 0 级、帆布地毯在水源格答不行、空气格答行（对照：原版小麦两格都行，稻苗 0 级只有水源格行）。由引擎替玩家放的
+  （种子的 `minecraft:seed`、帆布地毯、短垫、野生作物和菌落的方块物品）照这个说法放不进水里，玩家真拿着往水里放没试过；脚本放的（长垫子、
+  沃土上的原版作物）不问 `MayPlace`，不在这一条里。JE 能放：水是 `replaceable()`（`Blocks.WATER`），`BlockItem.place` 只看格子能不能替换
+  （`BlockPlaceContext.canPlace`）、`canSurvive` 和有没有实体挡着，不看水（这些方块的 `getStateForPlacement` 也不看），放下去那格的水就没了。
+  要被流水冲掉就得写这个组件，两件绑在一起。
 
 有意不做：
 - 帆布告示牌整套（34 个物品、68 个方块、34 个配方、编辑界面）：量大，单独估工作量。
@@ -1435,16 +1458,23 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
 - 带方块态的自定义方块不写战利品表时，掉出来的物品带着方块的 aux（实机：配了对的榻榻米掉 `arris:tatami` aux 8，和普通的叠不到一起）：写战利品表 `set_data 0`。
   `netease:face_directional` 的 `direction`、`netease:block_chest`（注册时引擎自己加朝向）也一样（2026-12-07 实机：橱柜、篮子、短垫、长垫的脚、关着的绳栅栏门、
   砧板、点着的炉灶拆下来物品的 aux 就是朝向；捡起来能和 aux 0 的叠在一起，可脚本里按 (名字, 0) 查表的地方认不出）。战利品表里点名的物品不写 `set_data` 时
-  aux 是 0（2026-12-07 实机：剪刀剪下的满龄菌落），本包照样写明；`tests/test_block_drops.py` 守着。
+  aux 是 0（2026-12-07 实机：剪刀剪下的满龄菌落），本包照样写明；`tests/test_block_drops.py` 守着。`netease:block_chest` 写了战利品表以后，拆下来箱子里的东西
+  照掉、方块自己只掉表里那一个（2026-12-09 实机：放了一个苹果的橡木橱柜掉橱柜 1 个 + 苹果 1 个）。
   1.19.10 起的格式 `minecraft:loot` 直接写路径字符串，网易 1.10 格式是 `{"table": 路径}`。
 - 方块被活塞推、被流水冲（官方文档 + 实机）：不写组件的自定义方块被活塞推着走、流水冲不掉也不进它的液体层（2026-12-07 实机）。`netease:redstone_property` 的 `value`
-  只认 `break_on_push`（被推就碎、照战利品表掉东西，闪亮沙拉和短垫实机碎了并掉出自己）；`netease:water_destory`（官方的拼写）写 `true`："无法摆放在水源和流水方块中，
-  会被流水摧毁，可以在方块的 loottable 中设置被水流摧毁后的掉落物"——冲掉时掉什么、玩家还能不能把它放进水里，没在游戏里量过（`McdkBlockPropsTest` 的 water、may_place）。
+  只认 `break_on_push`（被推就碎、照战利品表掉东西，闪亮沙拉和短垫 2026-12-07 实机碎了并掉出自己）；`netease:water_destory`（官方的拼写）写 `true`："无法摆放在水源和流水方块中，
+  会被流水摧毁，可以在方块的 loottable 中设置被水流摧毁后的掉落物"。2026-12-09 实机（`McdkBlockPropsTest`）：被推碎、被冲掉的都照方块的战利品表掉东西，
+  带方块实体的方块（苹果派）被推碎不经脚本多掉；写了 `water_destory` 的 `MayPlace` 说放不进水源格（卷心菜 0 级、帆布地毯），空气格行。
+  `SetBlockNew` 放的 aux 5 的原版活塞是横着的，臂伸向西边（-x）。
 - `netease:aabb`（官方文档）：`clip` 是准星 / 射线，`collision` 是碰撞，单位是格；没有碰撞写全 0；有碰撞的 `clip` 不能比 `collision` 大（否则弹射物命中异常）；
-  写成数组时每个盒子的 `enable` 只支持 `query.is_connect`，所以跟着方块实体变的形状写不出来；盒子随不随 `direction` 转没量过。1.20.10 起的
-  `minecraft:selection_box` / `collision_box` 的 `origin` 以方块底面中心为原点（换成格：(origin + (8, 0, 8)) / 16，Strata 知识库 shape_components §1，核实过代码）。
+  写成数组时每个盒子的 `enable` 只支持 `query.is_connect`，所以跟着方块实体变的形状写不出来。带 `netease:face_directional` 的方块，盒子跟着 `direction` 转：
+  JSON 写的是 direction 0 的，aux 0 / 2 读回来原样、aux 1 / 3 转了 90°（2026-12-09 实机，绳栅栏门的一个盒子；量的盒子转半圈不变，往哪边转、数组里的盒子转不转没量）。
+  `GetBlockClip` / `GetBlockCollision` 读回来的是世界坐标的盒子，和 JSON 一致；没有碰撞时读回来六个 0，或者一个贴在格子原点、大小 0 的盒子（沙生灌木；
+  它的 `collision` 和野生作物一样写全 0，JSON 上能看到的区别是野生作物、读回来六个 0 的作物都有 `base_block: custom_crop_block`，灌木没有，是不是这个原因没查）。
+  1.20.10 起的 `minecraft:selection_box` / `collision_box` 的 `origin` 以方块底面中心为原点（换成格：(origin + (8, 0, 8)) / 16，Strata 知识库 shape_components §1，核实过代码）。
 - `netease:tier`（官方文档）：`digger` 认 `shovel` / `pickaxe` / `hatchet`（斧）/ `hoe`，"用这个工具挖时有速度加成"；`destroy_special` 缺省假，为真时只有拿 `digger` 的工具挖才掉东西，
-  `level` 只在它为真时管用。刀不在里面。加了以后挖得快不快没真挖过，`McdkBlockPropsTest` 只拿 `GetDestroyTotalTime` 算一下。
+  `level` 只在它为真时管用。刀不在里面。2026-12-09 实机：加了以后 `GetDestroyTotalTime`（引擎按公式算的）拿对的工具变快，数和 JE 的算法一样（见「方块 JSON 照 JE 的方块属性」），
+  真拿工具挖没量过；`destroy_special` 为真的点着的炉灶用 `SetBlockNew(…, 1, …)` 带掉落地拆照样掉东西，拿空手 / 镐真拆没量。
 - 自定义方块态按名字**降序**从低位往高位排进 aux（名字大的占低位；arrisCreate 枚举反推，榻榻米实机再验过），往已有方块加状态时按这条挑名字，旧存档的 aux 才解得对。
 - 走新管线的方块（`minecraft:geometry` + `minecraft:material_instances`）在 `blocks.json` 里写 `textures` 引擎不认还报错，只留 `sound`；
   `minecraft:geometry.full_block` 的底面贴图右 = 西、上 = 北，比 JE / 旧管线转了 180°，其余五面和 JE 一样。
