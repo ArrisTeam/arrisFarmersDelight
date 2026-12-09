@@ -23,12 +23,16 @@ fdtest.load("QuModLibs")
 sys.modules[fdtest.SCRIPTS + ".QuModLibs.Server"] = _qu
 Rules = fdtest.load("Shared.Rules.CabinetOpeners")
 Sounds = fdtest.load("Shared.Rules.JeSounds")
+Placement = fdtest.load("Shared.Rules.Placement")
 Doors = fdtest.load("Server.CabinetDoors")
 Registry = fdtest.load("Server.EventRegistry")
 
 POS = (3, 64, 3)
 HERE = (0, POS)
 REPEATED = []
+# 橱柜（netease:block_chest）的 aux 就是原版箱子的 facing_direction（2026-12-09 实机：玩家面朝南 / 北 / 东 / 西放出来是 2 / 3 / 4 / 5，
+# 柜门在北 / 南 / 西 / 东面、朝着玩家；SetBlockNew 不给 aux 是 0，四个侧面都没有柜门）-> 声音在哪：柜门那一面的中心，0 / 1 在方块中心
+DOORS = {0: (3.5, 64.5, 3.5), 1: (3.5, 64.5, 3.5), 2: (3.5, 64.5, 3.0), 3: (3.5, 64.5, 4.0), 4: (3.0, 64.5, 3.5), 5: (4.0, 64.5, 3.5)}
 
 
 def _install():
@@ -104,16 +108,32 @@ def testTheDoorIsOnTheFrontSide():
     assert Sounds.CABINET_CLOSE == "block.barrel.close" and Sounds.CABINET_OPEN == "block.barrel.open" and Sounds.CABINET_VOLUME == 0.5
     assert Sounds.cabinetDoor(POS, 0) == (3.5, 64.5, 4.0) and Sounds.cabinetDoor(POS, 2) == (3.5, 64.5, 3.0), "0 南 2 北"
     assert Sounds.cabinetDoor(POS, 1) == (3.0, 64.5, 3.5) and Sounds.cabinetDoor(POS, 3) == (4.0, 64.5, 3.5), "1 西 3 东"
+    assert Sounds.cabinetDoor(POS, None) == (3.5, 64.5, 3.5), "侧面没有柜门：方块中心"
+
+
+def testTheChestFacingDirectionSaysWhichSideTheDoorIsOn():
+    """aux（facing_direction 0 下 1 上 2 北 3 南 4 西 5 东）-> 柜门朝哪（FACING_VECTORS 的下标 0 南 1 西 2 北 3 东）；不是 directionOfAux 那一套。"""
+    assert [Placement.chestFrontOfAux(aux) for aux in range(6)] == [None, None, 2, 0, 1, 3]
+    assert Placement.chestFrontOfAux(6) is None and Placement.chestFrontOfAux(None) is None
+    assert dict((aux, Sounds.cabinetDoor(POS, Placement.chestFrontOfAux(aux))) for aux in DOORS) == DOORS
 
 
 # ---------------------------------------------------------------- 端点
 
+def testEachFacingIsHeardAtItsOwnDoor():
+    for aux, door in sorted(DOORS.items()):
+        _setUp(aux=aux)
+        _call("p1", {"open": True, "pos": list(POS)})
+        _call("p1", {"open": False})
+        assert _heard() == [("block.barrel.open", door, 0.5), ("block.barrel.close", door, 0.5)], (aux, _heard())
+
+
 def testTheFirstOpenAndTheLastCloseAreHeardAtTheDoor():
-    _setUp(aux=0)
+    _setUp(aux=3)
     _call("p1", {"open": True, "pos": list(POS)})
     _call("p2", {"open": True, "pos": list(POS)})
     _call("p1", {"open": False})
-    assert _heard() == [("block.barrel.open", (3.5, 64.5, 4.0), 0.5)], "第一个人打开：门朝南（aux 0），在南面的中心"
+    assert _heard() == [("block.barrel.open", (3.5, 64.5, 4.0), 0.5)], "第一个人打开：门朝南（aux 3），在南面的中心"
     _call("p2", {"open": False})
     assert _heard()[-1] == ("block.barrel.close", (3.5, 64.5, 4.0), 0.5) and len(_heard()) == 2, "最后一个人关上：关门声"
     assert all(0.9 <= call["pitch"] <= 1.0 for call in world.soundArgs)

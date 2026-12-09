@@ -3,6 +3,7 @@
 
 JE 的 CabinetBlockEntity（ContainerOpenersCounter）：第一个人打开响开门声、最后一个人离开响关门声（规则 Shared/Rules/CabinetOpeners），
 在柜门那一面的中心放（Shared/Rules/JeSounds.cabinetDoor），木桶的开 / 关声 0.5、音调 0.9 ~ 1.0。对照表 A-194、C-232。
+柜门朝哪按橱柜的 aux 读：橱柜是 netease:block_chest，aux 是原版箱子的 facing_direction（Shared/Rules/Placement.chestFrontOfAux，2026-12-09 实机）。
 服务端没有容器开 / 关的事件；客户端的 ClientChestOpenEvent / ClientChestCloseEvent 对橱柜（netease:block_chest）来（2026-12-09 实机），
 Client/CabinetDoors.py 收到是橱柜就报到端点 CabinetDoorReport：玩家 id 只信框架注入的；开的那一格要在这个玩家现在的维度里真是橱柜、
 离他不超过 8 格（原版 Container.stillValidBlockEntity）；关不带坐标，就是他开着的那一个。
@@ -17,7 +18,7 @@ from .Helpers.Fx import ToAllPlayerPlaySound
 from ..Shared.Data import Tags
 from ..Shared.Data.Blocks import cabinetList
 from ..Shared.Rules import CabinetOpeners as Rules, ItemTags, JeSounds
-from ..Shared.Rules.Placement import directionOfAux
+from ..Shared.Rules.Placement import chestFrontOfAux
 
 openers = Rules.Openers()
 _timer = []
@@ -31,7 +32,7 @@ def isCabinet(blockName):
 def _play(events):
     for kind, (dimensionId, blockPos) in events:
         sound = JeSounds.CABINET_OPEN if kind == Rules.OPEN else JeSounds.CABINET_CLOSE
-        spot = JeSounds.cabinetDoor(blockPos, directionOfAux(GetBlockAux(blockPos, dimensionId)))
+        spot = JeSounds.cabinetDoor(blockPos, chestFrontOfAux(GetBlockAux(blockPos, dimensionId)))
         ToAllPlayerPlaySound(dimensionId, spot, sound, JeSounds.CABINET_VOLUME, JeSounds.cabinetPitch(random.random()))
 
 

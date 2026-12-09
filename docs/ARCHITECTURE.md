@@ -1394,7 +1394,11 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   不用"两个方块共用一个 `netease_model` 再各写 `model_textures`"：那会改写全局模型对象，还会让竹篮的物品图标也变成平面图（NM §3.4）。
   配方（木棍 + 帆布，摆法同竹篮）与砧板（斧 -> 帆布 + 木棍）照 JE。两种篮子的硬度、爆炸抗性都是 JE 的 1.5（爆炸抗性在 JSON 里写 7.5：JE × 5，见「引擎坑」）。
 - 橱柜的开门 / 关门声（对照表 A-194、C-232），照 JE 的 `CabinetBlockEntity`（`ContainerOpenersCounter`）：第一个人打开响开门声、最后一个人离开响关门声
-  （木桶的开 / 关声 `block.barrel.open` / `close`，0.5 / 0.9 ~ 1.0），在柜门那一面的中心（方块中心沿朝向走半格，`JeSounds.cabinetDoor`）。服务端没有容器开 / 关的事件，
+  （木桶的开 / 关声 `block.barrel.open` / `close`，0.5 / 0.9 ~ 1.0），在柜门那一面的中心（方块中心沿正面走半格，`JeSounds.cabinetDoor`）。
+  柜门朝哪按 aux 读（`Placement.chestFrontOfAux`）：橱柜是 `netease:block_chest`，引擎给它的是原版箱子那一套 `facing_direction`（0 下 1 上 2 北 3 南 4 西 5 东），
+  aux 就等于它，不是 `netease:face_directional` 的 direction（`directionOfAux` 那一套；起初按 direction 读，柜门朝南、朝东的两种放错了面）。
+  2026-12-09 实机（橡木橱柜）：玩家面朝南 / 北 / 东 / 西放出来 aux 是 2 / 3 / 4 / 5，柜门在北 / 南 / 西 / 东面、朝着玩家；`SetBlockNew` 给 aux 2..5 读回来就是它，
+  不给是 0、四个侧面都没有柜门（这种只有脚本、命令、结构摆得出来，声音放在方块中心）。服务端没有容器开 / 关的事件，
   客户端的 `ClientChestOpenEvent` / `ClientChestCloseEvent` 对橱柜、篮子都来（2026-12-09 实机，`Client/Debug/McdkChestEventsTest`；载荷 playerId、x、y、z、fullName、dimensionId）：
   `Client/CabinetDoors.py` 是橱柜（`cabinetList` ∪ 方块标签 `farmersdelight:cabinets`）就报开和坐标、关的时候报关（不带坐标，一个玩家同一时间只开着一个界面）；
   `Server/CabinetDoors.py` 的端点 `CabinetDoorReport` 只信框架注入的玩家 id，开的那一格要在他现在的维度里真是橱柜、离方块中心不超过 8 格（原版 `stillValidBlockEntity`），
@@ -1789,7 +1793,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
     经典玩法的这两个变量重建后丢不丢没量过。
   - 橱柜的开门 / 关门声靠客户端报（2026-12-09 起照 JE 按人头放，见「声音（对照 JE）」）：服务端没有容器打开 / 关上的事件，开着界面的人数是客户端报上来的；
     改过的客户端可以不报（少一个人头、声音早响 / 晚响），报假的开会被核（那一格得真是橱柜、离他 8 格以内）。玩家没报关就走远 / 换维度 / 下线，服务端每 0.25 秒重数时清掉。
-    柜门那一面按方块 aux 读的朝向（`Placement.directionOfAux`）放，橱柜（`netease:block_chest`）的 aux 是不是这样排的没量过（`McdkCabinetTest` 的 place 一步量）。
+    柜门那一面按橱柜的 aux（原版箱子的 `facing_direction`，`Placement.chestFrontOfAux`）放，2026-12-09 实机核过朝向；两声都还没有人听过。
   - 背刺的暴击声：基岩版原版 `game.player.attack.critical` 每个采样自带 0.2（JE 的 0.7），调用给的音量钳在 1，听到的比 JE 小。
   - JE 同一个事件里一部分采样另带音调的：削皮（`item.axe.strip` 一半采样音调 0.85）、倒桶（`item.bucket.empty` 一个采样 0.9），基岩版的定义里没有这几个变体，
     只照了音量。锄沃土：基岩版没有 JE 锄地的采样（`item/hoe/till`），用 `use.gravel`。JE 的字幕（`sounds.json` 的 `subtitle`）：引擎不读
@@ -1932,7 +1936,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   R = Rz·Rx·Ry，"躺平后再绕竖轴转"要先拼矩阵再换算（`ItemPose.engineEuler`）。
 - 新加的自定义魔咒（`netease_enchants/`）、方块、物品定义要**完整重启游戏**才登记，重进存档不够（配方 JSON 重进存档就生效）。
 - 带方块态的自定义方块不写战利品表时，掉出来的物品带着方块的 aux（实机：配了对的榻榻米掉 `arris:tatami` aux 8，和普通的叠不到一起）：写战利品表 `set_data 0`。
-  `netease:face_directional` 的 `direction`、`netease:block_chest`（注册时引擎自己加朝向）也一样（2026-12-07 实机：橱柜、篮子、短垫、长垫的脚、关着的绳栅栏门、
+  `netease:face_directional` 的 `direction`、`netease:block_chest`（注册时引擎自己加朝向：原版箱子的 `facing_direction`，2 北 3 南 4 西 5 东，
+  2026-12-09 实机读的橡木橱柜；见「橱柜的开门 / 关门声」）也一样（2026-12-07 实机：橱柜、篮子、短垫、长垫的脚、关着的绳栅栏门、
   砧板、点着的炉灶拆下来物品的 aux 就是朝向；捡起来能和 aux 0 的叠在一起，可脚本里按 (名字, 0) 查表的地方认不出）。战利品表里点名的物品不写 `set_data` 时
   aux 是 0（2026-12-07 实机：剪刀剪下的满龄菌落），本包照样写明；`tests/test_block_drops.py` 守着。`netease:block_chest` 写了战利品表以后，拆下来箱子里的东西
   照掉、方块自己只掉表里那一个（2026-12-09 实机：放了一个苹果的橡木橱柜掉橱柜 1 个 + 苹果 1 个）。
