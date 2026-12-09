@@ -46,6 +46,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         FoodEffects（吃喝之后的追加结算：牛奶瓶 / 热可可 / 西瓜汁 / 冰棒 / 原版汤；只返回动作，Server/FoodEffects 执行）
                         BlockDisplay（砧板 / 煎锅 / 炉灶上的物品怎么摆） ItemPose（客户端掉落物姿态换算，实机标定）
                         BoardSupport（砧板下面撑不撑得住：JE 的 canSurvive，下面那格的顶面要盖住正中 2x2 像素——按引擎给的碰撞盒判，包围盒说不准的按名字）
+                        RigidSupport（盛宴、派下面撑不撑得住：JE 的 canSupportRigidBlock，顶面要盖满外圈——同一份碰撞盒、名字另加会连起来的栅栏 / 墙 / 玻璃板）
                         PistonPush（活塞推不动、粘性活塞拉不走的方块：JE 里带方块实体的那些，名单用各自现成的表，见「活塞推不动带方块实体的方块」）
                         MobLoot（刀杀死生物的额外掉落、洋葱掉落的概率结算） Slicing（刀切派 / 蛋糕 / 南瓜：剩几片、切片单） Eating（吃一份食物的饥饿 / 饱和度）
                         KnifeWear（刀挖方块 / 雕南瓜掉的那 1 点：硬度 0 不掉、创造模式不掉、耐久魔咒、剩余降到 0 以下才碎，见「刀」）
@@ -1073,7 +1074,8 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   `netease:block_animate_random_tick`（`trigger_rate` = 0.2 / 0.15 / 0.1 / 0.05，引擎按概率给客户端发 `BlockAnimateRandomTickEvent`，不用服务端参与），
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
-- 没搬的：JE 的 `canSurvive`（脚下没了盛宴消失）、红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
+- 下面要撑着（JE 的 `canSurvive`）2026-12-09 起和别的盛宴、派一起做了，见「盛宴和派的放置条件」。
+- 没搬的：红石比较器输出、`isPathfindable = false`、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
   `FoodBlocks` 里的声音）、成就。别的五种盛宴原来被活塞推着走，2026-12-07 起也写了 `break_on_push`；各阶段的形状、斧头挖得快
   也照 JE 补了（见「方块 JSON 照 JE 的方块属性」）。
 - 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
@@ -1095,6 +1097,20 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 5. 闪光：`BlockAnimateRandomTickEvent` 的 `blockPos` 是方块整数坐标；闪光出现的频率合不合手感（JE 的 `animateTick` 离得近的方块估算每秒有两次机会，
    官方文档说 `trigger_rate` = 1 时 16 格内几乎每秒触发一次），不合就只调四个方块 JSON 的 `trigger_rate`（`test_gleaming_sparkle.py` 里"概率等于 0.05 × 份数"那条跟着改）。
 6. 无序配方做出整份方块后返回玻璃瓶；砧板一次做多份时 `BoardGive.give` 按堆叠 1 拆开给；创造栏和背包里的方块物品是平面图标（`item_texture`）。
+
+## 盛宴和派的放置条件（对照 JE）
+
+- 下面要撑着（对照表 B-202、B-231）：JE 的 `FeastBlock` / `PieBlock.canSurvive` 是 `canSupportRigidBlock(下面)`——下面那格的支撑形状贴着顶面的那一片要盖住
+  外圈 2 像素宽的一圈（原版 `SupportType.RIGID`），比砧板（只看正中 2x2，`BoardSupport`）严：上半砖、倒着的楼梯、漏斗、炼药锅、合上的上半活板门行，
+  下半砖、地毯、耕地、箱子、栅栏、墙、玻璃板、灯笼、砧板、厨锅不行。规则在 `Shared/Rules/RigidSupport.py`，和砧板一样拿引擎的 `GetBlockCollision`
+  （碰撞盒的包围盒）判、包围盒说不准的按名字（BoardSupport 那几样，另加会和邻居连起来的栅栏 / 墙 / 玻璃板 / 铁栏杆 / 紫颂植株：连满四面时包围盒是整格）。
+  - 盛宴的整份是方块物品、引擎放：`FoodBlocks.OnTryPlaceFeast`（`ServerEntityTryPlaceBlockEvent`，`cancel`）撑不住就放不下、物品留在手里；
+  - 派是 `ItemToBlock` 用脚本放的：放之前问 `FoodBlocks.standsOn`，撑不住和那一格被占着一样什么都不动；
+  - 已经放着的：六种盛宴各级、空盘和四种派的方块 JSON 写 `netease:neighborchanged_sendto_script`，`FoodBlocks.OnFoodBlockNeighborChanged` 在正下面那格变了、
+    撑不住时 `SetBlockNew(空气, 1)`——照战利品表掉（JE 的 `updateShape` 返回空气 → `destroyBlock(pos, true)`）：整份掉自己、吃过的掉碗（烤鸡 / 火腿另加骨粉 / 骨头），
+    派的战利品表是空的什么都不掉（用刀拆派掉切片的是玩家拆，`KnifeSlicing` 只认玩家的破坏）。
+  - 和 JE 不一样的：JE 的 `BlockItem` 也能放进能替换的格子（草丛、一层雪），这边派只放进空气（同煎锅的 B-108）；`/setblock`、结构放出来的不问下面（JE 也不问，
+    要等邻居变了才掉）。`tests/test_feast_support.py` 守着；游戏里拆掉下面那格的样子由 `Server/Debug/McdkFeastTest` 量（写这一版时没进过游戏）。
 
 ## 煎锅（对照 JE，FD 1.3.4）
 

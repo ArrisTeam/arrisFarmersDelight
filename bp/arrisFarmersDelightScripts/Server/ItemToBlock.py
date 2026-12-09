@@ -4,7 +4,9 @@
 以前煎锅的放置逻辑有两份（这里和 skillet.py 各一份），只靠共用的交互冷却互斥；现在只留这一份。
 原版南瓜派（minecraft:pumpkin_pie）也走这里，照 JE 的 PlacePumpkinPieMixin：对方块使用要么放成方块、要么放不下，
 都不会落到"吃"；只有配置要求潜行（缺省不要求）而玩家没潜行时才交给原版去吃。
+派要下面撑着（JE 的 PieBlock.canSurvive，Server/FoodBlocks.standsOn）：撑不住就放不下，和那一格被占着一样什么都不动。
 """
+from . import FoodBlocks
 from .EventRegistry import registerHandler
 from .Helpers import Deeds
 from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetBlockName
@@ -47,6 +49,8 @@ def OnPlaceItemAsBlock(args):
     if GetBlockName(setPos, dimensionId) != "minecraft:air":
         return
     blockName = itemChangeBlockDict[itemName]
+    if blockName in pieList and not FoodBlocks.standsOn((setPos[0], setPos[1] - 1, setPos[2]), dimensionId):
+        return                     # JE 的 PieBlock.canSurvive：下面撑不住（悬空、贴着墙侧面、地毯 / 下半砖上）放不下（BlockItem.canPlace）
     SetNotCreateItem(playerId, itemDict)
     compFactory.CreateBlockInfo(levelId).SetBlockNew(setPos, {"name": blockName}, 0, dimensionId)
     blockStates = compFactory.CreateBlockState(levelId).GetBlockStates(setPos, dimensionId)

@@ -173,6 +173,7 @@ def testCreativeKeepsThePie():
 
 def testThePlacementFollowsTheClickedFace():
     _setUp()
+    world.setBlock(CLICKED[0] - 1, CLICKED[1] - 1, CLICKED[2], "minecraft:stone")       # 派要下面撑着（tests/test_feast_support.py）
     _use(face=4)                                      # 点西面：派放在西边那一格
     assert world.blockName(CLICKED[0] - 1, CLICKED[1], CLICKED[2]) == "arris:pumpkin_pie"
 

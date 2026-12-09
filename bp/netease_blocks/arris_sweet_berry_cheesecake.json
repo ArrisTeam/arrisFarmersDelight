@@ -64,6 +64,9 @@
             },
             "netease:solid": {
                 "value": false
+            },
+            "netease:neighborchanged_sendto_script": {
+                "value": true
             }
         },
         "description": {

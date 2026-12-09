@@ -62,6 +62,9 @@
             },
             "netease:render_layer": {
                 "value": "alpha"
+            },
+            "netease:neighborchanged_sendto_script": {
+                "value": true
             }
         },
         "description": {

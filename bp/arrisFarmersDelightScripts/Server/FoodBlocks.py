@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""FoodBlocks - 放在地上的食物：派切块吃（手里拿刀则切下一片）、盘装食物用碗盛（服务端）"""
+"""FoodBlocks - 放在地上的食物：派切块吃（手里拿刀则切下一片）、盘装食物用碗盛、下面撑不住就掉（服务端）
+
+盛宴和派都要下面撑着（JE 的 FeastBlock / PieBlock.canSurvive：canSupportRigidBlock，规则在 Shared/Rules/RigidSupport）：
+盛宴的整份是方块物品、引擎放的，放不下在 ServerEntityTryPlaceBlockEvent 里取消；派是 Server/ItemToBlock 用脚本放的，放之前问 standsOn；
+已经放着的，下面那格变了（BlockNeighborChangedServerEvent，方块 JSON 带 netease:neighborchanged_sendto_script）撑不住就当场拆掉，
+照战利品表掉东西（JE 的 updateShape 返回空气 -> destroyBlock(pos, true)：整份掉自己、吃过的掉碗……，派什么都不掉）。
+"""
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, System, GetBlockEntityData, GetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerBlockMolang
@@ -9,8 +15,10 @@ from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem, GiveO
 from ..Shared.Data import Tips
 from ..Shared.Data.Food import pieList, platePackagedFoodDict
 from ..Shared.Data.Slicing import PIE_BITES, SLICE_SOUND, pieSliceItems
-from ..Shared.Rules import JeSounds
+from ..Shared.Rules import BoardSupport, JeSounds, RigidSupport
 from ..Shared.Rules.Eating import SATURATION, canEat, eatenFood
+
+AIR = {"name": "minecraft:air"}
 
 # 一个派 4 块；每吃一块等于吃一片派（JE 的 PIE_SLICE）：营养 3、饱和度修饰 0.3，速度 I 30 秒（不冒粒子）
 PIE_NUTRITION = 3
@@ -101,3 +109,32 @@ def OnServePlatedFood(args):
     if needsBowl:
         SetNotCreateItem(playerId, handItemDict)
     GiveOrDropItem(playerId, itemDict, dimensionId)
+
+
+def standsOn(belowPos, dimensionId, name=None):
+    """belowPos 这一格（盛宴 / 派正下面）撑不撑得住它（RigidSupport）。name：事件说那一格变成了什么——世界里读到的要是另一种（还没换过去），就只按名字判。"""
+    info = compFactory.CreateBlockInfo(levelId)
+    below = info.GetBlockNew(belowPos, dimensionId)
+    if not below or (name is not None and below["name"] != name):
+        return RigidSupport.survives(name)
+    return RigidSupport.survives(below["name"], below.get("aux", 0), BoardSupport.boxOf(info.GetBlockCollision(belowPos, dimensionId), belowPos))
+
+
+def _standing(blockName):
+    """要下面撑着的方块：盛宴的每一级（含空盘）和派；两张表都是活的，下游追加的盛宴也算。"""
+    return blockName in platePackagedFoodDict or blockName in pieList
+
+
+@registerHandler("BlockNeighborChangedServerEvent", match=_standing)
+def OnFoodBlockNeighborChanged(args):
+    # 下面那格变了、撑不住（JE 的 updateShape + canSurvive）：像被挖掉一样拆，照战利品表掉
+    belowPos = (args["posX"], args["posY"] - 1, args["posZ"])
+    if (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"]) == belowPos and not standsOn(belowPos, args["dimensionId"], args["toBlockName"]):
+        compFactory.CreateBlockInfo(levelId).SetBlockNew((args["posX"], args["posY"], args["posZ"]), AIR, 1, args["dimensionId"])
+
+
+@registerHandler("ServerEntityTryPlaceBlockEvent", match=platePackagedFoodDict)
+def OnTryPlaceFeast(args):
+    # 盛宴的整份是方块物品，引擎放：下面撑不住（悬空、贴着墙侧面、地毯 / 下半砖 / 栅栏上）就放不下，物品留在手里
+    if not standsOn((args["x"], args["y"] - 1, args["z"]), args["dimensionId"]):
+        args["cancel"] = True

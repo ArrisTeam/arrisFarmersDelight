@@ -97,6 +97,9 @@
                 "destroy_special": false,
                 "digger": "hatchet",
                 "level": 0
+            },
+            "netease:neighborchanged_sendto_script": {
+                "value": true
             }
         },
         "description": {
