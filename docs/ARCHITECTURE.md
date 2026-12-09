@@ -1455,6 +1455,11 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   和现在的不一样才 `SetPlayerMotion`（按着跳给 0.1176，别的给夹过的速度；水平速度留着）。原来按着跳给 +0.15、不按给 -0.15（潜行也往下滑）、水平速度清零。
   飞着的玩家不管（JE 飞着时水平照样夹、竖直保留原来的 0.6 倍，没跟）；撞墙往上爬（服务端不知道撞没撞墙）、别的生物爬绳都没做。
   `SetPlayerMotion` 改的是不是"下一刻要走的那一步"、事件多久来一次没量过：游戏内自检 `Server/Debug/McdkRopeTest` 的 climb 两步量三种情况的竖直速度。
+- 绳子横向连什么（`arris_rope.json` 的 `netease:connection`，对照表 A-206）：JE 的 `RopeBlock` 继承原版 `IronBarsBlock`，点侧面放下的那一刻连实心的面、
+  铁栏杆一类、墙；点顶面 / 底面放下，或者之后那一侧的邻居一变，就只认 `tieToRopeAndWalls`——`instanceof IronBarsBlock`（原版的铁栏杆、玻璃板、16 种染色玻璃板，
+  和绳子自己）或者在 `#minecraft:walls` 里（`RopeBlock.java:95-122,140-153`）。这边的名单是绳子、铁栏杆、玻璃板、16 种染色玻璃板、26 种墙（和绳栅栏门那张一样），
+  模型的四条臂、选取框的四条臂都按 `query.is_connect` 开关（2026-12-10 之前名单里只有绳子）。"连实心的面"做不到，见「和 JE 的出入」。
+  `tests/test_rope_block.py` 守着；`McdkRopeTest.mcdk_test_rope_connect` 摆铁栏杆、玻璃板、墙、石头读选取框（服务端算选取框时认不认 `is_connect` 没量过）。
 - 稻草捆、稻米捆的摔落减伤（`RopeAndNet.OnFallOnBale`，`Shared/Rules/BaleFall.py`；对照表 A-159），照 HayBlock / RiceBaleBlock.fallOn：`causeFallDamage(距离, 0.2F)`，
   伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
   事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算
@@ -1807,6 +1812,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   要照 JE 只能改成脚本掉（厨锅那样：战利品表换成空的、`BlockRemoveServerEvent` 里掉自己并 `SetCustomName`，名字放下时记进方块实体的自定义数据
   `SetBlockTileEntityCustomData`），要动 13 个方块 JSON、Q 波刚写的战利品表和测试，这一波没做（厨锅做了，见「厨锅物品带着菜」）。
   引擎放下改了名的箱子类方块时自己会不会把名字给方块实体、标题用不用它，`McdkPotNameTest` 顺便量。
+- 绳子点侧面放下的那一刻连实心的面（JE `RopeBlock.getStateWithConnections` 的 `tieToAnythingValid`，对照表 A-206 的一半）：`netease:connection` 只能按方块名列名单
+  （官方文档：枚举的方式配置、不支持附加值），连不连是引擎每次画、每次算选取框时看邻居在不在名单里，没有"放下那一刻"的记号；按名单常连实心方块，
+  贴着墙从上往下挂的每一节绳子都会往墙里伸臂（JE 只有点侧面放的那一节，邻居一变也断开），所以只连铁栏杆一类和墙（见「篮子、绳子、安全网、炉灶」）。
+  原版的铁栏杆、玻璃板、墙自己连不连过来是引擎的事（JE 里连，因为绳子是 `IronBarsBlock`），附加包改不了。
 - 声音（见「声音（对照 JE）」）：
   - 厨锅烧着时的沸腾声是方块实体模型的动画放的，传不了音量音调：JE 每声在 0.9 ~ 1.1 里随机的音调只能拆成定义里五档等概率的变体，
     节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时换汤沸声照 JE 做了（2026-12-09，对照表 C-234：服务端推 `mod_meal`）。
