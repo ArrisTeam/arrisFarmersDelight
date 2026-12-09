@@ -1363,6 +1363,11 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   被拦的工作台配方（`DishCrafts`，配置 `remove_crafting_recipes`）同时从 JEI 里藏起来：arrisJei 新加的 `hideRecipes(藏的人, 配方种类, 判断)`（能力标志 `HIDE_RECIPES`；那一版之前的 arrisJei 上只多出分类、工作台配方照旧显示）。
   实机：分类登记上了；鸡蛋三明治的工作台配方藏起来了（不藏时 1 条）；苹果派两条里留下派切片拼回去的那条；配方页的控件在 `AssemblyLayout` 的位置上。
   限制：登记只做一次，下游之后才追加的摆盘菜不在 JEI 里（「联动契约与客户端的表」一节的限制里说的同一件事）。`tests/test_dish_jei.py`、`tests/test_jei_board_assembly.py`。
+- **JEI 砧板页上有概率的产物**（2026-12-09，对照表 C-313；JE `CuttingRecipeCategory`）：概率不是 1 的产物那一格画 JE 的格子纹底（`cutting_board.png` 的 slotChance，
+  剪成 `rp/textures/ui/jeiFarmersDelight/slot_chance.png`，灰底换透明；产物格平时不画底，`CuttingBoard._draw` 每次重设，格子会被别的配方复用），
+  悬浮文字最后多一行金色的 `jei.farmersdelight.chance`（`%s%%的概率`：JE 的 `%1$s` 这边写 Python 的 `%s`；网易的 label 吞单个 `%`，填好以后 `%` 写成 `%%`；
+  不到 1% 写 `<1`，其余取整，`chancePercent`）。`tests/test_jei_cutting_chance.py`（假 JEI 和控件在 `tests/jeikit.py`）。没进过游戏：格子纹、金色那一行画出来什么样要人看；
+  语言文件里的 `%%` 引擎读回来是不是原样没量（`Client/Debug/McdkJeiTest.mcdk_test_jei_texts` 报读回的原样和填出来的那一行；要是被折成了 `%`，那一行退回代码里的中文）。
 - **站点界面上的字按玩家的语言给**（`Client/Texts.py`）：我们自己写的字——四个站点触屏长按轮盘的七条条目（`arris_fd.hold.*`，条目带 `"key"`，前置包替它查）、厨锅的提示（`arris_fd.pot.*` 和 HoD 的键
   `handson_delight.pot.ready / cooking`）、食谱书页脚的秒数（`handson_delight.book.seconds`）、JEI 分类的名字和提示（`handson_delight.assembly*`）——进了 `rp/texts/zh_CN.lang`，并新建 `rp/texts/en_US.lang`（只有这些界面字，
   物品和方块的英文名还没补）。`Texts.of(键, 缺省)` 用 `CreateGame(levelId).GetChinese` 查，查不到用代码里的缺省中文；`Texts.fill` 填占位（中文写 `%d` 的一格，数先换成整数：译文写 `%s` 也是同一个数，不会写成 6.0），译文的占位写坏了就退回缺省。
@@ -1786,7 +1791,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
 与引擎交互的部分用 Strata 的 `script_inspect` / `script_run`（沙箱加载、按剧本驱动事件）和游戏内实测。
 
 - `fdtest.py`：农夫乐事包的导入与用例收集（`tipText`：服务端的一句提示在中文的游戏里显示成什么，假引擎的 `ShowTip` 记它）；`test_handson_*.py` 是 HoD 规则内核的测试。
-- 按玩家的语言给的字：`test_tips.py`（服务端提示：语言文件、JE 的键、每一处调用、载荷、真的 `ShowTip` / `OnTip`）、`test_pot_screen_texts.py`（经典厨锅界面）、`test_jei_texts.py`（JEI 四类），
+- 按玩家的语言给的字：`test_tips.py`（服务端提示：语言文件、JE 的键、每一处调用、载荷、真的 `ShowTip` / `OnTip`）、`test_pot_screen_texts.py`（经典厨锅界面）、`test_jei_texts.py`（JEI 四类；砧板页的概率另在 `test_jei_cutting_chance.py`），
   站点上的字在 `test_station_texts.py`（要前置包）。
 - 食物 / 小刀对 JE 1.3.4 的核对：`jefood.py`（参照表，抄自 FoodValues.java / ModItems.java，不依赖 .refs）、`test_food_values.py`
   （营养、饱和度、容器、使用时长、效果、提示）、`test_knife_values.py`（耐久、附魔能力、防火）；`test_food_effects_rules.py` 测

@@ -17,9 +17,9 @@ def GetJeiApiModule():
     registry = jeiApiModule.JeiRecipeRegistry.getInstance()
     return registry
 
-def SetHoverText(recipeControl, renderPath, itemName, aux=0, userData=None, extra=None):
+def SetHoverText(recipeControl, renderPath, itemName, aux=0, userData=None, extra=None, extraColor="§7"):
     """
-    设置物品鼠标悬停文本；extra 是再加在最后的一行（说明这个位置的东西怎么用）
+    设置物品鼠标悬停文本；extra 是再加在最后的一行（说明这个位置的东西怎么用、砧板产物的概率），extraColor 是它的颜色码（缺省灰色）
     """
     hoverTextControl = recipeControl.GetChildByPath(renderPath + "/button_ref/hover/hover_text")
     if not hoverTextControl:
@@ -36,6 +36,6 @@ def SetHoverText(recipeControl, renderPath, itemName, aux=0, userData=None, extr
     namespace = itemName.split(":")[0].capitalize()
     hoverText += "\n§9" + namespace
     if extra:
-        hoverText += "\n§7" + extra
+        hoverText += "\n" + extraColor + extra
 
     hoverTextControl.SetPropertyBag({"#hover_text": hoverText})

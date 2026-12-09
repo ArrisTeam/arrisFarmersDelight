@@ -99,7 +99,8 @@ def testEveryChineseWordOnTheJeiPagesComesWithAKeyBothLanguageFilesHave():
             assert chinese[key] == text, "%s：中文的语言文件和代码里的那句一样：%s" % (name, key)
             assert len(PLACEHOLDER.findall(english[key])) == len(PLACEHOLDER.findall(text)), "%s：占位的个数对得上：%s" % (name, key)
             keys.add(key)
-    assert set(JE_ENGLISH) | set(["arris_fd.jei.skillet", "arris_fd.jei.stove", "handson_delight.book.seconds"]) <= keys, sorted(keys)
+    assert set(JE_ENGLISH) | set(["arris_fd.jei.skillet", "arris_fd.jei.stove", "handson_delight.book.seconds",
+                                  "jei.farmersdelight.chance"]) <= keys, sorted(keys)
     for key, text in JE_ENGLISH.items():
         assert english[key] == text, "英文照 JE：%s" % key
 

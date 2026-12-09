@@ -6,7 +6,7 @@ mcdk_test_tips_placeable()：JE 用 PlaceableItem 登记的九样（三种派的
 （GetItemBasicInfo 的字段，官方文档 3.1 起有：自定义物品的 netease:customtips、自定义方块的 netease:custom_tips）。
 items 里每样一行：tips 是读回来的原样（repr），ok 是它等于 "§8§o可放置"（utf-8 字节串，或者 unicode 换成字节串后相等）。
 算过：九样都 ok。六种盛宴是这一波新写的方块组件，离线只核了 JSON；派是原来就有的物品组件，当对照。
-要在服务端线程调（单机时 GetItemBasicInfo 跨端问给 None）。
+要在服务端线程调（单机时 GetItemBasicInfo 跨端问给 None）；客户端线程那一份在 Client/Debug/McdkJeiTest.mcdk_test_jei_texts 的 tips。
 悬停框里画成什么样（深灰斜体的"可放置"在名字下面一行、别的行没被盖掉）要人看：背包里把鼠标停在烤鸡上。
     from arrisFarmersDelightScripts.Server.Debug import McdkTipsTest as T
     return T.mcdk_test_tips_placeable()

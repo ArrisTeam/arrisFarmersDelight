@@ -37,6 +37,7 @@ jei.farmersdelight.cooking=Cooking
 jei.farmersdelight.cutting=Cutting Board
 arris_fd.jei.skillet=Skillet
 arris_fd.jei.stove=Stove
+jei.farmersdelight.chance=%s%% chance
 arris_fd.settings.group=Farmer's Delight
 arris_fd.settings.all=All kitchenware
 arris_fd.settings.cooking_pot=Cooking Pot
