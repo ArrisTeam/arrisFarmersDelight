@@ -210,6 +210,61 @@ def testThePumpkinPieIsEatenAndCutLikeTheOtherPies():
     assert world.blockName(*POS) == "minecraft:air" and world.spawnedNames() == [("arris:pumpkin_pie_slice", 1)]
 
 
+def _crumbs():
+    return [data for target, endpoint, data in world.calls if endpoint == "PlayBlockCrumbs" and target == "*"]
+
+
+def _crumbsAre(burst, at, count, texture):
+    """一阵碎屑（Shared/Rules/BlockCrumbs）：起点、个数、散布 0.1、颜色是 JE 那块方块粒子贴图的颜色（Shared/Data/CrumbColors）。"""
+    colors = fdtest.load("Shared.Data.CrumbColors").CrumbColors
+    return burst == {"at": at, "count": count, "spread": 0.1, "color": colors[texture], "dimensionId": 0}
+
+
+def testServingAPortionThrowsThreeCrumbsOfTheFeastFromTheBlockCentre():
+    """JE FeastBlock.takeServing（java:129-131）：sendParticles(BLOCK(state), x + 0.5, y + 0.5, z + 0.5, 3, 0.1, 0.1, 0.1, 0.001)，state 是盛之前那一级
+    （对照表 B-209）。原来没有碎屑。"""
+    _setUp(blockName="arris:roast_chicken_block_stage1")
+    _click()
+    burst, = _crumbs()
+    assert _crumbsAre(burst, (1.5, 64.5, 1.5), 3, "roast_chicken"), burst
+    _setUp(blockName="arris:stuffed_pumpkin_block_stage3")         # 最后一份：方块没了也照样飞（JE 先 destroyBlock 再 sendParticles）
+    _click()
+    burst, = _crumbs()
+    assert world.blockName(*POS) == "minecraft:air" and _crumbsAre(burst, (1.5, 64.5, 1.5), 3, "stuffed_pumpkin_bottom"), burst
+
+
+def testTheRiceRollMedleyAndTheEmptyPlateThrowNoCrumbs():
+    """JE：RiceRollMedleyBlock 传 hasServingParticles 假；空盘（servings == 0）是 destroyBlock，不走 sendParticles。没碗盛不了的也不飞。"""
+    for hand, blockName in ((None, "arris:rice_roll_medley_block_stage0"), (None, "arris:roast_chicken_block_leftover"),
+                            (None, "arris:shepherds_pie_block_stage0")):
+        _setUp(hand=hand, blockName=blockName)
+        _click()
+        assert _crumbs() == [], blockName
+
+
+def testEatingABiteThrowsThreeCrumbsOfThePie():
+    """JE PieBlock.consumeBite（java:149-151）：(x + 0.5, y + 0.3, z + 0.5)，3 颗，散 0.1（对照表 B-235）。原来没有碎屑。"""
+    _pie(None, blockName="arris:chocolate_pie")
+    _click()
+    burst, = _crumbs()
+    assert _crumbsAre(burst, (1.5, 64.3, 1.5), 3, "chocolate_pie_top"), burst
+
+
+def testCuttingASliceThrowsThreeCrumbsOfThePie():
+    """JE PieBlock.cutSlice（java:171-173）：同一个地方、3 颗、散 0.1（对照表 B-238）；最后一块切完方块没了也照样飞。原来没有碎屑。"""
+    _pie(KNIFE, blockName="arris:apple_pie", eaten=3.0)
+    _click()
+    burst, = _crumbs()
+    assert world.blockName(*POS) == "minecraft:air" and _crumbsAre(burst, (1.5, 64.3, 1.5), 3, "apple_pie_top"), burst
+
+
+def testAFullPlayerThrowsNoCrumbs():
+    _pie(None)
+    world.players["p1"]["hunger"] = 20
+    _click()
+    assert _crumbs() == []
+
+
 def testAPieWithoutASliceItemIsStillEatenWithAKnife():
     # 下游追加的派（pieList 里有、切片表里没有）：拿刀也只能吃
     FoodBlocks.pieList.append("test:custom_pie")

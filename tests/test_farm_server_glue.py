@@ -403,6 +403,26 @@ def testShearsAndKnifeHarvestAColony():
     assert level.entities == [] and "cancel" not in args and level.statesAt((0, 1, 0))["arris:growth"] == 7
 
 
+def testHarvestingAColonyThrowsCrumbsOfItsAgeBeforeTheCut():
+    """JE MushroomColonyBlock.use（java:69、82）：sendParticles(BLOCK(state), 方块中心, …)，state 是收之前那个年龄；剪刀 3 颗散 0.1，刀 10 颗散 0.2
+    （对照表 A-114）。原来没有粒子。"""
+    colors = fdtest.load("Shared.Data.CrumbColors").CrumbColors
+    level = _fresh().put((0, 1, 0), "arris:red_mushroom_colony", **{"arris:growth": 7})
+    _hold(level, "p1", "minecraft:shears")
+    _use("arris:red_mushroom_colony", (0, 1, 0))
+    assert level.crumbs == [(0, {"at": (0.5, 1.5, 0.5), "count": 3, "spread": 0.1, "color": colors["red_mushroom_colony_stage3"]})]
+    level.crumbs[:] = []
+    _hold(level, "p1", "arris:iron_knife")
+    _use("arris:red_mushroom_colony", (0, 1, 0))                 # 剪过一刀是 growth 6 = JE 年龄 2
+    assert level.crumbs == [(0, {"at": (0.5, 1.5, 0.5), "count": 10, "spread": 0.2, "color": colors["red_mushroom_colony_stage2"]})]
+    level.crumbs[:] = []
+    _use("arris:red_mushroom_colony", (0, 1, 0))                 # 年龄 0 了，收不了：不飞
+    _hold(level, "p1", "minecraft:iron_axe")
+    level.put((0, 1, 0), "arris:red_mushroom_colony", **{"arris:growth": 7})
+    _use("arris:red_mushroom_colony", (0, 1, 0))
+    assert level.crumbs == []
+
+
 def testSproutColonyTurnsIntoAgeZeroLook():
     level = _fresh().put((0, 0, 0), "arris:rich_soil").put((0, 1, 0), "arris:brown_mushroom_colony", **{"arris:growth": 0})
     _patchRandom(_rng(0.9), MushroomColony)

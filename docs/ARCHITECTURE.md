@@ -12,6 +12,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         Dishes（砧板摆盘的菜谱，tools/gen_dishes.py 从合成配方生成）
                         Remainders（原料用掉后剩下的容器：JE 的合成剩余物 + 厨锅的特例表）
                         CraftReturns（无序合成配方补还的剩余物，tools/gen_crafts.py 从合成配方生成）
+                        CrumbTextures  CrumbColors（盛菜、吃 / 切派、收菌落飞的方块碎屑：每块方块用 JE 哪张粒子贴图；那张贴图的颜色，FoodColors 同一个算法，tools/gen_crumb_colors.py 从 JE 的贴图生成）
                         FoodColors  BrothColors（按贴图算的颜色：FoodColors 是厨锅汤色用的图标加权平均；BrothColors 里有汤色、碎料色、倒进锅里的液体色，和砧板碎屑、煎锅 / 炉灶上东西朝上那面的熟色用的主色 MainColors，tools/gen_food_colors.py / gen_broth_colors.py 生成）
                         Fishes（JE 的物品标签 minecraft:fishes：煎着的东西朝上那面"肉和鱼"多带一点焦色的鱼那一半）
                         BiomeWater（各群系的水色，tools/gen_biome_water.py 按原版资源包每个群系的 water_appearance 生成；厨锅里的清水取它）
@@ -57,6 +58,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         GrowthRates（JE 作物的生长概率 -> 基岩随机刻的概率，换算只在这里） CropTick（一次随机刻长不长、长几级）
                         FarmEdits（随机刻 / 骨粉要改哪些方块） BoneMealRules（骨粉照 JE） WildSpread（野生作物骨粉蔓延）
                         CompostRules（有机肥堆沤） ColonyRules（蘑菇菌落） RichSoilRules（沃土催熟与湿度） StrawRules（刀收草秆）
+                        BlockCrumbs（盛菜、吃 / 切派、收菌落时飞的方块碎屑：JE 的 sendParticles(BLOCK) 在哪、几颗、散多开，哪块方块用 JE 的哪张粒子贴图）
                         Sparkle（闪亮沙拉的闪光粒子：哪些阶段冒、概率 0.05 × 份数、冒在哪）
                         Crafting（工作台合成：格子里摆的是哪条配方、实际做了几份、剩余物放回哪）
                         Backstabbing（背刺魔咒：物品上几级、是不是从背后打的、伤害乘多少）
@@ -137,7 +139,7 @@ Client/                 客户端
   ModClient.py          入口：query 变量、指南书界面
   ExtensionReady.py     LoadClientAddonScriptsAfter：发新联动接口的客户端 ready 事件（ExtensionSystem.py 是广播用的系统）
   Engine.py             compFactory 等 + unwrap（客户端方块实体数据的 __value__ 解包）
-  Endpoints.py          服务端调用的 6 个客户端端点：放声音（可带音量 / 音调）、砧板切一件的碎屑、粒子、方块实体 molang、挥手、提示（OnTip：按玩家的语言查出那一句再弹）
+  Endpoints.py          服务端调用的 7 个客户端端点：放声音（可带音量 / 音调）、砧板切一件的碎屑、盛菜 / 吃派 / 切派 / 收菌落的方块碎屑、粒子、方块实体 molang、挥手、提示（OnTip：按玩家的语言查出那一句再弹）
   TableSync.py          客户端端点 OnTableSync：把服务端发来的"下游追加的表内容"并进本端自己的表，重算依赖它的缓存
   Texts.py              站点界面上我们自己写的字按玩家的语言给：of(键, 缺省中文) / fill(键, 缺省, 值)，查 rp/texts 的语言文件，见「砧板和站点的几处补齐」
   BlockEntityRestore.py BlockItems.py（方块上的物品用客户端掉落物渲染）
@@ -939,6 +941,7 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 `tests/test_rich_soil_glue.py`（拿蘑菇点有机肥是 growth 0、上面不是空气不放、沃土的随机刻把它换成年龄 0）、
 `tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
 游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
+右键收获（剪刀 / 刀）飞的碎屑见「盛菜、吃派、切派、收菌落的碎屑」（对照表 A-114）。
 - 放得下、站得住（对照表 A-110，规则 `Shared/Rules/ColonyGround.py`）：JE 的 `MushroomColonyBlock.canSurvive`——脚下在 `#minecraft:mushroom_grow_block`
   （菌丝、灰化土、两种菌岩，FD 加了沃土和有机肥）什么光都行；否则这一格的原始亮度 < 13，并且脚下 canSustainPlant（菌落是 Forge 的 PLAINS 植物：
   实心渲染的整块、`#minecraft:dirt`、原版耕地、沃土耕地）。JE 放下时（BlockItem）和邻居一变（`updateShape`）都问它，这边 `Server/MushroomColony`
@@ -1232,8 +1235,8 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
   `textures/particle/arris_sparkle.png`，帧号 `floor(floor(age × 20) × 0.75)` 复现 JE 的 `SpriteSet`，寿命 0.25 秒，不写 lighting 即满亮度）。
 - 下面要撑着（JE 的 `canSurvive`）、寻路当障碍（`isPathfindable = false`）2026-12-09 起和别的盛宴、派一起做了，见「盛宴和派的放置条件」。
-- 没搬的：红石比较器输出、盛菜时的方块碎屑粒子和 `BLOCK_FOOD_TAKE_PORTION` 音效（统一用
-  `FoodBlocks` 里的声音）、成就。别的五种盛宴原来被活塞推着走，2026-12-07 起也写了 `break_on_push`；各阶段的形状、斧头挖得快
+- 没搬的：红石比较器输出、`BLOCK_FOOD_TAKE_PORTION` 音效（统一用
+  `FoodBlocks` 里的声音）、成就。盛菜时的碎屑 2026-12-10 补上了，见「盛菜、吃派、切派、收菌落的碎屑」。别的五种盛宴原来被活塞推着走，2026-12-07 起也写了 `break_on_push`；各阶段的形状、斧头挖得快
   也照 JE 补了（见「方块 JSON 照 JE 的方块属性」）。
 - 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
   它自己的战利品表给的都是它），六个 stage0 都写 `minecraft:max_stack_size` 1（2026-12-07 之前只有闪亮沙拉写了，别的五种叠 64）；别的阶段和空盘正常玩拿不到
@@ -1275,6 +1278,24 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   （有 `.refs` 时再核 JE 那几个类返回 false）；引擎读回来的值由 `McdkFeastTest.mcdk_test_feast_pathable` 读（2026-12-09 实机：37 个都读回 False），
   生物真的绕不绕没量。JE 的篮子（`BasketBlock`）也是 `isPathfindable` 假：两种篮子（`arris:basket` = JE 的 bamboo_basket，`arris:wooden_basket`）
   的 JSON 同样写上（同一张测试表、同一个自检读回；篮子写上以后还没进过游戏）。
+
+## 盛菜、吃派、切派、收菌落的碎屑（对照 JE）
+
+- JE 在这几处调 `ServerLevel.sendParticles(BLOCK(state), …)`（对照表 B-209、B-235、B-238、A-114）：盛一份盛宴（`FeastBlock.takeServing`，方块中心、3 颗、散 0.1；
+  饭卷拼盘不放，空盘拆掉时不走这里）、吃一块派和刀切一块派（`PieBlock`，(0.5, 0.3, 0.5)、3 颗、散 0.1；最后一块没了也照样飞）、剪刀剪 / 刀割菌落
+  （`MushroomColonyBlock.use`，方块中心，剪刀 3 颗散 0.1、刀 10 颗散 0.2）。`state` 是变之前的那块（盛之前的那一级、收之前的年龄）。
+  碎屑是原版的 `TerrainParticle`：方块"粒子贴图"的一小块 × 0.6，速度是立方体里的随机方向归一到 1.2 ~ 3.6 格/秒、再加 2 格/秒向上，重力 16 格/秒²，
+  每刻 × 0.98，活 0.2 ~ 2 秒，半边长 0.05 ~ 0.1 格（`sendParticles` 的 speed 只把方向歪一点，大小照样归一，这边不传）。
+- 基岩版没有能带任意方块贴图的碎屑粒子（同砧板碎屑的 B-171）：本包的 `arris:block_crumbs`（`rp/particles/arris_block_crumbs.json`）是原版的白像素
+  `textures/particle/pixel` 染成那块方块粒子贴图的颜色 × 0.6，速度、重力、阻力、寿命、大小照上面写（起点的高斯换成同样标准差的均匀分布，半宽 √3 σ），
+  碰到方块停住用原版 `block_destruct` 的那组碰撞数，跟着所在那一格的光。每块方块用 JE 哪张粒子贴图在 `Shared/Data/CrumbTextures`
+  （盛宴各级、四种派；菌落按收之前的年龄取 `*_mushroom_colony_stage0..3`），颜色由 `tools/gen_crumb_colors.py` 读 JE 的原图、按 `FoodColors` 同一个算法
+  （HoD 的 `FoodColors.sample`）生成在 `Shared/Data/CrumbColors.py`。下游往盛宴、派的表里追加的方块没有贴图记录，不飞（同煎锅上的熟色）。
+- 服务端 `FoodBlocks` / `MushroomColony` 算好一阵（起点、个数、散布、颜色）经 `Fx.ToAllPlayerBlockCrumbs` 广播，客户端 `Endpoints.PlayBlockCrumbs`
+  按维度过滤、建一个发射器、设变量。测试：`tests/test_block_crumbs.py`（规则、JE 方块模型的粒子贴图有 `.refs` 时重推、粒子文件逐项对 TerrainParticle、客户端端点）、
+  `tests/test_crumb_colors.py`（表和 JE 的贴图一致）、`tests/test_food_blocks.py`、`tests/test_farm_server_glue.py`（菌落）、`tests/test_crumbs_selftest.py`；游戏内自检 `Server/Debug/McdkCrumbsTest.py`（真的拿碗 / 木棍 / 刀点，记下发出去的每一阵，
+  `puff` 再发一遍好截图）。服务端广播给全体，客户端按维度和距离收（JE 只发给所在那一格的中心离起点不到 32 格的玩家，`BlockCrumbs.inReach`）。
+  和 JE 不一样的：每颗是一种颜色的小方块，不是贴图的一小块。
 
 ## 煎锅（对照 JE，FD 1.3.4）
 

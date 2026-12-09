@@ -8,7 +8,7 @@ from ..QuModLibs.Client import AllowCall
 from . import Texts
 from .Engine import compFactory, levelId, playerId
 from ..Shared.Data.FoodColors import FoodColors
-from ..Shared.Rules import BoardDust, TipWire
+from ..Shared.Rules import BlockCrumbs, BoardDust, TipWire
 
 
 def _elsewhere(args):
@@ -41,6 +41,24 @@ def PlayCrumbs(args):
     for name, value in (("variable.count", BoardDust.CRUMB_COUNT), ("variable.vx", 0.0), ("variable.vy", BoardDust.CRUMB_SPEED), ("variable.vz", 0.0),
                         ("variable.spread", BoardDust.CRUMB_SPREAD)):
         system.SetVariable(particleId, name, float(value))
+
+
+@AllowCall
+def PlayBlockCrumbs(args):
+    # 盛菜、吃 / 切派、收菌落：JE 的方块碎屑（Shared/Rules/BlockCrumbs）。本包的 arris:block_crumbs 按那块方块的颜色染，个数、散布照服务端给的；
+    # JE 只发给离得不到 32 格的玩家（BlockCrumbs.inReach）
+    if _elsewhere(args):
+        return
+    at = tuple(float(value) for value in args["at"])
+    foot = compFactory.CreatePos(playerId).GetFootPos()
+    if not foot or not BlockCrumbs.inReach(foot, at):
+        return
+    system = compFactory.CreateParticleSystem(None)
+    particleId = system.Create(BlockCrumbs.PARTICLE, at)
+    if not particleId:                    # 进世界头几秒粒子系统还没好：引擎回 0（不是 None）
+        return
+    for name, value in BlockCrumbs.emitterVariables(args["color"], args["count"], args["spread"]):
+        system.SetVariable(particleId, name, value)
 
 
 @AllowCall

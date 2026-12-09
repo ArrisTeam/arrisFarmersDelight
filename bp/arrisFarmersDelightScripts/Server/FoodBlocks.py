@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """FoodBlocks - 放在地上的食物：派切块吃（手里拿刀则切下一片）、盘装食物用碗盛、下面撑不住就掉（服务端）
 
+盛一份、吃一块、切一块都飞 3 颗那块方块的碎屑（JE 的 sendParticles(BLOCK)；饭卷拼盘不飞），在哪、什么颜色在 Shared/Rules/BlockCrumbs。
 盛宴和派都要下面撑着（JE 的 FeastBlock / PieBlock.canSurvive：canSupportRigidBlock，规则在 Shared/Rules/RigidSupport）：
 盛宴的整份是方块物品、引擎放的，放不下在 ServerEntityTryPlaceBlockEvent 里取消；派是 Server/ItemToBlock 用脚本放的，放之前问 standsOn；
 已经放着的，下面那格变了（BlockNeighborChangedServerEvent，方块 JSON 带 netease:neighborchanged_sendto_script）撑不住就当场拆掉，
@@ -9,14 +10,15 @@
 from .EventRegistry import registerHandler
 from .Helpers.Drops import PopItem
 from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetCarriedItem, ShowTip
-from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerBlockMolang
+from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerBlockMolang, ToAllPlayerBlockCrumbs
 from .Helpers.Items import IsKnife
 from .Helpers.Placement import FacingOfAux
 from .Helpers.Player import IsCreative, SetPlayerUsedCD, SetNotCreateItem, GiveOrDropItem
 from ..Shared.Data import Tips
+from ..Shared.Data.CrumbColors import CrumbColors
 from ..Shared.Data.Food import pieList, platePackagedFoodDict
 from ..Shared.Data.Slicing import PIE_BITES, SLICE_SOUND, pieSliceItems
-from ..Shared.Rules import BoardSupport, JeSounds, RigidSupport, Slicing
+from ..Shared.Rules import BlockCrumbs, BoardSupport, JeSounds, RigidSupport, Slicing
 from ..Shared.Rules.Placement import facingOfYaw
 from ..Shared.Rules.Eating import SATURATION, canEat, eatenFood
 
@@ -35,6 +37,11 @@ def _takeBite(dimensionId, blockPos, blockEntityData):
     ToAllPlayerBlockMolang(blockPos, "variable.mod_pie", blockStatus)
     if blockStatus >= PIE_BITES:
         compFactory.CreateBlockInfo(levelId).SetBlockNew(blockPos, {"name": "minecraft:air"}, 0, dimensionId)
+
+
+def _crumbs(dimensionId, blockPos, blockName, kind):
+    # JE 的 sendParticles(BLOCK(state), …)：state 是变之前的那块方块（这边派的口数不在方块名里，盛宴是盛之前那一级）
+    ToAllPlayerBlockCrumbs(dimensionId, BlockCrumbs.burst(kind, blockPos, BlockCrumbs.textureOf(blockName), CrumbColors))
 
 
 def _feedPlayer(playerId):
@@ -68,11 +75,13 @@ def OnEatPie(args):
         offset, motion = Slicing.pieSliceDrop(facingOfYaw(compFactory.CreateRot(playerId).GetRot()[1]))
         PopItem(dimensionId, tuple(corner + shift for corner, shift in zip(blockPos, offset)), {"newItemName": sliceItem, "newAuxValue": 0, "count": 1}, motion)
         ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *SLICE_SOUND)
+        _crumbs(dimensionId, blockPos, args["blockName"], BlockCrumbs.PIE)
         return
     ToAllPlayerPlaySound(dimensionId, JeSounds.center(blockPos), *JeSounds.PIE_EAT)
     compFactory.CreateEffect(playerId).AddEffectToEntity("speed", PIE_SPEED_SECONDS, 0, False)
     _feedPlayer(playerId)
     _takeBite(dimensionId, blockPos, blockEntityData)
+    _crumbs(dimensionId, blockPos, args["blockName"], BlockCrumbs.PIE)
 
 
 @registerHandler("ServerBlockUseEvent", match=platePackagedFoodDict)
@@ -108,6 +117,7 @@ def OnServePlatedFood(args):
             blockStates["direction"] = FacingOfAux(args["aux"])
             compFactory.CreateBlockState(levelId).SetBlockStates(blockPos, blockStates, dimensionId)
     ToAllPlayerPlaySound(dimensionId, blockPos, "armor.equip_generic")     # FD 的 block.food.take_portion 就是原版的 item.armor.equip_generic
+    _crumbs(dimensionId, blockPos, blockName, BlockCrumbs.SERVE)
     if needsBowl:
         SetNotCreateItem(playerId, handItemDict)
     GiveOrDropItem(playerId, itemDict, dimensionId)

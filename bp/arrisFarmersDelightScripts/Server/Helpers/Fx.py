@@ -38,6 +38,16 @@ def ToAllPlayerBurst(dimensionId, particle, positions):
     Call("*", "PlayUseBurst", {"dimensionId": dimensionId, "particle": particle, "positions": [[float(value) for value in pos] for pos in positions]})
 
 
+def ToAllPlayerBlockCrumbs(dimensionId, burst):
+    """JE 的 sendParticles(BLOCK, …)：盛菜、吃 / 切派、收菌落时飞的方块碎屑。burst 是 Shared/Rules/BlockCrumbs.burst 给的（None 不发），
+    放什么样在 Client/Endpoints.PlayBlockCrumbs。"""
+    if burst is None:
+        return
+    payload = dict(burst)
+    payload["dimensionId"] = dimensionId
+    Call("*", "PlayBlockCrumbs", payload)
+
+
 def ToAllPlayerGrowthParticle(pos):
     """骨粉 / 作物生长的绿色粒子。"""
     Call("*", "PlayParticle", pos)

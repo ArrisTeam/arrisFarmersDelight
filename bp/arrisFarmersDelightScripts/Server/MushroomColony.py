@@ -6,7 +6,7 @@ farmersdelight:mushroom_colony_growable_on）。
 放下菌落物品照 MushroomColonyItem：满龄。引擎放下的是方块的缺省状态（growth 0，物品的 aux 不管用，3.10 实机），
 EntityPlaceBlockAfterServerEvent（实体拿方块物品放下方块之后）里改成满龄；脚本 SetBlockNew、/setblock、世界生成放的不发这个事件。
 掉落（年龄 0-3 掉 2/3/4/5 个蘑菇，剪刀剪满龄的菌落掉菌落本身）写在 loot_tables/arris_*_mushroom_colony*.json 里。
-右键收获照 MushroomColonyBlock.use：剪刀剪一个蘑菇、年龄 -1；刀割下全部蘑菇、年龄清零。
+右键收获照 MushroomColonyBlock.use：剪刀剪一个蘑菇、年龄 -1；刀割下全部蘑菇、年龄清零；都飞收之前那个年龄的菌落碎屑（Shared/Rules/BlockCrumbs）。
 放得下、站得住照 MushroomColonyBlock.canSurvive（Shared/Rules/ColonyGround.py）：放下前（ServerEntityTryPlaceBlockEvent）问，不行就取消；
 任何一个邻居变了（BlockNeighborChangedServerEvent）再问，不行就带掉落拆掉。"实心渲染的整块"问引擎的方块基本信息（实心、挡光 15），
 亮度读 GetBlockLightLevel（max(方块光, 天空光 − 变暗量)，不比 JE 的原始亮度高：只在确定太亮时判不行）。
@@ -16,11 +16,12 @@ import random
 from .EventRegistry import registerHandler
 from .FarmWorld import FarmWorld
 from .Helpers.Engine import compFactory, levelId, GetBlockName, GetCarriedItem
-from .Helpers.Fx import ToAllPlayerPlaySound
+from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerBlockCrumbs
 from .Helpers.Items import IsKnife
 from .Helpers.Player import SetPlayerUsedCD, SetCarriedDurability
 from ..Shared.Data import Tags
-from ..Shared.Rules import ColonyGround, ColonyRules, FarmEdits, ItemTags
+from ..Shared.Data.CrumbColors import CrumbColors
+from ..Shared.Rules import BlockCrumbs, ColonyGround, ColonyRules, FarmEdits, ItemTags
 
 SHEARS = "minecraft:shears"
 FULL_ABSORPTION = 15            # 挡光 15：整块不透光（Strata 的原版方块表里和 JE 的 isSolidRender 对得上，见 docs/ARCHITECTURE.md「蘑菇菌落」）
@@ -103,9 +104,13 @@ def OnMushroomColonyUse(args):
     if plan is None or SetPlayerUsedCD(playerId) is True:
         return
     growth, count = plan
+    before = world.growthAt(pos)
     world.apply([FarmEdits.states(pos, {ColonyRules.GROWTH_STATE: growth}),
                  FarmEdits.drop(pos, ColonyRules.MUSHROOM_OF_COLONY[args["blockName"]], count)])
     ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5),
                          "mob.sheep.shear" if tool == "shears" else "dig.grass")
+    # JE 的 sendParticles(BLOCK(收之前的菌落), 方块中心, …)：剪刀 3 颗、刀 10 颗（Shared/Rules/BlockCrumbs）
+    kind = BlockCrumbs.COLONY_SHEARS if tool == "shears" else BlockCrumbs.COLONY_KNIFE
+    ToAllPlayerBlockCrumbs(dimensionId, BlockCrumbs.burst(kind, pos, BlockCrumbs.textureOf(args["blockName"], before), CrumbColors))
     SetCarriedDurability(playerId, held, dimensionId, pos)
     args["cancel"] = True

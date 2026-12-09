@@ -36,6 +36,7 @@ class Level(object):
         self.entities = []          # CreateEngineItemEntity 掉出来的 (itemDict, dim, pos)
         self.sounds = []
         self.particles = []
+        self.crumbs = []            # Fx.ToAllPlayerBlockCrumbs 收到的 (维度, 一阵碎屑)
         self.hands = {}
         self.creative = set()
         self.rng = random           # 假的 Player.SetCarriedDurability 掷"耐久"魔咒用它的 randint（测试里换成定的）
@@ -277,6 +278,7 @@ def install(level):
     fx = types.ModuleType(PACKAGE + ".Fx")
     fx.ToAllPlayerPlaySound = lambda dim, pos, name, volume=None, pitch=None: level.sounds.append((dim, tuple(pos), name))
     fx.ToAllPlayerGrowthParticle = lambda pos: level.particles.append(tuple(pos))
+    fx.ToAllPlayerBlockCrumbs = lambda dim, burst: level.crumbs.append((dim, burst))
 
     items = types.ModuleType(PACKAGE + ".Items")
     items.GetItemType = lambda itemDict: "hoe" if itemDict and itemDict["newItemName"].endswith("_hoe") else "item"
