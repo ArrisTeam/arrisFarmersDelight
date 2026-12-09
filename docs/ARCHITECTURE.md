@@ -69,7 +69,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         TatamiMat（长榻榻米垫两格怎么摆、另一半在哪、脚下没了方块） RopeFence（绳栅栏门的开关、朝向、声音）
                         TatamiPair（榻榻米方块两两配对：放下时和谁配、另一半没了拆开；方块态 arris:tatami_facing / arris:paired 的取值）
                         SoundMix（JE 的音量 / 音调换成交给引擎的数：乘上 JE 采样自带的、除掉这边定义里采样自带的，见「声音（对照 JE）」）
-                        JeSounds（橱柜开门、吃派、喂食这几声的数和方块中心） CutMaterials（砧板上被切的东西的材质、它的破坏 / 被敲声、配方自带的切声）
+                        JeSounds（橱柜开门 / 关门、吃派、喂食这几声的数和方块中心、柜门那一面） CabinetOpeners（橱柜开着的人头：第一个人开、最后一个人走才响） CutMaterials（砧板上被切的东西的材质、它的破坏 / 被敲声、配方自带的切声）
                         ItemDrops（东西从方块里掉出来 / 弹出去的位置和初速，照 JE 的 Containers.dropItemStack / ItemUtils.spawnItemEntity；砧板切出来、煎锅煎好的往方块侧面弹：boardPop / panPop）
     HandsOn/            Hands-On Delight 规则内核的移植：搅锅评星、批量烹饪、刀口、煎锅 / 灶台两面、摆盘（MIT）；
                         厨锅的表现也在这里（纯计算，Pot 开头的那些）：汤面（水位、汤色、沸腾）、勺子的手感、漂着的料、碎料、
@@ -124,6 +124,7 @@ Server/                 服务端
   AnimalFood            原版猫 / 鸡 / 猪 / 兔子 / 鹦鹉 / 狼认本包的食物：读生效的实体定义、实体出现和换组以后晚两拍读现值、合并、AddActorComponent（见"战利品、刀与喂养"）
   TableSync             下游在服务端追加的表发给客户端：玩家进服发一次累计的差异，之后每 5 秒看表变没变、补发（客户端的站点表现读的是客户端那一份表）
   Basket                篮子吸掉落物（事件 + 每 0.25 秒轮询，由 Storage 导入来登记）；RopeAndNet 另管卷绳子、安全网弹跳、两种捆的摔落减伤，Stove 另管站上去的烫伤
+  CabinetDoors          橱柜的开门 / 关门声：客户端（Client/CabinetDoors）报开 / 关到端点 CabinetDoorReport，按格子数人头，第一个人开、最后一个人走才响，每 0.25 秒重数
   KnifeSlicing          刀切蛋糕、用刀拆派 / 蛋糕 / 南瓜掉切片（拆的时候先记切片单、方块真没了才兑现）
   PumpkinCarving        拿刀右键南瓜雕成雕刻南瓜、弹出 4 颗南瓜种子（ServerItemUseOnEvent 优先级 60，见「刀」）
   ChestLoot             战利品箱第一次打开时追加 FD 的物品（JE 的 add_loot_table），原版战利品表一个字不动
@@ -141,6 +142,7 @@ Client/                 客户端
   Texts.py              站点界面上我们自己写的字按玩家的语言给：of(键, 缺省中文) / fill(键, 缺省, 值)，查 rp/texts 的语言文件，见「砧板和站点的几处补齐」
   BlockEntityRestore.py BlockItems.py（方块上的物品用客户端掉落物渲染）
   Input.py              跳跃键、指南书、对着方块拿原版南瓜派不吃、主手煎锅时右键的按住 / 松开上报
+  CabinetDoors.py       箱子界面开 / 关的客户端事件（ClientChestOpenEvent / ClientChestCloseEvent）是橱柜就报给服务端（端点 CabinetDoorReport）
   BlockSparkle.py       闪亮沙拉的闪光：收到 BlockAnimateRandomTickEvent 就放 arris:sparkle 粒子
   StoveFlame.py         点着的炉灶自己的火：BlockAnimateRandomTickEvent 在火口放烟和火、1/10 的概率噼啪；ModBlockEntityTickClientEvent 让灶上每件东西冒烟（炉灶站点在场时不放）
   CookingPotUi.py       厨锅的 dolor 界面：登记界面模型、导入方块宿主的客户端一半和食谱格的控件（按行回收的 scroll_grid）
@@ -1268,6 +1270,16 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   贴图是 JE 木篮四张拼成的 32×32 图集（左上 handle、右上 side、左下 bottom、右下 top，和 `basket.png` 的格子用法一致）。
   不用"两个方块共用一个 `netease_model` 再各写 `model_textures`"：那会改写全局模型对象，还会让竹篮的物品图标也变成平面图（NM §3.4）。
   配方（木棍 + 帆布，摆法同竹篮）与砧板（斧 -> 帆布 + 木棍）照 JE。两种篮子的硬度、爆炸抗性都是 JE 的 1.5（爆炸抗性在 JSON 里写 7.5：JE × 5，见「引擎坑」）。
+- 橱柜的开门 / 关门声（对照表 A-194、C-232），照 JE 的 `CabinetBlockEntity`（`ContainerOpenersCounter`）：第一个人打开响开门声、最后一个人离开响关门声
+  （木桶的开 / 关声 `block.barrel.open` / `close`，0.5 / 0.9 ~ 1.0），在柜门那一面的中心（方块中心沿朝向走半格，`JeSounds.cabinetDoor`）。服务端没有容器开 / 关的事件，
+  客户端的 `ClientChestOpenEvent` / `ClientChestCloseEvent` 对橱柜、篮子都来（2026-12-09 实机，`Client/Debug/McdkChestEventsTest`；载荷 playerId、x、y、z、fullName、dimensionId）：
+  `Client/CabinetDoors.py` 是橱柜（`cabinetList` ∪ 方块标签 `farmersdelight:cabinets`）就报开和坐标、关的时候报关（不带坐标，一个玩家同一时间只开着一个界面）；
+  `Server/CabinetDoors.py` 的端点 `CabinetDoorReport` 只信框架注入的玩家 id，开的那一格要在他现在的维度里真是橱柜、离方块中心不超过 8 格（原版 `stillValidBlockEntity`），
+  按格子数人头（`Shared/Rules/CabinetOpeners`）；每 0.25 秒（JE 每 5 刻）重数一遍：下线、换维度、走出方块往外扩 5 格的盒子的不算了（到 0 响关门声），
+  橱柜被拆了的不算、不响（JE `stopOpen` 先看 `!this.remove`）；下线另外在 `DelServerPlayerEvent` 里马上清掉。右键橱柜这一下（`Storage.OnOpenCabinet`）只占交互冷却、
+  不再响（2026-12-09 之前每次右键都在方块中心响开门声、没有关门声）。JE 的篮子没有开 / 关声，不报。`tests/test_cabinet_doors.py`、`tests/test_cabinet_doors_client.py` 守着；
+  游戏内自检 `Server/Debug/McdkCabinetTest`（照客户端的样子报开 / 关走一遍人头和声音，再让玩家面朝东放一个橱柜读 aux——柜门那一面靠它）；真开真关要人点。
+  橱柜"开着"的样子（JE 的 OPEN 状态，对照表 A-193）没做。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
     判断用掉落物碰撞盒（0.25）与收集区严格相交（边贴边不算）。
@@ -1549,7 +1561,7 @@ JE 的声音事件是个名字，音量音调由调用 `level.playSound` 的那�
 | 刀切派、切蛋糕 | `dig.cloth`（羊毛破坏） | 0.8 / 0.8 | 方块中心 |
 | 吃一块派 | `random.eat` | 0.8 / 0.8 | 方块中心 |
 | 放下一个派（四种派，含原版南瓜派） | `dig.cloth`（羊毛放置：基岩版羊毛一类的放置声就是它） | 1.0 / 0.8（`BlockItem.place`：(1 + 1) / 2、1 × 0.8） | 方块中心 |
-| 开橱柜（每次右键） | `block.barrel.open` | 0.5 / 0.9 ~ 1.0 | 方块中心 |
+| 橱柜：第一个人打开 / 最后一个人离开（客户端报开 / 关，`Server/CabinetDoors` 按人头） | `block.barrel.open` / `block.barrel.close` | 0.5 / 0.9 ~ 1.0 | 柜门那一面的中心 |
 | 炉灶：打火石 / 火焰弹点着 | `fire.ignite` / `mob.ghast.fireball` | 1.0 / 0.8 ~ 1.2；1.0 / 1 ± 0.2 | 方块中心 |
 | 炉灶：铲子 / 水桶灭 | `random.fizz` | 0.5 / 2.6 ± 0.8（钳到 2）；1.0 / 1.0 | 方块中心 |
 | 煎锅放下来 | `block.lantern.place` | 1.0 / 0.8（听到 0.88：两边采样都 × 1.1） | 方块中心 |
@@ -1636,10 +1648,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
     节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时换汤沸声照 JE 做了（2026-12-09，对照表 C-234：服务端推 `mod_meal`）。
     `mod_heat`、`mod_meal` 都是"变了才推 + 加载时补"：前置包那边量到方块实体进世界十来秒后会没有事件地重建一次（模型的变量全丢，站点的 `PotModel.check` 因此隔一会儿重推），
     经典玩法的这两个变量重建后丢不丢没量过。
-  - 橱柜的关门声、"第一个人打开才响开门声、最后一个人离开才响关门声"：官方文档里没有服务端的容器打开 / 关上事件；客户端有 `ClientChestOpenEvent` / `ClientChestCloseEvent`
-    （文档写着小箱子、大箱子、末影箱），对 `netease:block_chest` 的橱柜来不来没量过：客户端自检 `Client/Debug/McdkChestEventsTest`（listen 之后开关橱柜、篮子、
-    对照的原版箱子和木桶，read 读记下的事件和载荷）。来了才能照 JE 做（客户端报给服务端数人头）。现在开门声每次右键都响、放在方块中心（JE 在柜门那一面的中心，
-    橱柜的朝向这边怎么读没量过）；关门不响（橱柜 JSON 的 `netease:block_chest.mute` 是 true，官方文档说它关掉引擎自己的开 / 关箱声）。
+  - 橱柜的开门 / 关门声靠客户端报（2026-12-09 起照 JE 按人头放，见「声音（对照 JE）」）：服务端没有容器打开 / 关上的事件，开着界面的人数是客户端报上来的；
+    改过的客户端可以不报（少一个人头、声音早响 / 晚响），报假的开会被核（那一格得真是橱柜、离他 8 格以内）。玩家没报关就走远 / 换维度 / 下线，服务端每 0.25 秒重数时清掉。
+    柜门那一面按方块 aux 读的朝向（`Placement.directionOfAux`）放，橱柜（`netease:block_chest`）的 aux 是不是这样排的没量过（`McdkCabinetTest` 的 place 一步量）。
   - 背刺的暴击声：基岩版原版 `game.player.attack.critical` 每个采样自带 0.2（JE 的 0.7），调用给的音量钳在 1，听到的比 JE 小。
   - JE 同一个事件里一部分采样另带音调的：削皮（`item.axe.strip` 一半采样音调 0.85）、倒桶（`item.bucket.empty` 一个采样 0.9），基岩版的定义里没有这几个变体，
     只照了音量。锄沃土：基岩版没有 JE 锄地的采样（`item/hoe/till`），用 `use.gravel`。JE 的字幕（`sounds.json` 的 `subtitle`）：引擎不读

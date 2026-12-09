@@ -3,7 +3,9 @@
 
 不会自动运行，没有 RPC 端点。只核"发出去的是什么"，声音本身要人听：给 Server/Helpers/Fx 的 Call 套一层记录（ToAllPlayerPlaySound /
 ToPlayerPlaySound 都经它），在第一个玩家脚边 +z 9 那一行、+x 3 到 +x 23 隔一格摆一个（每格下面换成石头，番茄那格是耕地；原来的方块记着），依次触发：
-    cabinet       橡木橱柜：拿木棍 PlayerUseItemToPos 点（走原版的 use 和本包的 ServerBlockUseEvent；客户端会不会弹出橱柜的界面没量过，弹了按 Esc 关掉）
+    cabinet       橡木橱柜：拿木棍 PlayerUseItemToPos 点（走原版的 use 和本包的 ServerBlockUseEvent；客户端会不会弹出橱柜的界面没量过，弹了按 Esc 关掉）。
+                  右键这一下本身不再响（开门 / 关门声改成客户端报开 / 关、Server/CabinetDoors 按人头放，在柜门那一面，见 McdkCabinetTest），这一格期望没有声音；
+                  界面真弹出来了的话开门声落在柜门那一面，算在 elsewhere
     pie_slice     苹果派：拿铁刀点
     pie_eat       另一个苹果派：拿木棍点（创造模式或者不饱才吃得下，返回里有 hunger / creative；吃了会有速度效果，collect 去掉）
     cake_slice    蛋糕：拿铁刀点
@@ -48,7 +50,7 @@ CHESTS = ("arris:oak_cabinet",)              # netease:block_chest：先放空�
 CHEST_AFTER = 0.5                            # start 之后几秒放橱柜
 # (项, x 偏移, 摆的方块, 下面的方块, (怎么触发, 手上的东西 / 放的方块), 期望 [(声音名, 听到的音量, 听到的音调或 (最低, 最高))])
 CASES = (
-    ("cabinet", 3, "arris:oak_cabinet", "minecraft:stone", ("use", STICK), [("block.barrel.open", 0.5, (0.9, 1.0))]),
+    ("cabinet", 3, "arris:oak_cabinet", "minecraft:stone", ("use", STICK), []),
     ("pie_slice", 5, "arris:apple_pie", "minecraft:stone", ("use", KNIFE), [("dig.cloth", 0.8, 0.8)]),
     ("pie_eat", 7, "arris:apple_pie", "minecraft:stone", ("use", STICK), [("random.eat", 0.8, 0.8)]),
     ("cake_slice", 9, "minecraft:cake", "minecraft:stone", ("use", KNIFE), [("dig.cloth", 0.8, 0.8)]),

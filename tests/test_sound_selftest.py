@@ -94,7 +94,8 @@ def testWhatJavaWouldPlayPassesAndEverythingIsPutBack():
 def testAWrongVolumeOrNothingSentFails():
     _setUp()
     started, collected, _recording, _restored = _run(_playing(scale=0.5))
-    assert not collected["ok"] and not any(case["ok"] for case in collected["cases"].values()), collected
+    assert not collected["ok"] and not any(case["ok"] for case in collected["cases"].values() if case["expect"]), collected
+    assert collected["cases"]["cabinet"]["expect"] == [], "右键橱柜本身不响（开门 / 关门声按人头放，Server/CabinetDoors）：期望空的那一项怎么都算对"
     _setUp()
     started, collected, _recording, _restored = _run(lambda playerId, case, pos, dim: None)
     assert not collected["ok"] and all(case["sent"] == [] for case in collected["cases"].values())

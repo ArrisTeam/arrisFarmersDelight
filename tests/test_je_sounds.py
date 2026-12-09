@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""几处方块 / 物品照 JE 放的声音（Shared/Rules/JeSounds.py，和放它们的 Server/Storage、FoodBlocks、Livestock、Backstabbing），用假引擎驱动。
+"""几处方块 / 物品照 JE 放的声音（Shared/Rules/JeSounds.py，和放它们的 Server/FoodBlocks、Livestock、Backstabbing；橱柜的在 tests/test_cabinet_doors.py），用假引擎驱动。
 
 每一条：声音名、音量、音调（随机的看范围）、在哪放，出处是 JE 调 level.playSound 的那一行（JeSounds 里逐条注明）。
 交给引擎的数是 Fx 经 SoundMix 换过的：这几条原版定义什么都不自带（3.10 原版 sound_definitions.json），交给引擎的就是 JE 的数，
@@ -20,17 +20,6 @@ Storage = fdtest.load("Server.Storage")
 Sounds = fdtest.load("Shared.Rules.JeSounds")
 
 POS = (3, 64, 3)
-CENTER = (3.5, 64.5, 3.5)
-
-
-class _Roll(object):
-    """随机数定成 value。"""
-
-    def __init__(self, value):
-        self.value = value
-
-    def random(self):
-        return self.value
 
 
 def testTheRulesAreJavasNumbers():
@@ -51,25 +40,16 @@ def _setUp():
     world.addPlayer("p1", hand=None)
 
 
-def testOpeningACabinetPlaysTheBarrelSoundAtHalfVolumeAndAPitchFromPointNineToOne():
-    """JE CabinetBlockEntity.playSound（java:124-131）：block.cabinet.open（= 原版木桶开门声）0.5、音调 0.9 ~ 1.0。
-    原来不给音量音调（1.0 / 1.0）、在方块的整数坐标（角上）放。JE 在柜门那一面的中心放：这边朝向读不到，放在方块中心（差半格）。"""
+def testRightClickingACabinetPlaysNothingByItself():
+    """开门 / 关门声改成按开着它的人数放（Server/CabinetDoors.py，tests/test_cabinet_doors.py；对照表 A-194、C-232）：
+    右键橱柜这一下只占交互冷却（JE 的 CabinetBlock.use 总是 CONSUME），不再每次都响开门声。"""
     Registry.clearAll()
     Registry.registerHandler("ServerBlockUseEvent", match=Storage.cabinetList)(Storage.OnOpenCabinet)
-    original = Storage.random
-    try:
-        for roll, pitch in ((0.0, 0.9), (0.5, 0.95), (0.999999, 1.0)):
-            _setUp()
-            Storage.random = _Roll(roll)
-            world.setBlock(POS[0], POS[1], POS[2], "arris:oak_cabinet")
-            args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "playerId": "p1", "blockName": "arris:oak_cabinet", "aux": 0,
-                    "cancel": False}
-            Registry.dispatch("ServerBlockUseEvent", args, "arris:oak_cabinet")
-            call, = world.soundArgs
-            assert (call["soundName"], call["pos"], call["volume"]) == ("block.barrel.open", CENTER, 0.5), call
-            assert abs(call["pitch"] - pitch) < 1e-5 and args["cancel"] is False, call
-    finally:
-        Storage.random = original
+    _setUp()
+    world.setBlock(POS[0], POS[1], POS[2], "arris:oak_cabinet")
+    args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "playerId": "p1", "blockName": "arris:oak_cabinet", "aux": 0, "cancel": False}
+    Registry.dispatch("ServerBlockUseEvent", args, "arris:oak_cabinet")
+    assert world.soundArgs == [] and args["cancel"] is False and world.timers, "不响、不取消，占了交互冷却（0.2 秒的计时器）"
 
 
 if __name__ == "__main__":

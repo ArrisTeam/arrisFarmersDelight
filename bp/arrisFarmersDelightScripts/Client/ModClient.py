@@ -18,6 +18,7 @@ from . import BlockSparkle  # noqa: F401
 from . import StoveFlame  # noqa: F401
 from . import SkilletSteam  # noqa: F401
 from . import Input  # noqa: F401
+from . import CabinetDoors  # noqa: F401  橱柜开 / 关报给服务端（开门 / 关门声）
 from . import CookingPotUi  # noqa: F401
 from .Ui import CookingPotScreen  # noqa: F401
 from . import ExtensionReady  # noqa: F401  新联动接口的客户端 ready 事件

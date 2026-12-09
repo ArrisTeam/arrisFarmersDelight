@@ -10,10 +10,13 @@ JE 的 level.playSound(null, BlockPos, …) 在方块中心放（原版 1.20.1 L
 """
 import math
 
-# 橱柜开门（CabinetBlockEntity.playSound，java:124-131）：FD 的 block.cabinet.open 就是原版木桶的开门声（FD sounds.json），
-# 采样 block/barrel/open1-2，基岩版 block.barrel.open 同；音量 0.5、音调 nextFloat() * 0.1 + 0.9。JE 在柜门那一面的中心放
-# （方块中心沿 FACING 走半格）；这边的橱柜是 netease:block_chest，朝向读不读得到没量过，在方块中心放（差半格）。
+from .Placement import FACING_VECTORS
+
+# 橱柜开门 / 关门（CabinetBlockEntity.playSound，java:124-131）：FD 的 block.cabinet.open / close 就是原版木桶的开门 / 关门声（FD sounds.json），
+# 基岩版 block.barrel.open / block.barrel.close 同（定义里没带音量音调）；音量 0.5、音调 nextFloat() * 0.1 + 0.9。JE 在柜门那一面的中心放
+# （方块中心沿 FACING 走半格，cabinetDoor）；第一个人打开才响开门声、最后一个人离开才响关门声（Shared/Rules/CabinetOpeners，Server/CabinetDoors）。
 CABINET_OPEN = "block.barrel.open"
+CABINET_CLOSE = "block.barrel.close"
 CABINET_VOLUME = 0.5
 CABINET_PITCH = (0.9, 0.1)
 # 吃一块派（PieBlock.consumeBite，java:148）：GENERIC_EAT（采样 random/eat1-3，基岩版 random.eat 同）0.8 / 0.8，方块中心
@@ -29,6 +32,13 @@ FEED_VOLUME, FEED_PITCH = 0.8, 0.8
 
 def cabinetPitch(roll):
     return CABINET_PITCH[0] + roll * CABINET_PITCH[1]
+
+
+def cabinetDoor(blockPos, direction):
+    """柜门那一面的中心：方块中心沿朝向走半格。direction 是方块的 direction 状态（Placement.directionOfAux：0 南 1 西 2 北 3 东），
+    放下时正面朝着玩家（JE 的 FACING = 玩家朝向的反方向），门就在正面。"""
+    dx, dy, dz = FACING_VECTORS[direction & 3]
+    return (blockPos[0] + 0.5 + dx / 2.0, blockPos[1] + 0.5 + dy / 2.0, blockPos[2] + 0.5 + dz / 2.0)
 
 
 def center(blockPos):
