@@ -1447,6 +1447,14 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   引擎事件只给摔落距离，撞上去的速度用自由落体推回来（每刻先按当前速度走一步，再 v = (v + 0.08) × 0.98，末速度 3.92 格/刻；10 格落差约 1.14 格/刻），
   所以弹起的速度是 0.6（或 0.8）× 撞击速度，原来自拟的曲线（10 格落差给 1.0 格/刻）作废。落差不到 0.5 格不弹（JE 站在网上会一直微微颠，这里不跟，也省得事件连发）。
   网的选取框和碰撞照 JE 是 7..9 像素高的一层（2026-12-07 之前是 2..9，从下面往上跳会早碰头）。
+- 爬绳子（`RopeAndNet.OnEntityInsideClimbable`，`Shared/Rules/RopeClimb.py`；对照表 A-209）：JE 的绳子和绳上的番茄在 `#minecraft:climbable` 里（`canClimbList` 是同一张），
+  原版 1.20.1 `LivingEntity.handleOnClimbable`（java:2278-2292）移动之前把水平速度夹在 ±0.15、竖直速度不低于 -0.15，玩家潜行时往下的竖直速度改成 0（停住）；
+  移动之后按着跳（或水平撞了墙）竖直速度设成 0.2（java:2256-2258），再减重力 0.08、乘 0.98，下一刻实际往上走 0.1176 格（每秒 2.35 格），往下滑每秒 3 格。
+  网易没有"这个方块能爬"的方块组件（官方文档的方块组件、Strata 知识库的引擎研究里都没找到：原版的梯子、藤蔓是引擎写死的，`minecraft:can_climb` 是实体组件），
+  所以照旧由脚本做：`netease:on_entity_inside` 的事件每次来，读玩家的速度（`GetMotion`）、"按着跳"（客户端报的 `isJump`）、潜行，算出下一刻该走的那一步，
+  和现在的不一样才 `SetPlayerMotion`（按着跳给 0.1176，别的给夹过的速度；水平速度留着）。原来按着跳给 +0.15、不按给 -0.15（潜行也往下滑）、水平速度清零。
+  飞着的玩家不管（JE 飞着时水平照样夹、竖直保留原来的 0.6 倍，没跟）；撞墙往上爬（服务端不知道撞没撞墙）、别的生物爬绳都没做。
+  `SetPlayerMotion` 改的是不是"下一刻要走的那一步"、事件多久来一次没量过：游戏内自检 `Server/Debug/McdkRopeTest` 的 climb 两步量三种情况的竖直速度。
 - 稻草捆、稻米捆的摔落减伤（`RopeAndNet.OnFallOnBale`，`Shared/Rules/BaleFall.py`；对照表 A-159），照 HayBlock / RiceBaleBlock.fallOn：`causeFallDamage(距离, 0.2F)`，
   伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
   事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算

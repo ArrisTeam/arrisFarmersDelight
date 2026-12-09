@@ -11,14 +11,13 @@ from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem, IsCreative
 from ..Shared.Data import Blocks
 from ..Shared.Data.Blocks import canClimbList
-from ..Shared.Rules import BaleFall, NetBounce, RopeExtend, RopeReel
+from ..Shared.Rules import BaleFall, NetBounce, RopeClimb, RopeExtend, RopeReel
 import math
 
 ROPE = "arris:rope"
 SAFETY_NET = "arris:safety_net"
 # 从绳子往上找钟的最远距离（格）
 BELL_SEARCH = 25
-CLIMB_SPEED = 0.15
 
 
 def _blockAt(pos, dimensionId):
@@ -57,14 +56,19 @@ def SetPlayerIsJumpExtra(playerId, data):
 
 @registerHandler("OnEntityInsideBlockServerEvent", match=canClimbList)
 def OnEntityInsideClimbable(args):
-    # 只有玩家能爬；按住跳跃往上，否则（不在飞行时）慢慢往下
+    # JE 的可攀爬方块（Shared/Rules/RopeClimb）：按着跳往上爬，潜行停住，别的往下滑（最快每刻 0.15 格），水平速度留着、夹在 ±0.15。
+    # 只有玩家爬，飞着的不管；速度已经对了就不重设（每次都发会和客户端自己的移动打架）
     entityId = args["entityId"]
-    if GetEngineTypeStr(entityId) != "minecraft:player":
+    if GetEngineTypeStr(entityId) != "minecraft:player" or compFactory.CreateFly(entityId).IsPlayerFlying() is True:
         return
-    if compFactory.CreateExtraData(entityId).GetExtraData("isJump") is True:
-        compFactory.CreateActorMotion(entityId).SetPlayerMotion((0, CLIMB_SPEED, 0))
-    elif compFactory.CreateFly(entityId).IsPlayerFlying() is False:
-        compFactory.CreateActorMotion(entityId).SetPlayerMotion((0, -CLIMB_SPEED, 0))
+    motion = compFactory.CreateActorMotion(entityId).GetMotion()
+    if motion is None:
+        return
+    jumping = compFactory.CreateExtraData(entityId).GetExtraData("isJump") is True
+    sneaking = compFactory.CreatePlayer(entityId).isSneaking() is True
+    target = RopeClimb.climbMotion(motion, jumping, sneaking)
+    if RopeClimb.differs(motion, target):
+        compFactory.CreateActorMotion(entityId).SetPlayerMotion(target)
 
 
 @registerHandler("MobGriefingBlockServerEvent", match="minecraft:farmland")
