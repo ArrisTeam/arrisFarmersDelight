@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""JEI 配方页上我们自己写的字按玩家的语言给（Compat/Jei：厨锅、砧板、煎锅、炉灶四个分类的名字，煎锅 / 炉灶配方页上的秒数；砧板摆盘那一类原来就是）。
+"""JEI 配方页上我们自己写的字按玩家的语言给（Compat/Jei：厨锅、砧板、煎锅、炉灶、分解五个分类的名字，煎锅 / 炉灶配方页上的秒数，砧板产物的概率、
+分解页的三句说明；砧板摆盘那一类原来就是）。
 
 分类名在客户端界面就绪、登记分类时经 Texts.of 按玩家的语言查，秒数在配方页建出来时经 Texts.fill 写；语言文件里没有时用代码里的中文。
 JE 的 JEI 有的分类用它的键（jei.farmersdelight.cooking / cutting，英文照 JE 的 en_us）；煎锅、炉灶在 JE 归原版的营火一类，这里是我们的键 arris_fd.jei.*；
 秒数和站点食谱书页脚是同一句，用 HoD 的键 handson_delight.book.seconds。
 这里核对：Compat/Jei 里写死的中文（说明、注释除外）都是 (键, 中文) 的缺省或 Texts 调用的缺省，键两个语言文件里都有、中文和代码里的一样、占位的个数对得上；
 登记分类时给的名字都经 Texts.of 查；再把真的四个模块装在假的 Client/Engine 上（GetChinese 按语言文件答，arrisJei 的注册表记下名字），
-登记四类、建煎锅和炉灶的配方页，看中文、英文、语言文件里一句都没有时页上写出来的字——秒数要和站点食谱书的页脚一样是整数
+登记五类、建煎锅和炉灶的配方页，看中文、英文、语言文件里一句都没有时页上写出来的字——秒数要和站点食谱书的页脚一样是整数
 （StationBooks.shownSeconds：煎锅 6.0、炉灶 30.0 秒原来直接填进英文的 %s，写成了 6.0 s / 30.0 s）。
 """
 from __future__ import print_function
@@ -27,7 +28,9 @@ CJK = re.compile(u"[一-鿿]")
 KEY = re.compile(r"^[a-z_]+(\.[a-z_]+)+$")
 PLACEHOLDER = re.compile(r"%[sd]")
 # JE 农夫乐事 1.20 en_us.json 里 JEI 分类的名字
-JE_ENGLISH = {"jei.farmersdelight.cooking": u"Cooking", "jei.farmersdelight.cutting": u"Cutting Board"}
+JE_ENGLISH = {"jei.farmersdelight.cooking": u"Cooking", "jei.farmersdelight.cutting": u"Cutting Board", "jei.farmersdelight.decomposition": u"Decomposition",
+              "jei.farmersdelight.decomposition.light": u"Sped up by sunlight", "jei.farmersdelight.decomposition.fluid": u"Sped up by adjacent water",
+              "jei.farmersdelight.decomposition.accelerators": u"Sped up by adjacent activators (see below)"}
 
 
 def _u(text):
@@ -113,7 +116,7 @@ def testEveryCategoryNameIsLookedUpWhenItIsRegistered():
                 title = node.args[2]
                 assert isinstance(title, ast.Call) and _isTexts(title, "of"), "%s:%d 分类名要经 Texts.of 查" % (name, node.lineno)
                 registered.append(name)
-    assert sorted(registered) == ["BoardAssembly.py", "CookingPot.py", "CuttingBoard.py", "Skillet.py", "Stove.py"], registered
+    assert sorted(registered) == ["BoardAssembly.py", "CookingPot.py", "CuttingBoard.py", "Decomposition.py", "Skillet.py", "Stove.py"], registered
 
 
 # ---------------------------------------------------------------- 真的四个模块，假的引擎：页上写出来的字
@@ -187,22 +190,23 @@ def _install():
     engine.compFactory, engine.levelId = _Factory(), "level"
     engine.clientApi = type("ClientApi", (object,), {"ImportModule": staticmethod(lambda path: jei)})
     sys.modules[engine.__name__] = engine
-    return dict((name, fdtest.load("Compat.Jei." + name)) for name in ("CookingPot", "CuttingBoard", "Skillet", "Stove"))
+    return dict((name, fdtest.load("Compat.Jei." + name)) for name in ("CookingPot", "CuttingBoard", "Decomposition", "Skillet", "Stove"))
 
 
 MODULES = _install()
 Books = fdtest.load("Shared.Rules.StationBooks")
 REGISTER = (("CookingPot", "RegisterCookingPotRecipes"), ("CuttingBoard", "RegisterCuttingBoardRecipes"),
-            ("Skillet", "RegisterSkilletRecipes"), ("Stove", "RegisterStoveRecipes"))
+            ("Skillet", "RegisterSkilletRecipes"), ("Stove", "RegisterStoveRecipes"), ("Decomposition", "RegisterDecompositionRecipes"))
 PAGES = (("Skillet", "SkilletRecipe"), ("Stove", "StoveRecipe"))
 SHOWN = {
-    "zh_CN": ({"cooking_pot": u"烹饪", "cutting_board": u"砧板", "skillet": u"煎锅", "stove": u"炉灶"}, {"Skillet": u"6 秒", "Stove": u"30 秒"}),
-    "en_US": ({"cooking_pot": u"Cooking", "cutting_board": u"Cutting Board", "skillet": u"Skillet", "stove": u"Stove"}, {"Skillet": u"6 s", "Stove": u"30 s"}),
+    "zh_CN": ({"cooking_pot": u"烹饪", "cutting_board": u"砧板", "skillet": u"煎锅", "stove": u"炉灶", "decomposition": u"分解"}, {"Skillet": u"6 秒", "Stove": u"30 秒"}),
+    "en_US": ({"cooking_pot": u"Cooking", "cutting_board": u"Cutting Board", "skillet": u"Skillet", "stove": u"Stove", "decomposition": u"Decomposition"},
+               {"Skillet": u"6 s", "Stove": u"30 s"}),
 }
 
 
 def _render(language):
-    """按 language 的语言文件（None：一句都查不到）登记四类、建煎锅和炉灶的配方页：({分类: 名字}, {模块: 页上的秒数})。"""
+    """按 language 的语言文件（None：一句都查不到）登记五类、建煎锅和炉灶的配方页：({分类: 名字}, {模块: 页上的秒数})。"""
     lang.clear()
     if language:
         lang.update(_lang(language + ".lang"))

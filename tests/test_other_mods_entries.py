@@ -8,7 +8,7 @@
 - 机械动力的土豆加农炮（Compat/Create/PotatoCannonAmmo；两端的入口 PotatoCannonServer / PotatoCannonClient 导入时就调 hook）：取模块、
   取门面（getExtensionApi 到这时才导入它自己的门面模块）、登记，哪一步是机械动力出错都不漏出入口；单机时两端取同一个模块，日志只打一次。
 - 机械动力的配方（Compat/Create/CreateRecipes）：LoadServerAddonScriptsAfter 里取 RecipeApi，事件来两次也只打一次日志、只登记一次。
-- arrisJei（Compat/Jei/Registry.GetJeiApiModule）：界面初始化完成（UiInitFinished，JeiClient）时四类配方各取一次，坏的只打一次日志。
+- arrisJei（Compat/Jei/Registry.GetJeiApiModule）：界面初始化完成（UiInitFinished，JeiClient）时五类配方各取一次，坏的只打一次日志。
 引擎、QuModLibs、两端的 Engine 都是这里的假模块（只有用到的几个名字）。
 """
 from __future__ import print_function
@@ -303,7 +303,7 @@ def testEveryJeiCategoryTakesArrisJeiThroughOtherModsAndABrokenOneIsLoggedOnce()
     clientApi.importer = Importer({Registry.JEI_MODULE: ImportError("No module named broken_dependency")})
     with Captured() as out:
         onUiInit({})
-    assert clientApi.importer.asked == [Registry.JEI_MODULE] * 4, "四类配方各取一次（砧板摆盘要联动了才登记）"
+    assert clientApi.importer.asked == [Registry.JEI_MODULE] * 5, "五类配方各取一次（砧板摆盘要联动了才登记）"
     assert out.logged(Registry.JEI_MODULE) == 1 and out.tracebacks() == 1, out.text
 
 

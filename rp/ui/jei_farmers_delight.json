@@ -1236,5 +1236,218 @@
             }
         ]
     },
+    "jeiDecompositionRecipe": {
+        "type": "panel",
+        "size": [
+            "100%c+30px",
+            "100%c+5px"
+        ],
+        "layer": 1,
+        "property_bag": {
+            "force_update": false
+        },
+        "controls": [
+            {
+                "bg": {
+                    "type": "image",
+                    "size": [
+                        118,
+                        80
+                    ],
+                    "layer": 1,
+                    "nineslice_size": [
+                        2.0,
+                        2.0,
+                        2.0,
+                        2.0
+                    ],
+                    "texture": "textures/ui/jeiFarmersDelight/single_recipe_background",
+                    "uv": [
+                        0.0,
+                        0.0
+                    ],
+                    "controls": [
+                        {
+                            "art": {
+                                "type": "image",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    0,
+                                    0
+                                ],
+                                "size": [
+                                    118,
+                                    58
+                                ],
+                                "layer": 1,
+                                "texture": "textures/ui/jeiFarmersDelight/decomposition"
+                            }
+                        },
+                        {
+                            "accelerator_slot": {
+                                "type": "image",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    63,
+                                    53
+                                ],
+                                "size": [
+                                    22,
+                                    22
+                                ],
+                                "layer": 1,
+                                "texture": "textures/ui/jeiFarmersDelight/decomposition_slot"
+                            }
+                        },
+                        {
+                            "compost@jei_farmers_delight.jeiInputItemRender": {
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    8,
+                                    25
+                                ],
+                                "size": [
+                                    18,
+                                    18
+                                ],
+                                "layer": 2
+                            }
+                        },
+                        {
+                            "rich_soil@jei_farmers_delight.jeiInputItemRender": {
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    92,
+                                    25
+                                ],
+                                "size": [
+                                    18,
+                                    18
+                                ],
+                                "layer": 2
+                            }
+                        },
+                        {
+                            "accelerator@jei_farmers_delight.jeiInputItemRender": {
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    63,
+                                    53
+                                ],
+                                "size": [
+                                    18,
+                                    18
+                                ],
+                                "layer": 2
+                            }
+                        },
+                        {
+                            "light_tip@jei_farmers_delight.jeiHoverTip": {
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    40,
+                                    38
+                                ]
+                            }
+                        },
+                        {
+                            "fluid_tip@jei_farmers_delight.jeiHoverTip": {
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    53,
+                                    38
+                                ]
+                            }
+                        },
+                        {
+                            "accelerators_tip@jei_farmers_delight.jeiHoverTip": {
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    67,
+                                    38
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "jeiHoverTip": {
+        "type": "panel",
+        "size": [
+            11,
+            11
+        ],
+        "layer": 3,
+        "controls": [
+            {
+                "button_ref@common.button": {
+                    "type": "button",
+                    "$control_alpha": 1.0,
+                    "$is_new_nine_slice": false,
+                    "$label_layer": 3,
+                    "$nine_slice_buttom": 0,
+                    "$nine_slice_left": 0,
+                    "$nine_slice_right": 0,
+                    "$nine_slice_top": 0,
+                    "$nineslice_size": [
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "$pressed_button_name": "button.arris_fd_jei_tip",
+                    "$texture_layer": 2,
+                    "size": [
+                        "100%+0px",
+                        "100%+0px"
+                    ],
+                    "layer": 1,
+                    "default_control": "default",
+                    "hover_control": "hover",
+                    "is_handle_button_move_event": true,
+                    "pressed_control": "pressed",
+                    "controls": [
+                        {
+                            "default": {
+                                "type": "panel"
+                            }
+                        },
+                        {
+                            "pressed": {
+                                "type": "panel"
+                            }
+                        },
+                        {
+                            "hover": {
+                                "type": "panel",
+                                "layer": 1,
+                                "controls": [
+                                    {
+                                        "hover_text@common.hover_text": {
+                                            "layer": 29,
+                                            "property_bag": {
+                                                "#hover_text": ""
+                                            },
+                                            "visible": "(not $touch)"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
     "namespace": "jei_farmers_delight"
 }

@@ -145,7 +145,7 @@ Client/                 客户端
   CookingPotUi.py       厨锅的 dolor 界面：登记界面模型、导入方块宿主的客户端一半和食谱格的控件（按行回收的 scroll_grid）
   Ui/                   GuideBook；CookingPotProxy + CookingPotScreen 是厨锅的旧原生界面（只在 DOLOR_SCREEN 关掉时用）
 Compat/
-  Jei/                  arrisJei 配方页（未安装则不做任何事）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
+  Jei/                  arrisJei 配方页（未安装则不做任何事）；Decomposition = JE 的"分解"分类（有机肥 → 沃土）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
                         CookPages = 煎锅、炉灶两个分类共用的分页（StationBooks.cookGroups：三种蛋一页）和配方页；厨锅、砧板的配方页轮换标签格的成员
   Create/               机械动力配方（未安装则不做任何事）：照 JE 的 recipes/integration/create 逐条（石磨 8、搅拌 3、灌注 1），JE 写标签的原料这边写同一个标签
                         （番茄酱的 2 × common:tomato，对照表 C-308），`tests/test_create_recipes.py` 拿假的 RecipeApi 记下每一句和 JE 的 JSON 逐条比
@@ -1368,6 +1368,13 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   悬浮文字最后多一行金色的 `jei.farmersdelight.chance`（`%s%%的概率`：JE 的 `%1$s` 这边写 Python 的 `%s`；网易的 label 吞单个 `%`，填好以后 `%` 写成 `%%`；
   不到 1% 写 `<1`，其余取整，`chancePercent`）。`tests/test_jei_cutting_chance.py`（假 JEI 和控件在 `tests/jeikit.py`）。没进过游戏：格子纹、金色那一行画出来什么样要人看；
   语言文件里的 `%%` 引擎读回来是不是原样没量（`Client/Debug/McdkJeiTest.mcdk_test_jei_texts` 报读回的原样和填出来的那一行；要是被折成了 `%`，那一行退回代码里的中文）。
+- **JEI 的"分解"分类**（2026-12-09，对照表 C-314；JE `JEIPlugin` 第 40、48、77 行 + `DecompositionRecipeCategory`）：`Compat/Jei/Decomposition.py`，界面 `jeiDecompositionRecipe`
+  （三个悬停区是 `jeiHoverTip`）。一条配方有机肥 → 沃土，分类图标是沃土；按沃土查来源、按有机肥查用途都是它（JE 里有机肥是这一类的催化剂）。页面 118 × 80、各格的位置照 JE；
+  图是 JE `decomposition.png` 剪的（有图的 118 × 58 和催化剂那一格的底，灰底换透明，底板用这边的配方页底图）。中间三个小图标悬停各一句
+  （`jei.farmersdelight.decomposition.light / fluid / accelerators`，字照 JE），下面一格每秒轮一样堆肥催化剂：方块标签 `farmersdelight:compost_activators` 现在的成员
+  （`ItemTags.blocksOf`），JE 的一个方块在这边是几个方块的（有机肥四个阶段、沃土耕地干湿）画成玩家拿得到的那一个，9 样和 JE 一样；JE 那一格只画不查（RENDER_ONLY），
+  这边的格子是普通的物品格，点了照样去查。这边堆沤的规则（`CompostRules`：露天、旁边有水、每个催化剂都加快）和 JE 一样，三句说明照用。
+  `tests/test_jei_decomposition.py`。没进过游戏：页面画成什么样、三个悬停区、轮播要人看；`McdkJeiTest` 报分类登记上没有、两个查询各几条。
 - **站点界面上的字按玩家的语言给**（`Client/Texts.py`）：我们自己写的字——四个站点触屏长按轮盘的七条条目（`arris_fd.hold.*`，条目带 `"key"`，前置包替它查）、厨锅的提示（`arris_fd.pot.*` 和 HoD 的键
   `handson_delight.pot.ready / cooking`）、食谱书页脚的秒数（`handson_delight.book.seconds`）、JEI 分类的名字和提示（`handson_delight.assembly*`）——进了 `rp/texts/zh_CN.lang`，并新建 `rp/texts/en_US.lang`（只有这些界面字，
   物品和方块的英文名还没补）。`Texts.of(键, 缺省)` 用 `CreateGame(levelId).GetChinese` 查，查不到用代码里的缺省中文；`Texts.fill` 填占位（中文写 `%d` 的一格，数先换成整数：译文写 `%s` 也是同一个数，不会写成 6.0），译文的占位写坏了就退回缺省。
@@ -1511,6 +1518,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 创造栏里刀在装备页的"小刀"组，不在"农夫乐事"那一页（2026-12-09 刀改成组件式物品，见「刀」）：组件式物品的分类只能写原版的几样，网易的自定义页名写不进去
   （Strata 照引擎的读法：整件物品解析失败）。netease_group 里刀那一组能不能把它们挪回农夫乐事页没核实。
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
+- JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
+  arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
 - 帆布地毯不画挖掘裂纹（JE `HideBlockBreakProgressMixin`）：引擎没有按方块关掉裂纹的开关。
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
 - 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示（六种盛宴是本包的方块物品，"可放置"写在方块 JSON 的 `netease:custom_tips`，见「闪亮沙拉」一节末尾）。
@@ -1791,7 +1800,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
 与引擎交互的部分用 Strata 的 `script_inspect` / `script_run`（沙箱加载、按剧本驱动事件）和游戏内实测。
 
 - `fdtest.py`：农夫乐事包的导入与用例收集（`tipText`：服务端的一句提示在中文的游戏里显示成什么，假引擎的 `ShowTip` 记它）；`test_handson_*.py` 是 HoD 规则内核的测试。
-- 按玩家的语言给的字：`test_tips.py`（服务端提示：语言文件、JE 的键、每一处调用、载荷、真的 `ShowTip` / `OnTip`）、`test_pot_screen_texts.py`（经典厨锅界面）、`test_jei_texts.py`（JEI 四类；砧板页的概率另在 `test_jei_cutting_chance.py`），
+- 按玩家的语言给的字：`test_tips.py`（服务端提示：语言文件、JE 的键、每一处调用、载荷、真的 `ShowTip` / `OnTip`）、`test_pot_screen_texts.py`（经典厨锅界面）、`test_jei_texts.py`（JEI 五类；砧板页的概率另在 `test_jei_cutting_chance.py`，分解页在 `test_jei_decomposition.py`），
   站点上的字在 `test_station_texts.py`（要前置包）。
 - 食物 / 小刀对 JE 1.3.4 的核对：`jefood.py`（参照表，抄自 FoodValues.java / ModItems.java，不依赖 .refs）、`test_food_values.py`
   （营养、饱和度、容器、使用时长、效果、提示）、`test_knife_values.py`（耐久、附魔能力、防火）；`test_food_effects_rules.py` 测
