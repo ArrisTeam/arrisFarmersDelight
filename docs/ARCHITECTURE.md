@@ -1057,6 +1057,11 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 六种盛宴的整份方块物品都照 JE（`ModItems` 的 `stacksTo(1)`）堆叠 1：玩家拿到手的整份就是 stage0 的方块物品（只有它进创造栏，工作台配方、厨锅的成品、
   它自己的战利品表给的都是它），六个 stage0 都写 `minecraft:max_stack_size` 1（2026-12-07 之前只有闪亮沙拉写了，别的五种叠 64）；别的阶段和空盘正常玩拿不到
   （不进创造栏，拆了只掉碗、骨头 / 骨粉或什么都不掉），不写。`tests/test_feast_stacks.py` 守着，有 `.refs` 时从 ModBlocks / ModItems 重推一遍对账。
+- 悬停提示"可放置"（JE `PlaceableItem`：三种派、六种盛宴，深灰斜体，`tooltip.farmersdelight.placeable`）：派的物品写在物品 JSON 的 `netease:customtips`，
+  盛宴的整份是方块物品，写在 stage0 方块 JSON 的 `netease:custom_tips`（官方文档：给自定义方块的物品加描述，作用同物品的 `netease:customtips`；
+  对照表 C-013 / B-200 / C-268，2026-12-09 补上），值都是 `§8§o可放置`；别的阶段、空盘不写。`tests/test_placeable_tips.py` 守着（有 `.refs` 时从
+  ModItems 重推登记表、和 JE 的 `zh_cn.json` 对字）。引擎读回来的 `customTips` 由游戏内自检 `Server/Debug/McdkTipsTest.mcdk_test_tips_placeable` 读；
+  悬停框里画成什么样还没人看过。
 
 待实机验证（写完这一版时没进过游戏）：
 
@@ -1496,7 +1501,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - 帆布地毯不画挖掘裂纹（JE `HideBlockBreakProgressMixin`）：引擎没有按方块关掉裂纹的开关。
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
-- 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示；六种盛宴的物品是方块物品，没有物品 JSON 可写 `netease:customtips`。
+- 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示（六种盛宴是本包的方块物品，"可放置"写在方块 JSON 的 `netease:custom_tips`，见「闪亮沙拉」一节末尾）。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
 - 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀附魔槽位是 sword（2026-12-09 起是组件式物品，
   之前是 `netease:weapon` 的 sword 型），引擎按槽位验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
@@ -1781,7 +1786,8 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   `Shared/Rules/FoodEffects.py`，`test_food_effects_server.py` 把假的 Engine 模块塞进 `sys.modules` 来驱动 `Server/FoodEffects.py` 的事件处理。
 - JE 方块模型转网易模型：`test_je_model_convert.py`（转换工具对 JE 烘焙规则逐顶点逐 UV）；闪亮沙拉：`test_gleaming_salad.py`（方块 / 战利品 / 盛菜 / 模型 / 砧板摆盘，
   JE 资源在场时重转模型比对，`FD_JE_ASSETS` 指定位置）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）；
-  六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）。
+  六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）；
+  派和盛宴的"可放置"提示：`test_placeable_tips.py`。
 - 篮子 / 绳子 / 安全网 / 炉灶（对照 JE，期望值抄自 JE 代码）：`test_basket_rules.py`（收集区、塞的次序、冷却）、`test_basket_server.py`（接线：事件与轮询两条路、红石、
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
   `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有人监听，触发组件在方块 JSON 里）。

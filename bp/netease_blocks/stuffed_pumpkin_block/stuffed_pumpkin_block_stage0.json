@@ -31,6 +31,9 @@
             "minecraft:loot": {
                 "table": "loot_tables/stuffed_pumpkin_block.json"
             },
+            "netease:custom_tips": {
+                "value": "§8§o可放置"
+            },
             "minecraft:max_stack_size": {
                 "value": 1
             },
