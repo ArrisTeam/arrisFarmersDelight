@@ -157,7 +157,7 @@ def testThickSnowIsNotReplaced():
 
 def testWildCropsAndRopesAreNotReplaced():
     # JE：野生作物、野生稻覆写 canBeReplaced 为假；绳子只在手里拿着绳子时能被替换
-    for name in ("arris:wild_cabbages", "arris:wild_rice", "arris:rope", "minecraft:red_flower"):
+    for name in ("arris:wild_cabbages", "arris:wild_rice", "arris:rope", "minecraft:poppy"):
         _setUp()
         world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name)
         _click()

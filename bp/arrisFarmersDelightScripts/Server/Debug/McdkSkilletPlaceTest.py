@@ -14,7 +14,8 @@ start：第一个玩家头顶上方 12 格、往北 3 格起一排格子（隔�
     snow        一层雪（height 0），点下面的泥土     该放进雪那一格
     thick_snow  两层雪（height 1），点雪的顶面       该放到雪上面那一格，雪还在
     lava        熔岩源，点下面的泥土               该放进去（JE 熔岩能被替换），熔岩没了
-    flower      虞美人，点下面的泥土               放不进去（花不能被替换），花还在
+    flower      虞美人，点下面的泥土               放不进去（花不能被替换），花还在（这一版的方块名是 minecraft:poppy：
+                                                2026-12-10 实机 minecraft:red_flower 用 SetBlockNew 放不上，start 报 not_placed）
 放完当场读（placed：那一格的方块名；liquid：液体层；above：上面那一格）。1 秒后把 water 那一格的煎锅用 SetBlockNew 换成空气（照销毁，掉出煎锅）。
 collect 返回 cells：每一格的 placed / liquid / above，water 另有 after（拆完那一格是什么）；ok 是每一格都对（water 还要拆完是水：JE 拆掉含水的方块留下水源）。
 收尾：摆的方块换回原来的；掉出来的煎锅留在玻璃格子里（创造模式放煎锅不扣手里的东西，掉出来的是新的一把）。
@@ -32,7 +33,7 @@ SKILLET_BLOCK, SKILLET_ITEM = "arris:skillet", "arris:skillet_item"
 CASES = (("water", WATER, None, "below", 1), ("grass", "minecraft:short_grass", None, "self", 2),
          ("snow", "minecraft:snow_layer", {"height": 0, "covered_bit": False}, "below", 1),
          ("thick_snow", "minecraft:snow_layer", {"height": 1, "covered_bit": False}, "self", 1), ("lava", "minecraft:lava", None, "below", 1),
-         ("flower", "minecraft:red_flower", None, "below", 1))
+         ("flower", "minecraft:poppy", None, "below", 1))
 BREAK_AFTER, COLLECT_AFTER = 1.0, 3.0
 _run = {}
 
@@ -120,7 +121,7 @@ _EXPECTED = {
     "snow": lambda row: row["placed"] == SKILLET_BLOCK,
     "thick_snow": lambda row: row["placed"] == "minecraft:snow_layer" and row["above"] == SKILLET_BLOCK,
     "lava": lambda row: row["placed"] == SKILLET_BLOCK,
-    "flower": lambda row: row["placed"] == "minecraft:red_flower" and row["above"] == AIR,
+    "flower": lambda row: row["placed"] == "minecraft:poppy" and row["above"] == AIR,
 }
 
 

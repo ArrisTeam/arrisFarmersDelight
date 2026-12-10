@@ -32,7 +32,7 @@ def testOnlyOneLayerOfSnowIsReplaced():
 
 
 def testWhatIsNotReplaced():
-    for name in ("minecraft:stone", "minecraft:red_flower", "arris:wild_cabbages", "arris:wild_rice", "arris:rope", "minecraft:snow",
+    for name in ("minecraft:stone", "minecraft:poppy", "arris:wild_cabbages", "arris:wild_rice", "arris:rope", "minecraft:snow",
                  None):
         assert not Replaceable.replaceable(name), name
     for name in ("minecraft:air", "minecraft:water", "minecraft:flowing_lava", "minecraft:short_grass", "minecraft:light_block_7",

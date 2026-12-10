@@ -276,7 +276,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   （官方文档《自定义含水方块》："是否在水源方块中表现为含水"；另有只在水里放得下的 `water_only`、流水里也含水的 `water_flow_source`），
   稻苗、野生稻就是靠它（2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。篮子、木篮、绳子、安全网、煎锅写 `water_source`（2026-12-10 之前没写，放进水里把水挤掉；煎锅以前也只放进空气，见「煎锅」）；
   它们本来就没有 `water_destory`（JE 里会含水的流水冲不掉），两样不打架。引擎自己放（玩家拿方块物品放）、脚本 `SetBlockNew` 放进水源格时液体层是不是水、
-  拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量（还没在游戏里跑）。厨锅、砧板、绳栅栏 JE 里也会含水，不在这一波。
+  拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量：2026-12-10 实机四种方块各三格全过（脚本放、引擎放进水源格，
+  液体层都是水，拆掉那一格是水；放在空气里液体层空着、拆完是空气）。厨锅、砧板、绳栅栏 JE 里也会含水，不在这一波。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
   菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、沃土上的胡萝卜 / 土豆；番茄苗第 2 级 2026-12-10 拆成了两级，各是一个年龄）取这几个年龄的外接盒，
   盛宴取托盘和菜的外接盒（托盘 1..15 见方、菜在它里面，哪个朝向都一样），饭卷拼盘按朝向写外接盒、由引擎跟着 `direction` 转（JSON 写 direction 0 朝南的
@@ -1526,12 +1527,14 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   所以照旧由脚本做：`netease:on_entity_inside` 的事件每次来，读玩家的速度（`GetMotion`）、"按着跳"（客户端报的 `isJump`）、潜行，算出下一刻该走的那一步，
   和现在的不一样才 `SetPlayerMotion`（按着跳给 0.1176，别的给夹过的速度；水平速度留着）。原来按着跳给 +0.15、不按给 -0.15（潜行也往下滑）、水平速度清零。
   飞着的玩家不管（JE 飞着时水平照样夹、竖直保留原来的 0.6 倍，没跟）；撞墙往上爬（服务端不知道撞没撞墙）、别的生物爬绳都没做。
-  `SetPlayerMotion` 改的是不是"下一刻要走的那一步"、事件多久来一次没量过：游戏内自检 `Server/Debug/McdkRopeTest` 的 climb 两步量三种情况的竖直速度。
+  游戏内自检 `Server/Debug/McdkRopeTest` 的 climb 两步量三种情况的竖直速度：2026-12-10 实机（没装前置包）往下滑 -2.958 格 / 秒、按着跳 +2.332、
+  投递按住 Shift 0.0，和 JE 的 -3 / +2.352 / 0 对得上（`SetPlayerMotion` 给的就是下一刻走的那一步）。手感没人试过。
 - 绳子横向连什么（`arris_rope.json` 的 `netease:connection`，对照表 A-206）：JE 的 `RopeBlock` 继承原版 `IronBarsBlock`，点侧面放下的那一刻连实心的面、
   铁栏杆一类、墙；点顶面 / 底面放下，或者之后那一侧的邻居一变，就只认 `tieToRopeAndWalls`——`instanceof IronBarsBlock`（原版的铁栏杆、玻璃板、16 种染色玻璃板，
   和绳子自己）或者在 `#minecraft:walls` 里（`RopeBlock.java:95-122,140-153`）。这边的名单是绳子、铁栏杆、玻璃板、16 种染色玻璃板、26 种墙（和绳栅栏门那张一样；另有钟，见下一条），
   模型的四条臂、选取框的四条臂都按 `query.is_connect` 开关（2026-12-10 之前名单里只有绳子）。"连实心的面"做不到，见「和 JE 的出入」。
-  `tests/test_rope_block.py` 守着；`McdkRopeTest.mcdk_test_rope_connect` 摆铁栏杆、玻璃板、墙、石头读选取框（服务端算选取框时认不认 `is_connect` 没量过）。
+  `tests/test_rope_block.py` 守着；`McdkRopeTest.mcdk_test_rope_connect` 摆铁栏杆、玻璃板、墙、石头读选取框：2026-12-10 实机挨着铁栏杆、玻璃板、墙的那根
+  读回 (0, 0, 0, 9, 16, 16)（往北、南、西伸臂），只挨着石头的 (7, 0, 7, 9, 16, 9)，服务端算选取框认 `is_connect`。臂的样子没人看过。
 - 绳子系在钟上（对照表 A-207）：JE 上面是钟时 `TIED_TO_BELL`，多画 `rope_bell_tie`（中间那根往上伸进钟那一格 6 像素）。绳子的样子是网易方块模型，骨骼的 `enable`
   只有 `query.is_connect`（Strata 知识库：引擎求 `enable` 时只给邻居、位置和朝向，语料里全是 `is_connect`），读不到"上面是钟"这种方块态，也分不出上面是钟还是绳子。
   做法：钟进名单，模型多一段 `bell_tie`（JE 的那一段，x、z 各收进 1/16 像素），`enable` 是 `query.is_connect(1)`——上面是钟时露出来；上面是绳子时整个藏在那一节绳子
