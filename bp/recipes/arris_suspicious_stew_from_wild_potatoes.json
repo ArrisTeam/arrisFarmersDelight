@@ -1,0 +1,38 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shapeless": {
+        "description": {
+            "identifier": "arris:suspicious_stew_from_wild_potatoes"
+        },
+        "ingredients": [
+            {
+                "count": 1,
+                "data": 0,
+                "item": "minecraft:brown_mushroom"
+            },
+            {
+                "count": 1,
+                "data": 0,
+                "item": "minecraft:red_mushroom"
+            },
+            {
+                "count": 1,
+                "data": 0,
+                "item": "minecraft:bowl"
+            },
+            {
+                "count": 1,
+                "data": 0,
+                "item": "arris:wild_potatoes"
+            }
+        ],
+        "result": {
+            "count": 1,
+            "data": 12,
+            "item": "minecraft:suspicious_stew"
+        },
+        "tags": [
+            "crafting_table"
+        ]
+    }
+}

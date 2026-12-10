@@ -1,0 +1,38 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shapeless": {
+        "description": {
+            "identifier": "arris:suspicious_stew_from_wild_onions"
+        },
+        "ingredients": [
+            {
+                "count": 1,
+                "data": 0,
+                "item": "minecraft:brown_mushroom"
+            },
+            {
+                "count": 1,
+                "data": 0,
+                "item": "minecraft:red_mushroom"
+            },
+            {
+                "count": 1,
+                "data": 0,
+                "item": "minecraft:bowl"
+            },
+            {
+                "count": 1,
+                "data": 0,
+                "item": "arris:wild_onions"
+            }
+        ],
+        "result": {
+            "count": 1,
+            "data": 7,
+            "item": "minecraft:suspicious_stew"
+        },
+        "tags": [
+            "crafting_table"
+        ]
+    }
+}

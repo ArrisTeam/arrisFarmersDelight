@@ -1948,6 +1948,14 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `quietNourishment` / `quietSpeed`，名单 `Shared/Data/Effects.NOURISHING_FOODS` / `QUIET_SPEED_FOODS`）。`AddEffectToEntity` 只有冒不冒粒子一个开关，
   没找到单独关效果图标的接口，图标照常；吃下的那一刻到换掉之间冒不冒一下粒子没在游戏里看过。
 - 原版汤 / 南瓜派的提示（滋养时长、"可放置"）：附加包改不了原版物品的提示（六种盛宴是本包的方块物品，"可放置"写在方块 JSON 的 `netease:custom_tips`，见「闪亮沙拉」一节末尾）。
+- 野生卷心菜、野生胡萝卜、野生甜菜做不了迷之炖菜（对照表 A-092）：JE 的六种野生作物是小花（`WildCropBlock` 继承 `FlowerBlock`，在 `minecraft:small_flowers` 里），
+  原版的迷之炖菜配方认它们（卷心菜力量 6 秒、洋葱抗火 6 秒、番茄中毒 10 秒、胡萝卜挖掘疲劳 6 秒、土豆反胃 8 秒、甜菜水下呼吸 8 秒；`ModBlocks`）。
+  基岩的迷之炖菜给什么效果按附加值写死在引擎里（Strata 反编译 `SuspiciousStewItem::applyStewEffect`，0 ~ 12 共 13 种），没有力量、挖掘疲劳、水下呼吸。
+  对得上的三种照原版给同一种效果的花加了配方（`bp/recipes/arris_suspicious_stew_from_wild_*.json`，写法照原版的 `suspicious_stew_from_<花>.json`）：
+  洋葱 = 绒球葱的 7（抗火）、番茄 = 铃兰的 4（中毒）、土豆 = 闭合的眼眸花的 12（反胃；12 给反胃是 Bedrock 的说法，没在游戏里喝过）。
+  时长是引擎按附加值给的那朵花的，和 JE 的 6 / 10 / 8 秒不一定一样（没量）。`tests/test_wild_crop_stews.py` 守着（对着原版配方核附加值、对着 JE 源码核效果），
+  登记上了没有：游戏内自检 `Server/Debug/McdkStewTest`。野生稻在 JE 是高花（`tall_flowers`），不做炖菜，蜜蜂认它见「战利品、刀与喂养」；
+  末影人能搬六种野生作物（原版的 `enderman_holdable` 含 `#minecraft:small_flowers`）没做。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
 - 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀附魔槽位是 sword（2026-12-09 起是组件式物品，
   之前是 `netease:weapon` 的 sword 型），引擎按槽位验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
