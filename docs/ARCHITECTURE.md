@@ -274,13 +274,18 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   长短榻榻米垫（2 像素高，平均 0.708）、沃土上的原版作物。稻苗、野生稻长在水里（JE 也是含水的），不写；派、盛宴、绳栅栏门是 `forceSolidOn`，锅、砧板、篮子、网、
   绳子、栅栏会含水，整格的和 15 像素高的沃土耕地算实心，都冲不掉。2026-12-09 实机：卷心菜、地上的番茄藤、野生作物、菌落、帆布地毯、短垫、沃土上的小麦被冲掉、
   照战利品表掉东西（对照的原版小麦也是）；稻苗、野生稻、苹果派、原版蛋糕不动；长垫没量。写了的方块 `MayPlace` 说放不进水源格（见「和 JE 的出入」）。
-- 含水（`tests/test_block_water.py` 的 `KEEPS_WATER`，对照表 A-188、A-208、A-225）：JE 的篮子、绳子、安全网是 `SimpleWaterloggedBlock`，放进水源格时水留着
+- 含水（`tests/test_block_water.py` 的 `KEEPS_WATER`，对照表 A-188、A-208、A-225、B-053、B-158、A-232）：JE 的篮子、绳子、安全网、厨锅、砧板、
+  绳栅栏（原版 `CrossCollisionBlock`）是 `SimpleWaterloggedBlock`，放进水源格时水留着
   （`getStateForPlacement` 里 `WATERLOGGED = 那一格的流体是 Fluids.WATER`，流水不算），拆掉以后那一格是水源。网易有方块组件 `netease:water_source`
   （官方文档《自定义含水方块》："是否在水源方块中表现为含水"；另有只在水里放得下的 `water_only`、流水里也含水的 `water_flow_source`），
   稻苗、野生稻就是靠它（2026-12-07 实机：水里的稻苗拆掉以后那一格是水源）。篮子、木篮、绳子、安全网、煎锅写 `water_source`（2026-12-10 之前没写，放进水里把水挤掉；煎锅以前也只放进空气，见「煎锅」）；
-  它们本来就没有 `water_destory`（JE 里会含水的流水冲不掉），两样不打架。引擎自己放（玩家拿方块物品放）、脚本 `SetBlockNew` 放进水源格时液体层是不是水、
-  拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量：2026-12-10 实机四种方块各三格全过（脚本放、引擎放进水源格，
-  液体层都是水，拆掉那一格是水；放在空气里液体层空着、拆完是空气）。厨锅、砧板、绳栅栏 JE 里也会含水，不在这一波。
+  厨锅、砧板、绳栅栏同一天后来也写上（对照表 B-053、B-158 原来记的是引擎限制，A-232 记的是"没做的"）：JE 里含水的厨锅、砧板没有别的不同
+  （`CookingPotBlock` / `CuttingBoardBlock` 只多了 `getFluidState` 和 `updateShape` 里给水排的 tick，方块实体不看 `WATERLOGGED`：泡着水的锅照样煮、热源照样看下面），
+  这边也不读它们的液体层（含水的煎锅不能煎是 JE 的 `SkilletBlockEntity` 自己看的，见「煎锅」）；绳栅栏门是原版 `FenceGateBlock`（1.20.1 不含水），不写。
+  这些方块本来就没有 `water_destory`（JE 里会含水的流水冲不掉），两样不打架。引擎自己放（玩家拿方块物品放）、脚本 `SetBlockNew` 放进水源格时液体层是不是水、
+  拆掉留不留水、放在空气里照不照样放得下，游戏内自检 `Server/Debug/McdkWaterlogTest` 量：2026-12-10 实机篮子、木篮、绳子、安全网各三格全过（脚本放、引擎放进水源格，
+  液体层都是水，拆掉那一格是水；放在空气里液体层空着、拆完是空气）；厨锅、砧板、绳栅栏的 9 格是后加的，还没在游戏里跑（厨锅是 `netease:block_container`、
+  砧板和厨锅带方块实体，和 `water_source` 放在一起引擎认不认，就看这 9 格）。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
   菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、沃土上的胡萝卜 / 土豆；番茄苗第 2 级 2026-12-10 拆成了两级，各是一个年龄）取这几个年龄的外接盒，
   盛宴取托盘和菜的外接盒（托盘 1..15 见方、菜在它里面，哪个朝向都一样），饭卷拼盘按朝向写外接盒、由引擎跟着 `direction` 转（JSON 写 direction 0 朝南的
@@ -1674,7 +1679,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   碰撞 0..16 × 0..24 × 7..9，和 JSON 一样；aux 1 / 3 转成 7..9 × 0..16）。
 - 模型里的零厚度片（栅栏的臂、门的布）用一个面双面渲染：栅栏臂贴图左右镜像对称，所以背面和 JE 的另一个面完全一样；门的布两面颜色略有差别，
   所以北、南各出一片并错开 1/16 像素（网易模型坐标的最小刻度）。
-- 没做的：拴绳（JE 的 `use` 里 `LeadItem.bindPlayerMobs`）、红石开关门、`waterlogged`、栅栏只连"门轴向对得上"的门（现在连所有朝向）、
+- 含水：绳栅栏 2026-12-10 写上了 `netease:water_source`（JE `RopeFenceBlock` 是 `CrossCollisionBlock`，会含水），门不含水（原版 `FenceGateBlock`），
+  见「方块 JSON 照 JE 的方块属性」的含水一条。
+- 没做的：拴绳（JE 的 `use` 里 `LeadItem.bindPlayerMobs`）、红石开关门、栅栏只连"门轴向对得上"的门（现在连所有朝向）、
   JE 放置门时"任一侧是墙就画墙里的样子"（现在只认两侧都是墙）、`fences` / `fence_gates` 标签、`combination_step_sound_blocks` 标签。
 
 待实机验证（写完这一版时没进过游戏；Strata 沙箱已把放置、邻居变化、开关门的脚本跑过一遍，模型也出过图）：

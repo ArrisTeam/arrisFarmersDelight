@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""McdkWaterlogTest - 篮子、木篮、绳子、安全网放进水里含水（对照表 A-188、A-208、A-225）的游戏内自检（服务端）
+"""McdkWaterlogTest - 篮子、木篮、绳子、安全网、厨锅、砧板、绳栅栏放进水里含水（对照表 A-188、A-208、A-225、B-053、B-158、A-232）的游戏内自检（服务端）
 
 测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用，不会自动运行，没有 RPC 端点。tests/test_block_water.py 管 JSON，这里看引擎：
     from arrisFarmersDelightScripts.Server.Debug import McdkWaterlogTest as T
@@ -15,17 +15,18 @@ liquid：GetLiquidBlock 给的液体层方块名，没有是 None），1 秒后�
 *_engine、*_air 让玩家拆（PlayerDestoryBlock）。
 collect 返回：cells 每一格的 placed / liquid、拆完以后那一格的 after（方块名）。ok：每一格放完是那个方块、液体层是水（minecraft:water），
 拆完那一格是水（JE 拆掉含水的方块留下水源）；*_air 放完液体层是空的、拆完是空气。不是的照实记。
-收尾：玩家放回原处，摆的方块换回原来的（掉在玻璃格子里的东西留着）。
-2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：12 格全过——脚本放、引擎放进水源格，液体层都是 minecraft:water，拆掉那一格是水；
-放在空气里的液体层空着、拆完是空气。
+收尾：玩家放回原处，摆的方块换回原来的，再把这一排里的掉落物删掉（drops_cleared 是删了几个：厨锅拆掉时脚本掉一口锅、砧板照战利品表掉自己，
+别的也照战利品表掉）。
+2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：篮子、木篮、绳子、安全网 12 格全过——脚本放、引擎放进水源格，液体层都是 minecraft:water，
+拆掉那一格是水；放在空气里的液体层空着、拆完是空气。厨锅、砧板、绳栅栏的 9 格是后加的（同一天写上 netease:water_source），还没在游戏里跑。
 """
 import math
 
-from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType
+from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetEngineTypeStr
 
 ABOVE, EAST, GAP, NEAR = 12, 3, 2, 3
-GLASS, WATER, AIR = "minecraft:glass", "minecraft:water", "minecraft:air"
-BLOCKS = ("arris:basket", "arris:wooden_basket", "arris:rope", "arris:safety_net")
+GLASS, WATER, AIR, ITEM_ENTITY = "minecraft:glass", "minecraft:water", "minecraft:air", "minecraft:item"
+BLOCKS = ("arris:basket", "arris:wooden_basket", "arris:rope", "arris:safety_net", "arris:cooking_pot", "arris:cutting_board", "arris:rope_fence")
 BREAK_AFTER, COLLECT_AFTER = 1.0, 3.0
 _run = {}
 
@@ -107,6 +108,17 @@ def _break():
     run["broken"] = True
 
 
+def _clearDrops(cells, dim):
+    """这一排（格子、玻璃、上下各一格）里的掉落物删掉，返回删了几个。"""
+    xs, ys, zs = [[cell[3][axis] for cell in cells] for axis in range(3)]
+    low, high = (min(xs) - 1, min(ys) - 2, min(zs) - 1), (max(xs) + 2, max(ys) + 3, max(zs) + 2)
+    found = [entityId for entityId in compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, low, high, dim) or []
+             if GetEngineTypeStr(entityId) == ITEM_ENTITY]
+    for entityId in found:
+        DestroyEntity(entityId)
+    return len(found)
+
+
 def mcdk_test_waterlog_collect():
     run = _run.get("water")
     if run is None:
@@ -126,4 +138,5 @@ def mcdk_test_waterlog_collect():
     compFactory.CreateFly(run["player"]).ChangePlayerFlyState(run["flying"])
     for pos, name in run["original"]:
         _put(pos, name, dim)
-    return {"case": "waterlog", "ok": all(row["ok"] for row in results.values()), "cells": results}
+    cleared = _clearDrops(run["cells"], dim)
+    return {"case": "waterlog", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared}
