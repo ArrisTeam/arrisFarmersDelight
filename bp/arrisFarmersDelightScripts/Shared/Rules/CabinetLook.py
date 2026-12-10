@@ -8,7 +8,8 @@ OPEN = arris:open（0 / 1）；样子由方块态选 permutation（tools/gen_cab
 引擎给箱子式方块的 facing_direction（原版箱子那一套，0 下 1 上 2 北 3 南 4 西 5 东）在新格式里照样有：玩家面朝南 / 北 / 东 / 西放下是 2 / 3 / 4 / 5，
 和旧格式一样，柜门（正面）朝着玩家；可引擎不按它转新格式的模型，permutation 的条件里也读不到它（2026-12-10 实机：引擎日志
 query.block_state is making use of non-registered block state），所以放下以后照它写 arris:facing（placedStates，Server/CabinetStates）。
-命令、结构、脚本 SetBlockNew 摆的不来放下的事件，是缺省状态：arris:facing north、arris:open 0。
+命令、结构、脚本 SetBlockNew 摆的不来放下的事件，是缺省状态：arris:facing north、arris:open 0（2026-12-10 主会话实机：/setblock、SetBlockNew 摆的
+读回就是这样，facing_direction 0）。
 下游往联动表 cabinetList 里加的旧格式橱柜没有这两个方块态：样子归引擎（旧格式按 facing_direction 转），这边不动它们的方块态（toChange），
 柜门照旧按 aux 读（doorFront：旧格式的 aux 就是 facing_direction）。
 改方块态一律走 Server/CabinetStates.apply（新格式的 block_chest 直接 SetBlockStates 会把柜里的东西倒出来，见那里的说明）。
@@ -37,7 +38,8 @@ def placedStates(states):
 def doorFront(states, aux):
     """柜门朝哪（Placement.FACING_VECTORS 的下标：0 南 1 西 2 北 3 东；None 是四个侧面都没有柜门，声音在方块中心）：有 arris:facing 的
     （本包的新格式橱柜）按它读；没有的（下游加进 cabinetList 的旧格式橱柜）照旧按 aux 读——旧格式的 aux 就是 facing_direction
-    （Placement.chestFrontOfAux）。新格式的 aux 是几个方块态按位拼起来的，不再等于 facing_direction，chestFrontOfAux 对本包的橱柜读错。"""
+    （Placement.chestFrontOfAux）。新格式的 aux 是几个方块态按位拼起来的（2026-12-10 主会话实机：open + 2 × facing 的序号 + 8 × facing_direction），
+    不再等于 facing_direction，chestFrontOfAux 对本包的橱柜读错。"""
     if states and FACING in states:
         return _FRONT.get(states[FACING])
     return chestFrontOfAux(aux)

@@ -45,8 +45,8 @@ SHAPES = (("cabbages_2", "arris:cabbages_stage2", 0, (0, 0, 0, 16, 5, 16), None)
           ("salad", "arris:gleaming_salad_block_stage0", 0, (2, 0, 2, 14, 6, 14), (2, 0, 2, 14, 6, 14)))
 SHAPES += tuple(("gate_%d" % aux, "arris:rope_fence_gate", aux, None, None) for aux in range(4))
 # 拆下来看 aux 的那一排：(标签, 方块, 放成的 aux)；熄着的炉灶掉的是点着的炉灶，原版箱子是对照。两种橱柜 2026-12-10 起是新格式：aux 不再是
-# facing_direction，是 arris:open、arris:facing 按位拼起来的（照方块态按名字降序从低位排推：3 是开着门、柜门朝南，2 是关着、朝南——推断，
-# McdkCabinetTest 的 collect 记下实际的拼法），也都不是缺省的方块态；判法照旧：掉的是 aux 0 的自己（掉落表 set_data 0）、柜里的苹果照掉
+# facing_direction，是 arris:open、arris:facing 按位拼起来的（2026-12-10 主会话实机，GetBlockStatesFromAuxValue：2 是关着、柜门朝南，3 是开着、朝南，
+# facing_direction 0），也都不是缺省的方块态；判法照旧：掉的是 aux 0 的自己（掉落表 set_data 0）、柜里的苹果照掉（2026-12-10 主会话实机：两行都过）
 AUX = (("oak_cabinet", "arris:oak_cabinet", 3), ("mangrove_cabinet", "arris:mangrove_cabinet", 2), ("basket", "arris:basket", 2),
        ("wooden_basket", "arris:wooden_basket", 3), ("half_mat", "arris:tatami_half_mat", 3), ("full_mat_foot", "arris:tatami_full_mat", 2),
        ("gate", "arris:rope_fence_gate", 1), ("cutting_board", "arris:cutting_board", 3), ("stove", "arris:stove", 2),

@@ -1595,7 +1595,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     （柜门写在 north 的探针四个方向放下柜门都在北面），permutation 的条件里也读不到它（引擎日志 `query.block_state is making use of non-registered block state`）；
     放置特性 `minecraft:placement_direction`（`minecraft:cardinal_direction`、`y_rotation_offset` 180）注册得上、条件里读得到，可对 block_chest 不起作用
     （四个方向放下来都是缺省的 south）。所以玩家放下时（`EntityPlaceBlockAfterServerEvent`）照 `facing_direction` 写 `arris:facing`（`Server/CabinetStates.OnCabinetPlaced`）。
-    命令、结构、脚本 `SetBlockNew` 摆的不来这个事件，是缺省的朝北（柜门画在北面、声音也在北面）。
+    命令、结构、脚本 `SetBlockNew` 摆的不来这个事件，是缺省的朝北（柜门画在北面、声音也在北面）。2026-12-10 主会话实机（`McdkCabinetTest`）：玩家面朝南 / 北 / 东 / 西
+    放的读回 `arris:facing` north / south / west / east、`facing_direction` 2 / 3 / 4 / 5；`/setblock`、`SetBlockNew` 摆的读回 north、`arris:open` 0、`facing_direction` 0。
   - 开 / 关：`Server/CabinetDoors` 放开门 / 关门声的那两个时刻（第一个人打开、最后一个人离开；重数时走远 / 换维度 / 下线到 0 也算）把 `arris:open` 置 1 / 0，
     先放声音再换样子（照 JE）。服务器停掉、崩掉时有人开着，存档里就留着开门的样子：`netease:random_tick` 的随机刻来时（`OnCabinetRandomTick`），
     人头里这一格没人就换回关门、不响（JE 没有这一步，那里要等下一个人开、关一回）。默认的随机刻速度下一格平均约 87 秒轮到一次（2.35 / 4096 每刻，见「作物生长与耕地」）。
@@ -1610,12 +1611,22 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     客户端界面上当场看得到，玩家在界面里 Shift 点出 64 个苹果、服务端读到柜里那一格空了、背包多了 64 个，关界面照来 `ClientChestCloseEvent`，`ClientChestOpenEvent` 也照来；
     漏斗改状态前后都照送；拆一个开着门的（`SetBlockNew` 换空气、照销毁）掉 aux 0 的方块物品（掉落表 `set_data 0`）、柜里的东西照掉；新格式方块在"农夫乐事"页签里
     （`itemCategory` custom，两种捆也是）；`netease:fuel` 照样管用（漏斗送一个新格式的稻草捆进熔炉，点着了）；`netease:random_tick` 照来 `BlockRandomTickServerEvent`。
-    aux 是方块态按位拼起来的：一个自定义状态的探针 aux = 那个状态 + 2 × `facing_direction`，自定义状态按名字降序从低位排（`arris:open` 比 `arris:facing` 大、在最低位），
-    `facing_direction` 在最上面（照这个推本包的是 aux = open + 2 × facing 的序号 + 8 × `facing_direction`，没量过）。
-  - 游戏内自检（主会话来跑，还没跑过）：`Server/Debug/McdkCabinetTest`（`start` / `run` / `collect`：玩家面朝四个方向各放一个读 `arris:facing`，命令、脚本摆的读缺省；
+    aux 是方块态按位拼起来的（一个自定义状态的探针 aux = 那个状态 + 2 × `facing_direction`；自定义状态按名字降序从低位排，`facing_direction` 在最上面）。
+    本包的橱柜 2026-12-10 主会话实机（`McdkCabinetTest` 的 collect）：aux = `arris:open` + 2 × `arris:facing` 的序号（north 0、south 1、west 2、east 3）+ 8 × `facing_direction`——
+    `GetBlockAuxValueFromStates` 给 north/0 16、north/1 17、south/0 26、south/1 27、west/0 36、west/1 37、east/0 46、east/1 47（`facing_direction` 照柜门那一面取 2 / 3 / 4 / 5），
+    `GetBlockStatesFromAuxValue` 把 aux 0..7 拆成 north/0、north/1、south/0、south/1、west/0、west/1、east/0、east/1（`facing_direction` 0）。
+  - 游戏内自检：`Server/Debug/McdkCabinetTest`（`start` / `run` / `collect`：玩家面朝四个方向各放一个读 `arris:facing`，命令、脚本摆的读缺省；
     放进五样东西以后一步一步开 / 关，每步读 `arris:open`、柜里的东西、场地里的掉落物、放声调用；两个人开着的先后；随机刻；拆开着门的；记下 aux 的拼法）、
     `McdkCabinetRealTest`（真的打开、关上：客户端报开 / 关；摆开着门的样子给人截图）、`McdkCabinetOldTest`（旧存档里的橱柜换版本以后读回来：要两个版本各跑一步）。
-    `tests/test_cabinet_selftest.py` 离线把它们整条跑一遍。
+    `tests/test_cabinet_selftest.py` 离线把它们整条跑一遍。2026-12-10 主会话实机（单机，3.10.0.467018）都过：
+    - `McdkCabinetTest` 的 16 步每步对（声音、`arris:open`，柜里的东西没变、没有掉落物）；拆掉开着门的那一口掉 aux 0 的橱柜 ×1 加放进去的五样，别处没有掉落物；
+    - `McdkCabinetRealTest`：要先站到柜门正前方——玩家在 5 格外、背对着它时 `PlayerUseItemToPos` 返回 True、界面不弹（客户端还是 `hud_screen`、人头里没人），
+      站到柜门前面看着它（朝西、俯 25°）就弹出 `netease_custom_chest_screen`；开着时 `arris:open` 1、在人头里、东西没变，投递 Esc 关上以后 0、不在人头里、东西都在；
+    - `McdkCabinetOldTest` 见「和 JE 的出入」的旧存档那一条；`McdkBlockPropsTest` 里橱柜两行（拆下来掉 aux 0、斧子挖的时间）照过；
+    - 11 种的 `itemCategory` 都是 custom（在"农夫乐事"页签里）；引擎日志里各 48 个排列、没有 Molang 报错，报错日志是空的；
+    - 样子（橡木、云杉、绯红 × 四个方向，玩家放的，截图核过）：关着、开着柜门都在朝着放的人那一面，开着是 `_front_open`；从正上方看顶面的木纹跟着柜门转
+      （朝北、朝南竖纹，朝东、朝西横纹），和 JE 的 orientable 一致。截"开着门"的图时直接 `apply` 设成开着（人头里没人），随机刻一两分钟里就把几个换回了关门。
+    声音还没有人亲耳听过；两个真人同时开没量过（自检里第二个开着的人是假的玩家 id，直接记进人头）。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
     判断用掉落物碰撞盒（0.25）与收集区严格相交（边贴边不算）。
@@ -2135,8 +2146,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 用户定了的：
 - 旧存档里摆着的橱柜朝向会乱（2026-12-10，用户："橱柜可以不考虑向下兼容，换成方块状态"；对照表 A-193）：橱柜换成新格式以后（见「篮子、绳子、安全网、炉灶」的橱柜一条），
   存档里旧格式的橱柜记着 aux = `facing_direction`（2..5），引擎读档按位重新拆成新的几个方块态（T 波一个自定义状态的探针实机是这样：旧的 aux 2 / 3 / 4 / 5 读成
-  `facing_direction` 1 / 1 / 2 / 2、状态 0 / 1 / 0 / 1），柜门画在哪一面就不对了，有的读成开着门的（随机刻里没人开着就换回关门）。本包的橱柜照这个推是旧的 2 / 3 / 4 / 5
-  读成柜门朝南关着 / 朝南开着 / 朝西关着 / 朝西开着（推断，游戏内自检 `Server/Debug/McdkCabinetOldTest` 量）；柜里的东西不受影响。不加旧存档的修正。
+  `facing_direction` 1 / 1 / 2 / 2、状态 0 / 1 / 0 / 1），柜门画在哪一面就不对了，有的读成开着门的（随机刻里没人开着就换回关门）。2026-12-10 主会话实机
+  （`Server/Debug/McdkCabinetOldTest`：改之前的版本 2defadc 里摆四个、各放苹果、存盘，换这一版完整重启再读）：旧的 aux 2 / 3 / 4 / 5（柜门朝北 / 南 / 西 / 东）
+  读成柜门朝南关着 / 朝南开着 / 朝西关着 / 朝西开着、`facing_direction` 都是 0；四个都还是橡木橱柜、苹果都在，调随机刻的处理以后都关着、苹果还在。不加旧存档的修正。
 - 熔岩炼药锅 / 热源按方块状态判（2026-11-26，用户："热源标签可以支持一下方块状态判定"）：JE 的 `heat_sources` 里有 `minecraft:lava_cauldron`，
   基岩版没有这个方块（3.10 实机：`SetBlockNew("minecraft:lava_cauldron")` 放出来的是盛水、0 级的 `minecraft:cauldron`），它是炼药锅的状态 `cauldron_liquid` = lava。
   这边标签里写的是 `minecraft:cauldron`，另带状态条件（`cauldron_liquid` 是 lava、`fill_level` 至少 1；`Shared/Data/Cooking.HeatSourceStateDict`），

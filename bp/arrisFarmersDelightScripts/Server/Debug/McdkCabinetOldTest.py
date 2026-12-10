@@ -23,10 +23,11 @@
        from arrisFarmersDelightScripts.Server.Debug import McdkCabinetOldTest as T
        return T.mcdk_test_cabinet_old_read(x, y, z)     # 第 1 步返回的坐标
    返回 cells：四个橱柜（旧的 aux 2 / 3 / 4 / 5，柜门原来朝北 / 南 / 西 / 东）各自的方块名、aux、方块态、第 k 格的苹果数（该是 10 + k）；
-   ok：都还是橡木橱柜、苹果都在。朝向、开没开着只记不判（照"方块态按名字降序从低位排进 aux、引擎给的 facing_direction 排在最上面"推：
-   旧的 2 / 3 / 4 / 5 读成 arris:facing south / south / west / west、arris:open 0 / 1 / 0 / 1、facing_direction 0——推断，没量过）。
+   ok：都还是橡木橱柜、苹果都在。朝向、开没开着只记不判（2026-12-10 主会话实机：旧的 2 / 3 / 4 / 5 读成 arris:facing south / south / west / west、
+   arris:open 0 / 1 / 0 / 1、facing_direction 0，和"方块态按名字降序从低位排进 aux、引擎给的 facing_direction 排在最上面"推的一样）。
    然后对每个调一次随机刻的处理（Server/CabinetDoors.OnCabinetRandomTick）：读成开着门的换回关门；after_tick 再读一遍，
-   ok_after_tick：都关着、苹果都在。读完不拆，留在原地。
+   ok_after_tick：都关着、苹果都在。读完不拆，留在原地。2026-12-10 主会话实机（2defadc 里摆、换 cab-a 的 6d46b75 完整重启读）：ok、ok_after_tick
+   都是真，苹果 10 / 11 / 12 / 13 都在。
 """
 from .. import CabinetDoors
 from . import CabinetScene as Scene

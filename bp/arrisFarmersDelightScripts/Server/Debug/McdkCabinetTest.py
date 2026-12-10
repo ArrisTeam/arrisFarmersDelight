@@ -15,13 +15,15 @@
     return T.mcdk_test_cabinet_collect()   # 约 1 秒后（拆的那个的掉落物落定；中间可以插 McdkCabinetRealTest 的几步）：读拆掉的那个掉了什么，记下 aux 的拼法，还原
 run 的返回：placed（七个的方块名、aux、方块态；玩家放的四个 arris:facing 该是柜门朝着玩家的那一面——面朝南放的朝北、面朝北放的朝南、面朝东放的朝西、
 面朝西放的朝东——command / scripted / broken 是缺省的 north；都是 arris:open 0；facing_direction 只记：玩家放的实机是 2 / 3 / 4 / 5
-（旧格式 2026-12-09、新格式的探针 2026-12-10），/setblock、SetBlockNew 摆的没量过）、filled（每个放进去几样，该是 5）、steps（每一步：sent 发出去的放声调用（声音名、位置、音量、音调）、expect；
+（旧格式 2026-12-09、新格式 2026-12-10），/setblock、SetBlockNew 摆的 2026-12-10 主会话实机是 0）、filled（每个放进去几样，该是 5）、steps（每一步：sent 发出去的放声调用（声音名、位置、音量、音调）、expect；
 open 读回的 arris:open、want；changed 柜里对不上的格子、drops 场地里新出来的掉落物；ok = 声音对上（音量 0.5、音调 0.9 ~ 1.0、位置是柜门那一面的中心）、
 arris:open 对、changed 和 drops 都是空的）。步骤：faces_north（柜门朝南）玩家开 -> 假玩家也开（不响、还开着）-> 玩家关（不响、还开着）-> 假玩家走（关门声、关上）；
 faces_west（柜门朝东）开、关；/setblock 摆的、SetBlockNew 摆的各开、关一回（柜门在北面）；faces_south：假玩家开着时来一次随机刻（不动）、假玩家走（关上），
 再直接把它换成开着门的（没人开着）、来一次随机刻（换回关门，不响）；broken 换成开着门的。
 collect 的返回：broken_drops（拆掉的那个掉了什么：[物品名, 附加值, 一共几个]；该是一个 aux 0 的橡木橱柜加放进去的五样）、strays（别处新出来的掉落物，该是空的）、
 aux（GetBlockStatesFromAuxValue 把 aux 0..7 拆成什么、GetBlockAuxValueFromStates 把每个朝向开 / 关拼成多少：只记，核对 aux 的拼法用）。ok = run 的每一步、拆掉的掉落都对上。
+2026-12-10 主会话实机：start / run / collect 全过；aux = open + 2 × facing 的序号（north 0、south 1、west 2、east 3）+ 8 × facing_direction
+（aux_of_states north/0 16 … east/1 47，states_of_aux 0..7 是 north/0 … east/1、facing_direction 0）。
 """
 import time
 
