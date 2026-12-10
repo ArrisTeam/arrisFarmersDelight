@@ -16,8 +16,10 @@ start：第一个玩家头顶上方 30 格摆一排三个点燃的炉灶（arris
 collect 返回：lost {plain: {player, pig, strider}, fire_resistance: {...}}、causes、armor（玩家身上的盔甲，带的话掉得少）。
 算过的标准（ok）：两次玩家、猪都掉了 3 点以上（每 0.5 秒 1 点，2 秒里 4 下上下；带抗火的那 2 秒也一样——JE 的 stove_burn 不在 is_fire 里），
 炽足兽两次都是 0；探针记到的烫伤 cause 都是 campfire。
-没核实、这里一起量的：抗火挡不挡 campfire（Strata 研究说"火焰伤害"只有 fire / fire_tick / lava / magma，3.9 读的代码）、引擎的 GetComponents
-里有没有 minecraft:fire_immune（炽足兽那一项：脚本读不到就会烫它，lost.strider 不是 0）、Hurt 认不认 "campfire"（玩家、猪都不掉血就是不认）。
+2026-12-10 主会话实机：ok。不带抗火的 2 秒：玩家掉 4、猪掉 5、炽足兽 0；带抗火的 2 秒：玩家 4、猪 4、炽足兽 0；探针记到的 cause 全是 campfire、
+每次 1.0（4 秒里玩家和猪一共 80 次：伤害事件来得比掉血勤，掉血靠无敌帧，2 秒 4 ~ 5 点）。所以：抗火挡不住 campfire（Strata 研究说"火焰伤害"只有
+fire / fire_tick / lava / magma，3.9 读的代码，对得上）、GetComponents 读得到炽足兽的 minecraft:fire_immune、Hurt 认 "campfire"。
+量完游戏模式、难度、自然回血都改回去了。没量的：盔甲减不减它（那次玩家没穿盔甲，armor 全是 None）、campfire 致死时给哪句死亡信息。
 炽足兽用 /summon 带出生事件 spawn_adult 生成（原版 entity_spawned 有 10% 驮着别的东西），在那一格里找回它。
 """
 import math

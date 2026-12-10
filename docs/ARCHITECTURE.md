@@ -1108,7 +1108,7 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   经 `Helpers/Fx.ToAllPlayerBurst` 广播，客户端 `Client/UseBursts.PlayUseBurst` 每处放一颗 `arris:star`（`rp/particles/arris_star.json`，贴图取 JE 的 `star.png`：
   往上 0.1 格每刻、每刻乘 0.86——连续写法初速 2.155、阻力 3.016，每一刻末的位置和 JE 对上；活 16 刻、半边长 0.15 ~ 0.3、头半刻里从 0 长到满、跟着光照）。
   和 JE 不一样的地方：JE 的这个事件两端都跑、服务端的 `addParticle` 什么都不做，只有喂的那个人自己的客户端冒星星；这边广播给附近的人，大家都看得见。
-  JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。2026-12-10 实机（主会话投递真右键喂驯服的马）：`PlayUseBurst` 发了，马身上冒出 JE 的黄色四角星。
+  JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。2026-12-10 实机（主会话投递真右键喂驯服的狼、马，截图）：`PlayUseBurst` 发了，身上冒出 JE 的黄色四角星。
   星星也由 `Server/Debug/McdkFeedTest` 记（要人投递一下右键：`PlayerUseItemToEntity` 对狼、马都返回 False、也不来 `PlayerInteractServerEvent`，2026-12-10 实机）。
   脚本驯服要触发原版的 `minecraft:on_tame`：`SetEntityTamed` 对马返回 False，
   对狼返回 True、主人也对，但 `IsTamed()` 还是 False（定义栈里还是 `+minecraft:wolf_wild`），`Livestock` 就当它没驯服（同一天实机）。
@@ -1116,16 +1116,19 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   右键由脚本做（概率、层数、7 层不收、声音照 JE）。每收一件冒 JE `handleFill` 的 10 颗堆肥粒子（对照表 C-121，原来放的是骨粉的 `crop_growth_emitter`）：
   位置照 JE 由服务端算（`UseBursts.composterPositions`：x、z 从方块边往里 0.13125、宽 0.7375，y 从收完以后那一层的堆肥面往上 1/32 到桶口），
   客户端每处一颗 `arris:composter_fill`（`rp/particles/arris_composter_fill.json`）：贴图是原版 `particles.png` 的 (16, 40)，和 JE 的 `glint.png` 逐像素一样
-  （JE 的 composter / happy_villager 都用它），看得见 4 ~ 8 刻、半边长 0.05 ~ 0.22、白色、跟着光照；JE 的初速乘了 0.02，一生走不到 0.04 格，没做。
-  基岩原版的粒子包里没有堆肥桶的粒子，原版堆肥桶的 `ComposterBlock::addItems`（Strata 反编译）里只看到放声音。演示：`McdkUseBurstsTest.mcdk_test_composter_fill_show`（要人看）。
+  （JE 的 composter / happy_villager 都用它），看得见 4 ~ 8 刻、半边长 0.05 ~ 0.22、不染色（贴图本身是绿的）、跟着光照；JE 的初速乘了 0.02，一生走不到 0.04 格，没做。
+  基岩原版的粒子包里没有堆肥桶的粒子，原版堆肥桶的 `ComposterBlock::addItems`（Strata 反编译）里只看到放声音。演示：`McdkUseBurstsTest.mcdk_test_composter_fill_show`（要人看；
+  2026-12-10 完整重启以后实机截图：堆肥面上方是绿色的小亮点）。
   漏斗往里送（对照表 C-122，JE `ComposterBlock.InputContainer`）：引擎的堆肥桶认一件东西的概率，按先后看组件式物品的 `minecraft:compostable`、
   写死的原版表、旧格式物品的 `netease:compostable`（官方文档「自定义基础物品」；Strata 引擎研究 09_items legacy_format.md §5.2、placers.md §4，
   3.9 反编译的 `addItems` 和只查概率的那个函数都是这三处）。所以有物品 JSON 的 26 样都写了 `netease:compostable`（`tests/test_composter.py` 守着）。
   引擎判"成"是 `nextInt(100) <= 写的数`，真实概率比写的数多 1%（Strata 实测：组件式写 1 是 1.9%），所以写 JE 的百分数减 1、100% 写 100
   （`Composter.engineChance`；以前番茄种子的物品 JSON 写过和表里不一样的 50，那时就禁了这个键，现在只许写表里那个数换成的引擎写法，
-  `tests/test_farm_data_tables.py` 守着）。漏斗那一支走不走这个概率是推断（代码没读到），右键照旧由脚本做：方块使用里置了 `cancel`，引擎自己那一份不该再收
-  （也没量过）——游戏内自检 `Server/Debug/McdkComposterTest`：`mcdk_test_composter_hopper_*`（卷心菜、小麦种子作对照、野生胡萝卜三个漏斗）、
-  `mcdk_test_composter_click`（点 6 下，每下正好扣一个、最多涨一层）。做不到的（见「和 JE 的出入」）：12 样方块物品（沙地灌木、七种野生作物、稻米捆、
+  `tests/test_farm_data_tables.py` 守着）。漏斗那一支走不走这个概率是推断（代码没读到，也没量），右键照旧由脚本做：方块使用里置了 `cancel`，引擎自己那一份不再收
+  ——游戏内自检 `Server/Debug/McdkComposterTest`：`mcdk_test_composter_hopper_*`（卷心菜、小麦种子作对照、野生胡萝卜三个漏斗）、
+  `mcdk_test_composter_click`（点 6 下，每下正好扣一个、最多涨一层）。2026-12-10 主会话实机两个都 ok：卷心菜那格漏斗 8 个全送进去、堆肥桶到了 8 层（满、能取），
+  小麦种子 8 个全进、1 层，野生胡萝卜（方块物品）8 个一个没进、0 层；右键 6 下每下正好少 1 个、层数涨 `[0, 1, 0, 0, 1, 0]`（`PlayerUseItemToPos` 每下返回 False，
+  脚本的处理照跑）。做不到的（见「和 JE 的出入」）：12 样方块物品（沙地灌木、七种野生作物、稻米捆、
   填馅南瓜、两种菌落）没有物品 JSON，写不了这个键；下游往 `ComposterItemDict` 或 `ext.registerCompostable` 登记的也只有右键认；漏斗往原版容器送东西
   没有能接的事件（`HopperTryPullOutServerEvent` 只在接上时来一次、只能开关）。引擎收漏斗送来的东西时冒不冒粒子是引擎的事（JE 这时也放 `levelEvent 1500`）。
 - 烂番茄（JE `RottenTomatoItem` / `RottenTomatoEntity`；`bp/entities/rotten_tomato.json`、`Server/Tools.py`、规则 `Shared/Rules/RottenTomato.py`）：
@@ -1667,8 +1670,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     2026-12-10 之前取的是 `magma`（JE 里岩浆块的 hot_floor 正是这个脚感），主会话实机量过：有抗火效果时一点不掉（对照表 B-032）。现在是 `campfire`（`Stove.BURN_CAUSE`）：
     引擎的"火焰伤害"（`fire_immune` 的免疫、抗火、火焰保护都按它）只认 `fire`、`fire_tick`、`lava`、`magma`（Strata 引擎研究 `17_entity_combat/damage.md` §1.1，读的 3.9 的代码；
     `StoveBurn.FIRE_CAUSES`），`campfire` 不在里面，所以 JE 的 `fireImmune()` 那一条换成自己判：实体现在的组件（`CreateEntityEvent(id).GetComponents()`）里有没有
-    `minecraft:fire_immune`，按实体类型记一次（`StoveBurn.FireImmunity`）。还没进游戏核实的（游戏内自检 `Server/Debug/McdkStoveBurnTest` 一起量）：抗火挡不挡 campfire、
-    `GetComponents` 里读不读得到 `minecraft:fire_immune`（炽足兽）、`Hurt` 认不认 `"campfire"`、盔甲减不减它、campfire 致死时引擎给哪句死亡信息。
+    `minecraft:fire_immune`，按实体类型记一次（`StoveBurn.FireImmunity`）。2026-12-10 主会话实机（游戏内自检 `Server/Debug/McdkStoveBurnTest`，ok）：
+    不带抗火站 2 秒玩家掉 4、猪掉 5、炽足兽 0，带着抗火再站 2 秒玩家 4、猪 4、炽足兽 0，伤害探针记到的 cause 全是 `campfire`、每次 1.0——抗火挡不住 `campfire`，
+    `GetComponents` 读得到炽足兽的 `minecraft:fire_immune`，`Hurt` 认 `"campfire"`。没量的：盔甲减不减它（那次没穿盔甲）、`campfire` 致死时引擎给哪句死亡信息（照引擎的）。
 - 点着的炉灶自己的火（`Client/StoveFlame.py`，概率和位置在 `Shared/Rules/StoveFlame.py`），照 FD 的两段客户端代码：`StoveBlock.animateTick`（java:38-55）点着时每次在正面
   （FACING 那一侧 0.52 处）随机高度 0 ~ 6/16、另一个水平方向 ±0.3 放一颗烟一颗火，1/10 的概率响 `block.stove.crackle`（FD 的 `sounds.json` 指到原版 `block.campfire.crackle`，音量音调 1）；
   `StoveBlockEntity.addSmokeParticles`（java:24-46，客户端方块实体每刻）灶上每件东西每刻 20% 的概率在头上（y + 1，位置同 `DefaultStoveRenderer` 画它的）冒 3 颗烟，
@@ -1984,7 +1988,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   对得上的三种照原版给同一种效果的花加了配方（`bp/recipes/arris_suspicious_stew_from_wild_*.json`，写法照原版的 `suspicious_stew_from_<花>.json`）：
   洋葱 = 绒球葱的 7（抗火）、番茄 = 铃兰的 4（中毒）、土豆 = 闭合的眼眸花的 12（反胃；12 给反胃是 Bedrock 的说法，没在游戏里喝过）。
   时长是引擎按附加值给的那朵花的，和 JE 的 6 / 10 / 8 秒不一定一样（没量）。`tests/test_wild_crop_stews.py` 守着（对着原版配方核附加值、对着 JE 源码核效果），
-  登记上了没有：游戏内自检 `Server/Debug/McdkStewTest`。野生稻在 JE 是高花（`tall_flowers`），不做炖菜，蜜蜂认它见「战利品、刀与喂养」；
+  登记上了没有：游戏内自检 `Server/Debug/McdkStewTest`（2026-12-10 主会话实机：三条都登记上了，读回的成品附加值 7 / 4 / 12；喝下去的效果、几秒还没人试）。野生稻在 JE 是高花（`tall_flowers`），不做炖菜，蜜蜂认它见「战利品、刀与喂养」；
   末影人能搬六种野生作物（原版的 `enderman_holdable` 含 `#minecraft:small_flowers`）没做。
 - 厨锅、煎锅被炸掉时锅本身总是掉（对照表 B-088）：JE 两张战利品表都带 `survives_explosion`，锅本身（带着菜和名字的厨锅、存着的那把煎锅）
   在会衰减的爆炸里按 1 / 爆炸半径掉——1.20.1 缺省的游戏规则下 TNT 不衰减（总掉），苦力怕 1/3（闪电苦力怕 1/6），床、重生锚 1/5，末影水晶 1/6；

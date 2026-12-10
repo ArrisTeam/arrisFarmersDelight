@@ -4,7 +4,10 @@
 测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用，不会自动运行，没有 RPC 端点。粒子只能看，这里把场面摆好。
     from arrisFarmersDelightScripts.Server.Debug import McdkUseBurstsTest as T
     return T.mcdk_test_composter_fill_show()    # 玩家正南 3 格放一个堆肥桶，每 0.5 秒涨一层、冒一撮堆肥粒子，4 秒后还原那一格（看什么写在函数的说明里）
-喂狗粮 / 马饲料的星星（C-039 / C-257）原来也在这里，2026-12-10 挪进 Server/Debug/McdkFeedTest.py（连着"对准不喂、点一下喂一次"一起量）。
+2026-12-10 主会话实机：完整重启以后 arris:composter_fill 出得来（前一次 Create 返回 0，那时加了这个粒子文件还没完整重启过），截图里堆肥面上方是绿色的小亮点。
+喂狗粮 / 马饲料的星星（C-039 / C-257）原来也在这里，2026-12-10 挪进 Server/Debug/McdkFeedTest.py（连着"对准不喂、点一下喂一次"一起量）：
+那天用旧的三步喂驯服的狼、马，截图里是黄色的四角星；记到的交互里 start 之后 0.07 / 0.12 秒的两条是准星对上带来的、1.9 秒那条才是点击——
+就是那次量出了"对准就喂"。
 """
 import math
 import random
