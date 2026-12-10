@@ -4,7 +4,8 @@
 
 JE burnEntitySteppingOnStove：炉灶点燃、实体碰撞盒碰到烤架区（Block.box(3, 0, 3, 13, 1, 13) 平移到炉灶上面一格）、
 没潜行（isSteppingCarefully）、不防火（fireImmune）、是生物、脚上没有冰霜行者，才 hurt(STOVE_BURN, 1.0F)。
-基岩版：伤害类型取最接近的 magma（对 fire_immune 的实体引擎免疫），Hurt 不带攻击者、不击退。
+基岩版：伤害类型 campfire（引擎的"火焰伤害"只认 fire / fire_tick / lava / magma，campfire 不在里面：抗火挡不住，对照表 B-032；
+原来的 magma 抗火挡得住），防火的实体（组件里有 minecraft:fire_immune）自己判，Hurt 不带攻击者、不击退。
 """
 from __future__ import print_function
 
@@ -38,6 +39,9 @@ def _item(target):
 
 world._Player, world._Item = _player, _item
 world._CollisionBox = lambda target: {"GetSize": lambda: world.sizes.get(target, (0.6, 1.8))}
+world.defs = {}              # 实体 id -> GetComponents 读回的组件表
+world.componentReads = []
+world._EntityEvent = lambda target: {"GetComponents": lambda: world.componentReads.append(target) or dict(world.defs.get(target, {}))}
 world._Hurt = lambda target: {
     "Hurt": lambda damage, cause, attacker=None, child=None, knocked=True, customTag=None:
         world.hurts.append((target, damage, cause, attacker, child, knocked)) or True}
@@ -60,6 +64,9 @@ def _setUp():
     world.boots.clear()
     world.hurts[:] = []
     world.sizes.clear()
+    world.defs.clear()
+    world.componentReads[:] = []
+    Stove._immunity.known.clear()
     world.addPlayer("p1", pos=(3.5, 65.0, 5.5))
     world.living.add("p1")
 
@@ -98,20 +105,39 @@ def testFrostWalkerBootsAreRecognised():
 
 
 def testEveryJavaExemptionStopsTheBurn():
-    plain, frost = (lambda: False), (lambda: True)
-    assert StoveBurn.burns(True, False, True, plain)
-    assert not StoveBurn.burns(False, False, True, plain)      # 没碰到烤架区
-    assert not StoveBurn.burns(True, True, True, plain)        # 潜行
-    assert not StoveBurn.burns(True, False, False, plain)      # 不是生物
-    assert not StoveBurn.burns(True, False, True, frost)       # 冰霜行者
+    no, yes = (lambda: False), (lambda: True)
+    assert StoveBurn.burns(True, False, True, no, no)
+    assert not StoveBurn.burns(False, False, True, no, no)     # 没碰到烤架区
+    assert not StoveBurn.burns(True, True, True, no, no)       # 潜行
+    assert not StoveBurn.burns(True, False, False, no, no)     # 不是生物
+    assert not StoveBurn.burns(True, False, True, yes, no)     # 防火（fireImmune）
+    assert not StoveBurn.burns(True, False, True, no, yes)     # 冰霜行者
 
 
-def testBootsAreOnlyReadWhenTheOtherConditionsHold():
+def testTheEngineIsOnlyAskedWhenTheOtherConditionsHold():
     reads = []
     asked = lambda: reads.append(1) or False
-    assert not StoveBurn.burns(False, False, True, asked) and not StoveBurn.burns(True, True, True, asked) and not StoveBurn.burns(True, False, False, asked)
+    assert not StoveBurn.burns(False, False, True, asked, asked) and not StoveBurn.burns(True, True, True, asked, asked)
+    assert not StoveBurn.burns(True, False, False, asked, asked)
     assert reads == []
-    assert StoveBurn.burns(True, False, True, asked) and reads == [1]
+    assert StoveBurn.burns(True, False, True, asked, asked) and reads == [1, 1]
+
+
+def testTheBurnIsNotAFireDamageSoFireResistanceDoesNotStopIt():
+    # B-032：JE 的 stove_burn 不在 is_fire 标签里（G/damage_type/stove_burn.json 没有标签），抗火药水挡不住；原来的 magma 是引擎的火焰伤害，
+    # 2026-12 实机：生存模式站上去有抗火效果时一点不掉
+    assert Stove.BURN_CAUSE == "campfire" and Stove.BURN_CAUSE not in StoveBurn.FIRE_CAUSES and "magma" in StoveBurn.FIRE_CAUSES
+
+
+def testFireImmunityIsReadOncePerEntityType():
+    immunity = StoveBurn.FireImmunity()
+    reads = []
+    blaze = lambda: reads.append("blaze") or {"minecraft:fire_immune": {}, "minecraft:health": {}}
+    pig = lambda: reads.append("pig") or {"minecraft:health": {}}
+    assert immunity.of("minecraft:blaze", blaze) and immunity.of("minecraft:blaze", blaze)
+    assert not immunity.of("minecraft:pig", pig) and not immunity.of("minecraft:pig", lambda: None)
+    assert reads == ["blaze", "pig"]
+    assert not StoveBurn.FireImmunity().of("minecraft:pig", lambda: None), "读不到组件的当它不防火"
 
 
 # ---- 接线 ----
@@ -119,7 +145,7 @@ def testBootsAreOnlyReadWhenTheOtherConditionsHold():
 def testStandingOnALitStoveHurtsOneHalfHeartWithoutKnockback():
     _setUp()
     _stand()
-    assert world.hurts == [("p1", 1.0, "magma", None, None, False)]
+    assert world.hurts == [("p1", 1.0, "campfire", None, None, False)]
 
 
 def testSneakingPlayersAreSafeAndSoAreUnreadableOnes():
@@ -137,7 +163,18 @@ def testMobsBurnToo():
     world.living.add("zombie")
     world.sizes["zombie"] = (0.6, 1.95)
     _stand("zombie")
-    assert world.hurts == [("zombie", 1.0, "magma", None, None, False)]
+    assert world.hurts == [("zombie", 1.0, "campfire", None, None, False)]
+
+
+def testFireImmuneMobsAreSafe():
+    # JE：entity.fireImmune() 不烫（烈焰人、岩浆怪、炽足兽……）；基岩版是实体组件 minecraft:fire_immune
+    _setUp()
+    world.addEntity("strider", "minecraft:strider", pos=(3.5, 65.0, 5.5))
+    world.living.add("strider")
+    world.defs["strider"] = {"minecraft:fire_immune": {}}
+    _stand("strider")
+    _stand("strider")
+    assert world.hurts == [] and world.componentReads == ["strider"], "同一种实体只读一次组件"
 
 
 def testNonLivingEntitiesAreIgnored():

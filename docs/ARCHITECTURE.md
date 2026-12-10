@@ -1633,8 +1633,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   事件 `OnStandOnBlockServerEvent` 在 `ModServer.py` 里挂了监听（第 31 个）。点燃亮度 13、硬度 2.0（copy BRICKS）也照 JE 改了。
   - 伤害类型：JE 的 `stove_burn`（死亡信息 `death.attack.farmersdelight.stove`：%1$s被烤的酥脆）基岩版给不出。引擎的死亡信息是 `ActorDamageSource::getDeathMessage` 按 cause 查固定的表，
     `magma`、`custom` 等表外的 cause 一律落到 `death.attack.generic`（"死了"），网易的 `Hurt(…, "custom", customTag)` 只是给伤害事件打个标记、不改消息，也没有找到换死亡消息的接口。
-    所以取最接近的 `magma`（JE 里岩浆块的 hot_floor 正是这个脚感）：好处是 `fire_immune` 的实体（烈焰人、岩浆怪、凋灵骷髅……）引擎本来就对 magma 无敌，对上 JE 的 `fireImmune()`；
-    代价是抗火药水大概也会挡住（JE 的 stove_burn 不在 `is_fire` 标签里，抗火拦不住）。护甲照常减伤（两边都不绕过护甲）。
+    JE 的 stove_burn 不在 `is_fire` 标签里（FD 的 `damage_type/stove_burn.json` 一个标签都没有）：抗火药水挡不住、火焰保护不加成，护甲、普通保护照常减伤，没有攻击者、不击退。
+    2026-12-10 之前取的是 `magma`（JE 里岩浆块的 hot_floor 正是这个脚感），主会话实机量过：有抗火效果时一点不掉（对照表 B-032）。现在是 `campfire`（`Stove.BURN_CAUSE`）：
+    引擎的"火焰伤害"（`fire_immune` 的免疫、抗火、火焰保护都按它）只认 `fire`、`fire_tick`、`lava`、`magma`（Strata 引擎研究 `17_entity_combat/damage.md` §1.1，读的 3.9 的代码；
+    `StoveBurn.FIRE_CAUSES`），`campfire` 不在里面，所以 JE 的 `fireImmune()` 那一条换成自己判：实体现在的组件（`CreateEntityEvent(id).GetComponents()`）里有没有
+    `minecraft:fire_immune`，按实体类型记一次（`StoveBurn.FireImmunity`）。还没进游戏核实的（游戏内自检 `Server/Debug/McdkStoveBurnTest` 一起量）：抗火挡不挡 campfire、
+    `GetComponents` 里读不读得到 `minecraft:fire_immune`（炽足兽）、`Hurt` 认不认 `"campfire"`、盔甲减不减它、campfire 致死时引擎给哪句死亡信息。
 - 点着的炉灶自己的火（`Client/StoveFlame.py`，概率和位置在 `Shared/Rules/StoveFlame.py`），照 FD 的两段客户端代码：`StoveBlock.animateTick`（java:38-55）点着时每次在正面
   （FACING 那一侧 0.52 处）随机高度 0 ~ 6/16、另一个水平方向 ±0.3 放一颗烟一颗火，1/10 的概率响 `block.stove.crackle`（FD 的 `sounds.json` 指到原版 `block.campfire.crackle`，音量音调 1）；
   `StoveBlockEntity.addSmokeParticles`（java:24-46，客户端方块实体每刻）灶上每件东西每刻 20% 的概率在头上（y + 1，位置同 `DefaultStoveRenderer` 画它的）冒 3 颗烟，

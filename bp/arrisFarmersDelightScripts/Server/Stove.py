@@ -32,9 +32,11 @@ COOK_TIMER = HandGrill.COOK_TIMER
 # 每个炉灶每 TICK_STEP 秒处理一次（真实时间节拍，不受 /time set、doDaylightCycle false 影响），计时按步长累加
 TICK_STEP = 0.25
 _pacer = Pacer(TICK_STEP)
-# 烫伤的伤害类型：基岩版里最接近 JE hot_floor 的是 magma（岩浆块），fire_immune 的实体引擎对它免疫；
-# 死亡信息是引擎的"死了"，网易的 Hurt 接口给不了 JE 那句"被烤的酥脆"
-BURN_CAUSE = "magma"
+# 烫伤的伤害类型：JE 的 stove_burn 不在 is_fire 里（抗火挡不住、火焰保护不加成），护甲、普通保护照常。基岩版"火焰伤害"只有
+# fire / fire_tick / lava / magma（StoveBurn.FIRE_CAUSES），campfire 不在里面；原来的 magma 抗火挡得住（2026-12 实机，对照表 B-032）。
+# JE 的 fireImmune() 由 StoveBurn.FireImmunity 自己判；死亡信息给不了 JE 那句"被烤的酥脆"
+BURN_CAUSE = "campfire"
+_immunity = StoveBurn.FireImmunity()
 
 
 def InitStoveData(blockEntityData):
@@ -210,8 +212,9 @@ def OnStandOnStove(args):
     if foot is None or not size:
         return
     stovePos = (args["blockX"], args["blockY"], args["blockZ"])
+    fireImmune = lambda: _immunity.of(GetEngineTypeStr(entityId), compFactory.CreateEntityEvent(entityId).GetComponents)
     frostWalker = lambda: StoveBurn.hasFrostWalker(compFactory.CreateItem(entityId).GetEquItemEnchant(StoveBurn.FOOT_SLOT))
-    if StoveBurn.burns(StoveBurn.touchesGrill(stovePos, foot, size[0], size[1]), False, True, frostWalker):
+    if StoveBurn.burns(StoveBurn.touchesGrill(stovePos, foot, size[0], size[1]), False, True, fireImmune, frostWalker):
         compFactory.CreateHurt(entityId).Hurt(StoveBurn.DAMAGE, BURN_CAUSE, None, None, False)
 
 
