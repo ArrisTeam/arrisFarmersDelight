@@ -10,6 +10,7 @@ cabinet(world, pos, ...) 摆一个本包的新格式橱柜：方块态是 facing
 from __future__ import print_function
 
 import copy
+import sys
 
 import fakeengine
 
@@ -53,8 +54,8 @@ def extend(world):
         def dumpingSet(pos, states, dim=fakeengine.DIMENSION):
             key = _key(dim, pos)
             world.stateWrites.append((tuple(pos), dict(states)))
-            for item in [item for item in world.containers.get(key, ()) if item]:
-                world.spawned.append((copy.deepcopy(item), dim, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5)))
+            for item in [item for item in world.containers.get(key, ()) if item]:       # 和引擎一样成了掉落物实体（记进 world.spawned）
+                sys.modules[fakeengine.ENGINE_MODULE].System.CreateEngineItemEntity(copy.deepcopy(item), dim, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5))
             if key in world.containers:
                 world.containers[key] = [None] * SLOTS
             return setStates(pos, states, dim)

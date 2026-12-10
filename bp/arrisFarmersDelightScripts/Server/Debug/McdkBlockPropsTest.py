@@ -21,7 +21,7 @@ collect 返回（ok 只算 push、water、shapes、aux 四排；drops、may_plac
 - shapes：GetBlockClip（选取框）、GetBlockCollision（碰撞箱）读回来换成这一格里的像素 (x0, y0, z0, x1, y1, z1)（没给、或者体积是 0 是 None：
   2026-12-09 实机没有碰撞的沙生灌木给的是贴在格子原点、大小 0 的盒子，野生卷心菜给六个 0），和 expected（tests/test_block_shapes 的表）比。
   绳栅栏门 aux 0–3 只记下来（2026-12-09 实机：JSON 写的 0..16 × 7..9 在 aux 1 / 3 转成了 7..9 × 0..16，盒子跟着 direction 转）。
-- aux：放成不是缺省朝向（aux 1–3）的方块，SetBlockNew(位置, 空气, 1, 维度)（带掉落地拆）拆掉：自己的物品至少掉一个、aux 都是 0 才算过；
+- aux：放成不是缺省方块态（aux 1–3；新格式的橱柜见 BlockPropsCases）的方块，SetBlockNew(位置, 空气, 1, 维度)（带掉落地拆）拆掉：自己的物品至少掉一个、aux 都是 0 才算过；
   橡木橱柜里先放了一个苹果（filled 是 SpawnItemToContainer 的返回），apple_dropped 看箱子里的东西还掉不掉。点着的炉灶（destroy_special）
   这样拆也掉东西（2026-12-09 实机），熄着的掉点着的。原版箱子是对照，只记下来（AUX_RECORDED；2026-12-09 实机放成 aux 3 掉 minecraft:chest/2）。
 - may_place（不算进 ok）：MayPlace 问方块放进水源格、空气格行不行（官方文档：写了 netease:water_destory 的"无法摆放在水源和流水方块中"；

@@ -1,55 +1,97 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""橱柜开 / 关声的游戏内自检（Server/Debug/McdkCabinetTest：start 清场地、定时放两个橱柜，run 照客户端的样子报开 / 关，place 四个朝向各放一个，
-collect 核对、还原）离线整条跑一遍：不是测橱柜本身（那在 test_cabinet_doors.py），是保证自检代码没有拼写错误、场地摆在服务端肯收"开"的地方
-（离玩家 8 格以内：2026-12-09 主会话实机，原来那排在 +z 29，玩家开 / 关的三步一声都没发）、橱柜直接带 aux 放（橱柜没有 direction 状态，
-改 direction 的写法读回来两个都是 facing_direction 0）、期望的声音位置和放出来的朝向照实机写。
-假引擎照 2026-12-09 实机：SetBlockNew 带 aux 读回来就是它，橱柜的方块态是 {facing_direction: aux}；PlayerUseItemToPos 拿橱柜点一块方块的顶面，
-上面那格放一个橱柜，aux 按玩家面朝的方向：南 2、北 3、东 4、西 5（柜门朝着玩家）。
+"""橱柜的游戏内自检（Server/Debug/McdkCabinetTest：start 摆场地、玩家放四个、/setblock 摆一个、定时器摆两个，run 放东西、一步一步开 / 关、拆一个，
+collect 核对、还原；McdkCabinetRealTest 真开真关、摆样子；McdkCabinetOldTest 旧存档读回来）离线整条跑一遍：不是测橱柜本身（那在
+test_cabinet_states.py、test_cabinet_doors.py），是保证自检代码没有拼写错误、场地摆在服务端肯收"开"的地方（离玩家 8 格以内）、
+期望照实机写（柜门那一面的中心、放出来的朝向）、引擎照它该做的做时 ok，不照做时（东西倒出来、朝向不对）报出来。
+假引擎照 2026-12-10 实机：新格式的橱柜方块态是 facing_direction + arris:facing + arris:open，SetBlockNew / /setblock 摆的 facing_direction 0、
+其余缺省；PlayerUseItemToPos 拿橱柜点一块方块的顶面，上面那格放一个橱柜，facing_direction 按玩家面朝的方向（南 2、北 3、东 4、西 5），
+再发 EntityPlaceBlockAfterServerEvent（Server/CabinetStates 照它写 arris:facing）；改方块态时柜里有东西就倒出来（tests/cabinetkit.py）；
+SetBlockNew(空气, 1) 拆橱柜掉一个 aux 0 的橱柜和柜里的东西。
 """
 from __future__ import print_function
 
 import sys
 import types
 
+import cabinetkit
 import fakeengine
 import fdtest
 import skilletkit
 
 world = fakeengine.install()
 skilletkit.extend(world)
+cabinetkit.extend(world)
 _qu = types.ModuleType(fdtest.SCRIPTS + ".QuModLibs.Server")
 _qu.AllowCall = _qu.InjectHttpPlayerId = lambda func: func
 fdtest.load("QuModLibs")
 sys.modules[fdtest.SCRIPTS + ".QuModLibs.Server"] = _qu
 Placement = fdtest.load("Shared.Rules.Placement")
+Registry = fdtest.load("Server.EventRegistry")
+engine = sys.modules[fakeengine.ENGINE_MODULE]
 
-CABINET = "arris:oak_cabinet"
-PLACED_AUX = {0: 2, 2: 3, 3: 4, 1: 5}          # 玩家面朝（0 南 1 西 2 北 3 东）-> 放出来的 aux（2026-12-09 实机）
+CABINET, AIR = "arris:oak_cabinet", "minecraft:air"
+PLACED_CHEST = {0: 2, 2: 3, 3: 4, 1: 5}        # 玩家面朝（0 南 1 西 2 北 3 东）-> 放出来的 facing_direction（2026-12-09 / 12-10 实机）
+POSITIONS = {}                                 # 掉落物实体 id -> 位置
 REPEATED = []
+SCREEN = []                                    # 空手 PlayerUseItemToPos 打开的箱子界面（客户端的事）
+
+
+class _Clock(object):
+    def __init__(self):
+        self.now = 1000.0
+
+    def time(self):
+        return self.now
+
+
+CLOCK = _Clock()
 
 
 def _install():
-    baseBlockInfo, baseRot, baseGame = world._BlockInfo, world._Rot, world._Game
+    createItem = engine.System.CreateEngineItemEntity
+
+    def create(item, dim, pos):
+        """引擎的掉落物实体：记下位置（GetEntitiesInSquareArea 按它找）和类型。"""
+        entityId = createItem(item, dim, pos)
+        POSITIONS[entityId] = tuple(pos)
+        world.entities[entityId] = {"type": "minecraft:item"}
+        return entityId
+
+    engine.System.CreateEngineItemEntity = create
+    baseBlockInfo, baseRot, baseGame, baseItem = world._BlockInfo, world._Rot, world._Game, world._Item
 
     def _BlockInfo(target):
         methods = dict(baseBlockInfo(target))
 
         def setBlockNew(pos, blockDict, handling=0, dim=fakeengine.DIMENSION, *rest):
-            key, aux = (dim,) + tuple(pos), blockDict.get("aux", 0)
-            if blockDict["name"] == "minecraft:air":
+            key, name = (dim,) + tuple(pos), blockDict["name"]
+            old = world.blocks.get(key)
+            if name == AIR:
+                if handling == 1 and old and old["name"] == CABINET:
+                    engine.System.CreateEngineItemEntity({"newItemName": CABINET, "newAuxValue": 0, "count": 1}, dim, (pos[0] + 0.5, pos[1] + 0.2, pos[2] + 0.5))
+                    for item in [item for item in world.containers.get(key, ()) if item]:
+                        engine.System.CreateEngineItemEntity(item, dim, (pos[0] + 0.5, pos[1] + 0.2, pos[2] + 0.5))
                 world.blocks.pop(key, None)
+                world.containers.pop(key, None)
+            elif name == CABINET:
+                cabinetkit.cabinet(world, pos, chest=0, dim=dim)
             else:
-                states = {"facing_direction": aux} if blockDict["name"] == CABINET else {}
-                world.blocks[key] = {"name": blockDict["name"], "aux": aux, "states": states, "data": None}
+                world.blocks[key] = {"name": name, "aux": blockDict.get("aux", 0), "states": {}, "data": None}
             return True
 
         def useItemToPos(pos, posType, slot, face):
             hand = world.players[target]["hand"]
-            if not hand or hand["newItemName"] != CABINET or face != 1:
+            above = (pos[0], pos[1] + 1, pos[2])
+            if not hand and world.blockName(*pos) == CABINET:
+                SCREEN.append(tuple(pos))                          # 空手点橱柜：客户端弹出箱子界面（报开由测试替客户端做）
+                return True
+            if not hand or hand["newItemName"] != CABINET or face != 1 or world.blockName(*above) != AIR:
                 return False
             yaw = (world.entities[target].get("rot") or (0.0, 0.0))[1]
-            setBlockNew((pos[0], pos[1] + 1, pos[2]), {"name": CABINET, "aux": PLACED_AUX[Placement.facingOfYaw(yaw)]})
+            cabinetkit.cabinet(world, above, chest=PLACED_CHEST[Placement.facingOfYaw(yaw)])
+            Registry.dispatch("EntityPlaceBlockAfterServerEvent", {"x": above[0], "y": above[1], "z": above[2], "fullName": CABINET,
+                                                                   "dimensionId": 0, "entityId": target, "face": face}, CABINET)
             return True
 
         methods.update(SetBlockNew=setBlockNew, PlayerUseItemToPos=useItemToPos)
@@ -63,74 +105,174 @@ def _install():
     def _Game(target):
         methods = dict(baseGame(target))
         methods["AddRepeatedTimer"] = lambda seconds, func, *params: REPEATED.append((seconds, func)) or len(REPEATED)
+        methods["GetEntitiesInSquareArea"] = lambda entityId, low, high, dim: [
+            eid for eid, pos in sorted(POSITIONS.items()) if eid not in world.destroyed and all(low[k] <= pos[k] <= high[k] for k in range(3))]
         return methods
 
-    world._BlockInfo, world._Rot, world._Game = _BlockInfo, _Rot, _Game
+    def _Item(target):
+        methods = dict(baseItem(target))
+        methods["GetDroppedItem"] = lambda entityId, getUserData=False: world.itemEntities.get(entityId)
+        return methods
+
+    def _Command(target):
+        def setCommand(command, playerId=None):
+            words = command.split()
+            if words[0] == "/setblock" and words[4] == CABINET:
+                cabinetkit.cabinet(world, tuple(int(word) for word in words[1:4]), chest=0)
+                return True
+            return False
+        return {"SetCommand": setCommand}
+
+    def _BlockState(target):
+        methods = dict(baseState(target))
+        methods.update(GetBlockStatesFromAuxValue=lambda name, aux: {"aux": aux}, GetBlockAuxValueFromStates=lambda name, states: len(states))
+        return methods
+
+    baseState = world._BlockState
+    world._BlockInfo, world._Rot, world._Game, world._Item, world._Command, world._BlockState = _BlockInfo, _Rot, _Game, _Item, _Command, _BlockState
 
 
 _install()
 T = fdtest.load("Server.Debug.McdkCabinetTest")
+T.time = CLOCK
+R = fdtest.load("Server.Debug.McdkCabinetRealTest")
+Old = fdtest.load("Server.Debug.McdkCabinetOldTest")
 Doors = fdtest.load("Server.CabinetDoors")
 HAND = {"newItemName": "minecraft:apple", "newAuxValue": 0, "count": 3}
 
 
 def _setUp():
     world.reset()
+    world.containers.clear()
+    POSITIONS.clear()
+    del SCREEN[:]
     T._run.clear()
     Doors.openers.clear()
-    world.setBlock(3, 63, 4, "minecraft:dirt")                 # 场地里原来的方块：还原时要放回去
-    world.setBlock(8, 64, 4, "minecraft:torch", aux=5)
+    world.setBlock(-2, 63, 4, "minecraft:dirt")               # 场地里原来的方块：还原时要放回去
+    world.setBlock(4, 64, 4, "minecraft:torch", aux=5)
     world.addPlayer("p1", hand=dict(HAND), pos=(0.5, 64.0, 0.5))
     world.entities["p1"]["rot"] = (10.0, 45.0)
 
 
-def testTheWholeRunPassesWhereTheGameShowedTheDoorsAndPutsEverythingBack():
-    _setUp()
+def _startAndRun():
     started = T.mcdk_test_cabinet_start()
     assert started["ok"], started
-    assert started["cells"]["door_south"] == (3, 64, 4) and started["cells"]["door_east"] == (5, 64, 4), "+z 4 那一行，离玩家 8 格以内"
-    world.runTimers()                                          # 0.5 秒后放橱柜
-    ran = T.mcdk_test_cabinet_run()
-    assert ran["ok"], ran
-    assert [ran["cabinets"][label]["aux"] for label in ("door_south", "door_east")] == [3, 5]
+    world.runTimers()                                          # 0.5 秒后摆 SetBlockNew 的两个
+    CLOCK.now += 1.0
+    return T.mcdk_test_cabinet_run()
+
+
+def _collect(after=1.0):
+    CLOCK.now += after
+    return T.mcdk_test_cabinet_collect()
+
+
+def testTheWholeRunPassesWhenTheEngineDoesWhatTheGameDid():
+    _setUp()
+    ran = _startAndRun()
+    assert ran["ok"], dict((name, step) for name, step in ran["steps"].items() if not step["ok"]) or ran["placed"]
+    assert dict((label, row["states"]["arris:facing"]) for label, row in ran["placed"].items()) == {
+        "faces_south": "north", "faces_north": "south", "faces_east": "west", "faces_west": "east",
+        "command": "north", "scripted": "north", "broken": "north"}, "柜门朝着放的人；命令、脚本摆的是缺省的朝北"
     steps = ran["steps"]
-    assert [sound[:2] for sound in steps["player_opens_door_south"]["sent"]] == [("block.barrel.open", (3.5, 64.5, 5.0))], "aux 3：南面的中心"
-    assert [sound[:2] for sound in steps["player_closes_door_east"]["sent"]] == [("block.barrel.close", (6.0, 64.5, 4.5))], "aux 5：东面的中心"
-    assert steps["probe_opens_door_south"]["sent"] == [] and steps["player_closes"]["sent"] == [] and ran["openers_left"] == []
-    placed = T.mcdk_test_cabinet_place()
-    assert placed["ok"] and len(placed["placed"]) == 4, placed
-    collected = T.mcdk_test_cabinet_collect()
+    assert [sound[:2] for sound in steps["player_opens_door_south"]["sent"]] == [("block.barrel.open", (-1.5, 64.5, 5.0))], "柜门朝南：南面的中心"
+    assert [sound[:2] for sound in steps["player_closes_door_east"]["sent"]] == [("block.barrel.close", (5.0, 64.5, 4.5))], "柜门朝东：东面的中心"
+    assert [sound[:2] for sound in steps["player_opens_command"]["sent"]] == [("block.barrel.open", (-1.5, 64.5, 6.0))], "缺省朝北：北面的中心"
+    assert steps["player_closes"]["open"] == 1 and steps["probe_leaves"]["open"] == 0, "两个人开着：最后一个走才关上"
+    assert steps["random_tick_while_open"]["open"] == 1 and steps["random_tick_closes_it"]["open"] == 0
+    assert all(step["changed"] == {} and step["drops"] == [] for step in steps.values())
+    assert ran["openers_left"] == [] and ran["broke"] is True
+    early = _collect(0.5)
+    assert not early["ok"] and early["error"] == "too early" and T._run, "拆的那个的掉落物还没落定：什么都不动"
+    collected = _collect()
     assert collected["ok"], collected
-    got = dict((label, (row["aux"], row["door"])) for label, row in collected["placed"].items())
-    assert got == {"faces_south": (2, 2), "faces_north": (3, 0), "faces_east": (4, 1), "faces_west": (5, 3)}, got
-    assert world.blockName(3, 63, 4) == "minecraft:dirt" and world.blockName(3, 64, 4) == "minecraft:air", "场地还原"
-    assert world.blockName(8, 64, 4) == "minecraft:torch" and world.blockAux(8, 64, 4) == 5 and world.blockName(8, 63, 4) == "minecraft:air"
+    assert collected["broken_drops"] == sorted([[CABINET, 0, 1], ["minecraft:apple", 0, 64], ["minecraft:diamond_sword", 0, 1],
+                                               ["arris:cabbage", 0, 16], ["minecraft:oak_log", 0, 1], ["minecraft:potion", 4, 1]])
+    assert collected["strays"] == []
+    assert world.blockName(-2, 63, 4) == "minecraft:dirt" and world.blockName(-2, 64, 4) == AIR, "场地还原"
+    assert world.blockName(4, 64, 4) == "minecraft:torch" and world.blockAux(4, 64, 4) == 5 and world.blockName(4, 63, 4) == AIR
     assert world.players["p1"]["hand"] == HAND and world.entities["p1"]["rot"] == (10.0, 45.0)
+    assert [eid for eid in POSITIONS if eid not in world.destroyed] == [], "场地里新出来的掉落物都删了"
+    assert T._run == {}
+
+
+def testContentsDumpedByAStateChangeAreReportedNotPassed():
+    _setUp()
+    T.mcdk_test_cabinet_start()
+    world.runTimers()
+    real = sys.modules[fdtest.SCRIPTS + ".Server.CabinetStates"].apply
+
+    def careless(pos, dim, wanted):
+        """不取出就改：照实机东西倒出来。"""
+        states = world.comp("BlockState", fakeengine.LEVEL_ID).GetBlockStates(pos, dim)
+        world.comp("BlockState", fakeengine.LEVEL_ID).SetBlockStates(pos, dict(states, **wanted), dim)
+        return True
+
+    module = sys.modules[fdtest.SCRIPTS + ".Server.CabinetStates"]
+    module.apply = careless
+    try:
+        ran = T.mcdk_test_cabinet_run()
+    finally:
+        module.apply = real
+    assert not ran["ok"] and not ran["steps"]["player_opens_door_south"]["ok"], "东西倒出来了：那一步不算过"
+    assert ran["steps"]["player_opens_door_south"]["changed"] and ran["steps"]["player_opens_door_south"]["drops"]
+    assert not _collect()["ok"]
 
 
 def testAWrongFacingIsReportedNotPassed():
     _setUp()
     T.mcdk_test_cabinet_start()
     world.runTimers()
-    T.mcdk_test_cabinet_run()
-    T.mcdk_test_cabinet_place()
-    world.blocks[(0, 12, 64, 4)]["aux"] = 5                    # faces_east 那一个放成了别的朝向
-    collected = T.mcdk_test_cabinet_collect()
-    assert not collected["ok"] and not collected["placed"]["faces_east"]["ok"] and collected["placed"]["faces_west"]["ok"]
+    cell = T._run["cabinet"]["cells"]["faces_east"]
+    world.blocks[(0,) + cell]["states"]["arris:facing"] = "north"      # 放下时没写对朝向
+    ran = T.mcdk_test_cabinet_run()
+    assert not ran["ok"] and not ran["placed"]["faces_east"]["ok"] and ran["placed"]["faces_west"]["ok"]
+    _collect()
 
 
-def testRunRefusesWhenTheCabinetsAreNotThereYetOrThePlayerWalkedAway():
+def testRunRefusesBeforeTheTimerAndWhenThePlayerWalkedAway():
     _setUp()
     T.mcdk_test_cabinet_start()
     early = T.mcdk_test_cabinet_run()
-    assert not early["ok"] and early["wrong"] == ["door_south", "door_east"], "定时器还没放橱柜"
+    assert not early["ok"] and early["absent"] == ["scripted", "broken"], "定时器还没摆 SetBlockNew 的两个"
     world.runTimers()
     world.players["p1"]["pos"] = (0.5, 64.0, -10.0)
     away = T.mcdk_test_cabinet_run()
-    assert not away["ok"] and away["too_far"] == ["door_south", "door_east"], away
+    assert not away["ok"] and away["too_far"], away
     world.players["p1"]["pos"] = (0.5, 64.0, 0.5)
     assert T.mcdk_test_cabinet_run()["ok"]
-    T.mcdk_test_cabinet_collect()
+    _collect()
+
+
+def testTheRealOpenAndCloseSteps():
+    _setUp()
+    _startAndRun()
+    opened = R.mcdk_test_cabinet_real_open()
+    assert opened["ok"] and SCREEN == [T._run["cabinet"]["cells"]["faces_west"]], opened
+    assert world.players["p1"]["hand"] == HAND, "手里的东西放回去了"
+    Doors.report("p1", {"open": True, "pos": list(SCREEN[0])})            # 客户端的 ClientChestOpenEvent 报开（Client/CabinetDoors）
+    checked = R.mcdk_test_cabinet_real_check()
+    assert checked["ok"] and checked["open"] == 1 and checked["opener"], checked
+    Doors.report("p1", {"open": False})                                   # 投递 Esc：客户端报关
+    closed = R.mcdk_test_cabinet_real_closed()
+    assert closed["ok"] and closed["open"] == 0 and not closed["opener"], closed
+    posed = R.mcdk_test_cabinet_pose(1)
+    assert posed["ok"] and all(posed["changed"].values()) and posed["doors"]["faces_west"] == "east"
+    assert all(world.blocks[(0,) + cell]["states"]["arris:open"] == 1 for cell in posed["cells"].values())
+    assert all(R.mcdk_test_cabinet_pose(0)["changed"].values())
+    assert _collect()["ok"]
+
+
+def testTheOldSaveReadClosesWhatReadsOpenAndKeepsTheApples():
+    _setUp()
+    cells = [(2 + 2 * k, 69, 3) for k in range(4)]
+    for k, cell in enumerate(cells):                                      # 换版本以后读成的样子（照按位拆 aux 推的：旧的 3 / 5 读成开着门）
+        cabinetkit.cabinet(world, cell, facing=("south", "south", "west", "west")[k], opened=k % 2, chest=0)
+        cabinetkit.fill(world, cell, {k: {"newItemName": "minecraft:apple", "newAuxValue": 0, "count": 10 + k}})
+    read = Old.mcdk_test_cabinet_old_read(0, 64, 0)
+    assert read["ok"] and read["ok_after_tick"], read
+    assert [row["states"]["arris:open"] for row in read["cells"]] == [0, 1, 0, 1]
+    assert [row["states"]["arris:open"] for row in read["after_tick"]] == [0, 0, 0, 0] and [row["apples"] for row in read["after_tick"]] == [10, 11, 12, 13]
 
 
 if __name__ == "__main__":
