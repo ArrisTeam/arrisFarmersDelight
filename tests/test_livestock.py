@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 # runner: both
 """狗粮 / 马饲料的喂食、马驴骡的吸引、狼的讨食（Server/Livestock.py + Shared/Data/Mobs.py），用假引擎驱动。
-兔子被卷心菜吸引在 Server/AnimalFood.py（tests/test_animal_food.py）。
+兔子被卷心菜吸引在 Server/AnimalFood.py（tests/test_animal_food.py）；喂食靠的那一条交互怎么并进生物的 minecraft:interact 在 tests/test_feed_interact.py。
+处理函数照模块自己的登记（导入时挂上），不在这里另挂：喂食只接真点了才来的 PlayerDoInteractServerEvent，准星对上就来的 PlayerInteractServerEvent
+什么都不做（2026-12-10 实机：拿着马饲料对准驯服的马、不点，原来就喂掉了一份）。
 
 期望值抄自 JE：
 - HorseFeedItem：马 / 骷髅马 / 僵尸马 / 驴 / 骡 / 羊驼（horse_feed_users），驯服的才行，回满血 + 速度 II 与跳跃提升 I 各 6000 刻；
@@ -27,9 +29,6 @@ DOG_FOOD = {"newItemName": "arris:dog_food", "newAuxValue": 0, "count": 3}
 
 
 def _setUp(hand, creative=False):
-    Registry.clearAll()
-    Registry.registerHandler("PlayerInteractServerEvent", match=Mobs.FEED_USERS)(Livestock.OnFeedTamedAnimal)
-    Registry.registerHandler("AddEntityServerEvent", match=Mobs.livestockComponents)(Livestock.InitLivestockComponents)
     world.entities.clear()
     world.players.clear()
     world.modAttr.clear()
@@ -39,7 +38,17 @@ def _setUp(hand, creative=False):
     world.addPlayer("p1", hand=dict(hand), creative=creative)
 
 
-def _interact(victim="v1", expectedItem=None):
+def _interact(victim="v1", itemDict=None):
+    """真点了一下（引擎发 PlayerDoInteractServerEvent：playerId、interactEntityId、点之前手里的东西；Server/ModServer 不给匹配键）。"""
+    hand = world.players["p1"]["hand"]
+    args = {"playerId": "p1", "interactEntityId": victim, "itemDict": dict(itemDict if itemDict is not None else hand)}
+    Registry.dispatch("PlayerDoInteractServerEvent", args)
+    world.runTimers()
+    return args
+
+
+def _aim(victim="v1"):
+    """准星对上它、没点（引擎发 PlayerInteractServerEvent；原来 Server/ModServer 拿手里的物品名作匹配键）。"""
     hand = world.players["p1"]["hand"]
     args = {"playerId": "p1", "victimId": victim, "cancel": False, "itemDict": dict(hand)}
     Registry.dispatch("PlayerInteractServerEvent", args, hand["newItemName"])
@@ -98,12 +107,45 @@ def testLinkageContractTablesStayNonEmptyJsonStrings():
 
 # ---- 喂食 ----
 
+def testTheModuleFeedsOnTheRealInteractionOnly():
+    assert ("%s.Server.Livestock" % fdtest.SCRIPTS, "OnFeedTamedAnimal") in Registry.handlerNames("PlayerDoInteractServerEvent")
+    assert not any(module.endswith("Livestock") for module, _name in Registry.handlerNames("PlayerInteractServerEvent"))
+
+
+def testAimingAtATamedAnimalDoesNotFeedIt():
+    # 2026-12-10 实机：准星对上驯服的马、没点，PlayerInteractServerEvent 来了一次、饲料 16 -> 15；也不能置 cancel（会把真交互挡掉）
+    for hand, entityType in ((HORSE_FEED, "minecraft:horse"), (DOG_FOOD, "minecraft:wolf")):
+        _setUp(hand)
+        world.calls[:] = []
+        world.addEntity("v1", entityType, tamed=True, health=2.0)
+        args = _aim()
+        assert args["cancel"] is False and _count() == 3, entityType
+        assert world.entities["v1"]["health"] == 2.0 and world.entities["v1"]["effects"] == [] and world.sounds == [], entityType
+        assert _stars() == [] and world.players["p1"]["given"] == [], entityType
+
+
+def testWhatIsInTheHandIsReadOnTheServer():
+    # 事件里的 itemDict 不算数：手里现在是什么才算
+    _setUp({"newItemName": "minecraft:wheat", "newAuxValue": 0, "count": 1})
+    world.addEntity("v1", "minecraft:horse", tamed=True, health=1.0)
+    _interact(itemDict=HORSE_FEED)
+    assert world.entities["v1"]["effects"] == [] and world.players["p1"]["hand"]["count"] == 1
+    _setUp(HORSE_FEED)
+    world.addEntity("v1", "minecraft:horse", tamed=True, health=1.0)
+    _interact(itemDict={})
+    assert len(world.entities["v1"]["effects"]) == 2 and _count() == 2
+    _setUp(HORSE_FEED)
+    world.players["p1"]["hand"] = None                                       # 点完手里空了（比如别的东西先把它用掉了）
+    world.addEntity("v1", "minecraft:horse", tamed=True, health=1.0)
+    _interact(itemDict=HORSE_FEED)
+    assert world.entities["v1"]["effects"] == []
+
+
 def testTamedHorseIsHealedBuffedAndTheItemEaten():
     _setUp(HORSE_FEED)
     world.addEntity("v1", "minecraft:horse", tamed=True, health=3.0, maxHealth=30.0)
-    args = _interact()
+    _interact()
     horse = world.entities["v1"]
-    assert args["cancel"] is True
     assert horse["health"] == 30.0
     assert horse["effects"] == [("speed", 300, 1), ("jump_boost", 300, 0)]
     assert _count() == 2 and world.players["p1"]["given"] == []
@@ -140,21 +182,23 @@ def testEveryJeHorseFeedUserAcceptsTheFeedAndTheTraderLlamaDoesNot():
     for entityType in Mobs.FEED_USERS["arris:horse_feed"]:
         _setUp(HORSE_FEED)
         world.addEntity("v1", entityType, tamed=True, health=1.0)
-        assert _interact()["cancel"] is True and _count() == 2, entityType
+        _interact()
+        assert _count() == 2 and len(world.entities["v1"]["effects"]) == 2, entityType
     for entityType in ("minecraft:trader_llama", "minecraft:wolf", "minecraft:cow", "minecraft:pig"):
         _setUp(HORSE_FEED)
         world.addEntity("v1", entityType, tamed=True, health=1.0)
-        args = _interact()
-        assert args["cancel"] is False and _count() == 3 and world.entities["v1"]["effects"] == [], entityType
+        _interact()
+        assert _count() == 3 and world.entities["v1"]["effects"] == [], entityType
 
 
 def testWildAnimalsGetNothingAndTheItemIsNotEaten():
-    # 没驯服：这边什么都不发生（JE 落到原版：野马发怒、成年野狼吃掉狗粮，没做，C-041）；右键仍被接管（取消），免得 bribeable 记号让引擎白白吃掉物品
+    # 没驯服：这边什么都不发生（JE 落到原版：野马发怒、成年野狼吃掉狗粮，没做，C-041）。点到它是因为并进去的那一条没有"驯服"的过滤
+    # （Shared/Data/Mobs.FEED_INTERACTIONS）：没有它的话点没驯服的狼，玩家会开始吃狗粮（2026-12-10 实机）
     for hand, entityType in ((HORSE_FEED, "minecraft:horse"), (DOG_FOOD, "minecraft:wolf")):
         _setUp(hand)
         world.addEntity("v1", entityType, tamed=False, health=2.0)
-        args = _interact()
-        assert args["cancel"] is True and _count() == 3
+        _interact()
+        assert _count() == 3
         assert world.entities["v1"]["health"] == 2.0 and world.entities["v1"]["effects"] == []
         assert world.players["p1"]["given"] == [] and world.sounds == []
 
@@ -162,9 +206,9 @@ def testWildAnimalsGetNothingAndTheItemIsNotEaten():
 def testDogFoodHealsTamedWolfGivesThreeEffectsAndReturnsTheBowl():
     _setUp(DOG_FOOD)
     world.addEntity("v1", "minecraft:wolf", tamed=True, health=2.0, maxHealth=40.0)
-    args = _interact()
+    _interact()
     wolf = world.entities["v1"]
-    assert args["cancel"] is True and wolf["health"] == 40.0
+    assert wolf["health"] == 40.0
     assert wolf["effects"] == [("speed", 300, 0), ("strength", 300, 0), ("resistance", 300, 0)]
     assert _count() == 2
     assert [(item["itemName"], item["count"]) for item in world.players["p1"]["given"]] == [("minecraft:bowl", 1)]
@@ -198,18 +242,15 @@ def testHorseFeedDoesNotReturnABowl():
     assert world.players["p1"]["given"] == []
 
 
-def testHoldingTheClickFeedsOnlyOncePerCooldownButStillCancelsTheDefault():
+def testTwoInteractionsWithinTheCooldownFeedOnce():
     _setUp(HORSE_FEED)
     world.addEntity("v1", "minecraft:horse", tamed=True, health=1.0)
     hand = world.players["p1"]["hand"]
-    first = {"playerId": "p1", "victimId": "v1", "cancel": False, "itemDict": dict(hand)}
-    second = {"playerId": "p1", "victimId": "v1", "cancel": False, "itemDict": dict(hand)}
-    Registry.dispatch("PlayerInteractServerEvent", first, "arris:horse_feed")
-    Registry.dispatch("PlayerInteractServerEvent", second, "arris:horse_feed")
-    assert first["cancel"] is True and second["cancel"] is True
+    for _click in range(2):
+        Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": "v1", "itemDict": dict(hand)})
     assert _count() == 2 and len(world.entities["v1"]["effects"]) == 2
     world.runTimers()
-    Registry.dispatch("PlayerInteractServerEvent", dict(first, cancel=False), "arris:horse_feed")
+    Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": "v1", "itemDict": dict(hand)})
     assert _count() == 1
 
 
@@ -225,10 +266,12 @@ def testOwnerIsTheFallbackWhenTheEngineCannotTellIfTamed():
         assert _count() == 3 and world.entities["v1"]["effects"] == [], repr(owner)
 
 
-def testOtherItemsAreNotDispatched():
+def testOtherItemsDoNothing():
+    # 驯服的马、狼原版的 interact（马铠、鞍、狼铠……）点上了也来 PlayerDoInteractServerEvent：手里不是饲料就不管
     _setUp({"newItemName": "minecraft:wheat", "newAuxValue": 0, "count": 1})
     world.addEntity("v1", "minecraft:horse", tamed=True, health=1.0)
-    assert _interact()["cancel"] is False and world.entities["v1"]["effects"] == []
+    _interact()
+    assert world.entities["v1"]["effects"] == [] and world.players["p1"]["hand"]["count"] == 1 and world.sounds == []
 
 
 # ---- 吸引组件 ----
@@ -251,17 +294,14 @@ def testComponentsAreAddedToTheJeTemptedAnimals():
         assert _addEntity(entityType) == {}, entityType
 
 
-def testEveryFeedUserGetsTheFeedMarkerForItsItem():
-    # 没有这个记号，客户端不会把右键发给服务端：马饲料没反应，狗粮会被玩家吃掉
+def testNoFeedUserGetsTheOldMarker():
+    # 原来挂的 bribeable 记号（让引擎把饲料当成"能对它用"）不挂了：点一下引擎自己会多扣一个（2026-12-10 实机）；喂食靠的那一条交互由
+    # Server/AnimalFood 晚两拍并进 minecraft:interact（tests/test_feed_interact.py）
     _setUp(HORSE_FEED)
     for itemName, entityTypes in Mobs.FEED_USERS.items():
         for entityType in entityTypes:
             world.components.clear()
-            marker = _addEntity(entityType)["minecraft:bribeable"]
-            assert _json(marker) == {"bribe_items": [itemName], "bribe_cooldown": 0}, entityType
-    # 不是马饲料 / 狗粮的使用者就不加（行商羊驼不在 JE 的标签里）
-    world.components.clear()
-    assert "minecraft:bribeable" not in _addEntity("minecraft:rabbit")
+            assert "minecraft:bribeable" not in _addEntity(entityType), entityType
 
 
 def testOnlyTheJeTemptedAnimalsAreTemptedByHorseFeed():

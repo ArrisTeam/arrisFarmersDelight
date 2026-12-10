@@ -1073,17 +1073,44 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   JE 配置 `enablePumpkinPieSneakToPlace`（缺省关）是 `Food.PUMPKIN_PIE_SNEAK_TO_PLACE`，改成 `True` 就要潜行才放、不潜行照常吃。
   合成配方的成品、砧板配方的原料也是原版名（`tools/gen_dishes.py` 的 `DISH_RESULTS` 里写 `minecraft:pumpkin_pie`）。派方块吃一口照 JE 要饥饿值没满或创造模式
   （`Rules.Eating.canEat`），拿刀切不受限。
-- 喂食（马饲料、狗粮）：`Livestock.py` 在 `PlayerInteractServerEvent` 里直接处理并取消（JE 同样用右键事件）。官方文档说这个事件在玩家"可以与实体交互"时才来，
-  也就是目标对手里的物品有交互时；所以马和狼身上加了 `minecraft:bribeable` 记号（原版只有海豚用，没有自带行为，见 `Shared/Data/Mobs.py` 开头），
-  否则马饲料触发不了事件、能吃的狗粮会被玩家吃掉。野生的目标也由这里接管取消，什么都不发生（和 JE 不一样，见「和 JE 的出入」的 C-041 一条）。
+- 喂食（马饲料、狗粮）：`Livestock.OnFeedTamedAnimal` 接 `PlayerDoInteractServerEvent`（参数 `playerId`、`interactEntityId`、`itemDict` = 点之前手里的东西；
+  手里是什么照服务端当场读的）：生物的 `minecraft:interact` 里有一条对上了、玩家**真点了**才来。那一条是 `Server/AnimalFood.py` 运行时并进去的
+  "玩家 + 手里是狗粮 / 马饲料"（`Shared/Data/Mobs.FEED_INTERACTIONS`，规则 `Shared/Rules/FeedInteract.py`；`use_item` 为假、引擎不扣东西，扣一份 / 还碗 /
+  创造模式不扣由脚本照 JE 做；按钮字是原版的 `action.interact.feed` "喂养"）；马、驴、骡、骷髅马、僵尸马、羊驼、狼，驯服没驯服都并：
+  没驯服的点了这里什么都不做（和 JE 不一样，见「和 JE 的出入」的 C-041 一条），但这一下被这条交互接走，玩家不会开始吃狗粮。
+  2026-12-10 实机（3.10 单机，没装前置包，键鼠；主会话的探针）量到的：
+  - **2026-12-10 以前的毛病**：喂食接的是 `PlayerInteractServerEvent`，靠马、狼身上的 `minecraft:bribeable` 记号让引擎把饲料当成"能对它用"。
+    这个事件在准星对上实体的那一刻就来、不用点（官方文档也是这么写的："玩家可以与实体交互时：鼠标模式下准心对着实体时触发，触屏模式下出现交互按钮时触发"），
+    真点时也来、参数一样，服务端分不出来：生存模式手里 16 个马饲料，脚本把视角转过去对准驯服的马、不点，0.05 秒后来一次、16 -> 15；转开再对准又少一个。
+    去掉处理函数看引擎自己：对准只来这个事件、不扣；点一下引擎按 bribeable 的"贿赂"自己扣一个，`PlayerFeedEntityServerEvent` 不来。
+  - 给实体 `AddActorComponent("minecraft:interact", …)`（值要是 JSON 串：传字典不报错，之后 `GetComponents()` 会抛 `TypeError`）以后，真点才来
+    `PlayerDoInteractServerEvent`、对准不来，每点一下正好一次（连点两下两次）；`on_interact` 里写不写 `event` 一样；`use_item` 为真引擎自己扣一个、
+    为假不扣、事件照来；带不带 bribeable 都来。`AddActorComponent` 是整个换掉这个组件：驯服的马（`action.interact.equiphorsearmor` 那一组）、
+    驯服的狼（`action.interact.equipwolfarmor`）原版就有它，要把本包那一条并进现有的 `interactions` 列表（排最前、原来的照留，读回条数对）；没驯服的狼读回没有它。
+  - 在 `PlayerInteractServerEvent` 里置 `cancel` 会把真交互挡掉（之后来的是 `ServerItemTryUseEvent` + `ItemUseAfterServerEvent`，当成对着空气用东西），
+    所以那个事件这边不再接（`Server/ModServer` 的事件表里也去掉了）。
+  - 没驯服的成年狼、没有我们那一条、手里狗粮：点一下来的是 `ServerItemTryUseEvent` + `ItemUseAfterServerEvent` + `ItemReleaseUsingServerEvent`，玩家开始吃狗粮；
+    加了那一条（不带"驯服"的过滤）：点一下来 `PlayerDoInteractServerEvent`，玩家不吃。
+  - 脚本生成的马有两成是幼年的（`spawn_wild_baby`）；`SetBlockControlAi(False, False)` + `SetEntityTamed` + `TriggerCustomEvent("minecraft:on_tame")` 以后成年马 `IsTamed()` 为真。
+  并在哪（`FeedInteract.send`）：照定义栈折出 `minecraft:interact` 现在由谁提供——定义里的顶层 / 某个组件组：那一处在定义里写的条目原样留着（不拿 `GetComponents`
+  读回的规整写法打回去），本包那一条排最前；栈上的 `+##netease::minecraft:interact`（我们或别的模组打的）：读回的就是打下去的写法，本包那一条在了就不发，
+  不然把旧版的换掉、别的照留；谁都不提供（野马、野狼、骷髅马）：只有本包那一条。按栈认出处是因为加减组件组当场压栈、下一次 reload 才折成组件
+  （Strata 引擎研究 ENTITY_ENGINE §3，3.9 读的代码，没实测），换组那一拍读回的可能是旧值，照它打回去会盖掉新加的那一组。什么时候并和"原版动物认农夫乐事的东西"
+  是同一套调度（出现以后、换带 `interact` 的组件组的事件以后，都晚两拍；事件从定义里读：马 `minecraft:on_tame`，驴 / 骡 / 羊驼还有 `minecraft:on_chest`，
+  狼是驯服以后环境感应器触发的 `minecraft:become_armorable`）。旧存档、上一局留下的实体身上要是还挂着 bribeable（`AddActorComponent` 加的组件随实体存盘：
+  ENTITY_ENGINE §7，3.9 读的代码），顺手 `RemoveActorComponent` 掉（只在读回里有它时去：每去一次往栈上压一项）。
+  `minecraft:interact` 排在原版的喂食 / 驯服 / 骑乘前面（Strata 引擎研究 interact.md §4），所以拿着饲料点驯服的马不会骑上去；
+  同一篇说交互成功以后引擎把这只设成不会消失（`setPersistent`），拿饲料点过的野狼、野马也就不会自然消失了（没量）。只量了键鼠：触屏的交互按钮、手柄没量。
+  游戏内自检 `Server/Debug/McdkFeedTest`（对准不喂、真点一下喂一次、没驯服的狼不喂也不吃，可选一步点马铠 / 狼铠看原版那几条还管用）；
+  离线 `tests/test_livestock.py`、`tests/test_feed_interact.py`、`tests/test_feed_selftest.py`。
   喂成功时在它身上冒 5 颗 FD 的星星（对照表 C-039 / C-257，JE `DogFoodItem` / `HorseFeedItem` 的 `addParticle(STAR, …)` + `StarParticle`）：
   位置照 JE 由服务端算（`Shared/Rules/UseBursts.starPositions`：x、z 在生物位置 ± 碰撞箱的整个宽、y 从脚下往上 碰撞箱高 × 随机 再 + 0.5 + Factory 的 0.3），
   经 `Helpers/Fx.ToAllPlayerBurst` 广播，客户端 `Client/UseBursts.PlayUseBurst` 每处放一颗 `arris:star`（`rp/particles/arris_star.json`，贴图取 JE 的 `star.png`：
   往上 0.1 格每刻、每刻乘 0.86——连续写法初速 2.155、阻力 3.016，每一刻末的位置和 JE 对上；活 16 刻、半边长 0.15 ~ 0.3、头半刻里从 0 长到满、跟着光照）。
   和 JE 不一样的地方：JE 的这个事件两端都跑、服务端的 `addParticle` 什么都不做，只有喂的那个人自己的客户端冒星星；这边广播给附近的人，大家都看得见。
   JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。2026-12-10 实机（主会话投递真右键喂驯服的马）：`PlayUseBurst` 发了，马身上冒出 JE 的黄色四角星。
-  游戏内自检 `Server/Debug/McdkUseBurstsTest.mcdk_test_feed_stars_start / collect`（摆好、驯服、换上饲料，要人投递一下右键：`PlayerUseItemToEntity`
-  对狼、马都返回 False、也不来 `PlayerInteractServerEvent`，2026-12-10 实机）。脚本驯服要触发原版的 `minecraft:on_tame`：`SetEntityTamed` 对马返回 False，
+  星星也由 `Server/Debug/McdkFeedTest` 记（要人投递一下右键：`PlayerUseItemToEntity` 对狼、马都返回 False、也不来 `PlayerInteractServerEvent`，2026-12-10 实机）。
+  脚本驯服要触发原版的 `minecraft:on_tame`：`SetEntityTamed` 对马返回 False，
   对狼返回 True、主人也对，但 `IsTamed()` 还是 False（定义栈里还是 `+minecraft:wolf_wild`），`Livestock` 就当它没驯服（同一天实机）。
 - 原版堆肥桶收本包的东西（JE `CommonSetup.registerCompostables` + 原版 `ComposterBlock`；`Server/Storage.py`，规则 `Shared/Rules/Composter.py`，表 `Shared/Data/Farming.ComposterItemDict`）：
   右键由脚本做（概率、层数、7 层不收、声音照 JE）。每收一件冒 JE `handleFill` 的 10 颗堆肥粒子（对照表 C-121，原来放的是骨粉的 `crop_growth_emitter`）：
@@ -1138,7 +1165,9 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
     `AddActorComponent` 加的组件随不随实体存盘没量成（2026-11-26：传到 2000 格外 6 秒区块没卸）；存了的话读档时现值里本包的都在、不再发。
     还没量的：存盘；专用服务器、打包发布以后 `server_resource` 读不读得到定义；触屏下拿着本包的食物对着动物交互按钮出不出（引擎研究说按钮文字是服务端每刻
     用同一段判定算好、经玩家同步数据 #100 发给客户端的，INTERACTION_ENGINE §2.1，3.9 读的代码）。
-  马、驴、骡被马饲料吸引、狼的讨食和马 / 狼的喂食记号还是 `Shared/Data/Mobs.py` 里写死的 JSON 串、在实体出现时加（`horseComponentsDict` / `wolfComponentsDict` 是联动契约）。
+  马、驴、骡被马饲料吸引、狼的讨食还是 `Shared/Data/Mobs.py` 里写死的 JSON 串、在实体出现时加（`horseComponentsDict` / `wolfComponentsDict` 是联动契约；
+  2026-12-10 起两张表里没有 `minecraft:bribeable` 那一项了，那是 2026-11-16 自己加的喂食记号，换成了并进 `minecraft:interact` 的一条，见上面"喂食"）。
+  狗粮 / 马饲料的喂食交互走这一套的调度（`Server/AnimalFood` 的 `_feeds`，规则 `Shared/Rules/FeedInteract.py`）。
 - 村民、猪灵、蜜蜂（对照表 C-109、C-111 / C-292、C-061 / C-293、C-291，2026-12-09）：同一套（`Shared/Data/Mobs.ANIMAL_FOOD`），条目写成"照着写"的
   `{"like": 原版的一项, "item": 本包的}`：照定义里那一项的写法换个名字，那一处没有它就不加，一项都没加的那一处不下发（`Rules.patched` / `plan`）。
   - 村民（`minecraft:villager_v2`）：JE 把卷心菜、番茄、洋葱、稻米、卷心菜种子、番茄种子、稻穗加进 `Villager.WANTED_ITEMS`（会捡），前四样加进 `FOOD_POINTS`。
@@ -1184,8 +1213,9 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 待实机验证（写完这一版时没进过游戏）：
 
-1. 右键驯服的马 / 驴 / 骡 / 羊驼 / 骷髅马 / 僵尸马拿马饲料、右键驯服的狼拿狗粮：回满血、状态效果各 5 分钟、扣一个（狗粮还碗）；
-   对着驯服的狼右键时玩家不会开始吃狗粮（`bribeable` 记号是否让引擎当作"可用"，按钮写"喂食"）。不行的话右键事件根本不来，需要换记号组件。
+1. 换成 `PlayerDoInteractServerEvent` 以后（2026-12-10）：驯服的马、狼对准不喂、点一下喂一次，没驯服的狼不喂也不吃（`McdkFeedTest`，马铠 / 狼铠那一步看
+   原版几条交互并过以后还管用）；驯服的驴 / 骡 / 羊驼 / 骷髅马 / 僵尸马拿马饲料：回满血、状态效果各 5 分钟、扣一个，驴 / 骡 / 羊驼的鞍、箱子、地毯照旧能上；
+   触屏下交互按钮写不写"喂养"。（旧的接法 2026-12-10 实机喂得上马、狼、冒星星，也就是那次量出了"对准就喂"。）
 2. 用刀右键原版蛋糕：不再吃蛋糕、掉一片蛋糕片，`bite_counter` 读写正常；插蜡烛的蛋糕变成少一片的蛋糕并掉出蜡烛。用刀拆派 / 蛋糕 / 南瓜掉的切片数。
 3. 用刀杀着火的猪 / 疣猪兽掉烟熏火腿；抢夺等级是否读得到。
 4. 引擎采用了两张交易表（农民收洋葱、流浪商人卖种子）。（六种动物运行时加的组件 2026-11-26 用 `Server/Debug/McdkAnimalsTest.py` 实机核过，
@@ -1925,9 +1955,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   都读出 `items`；`netease_group` 只改组、改不了分类（Strata 知识库）。这个组在装备页里显示成什么、图标对不对没核。
 - 拿狗粮 / 马饲料右键没驯服的狼、马类（对照表 C-041）：JE 的事件只处理驯服的，别的落到原版——野马、驴、骡、羊驼拿着不是它们食物的东西右键会发怒
   （`AbstractHorse.makeMad`：立起来叫一声、不吃；`Horse.mobInteract`、`AbstractChestedHorse.mobInteract`），成年野狼把狗粮当肉吃掉、进求爱、不还碗
-  （`Wolf.isFood` 认 `isMeat`，狗粮是 meat；`Animal.mobInteract`），幼年的吃了长大一点。这边对这两样东西、这几种生物的右键一律在 `PlayerInteractServerEvent`
-  里取消，没驯服的什么都不发生：不取消的话引擎会执行我们挂的喂食记号 `bribeable` 自己的"贿赂"（多半把东西吃掉、什么效果都没有，没量过），
-  和 JE 也对不上；发怒（立起来的动画）、野狼吃掉进求爱都要另做，没做。
+  （`Wolf.isFood` 认 `isMeat`，狗粮是 meat；`Animal.mobInteract`），幼年的吃了长大一点。这边这两样东西对这几种生物的点击一律由并进 `minecraft:interact`
+  的那一条接走（不带"驯服"的过滤，见「战利品、刀与喂养」的喂食一条），没驯服的 `Livestock` 什么都不做：没有那一条的话点没驯服的成年狼，
+  玩家会自己开始吃狗粮（2026-12-10 实机），和 JE 也对不上；发怒（立起来的动画）、野狼吃掉进求爱都要另做，没做。
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
   arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Mobs - 狗粮 / 马饲料的喂食规则，给原版狼、马类追加的实体组件（JSON 串），原版动物认农夫乐事的食物（双端，纯数据）
+"""Mobs - 狗粮 / 马饲料的喂食规则和并进 minecraft:interact 的那一条，给原版狼、马类追加的实体组件（JSON 串），原版动物认农夫乐事的食物（双端，纯数据）
 
-喂食（右键驯服的生物）照 JE 的 DogFoodItem / HorseFeedItem；吸引（tempt / beg）照 JE 的 CommonEvents.onAnimalsJoinWorld：
+喂食（真点一下驯服的生物）照 JE 的 DogFoodItem / HorseFeedItem；吸引（tempt / beg）照 JE 的 CommonEvents.onAnimalsJoinWorld：
 马、驴、骡被马饲料吸引，狼向狗粮和农夫乐事的十种肉讨食（JE 的狼对所有 isMeat 的食物讨食）。
 追加的 tempt / beg 会整个盖掉原版同名组件，所以这几个 JSON 都是原版（3.10）的同名组件加上本模组的物品，原版没动的字段原样抄来
 （horse / wolf 两张是对外联动契约，下游可以往里加，所以照旧是写死的 JSON 串）。
@@ -10,10 +10,10 @@
 都在 ANIMAL_FOOD：不写死 JSON，服务端读生效的实体定义、在定义里的列表末尾追加这些条目，按实体现在的组件组下发
 （Server/AnimalFood.py，规则 Shared/Rules/AnimalFood.py；{"like": 原版的一项, "item": 本包的} 是照原版那一项的写法换个名字、那一处没有它就不加）。
 
-喂食要靠 bribeable 这个"记号"组件：官方文档说"玩家右键实体"事件（PlayerInteractServerEvent）在玩家"可以与实体交互"时才来，
-也就是目标对手里的物品有交互时；没有交互的话马饲料触发不了这个事件，狗粮（现在是能吃的）还会被玩家吃掉。bribeable 是原版
-只有海豚用的"贿赂"组件，加在马和狼身上没有任何自带行为，只让引擎认为"这个物品能对它用"（按钮写"喂食"）；
-真正的喂食由 Server/Livestock.py 在右键事件里处理并取消，所以引擎自己的"贿赂"从不执行。
+喂食要靠 FEED_INTERACTIONS 这一条交互：生物的 minecraft:interact 里有一条对上了、玩家真点了，引擎才发 PlayerDoInteractServerEvent
+（Server/Livestock.py 在那里喂；2026-12-10 实机：对准不来，每点一下正好一次）。Server/AnimalFood.py 运行时把它并进生物现在的 interact
+（规则 Shared/Rules/FeedInteract.py）。2026-12-10 以前用的是 bribeable 记号 + PlayerInteractServerEvent：那个事件准星一对上就来、不用点，
+对准就喂掉了一份；记号留着的话点一下引擎自己还会多扣一个（同一天实机），所以不挂了、旧实体身上的也去掉。
 """
 HORSE_FEED = "arris:horse_feed"
 DOG_FOOD = "arris:dog_food"
@@ -36,37 +36,37 @@ FEED_RETURNS = {DOG_FOOD: "minecraft:bowl"}
 _HORSE_TEMPT = '{"priority": 5, "speed_multiplier": 1.2, "items": ["arris:horse_feed", "golden_apple", "appleEnchanted", "golden_carrot"]}'
 
 
-def _feedMarker(itemName):
-    # 这个物品能对它用的记号；bribe_cooldown 为 0（右键事件里总是取消，引擎自己的"贿赂"从来不会执行）
-    return '{"bribe_items": ["%s"], "bribe_cooldown": 0}' % itemName
+def _feedInteraction(itemName):
+    """并进 minecraft:interact 的那一条：玩家手里是这种饲料就"能交互"（2026-12-10 主会话实机量过的写法）。use_item 为假：引擎自己不扣，
+    扣不扣、还不还碗由 Server/Livestock 照 JE 做；按钮字是原版语言文件里的"喂养"。过滤器里不写驯服：没驯服的也要有这一条，
+    不然点没驯服的狼玩家会开始吃狗粮（同一天实机），没驯服的由 Livestock 什么都不做。"""
+    return {"on_interact": {"filters": {"all_of": [
+        {"test": "is_family", "subject": "other", "value": "player"},
+        {"test": "has_equipment", "domain": "hand", "subject": "other", "value": itemName}]}},
+        "use_item": False, "interact_text": "action.interact.feed"}
 
 
-# 下面几个"追加组件"表：键是组件名，值是组件的 JSON 串；horse / wolf 两张是对外联动契约的一部分（下游可以往里加）
+# 实体 -> 并进它的 minecraft:interact 的那一条（JE 里吃这种饲料的生物都并，驯服不驯服都并）
+FEED_INTERACTIONS = dict((entityType, _feedInteraction(itemName)) for itemName, entityTypes in FEED_USERS.items() for entityType in entityTypes)
+
+# 下面几个"追加组件"表：键是组件名，值是组件的 JSON 串；horse / wolf 两张是对外联动契约的一部分（下游可以往里加）。
+# 2026-12-10 起不再有 minecraft:bribeable 那一项（喂食记号换成了 FEED_INTERACTIONS，见文件头）
 horseComponentsDict = {
     "minecraft:behavior.tempt": _HORSE_TEMPT,
-    "minecraft:bribeable": _feedMarker(HORSE_FEED),
 }
 
 wolfComponentsDict = {
     "minecraft:behavior.beg": '{"priority": 9, "look_distance": 8, "look_time": [2, 4], "items": ["arris:dog_food", "bone", "porkchop", "cooked_porkchop", "chicken", "cooked_chicken", "beef", "cooked_beef", "rotten_flesh", "muttonraw", "muttoncooked", "rabbit", "cooked_rabbit", "arris:minced_beef", "arris:beef_patty", "arris:chicken_cuts", "arris:cooked_chicken_cuts", "arris:bacon", "arris:cooked_bacon", "arris:mutton_chops", "arris:cooked_mutton_chops", "arris:ham", "arris:smoked_ham"]}',
-    "minecraft:bribeable": _feedMarker(DOG_FOOD),
 }
 
-donkeyComponentsDict = {"minecraft:behavior.tempt": _HORSE_TEMPT, "minecraft:bribeable": _feedMarker(HORSE_FEED)}
-muleComponentsDict = {"minecraft:behavior.tempt": _HORSE_TEMPT, "minecraft:bribeable": _feedMarker(HORSE_FEED)}
-# 骷髅马、僵尸马、羊驼：只有喂食记号（JE 里它们吃马饲料的增益，但不被马饲料吸引）
-skeletonHorseComponentsDict = {"minecraft:bribeable": _feedMarker(HORSE_FEED)}
-zombieHorseComponentsDict = {"minecraft:bribeable": _feedMarker(HORSE_FEED)}
-llamaComponentsDict = {"minecraft:bribeable": _feedMarker(HORSE_FEED)}
+donkeyComponentsDict = {"minecraft:behavior.tempt": _HORSE_TEMPT}
+muleComponentsDict = {"minecraft:behavior.tempt": _HORSE_TEMPT}
 
-# 实体 -> 要追加的组件表（服务端在实体出现时逐个 AddActorComponent）
+# 实体 -> 要追加的组件表（服务端在实体出现时逐个 AddActorComponent）；骷髅马、僵尸马、羊驼不被马饲料吸引（JE 也是），没有要追加的
 livestockComponents = {
     "minecraft:horse": horseComponentsDict,
     "minecraft:donkey": donkeyComponentsDict,
     "minecraft:mule": muleComponentsDict,
-    "minecraft:skeleton_horse": skeletonHorseComponentsDict,
-    "minecraft:zombie_horse": zombieHorseComponentsDict,
-    "minecraft:llama": llamaComponentsDict,
     "minecraft:wolf": wolfComponentsDict,
 }
 

@@ -95,7 +95,7 @@ _EVENTS = (
     ("OnContainerFillLoottableServerEvent", None),           # 战利品箱第一次被打开、按战利品表生成物品时；匹配键由处理函数从 args["loottable"] 里取
     ("PlayerAttackEntityEvent", None),
     ("ProjectileDoHitEffectEvent", None),                    # 抛射物砸中东西；处理函数自己看 args["id"] 是什么抛射物
-    ("PlayerInteractServerEvent", _itemName),                # 玩家右键实体（读回 cancel 可取消）；匹配键是手里的物品名
+    ("PlayerDoInteractServerEvent", None),                   # 玩家真点了生物、它的 minecraft:interact 有一条对上了以后（不能取消）；处理函数自己读手里的东西
     ("DamageEvent", None),
     ("HealthChangeBeforeServerEvent", None),
     ("WillTeleportToServerEvent", None),

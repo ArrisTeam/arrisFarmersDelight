@@ -37,7 +37,6 @@ EVENTS = {
     "PlayerEatFoodServerEvent": ITEM,
     "ItemDurabilityChangedServerEvent": ITEM,
     "CraftItemOutputChangeServerEvent": ITEM,
-    "PlayerInteractServerEvent": ITEM,
     # 实体 / 玩家
     "AddEntityServerEvent": ENTITY_TYPE,
     "EntityDefinitionsEventServerEvent": EVENT_NAME,
@@ -45,6 +44,7 @@ EVENTS = {
     "OnContainerFillLoottableServerEvent": NO_KEY,
     "PlayerAttackEntityEvent": NO_KEY,
     "ProjectileDoHitEffectEvent": NO_KEY,
+    "PlayerDoInteractServerEvent": NO_KEY,         # 2026-12-10 T 波返修（Server/Livestock 喂食）：真点了生物才来；替掉了准星对上就来的 PlayerInteractServerEvent
     "DamageEvent": NO_KEY,
     "HealthChangeBeforeServerEvent": NO_KEY,
     "WillTeleportToServerEvent": NO_KEY,

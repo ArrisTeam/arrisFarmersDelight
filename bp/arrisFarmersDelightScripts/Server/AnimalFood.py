@@ -13,15 +13,21 @@
    换组以后组件回到定义里的值，所以换组事件之后都再看一遍。重复 AddActorComponent 同一个组件是覆盖（官方文档）。
 不相干的实体零开销：AddEntityServerEvent 按实体类型匹配，EntityDefinitionsEventServerEvent 按事件名匹配（读过的定义里的事件名）。
 数据 Shared/Data/Mobs.ANIMAL_FOOD；马饲料 / 狗粮、马和狼的吸引 / 讨食是 Server/Livestock.py。
+同一套调度还给狗粮 / 马饲料的使用者（马、驴、骡、骷髅马、僵尸马、羊驼、狼：Shared/Data/Mobs.FEED_INTERACTIONS）并喂食那一条交互
+（规则 Shared/Rules/FeedInteract.py：按定义栈认 minecraft:interact 现在的出处，本包那一条排最前、原来的照留；会换带它的组件组的事件也从定义里读），
+顺手去掉 2026-12-10 以前挂的 bribeable 记号。Server/Livestock 在真点了才来的 PlayerDoInteractServerEvent 里喂。
 """
 from .EventRegistry import registerHandler
 from .Helpers import PackJson
 from .Helpers.Engine import compFactory, levelId, GetEngineTypeStr
-from ..Shared.Data.Mobs import ANIMAL_FOOD
+from ..Shared.Data.Mobs import ANIMAL_FOOD, FEED_INTERACTIONS, FEED_USERS
 from ..Shared.Rules import AnimalFood as Rules
+from ..Shared.Rules import FeedInteract as Feed
 
 DELAY = 0.1         # 晚两拍：森罗物语厨房在下一帧（AddTimer 0）照定义整份打鸡的 tempt / ageable / breedable，我们排在它后面读回、合并
-_plans = {}         # 实体类型 -> Rules.Plan，读不到 / 看不懂的是 None（记一次，不再试）
+_plans = {}         # 实体类型 -> Rules.Plan，读不到 / 看不懂的是 None（记一次，不再试）；读过定义的都在（马类没有食物补丁，也是 None）
+_feeds = {}         # 狗粮 / 马饲料的使用者 -> Feed.Plan（定义里的 interact 在哪、会换它的事件），读不到定义的是 None
+_WATCHED = frozenset(ANIMAL_FOOD) | frozenset(FEED_INTERACTIONS)
 _events = set()     # 读过的定义里会换这几个组件所在组件组的事件名（活的：EntityDefinitionsEventServerEvent 按它匹配）
 _unread = set()     # 定义栈读不懂、已经记过日志的实体类型
 
@@ -46,48 +52,64 @@ def _scan(entityType):
 
 
 def planOf(entityType):
-    """这种动物的补丁（第一次用时读定义、算好记着）；读不到 / 看不懂是 None。"""
+    """这种动物的补丁（第一次用时读定义、算好记着）；读不到 / 看不懂是 None。喂食交互的那份一起算好，记在 _feeds。"""
     if entityType in _plans:
         return _plans[entityType]
     definition = Rules.parse(PackJson.read(Rules.definitionPath(entityType)), entityType) or _scan(entityType)
-    plan = Rules.plan(definition, ANIMAL_FOOD[entityType]) if definition is not None else None
-    if plan is None:
+    plan = Rules.plan(definition, ANIMAL_FOOD[entityType]) if definition is not None and entityType in ANIMAL_FOOD else None
+    if entityType in ANIMAL_FOOD and plan is None:
         print("[arrisFarmersDelight] %s：%s，不认农夫乐事的食物" % (entityType, "读不到实体定义" if definition is None else "定义里没有能补的组件"))
-    else:
+    elif plan is not None:
         if plan.missing or plan.unreadable:
             print("[arrisFarmersDelight] %s：定义里没有 %r、看不懂 %r，这几处不补" % (entityType, plan.missing, plan.unreadable))
         _events.update(plan.events)
+    if entityType in FEED_INTERACTIONS:
+        feed = Feed.plan(definition)
+        if feed is None:
+            print("[arrisFarmersDelight] %s：读不到实体定义，狗粮 / 马饲料喂不了" % entityType)
+        else:
+            _events.update(feed.events)
+        _feeds[entityType] = feed
     _plans[entityType] = plan
     return plan
 
 
 def apply(entityId):
-    """按实体现在的组件组、对着它现在的组件值下发补过的组件；实体没了、不是这几种动物、本包的条目都在了：什么都不发。"""
+    """按实体现在的组件组、对着它现在的组件值下发补过的组件、并喂食交互；实体没了、不是这几种动物、本包的条目都在了：什么都不发。"""
     entityType = GetEngineTypeStr(entityId)
-    plan = _plans.get(entityType) if entityType else None
-    if plan is None:
+    plan, feed = (_plans.get(entityType), _feeds.get(entityType)) if entityType else (None, None)
+    if plan is None and feed is None:
         return
     stack = compFactory.CreateEntityDefinitions(entityId).GetEntityDefinitions()
-    if Rules.current(plan, stack) is None and entityType not in _unread:
+    if not isinstance(stack, (list, tuple)) and entityType not in _unread:
         _unread.add(entityType)
-        print("[arrisFarmersDelight] %s 的定义栈读不懂（%r）：只下发顶层的组件" % (entityType, stack))
-    sends = Rules.send(plan, stack)
-    if not sends:
+        print("[arrisFarmersDelight] %s 的定义栈读不懂（%r）：只下发顶层的组件、不并喂食交互" % (entityType, stack))
+    sends = Rules.send(plan, stack) if plan is not None else []
+    if not sends and feed is None:
         return
     eventComp = compFactory.CreateEntityEvent(entityId)
-    for name, value in Rules.merged(plan, sends, eventComp.GetComponents()):
+    components = eventComp.GetComponents()
+    for name, value in Rules.merged(plan, sends, components) if sends else ():
         eventComp.AddActorComponent(name, value)
+    if feed is not None:
+        for name in Feed.stale(components):
+            eventComp.RemoveActorComponent(name)
+        current = components.get(Feed.INTERACT) if isinstance(components, dict) else None
+        text = Feed.send(feed, stack, current, FEED_INTERACTIONS[entityType], FEED_USERS)
+        if text is not None:
+            eventComp.AddActorComponent(Feed.INTERACT, text)
 
 
-@registerHandler("AddEntityServerEvent", match=ANIMAL_FOOD)
+@registerHandler("AddEntityServerEvent", match=_WATCHED)
 def OnAnimalAdded(args):
-    if planOf(args["engineTypeStr"]) is not None:
+    entityType = args["engineTypeStr"]
+    if planOf(entityType) is not None or _feeds.get(entityType) is not None:
         compFactory.CreateGame(levelId).AddTimer(DELAY, apply, args["id"])
 
 
 @registerHandler("EntityDefinitionsEventServerEvent", match=_events)
 def OnAnimalGroupsChanged(args):
     entityId = args["entityId"]
-    plan = _plans.get(GetEngineTypeStr(entityId))
-    if plan is not None and args["eventName"] in plan.events:
+    entityType = GetEngineTypeStr(entityId)
+    if any(one is not None and args["eventName"] in one.events for one in (_plans.get(entityType), _feeds.get(entityType))):
         compFactory.CreateGame(levelId).AddTimer(DELAY, apply, entityId)
