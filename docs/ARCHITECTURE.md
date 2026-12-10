@@ -1100,7 +1100,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   打中实体是 `hurt(thrown, 0)`：生物照常挨这一下、被击退（`LivingEntity.hurt` 的 `knockback(0.4, …)`，方向背着扔的人），玩家不被击退（`Player.hurt` 对 0 伤害直接返回 false）。
   基岩的投掷物组件 `impact_damage.knockback` 分不了目标（`filter` 只管伤害，Strata 引擎研究 projectile.md §2.1），所以 JSON 照旧开着击退，
   打中玩家的那一下由 `Tools.OnRottenTomatoKnock` 在 `DamageEvent` 里把 `knock` 关掉（对照表 C-086）；伤害 0、不击退、不点火的一下引擎整个不算（COMBAT_ENGINE §2.1）。
-  生物被击退的方向和大小是引擎的（基岩的投掷物顺着飞的方向推），没照 JE 的"背着扔的人、0.4"改。游戏内自检 `Server/Debug/McdkRottenTomatoTest.py`（`mcdk_test_tomato_knock_*`）。
+  生物被击退的方向和大小是引擎的（基岩的投掷物顺着飞的方向推），没照 JE 的"背着扔的人、0.4"改。游戏内自检 `Server/Debug/McdkRottenTomatoTest.py`（`mcdk_test_tomato_knock_*`；
+  2026-12-10 实机：探针读到打中玩家那一下 `knock` 是 False、打中猪那一下是 True，玩家没动，猪被推开 1.78 格）。
   砸中东西冒的碎块照 JE 的 12 颗（`handleEntityEvent(3)` 的 `ItemParticleOption`；JSON 的 `particle_on_hit.num_particles`，原来 6 颗，对照表 C-088）：
   基岩的 `iconcrack` 也是这件物品图标的碎块，往哪儿飞、飞多快是引擎的（JE 是各向 ±0.1、往上再 +0.1），没对。
   发射器射不出烂番茄（对照表 C-090），见「和 JE 的出入」。
@@ -1925,7 +1926,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   本包的烂番茄是旧格式物品（`bp/netease_items_beh/`：`Item::initServer` 只读一小套键，没有这个组件），扔出去靠脚本（`ItemUseAfterServerEvent` 里 `CreateProjectileEntity`）。
   网易旧格式另有 `custom_item_type: projectile_item` + `netease:projectile`（官方文档「自定义远程武器」3.3.1，右键就射），3.9 的反编译里这个类只改写了 `use`，
   没看到发射器那一支，多半照样吐物品（没量）。改成组件式物品就进不了「农夫乐事」创造栏页签（刀就是因为这个去了原版装备页，见「刀」），这一波没改，等用户定。
-  发射器现在怎么吐它没量过：游戏内自检 `McdkRottenTomatoTest.mcdk_test_tomato_dispense_*`（带一台装雪球的作对照）读得出来。
+  2026-12-10 实机（游戏内自检 `McdkRottenTomatoTest.mcdk_test_tomato_dispense_*`，带一台装雪球的作对照）：雪球那台射出了投掷物，
+  烂番茄那台把它当物品吐出来（装着 `arris:rotten_tomato` 的掉落物）。
 - 滋养时饥饿条镀金、舒适时生命条滚动（JE 两个客户端叠层）：原版 HUD 的饥饿条 / 生命条附加包改不了。
 - 食物给的滋养、蛋糕片和四种派片给的速度不冒粒子、也不显示图标（JE `FoodValues` 的 `MobEffectInstance(…, ambient false, visible false)`，`showIcon` 跟着 `visible`；
   对照表 C-021、C-022）：食物 JSON 写不了"不冒粒子"，吃下的下一刻（JSON 的效果已经加上）按原来的时长、等级换成不冒粒子的（`Server/FoodEffects.py` 的

@@ -15,6 +15,8 @@ start：第一个玩家头顶上方 30 格摆一条 11 × 3 的石头地面（�
 collect 返回：moved {player, pig: 水平挪了几格}、damage_events [(目标类型, 投射物类型, knock)]。
 算过的标准（ok）：探针记到打中玩家、打中猪各一次（投射物都是 arris:rotten_tomato），玩家那次 knock 是 False、猪那次是 True；
 玩家水平挪动不到 0.05 格，猪挪了 0.2 格以上（JE 的 knockback 0.4；猪自己走 0.8 秒挪不了这么多，读数照实列出）。
+2026-12-10 主会话实机（3.10.0.467018，没装前置包）：过——探针 [猪, arris:rotten_tomato, True]、[玩家, arris:rotten_tomato, False]，
+玩家挪 0.0 格、猪挪 1.781 格。
 二、发射器（C-090 没改，量的是现在的样子；两步，中间等约 3.5 秒）：
     return T.mcdk_test_tomato_dispense_start()     # 摆两台朝上的发射器（aux 1），各装 4 个烂番茄 / 雪球（原版的对照），核对摆上了、装上了
     return T.mcdk_test_tomato_dispense_collect()   # 约 3.5 秒后：交回结果；太早调说 too early
@@ -23,6 +25,8 @@ start：第一个玩家头顶上方 30 格、往南 6 格起摆，0.5 秒后在�
 collect 返回：added {tomato, snowball: [(类型, 物品名, id)]}、left（各剩几个）、tomato_shot（出来了 arris:rotten_tomato 投掷物）、
 tomato_dropped（出来的是装着烂番茄的掉落物）。ok 只看对照：雪球那台射出了 minecraft:snowball、剩 3 个（场景和读法是对的）；
 烂番茄那台照推断是 tomato_dropped（旧格式物品没有 minecraft:projectile，发射器原样吐出来），读数照实交回，不算进 ok。
+2026-12-10 主会话实机：雪球那台射出 minecraft:snowball、剩 3 个；烂番茄那台吐出来的是装着 arris:rotten_tomato 的掉落物
+（tomato_dropped True、tomato_shot False），和推断一样。
 """
 import math
 
