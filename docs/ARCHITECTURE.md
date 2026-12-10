@@ -1956,6 +1956,12 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   时长是引擎按附加值给的那朵花的，和 JE 的 6 / 10 / 8 秒不一定一样（没量）。`tests/test_wild_crop_stews.py` 守着（对着原版配方核附加值、对着 JE 源码核效果），
   登记上了没有：游戏内自检 `Server/Debug/McdkStewTest`。野生稻在 JE 是高花（`tall_flowers`），不做炖菜，蜜蜂认它见「战利品、刀与喂养」；
   末影人能搬六种野生作物（原版的 `enderman_holdable` 含 `#minecraft:small_flowers`）没做。
+- 厨锅、煎锅被炸掉时锅本身总是掉（对照表 B-088）：JE 两张战利品表都带 `survives_explosion`，锅本身（带着菜和名字的厨锅、存着的那把煎锅）
+  在会衰减的爆炸里按 1 / 爆炸半径掉——1.20.1 缺省的游戏规则下 TNT 不衰减（总掉），苦力怕 1/3（闪电苦力怕 1/6），床、重生锚 1/5，末影水晶 1/6；
+  没掉的那口锅连菜一起没了。锅里的食材、容器格、成品格（`getDroppableInventory`，不含盛着菜的那一格）、煎锅上的那件东西是 `onRemove` 掉的，不看爆炸，经验照常给。
+  这边锅本身由脚本在 `BlockRemoveServerEvent` 里掉（`CookingPot.OnCookingPotRemove`、`Skillet.py` → `SkilletItem.dropStored`），总是掉：`ExplosionServerEvent` 只给炸掉的方块
+  （每格能单独取消）、爆炸的位置和创建者（官方文档：苦力怕的爆炸创建者是 None），没有半径，分不出是苦力怕还是 TNT，算不出 JE 的概率；
+  ModAPI 里没找到别的能拿到半径的事件。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
 - 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀附魔槽位是 sword（2026-12-09 起是组件式物品，
   之前是 `netease:weapon` 的 sword 型），引擎按槽位验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
