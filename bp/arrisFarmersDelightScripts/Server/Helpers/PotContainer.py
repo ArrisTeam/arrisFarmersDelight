@@ -11,6 +11,7 @@
 """
 import random
 
+from .Drops import PopFromPot
 from .Engine import compFactory, levelId, System
 from ...Shared.Rules import CookingPot as CookingPotRules
 from ...Shared.Rules import ItemUserData
@@ -132,14 +133,13 @@ def addMeals(blockEntityData, meal, count):
 
 
 def spill(dimensionId, blockPos, item):
-    """用料剩下的空容器掉在锅上方（FD 的 ejectIngredientRemainder：厨师不在场、没人接时）。"""
-    x, y, z = blockPos
-    System.CreateEngineItemEntity(item, dimensionId, (x + 0.5, y + 1.0, z + 0.5))
+    """用料剩下的空容器从锅的侧面弹出去（FD 的 ejectIngredientRemainder，Helpers/Drops.PopFromPot；厨师不在场、没人接时）。"""
+    PopFromPot(dimensionId, blockPos, item)
 
 
 def cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItemList, times=1, sink=None):
     """煮出 times 份：每个非空食材格扣 times 件（slots 就地更新），吐出余料，预览槽加 times 份成品，记下煮了 times 份。
-    sink(物品) 返回真表示余料有人接了（厨师在工位时交给他）；没人接就 spill 掉在锅上方。"""
+    sink(物品) 返回真表示余料有人接了（厨师在工位时交给他）；没人接就 spill 从锅的侧面弹出去。"""
     for pushItem in pushItemList or []:
         output = {"newItemName": pushItem[0], "newAuxValue": pushItem[1], "count": times}
         if sink is None or not sink(output):

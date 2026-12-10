@@ -3,7 +3,8 @@
 """东西从方块里掉出来 / 弹出去（Shared/Rules/ItemDrops.py 的位置和初速，Server/Helpers/Drops.py 把它们交给引擎）对 JE：
 Containers.dropItemStack（ItemUtils.dropItems 对炉灶的每个烤位调它）：x、z 在 0.125 .. 0.875，y 在 0 .. 0.75，一次掉 10..30 个，初速三角分布（横向 0、竖直 0.2，偏差 0.11485）；
 FD 的 ItemUtils.spawnItemEntity 烤好弹出：横向高斯乘 0.01、往上 0.1；砧板切出一件（CuttingBoardBlockEntity.java:89-92）：从板的 FACING 逆时针那一边、离中心 0.2、离底 0.2 弹出，
-初速 stepX * 0.2、0、stepZ * 0.2；煎锅煎好一件（SkilletBlockEntity.java:102-105）：从锅心上 0.3、FACING 顺时针那一边，初速 stepX * 0.08、0.25、stepZ * 0.08。
+初速 stepX * 0.2、0、stepZ * 0.2；煎锅煎好一件（SkilletBlockEntity.java:102-105）：从锅心上 0.3、FACING 顺时针那一边，初速 stepX * 0.08、0.25、stepZ * 0.08；
+厨锅用料剩下的空容器（CookingPotBlockEntity.java:366-374）：FACING 逆时针那一边、离中心 0.25、离底 0.7，初速 stepX * 0.08、0.25、stepZ * 0.08。
 """
 from __future__ import print_function
 
@@ -159,6 +160,25 @@ def testScatterItemSplitsBigStacksIntoChunksAndKeepsTheirOtherKeys():
     assert all(spawned["extraId"] == "marked" and spawned["newItemName"] == "minecraft:bread" for spawned, _dim, _pos in fake.spawned)
     assert len(set(pos for _item, _dim, pos in fake.spawned)) == 1 and len(fake.motions) == len(fake.spawned)
     assert item["count"] == 50, "传进来的那件不被改"
+
+
+
+def testThePotEjectsTheLeftoverContainerFromItsCounterClockwiseSideLikeTheBoard():
+    """FD 的 CookingPotBlockEntity.ejectIngredientRemainder（java:366-374）：FACING.getCounterClockWise() 那一边、离中心 0.25、离底 0.7，
+    初速 stepX * 0.08、0.25、stepZ * 0.08。厨锅的 FACING 和砧板一样朝着放它的玩家（getHorizontalDirection().getOpposite()），所以和砧板同一边（B-074）。"""
+    for direction in range(4):
+        dx, dz = _javaBoardSide(direction)
+        at, motion = Rules.potPop(direction)
+        assert at == (0.5 + dx * 0.25, 0.7, 0.5 + dz * 0.25), (direction, at)
+        assert motion == (dx * 0.08, 0.25, dz * 0.08), (direction, motion)
+    for direction in range(4):
+        fake.reset()
+        fake.blockAux[(0, (10, 64, 10))] = direction
+        bucket = {"newItemName": "minecraft:bucket", "newAuxValue": 0, "count": 1}
+        entityId = Drops.PopFromPot(0, (10, 64, 10), bucket)
+        (_item, _dim, at), = fake.spawned
+        dx, dz = _javaBoardSide(direction)
+        assert at == (10.5 + dx * 0.25, 64.7, 10.5 + dz * 0.25) and fake.motions[entityId] == (dx * 0.08, 0.25, dz * 0.08), direction
 
 
 if __name__ == "__main__":

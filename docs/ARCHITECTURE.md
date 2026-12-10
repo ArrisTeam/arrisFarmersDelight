@@ -774,7 +774,10 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
 `tests/test_remainders.py` 有 `.refs` 时逐条对 JE：`ModItems` 里 `bowlFoodItem`（剩碗）、`drinkItem`（剩玻璃瓶）、写了 `craftRemainder` 的 36 样加原版自带剩余物的 5 样，
 厨锅的 14 条覆盖照 `CookingPotBlockEntity`（对照表 B-073：原来漏了闪亮沙拉，JE 是 `bowlFoodItem`；现在没有配方拿它当料，补的是表）：
 
-- **厨锅**：`Shared/Rules/CookingPot.pushItemsOf`，出一份吐出配料剩下的容器（番茄酱进锅会吐碗）。
+- **厨锅**：`Shared/Rules/CookingPot.pushItemsOf`，出一份吐出配料剩下的容器（番茄酱进锅会吐碗）。没人接时照 JE 的 `ejectIngredientRemainder`
+  从锅的侧面弹出去（对照表 B-074；`Helpers/PotContainer.spill` → `Helpers/Drops.PopFromPot`，位置和初速在 `Shared/Rules/ItemDrops.potPop`）：锅的朝向（JE 的 FACING，
+  和砧板一样朝着放它的玩家）逆时针那一边、离锅心 0.25、离底 0.7，初速往那边 0.08、往上 0.25。原来是锅上方 1 格、没有初速。和砧板、煎锅弹出同一个 `PopItem`
+  （掉落物生成后 `SetMotion`；2026-12-09 实机量过刀切蛋糕片走这条路，位置、初速都对）；厨锅这一条没在游戏里看过。
 - **工作台**（`Server/CraftReturns.py`）：照 JE 的 `ResultSlot.onTake`——做完一份，每格原料的剩余物放回原来那格（那格空了才放得回，同种就叠上去），
   否则进背包，背包满了掉在脚下。
   - 有序配方把剩余物写进 `result` 数组，引擎自己给（原版蛋糕就是这样还桶的）。

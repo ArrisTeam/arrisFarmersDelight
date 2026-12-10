@@ -149,8 +149,9 @@ def testTheEmptyContainerFallsBesideThePotWhenNobodyIsHere():
     _cocoa()
     K.alone(12.0)
     assert K.preview()["count"] == 1
-    assert [(item["newItemName"], where) for item, dim, where in fake.spawned] == [("minecraft:bucket", (10.5, 65.0, 10.5))], \
+    assert [(item["newItemName"], where) for item, dim, where in fake.spawned] == [("minecraft:bucket", (10.75, 64.7, 10.5))], \
         fake.spawned
+    assert list(fake.motions.values()) == [(0.08, 0.25, 0.0)], "JE 的 ejectIngredientRemainder：朝南放的锅从东边（FACING 逆时针）弹出去，带初速（B-074）"
 
 
 def testTheExperienceOfABatchIsGivenOnceToWhoeverServesFirstAtTheirFeet():

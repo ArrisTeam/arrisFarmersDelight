@@ -4,7 +4,7 @@
 照 JE：Containers.dropItemStack（ItemUtils.dropItems 对炉灶的每个烤位调它）：一叠东西从方块里随机一点掉出来（x、z 离边至少半个掉落物宽，y 在底下四分之三里），
 一次掉 10..30 个，每个掉落物带一点随机的初速（三角分布，横向以 0 为中心、竖直以 0.2 为中心）；FD 的 ItemUtils.spawnItemEntity 烤好弹出时给的初速
 （AbstractStoveBlockEntity.cookAndOutputItems:128-130）。初速的单位和 JE 的 setDeltaMovement 一样：每刻几格。随机数由调用方给（random 模块或 random.Random），测试里可以换成定的。
-砧板切出来的一件、煎锅煎好的一件不是随机的：从方块的侧面弹出去，朝哪边看方块的朝向（boardPop / panPop）。
+砧板切出来的一件、煎锅煎好的一件、厨锅用料剩下的空容器不是随机的：从方块的侧面弹出去，朝哪边看方块的朝向（boardPop / panPop / potPop）。
 """
 from .Placement import FACING_VECTORS
 
@@ -18,6 +18,8 @@ BOARD_SIDE, BOARD_HEIGHT = 0.2, 0.2  # 砧板切出来：离方块中心往侧�
 BOARD_SPEED = 0.2                    # 砧板切出来：侧面方向的初速（stepX * 0.2F，竖直 0.0F，java:92）
 PAN_HEIGHT = 0.3                     # 煎锅煎好：离方块底 0.3，在方块中心正上（SkilletBlockEntity.java:104）
 PAN_SPEED, PAN_UP = 0.08, 0.25       # 煎锅煎好：侧面方向 stepX * 0.08F、往上 0.25F（java:105）
+POT_SIDE, POT_HEIGHT = 0.25, 0.7     # 厨锅用料剩下的容器：离方块中心往侧面 0.25、离方块底 0.7（CookingPotBlockEntity.ejectIngredientRemainder:368-370）
+POT_SPEED, POT_UP = 0.08, 0.25       # 厨锅用料剩下的容器：侧面方向 stepX * 0.08F、往上 0.25F（java:371-372）
 
 
 def triangle(mode, deviation, rand):
@@ -46,7 +48,8 @@ def _side(direction):
     """方块侧面那一向的水平单位向量 (x, z)：direction 是方块的 direction 状态（0 南 1 西 2 北 3 东，也是 Placement.FACING_VECTORS 的下标）。
     砧板的 direction 就是 JE 的 FACING（朝着放它的玩家），切出来的弹向 FACING.getCounterClockWise()（CuttingBoardBlockEntity.java:89）；
     煎锅的 direction 是锅柄朝的方向（也朝着放它的玩家），JE 的 FACING 是反过来的（玩家面朝的方向，SkilletBlock.getStateForPlacement），
-    煎好的弹向 FACING.getClockWise()（SkilletBlockEntity.java:102）：两个都是 direction 逆时针转一格，即下标减 1。"""
+    煎好的弹向 FACING.getClockWise()（SkilletBlockEntity.java:102）：两个都是 direction 逆时针转一格，即下标减 1。
+    厨锅和砧板一样（CookingPotBlock.getStateForPlacement：FACING 朝着放它的玩家），剩下的容器弹向 FACING.getCounterClockWise()（CookingPotBlockEntity.java:367）。"""
     step = FACING_VECTORS[(direction - 1) & 3]
     return step[0], step[2]
 
@@ -61,3 +64,9 @@ def panPop(direction):
     """煎锅煎好的一件：(离方块角的位置 (x, y, z)，占方块边长的比例, 初速)。"""
     dx, dz = _side(direction)
     return (0.5, PAN_HEIGHT, 0.5), (dx * PAN_SPEED, PAN_UP, dz * PAN_SPEED)
+
+
+def potPop(direction):
+    """厨锅用料剩下的空容器：(离方块角的位置 (x, y, z)，占方块边长的比例, 初速)。"""
+    dx, dz = _side(direction)
+    return (0.5 + dx * POT_SIDE, POT_HEIGHT, 0.5 + dz * POT_SIDE), (dx * POT_SPEED, POT_UP, dz * POT_SPEED)
