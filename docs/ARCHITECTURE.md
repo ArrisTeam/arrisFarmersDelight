@@ -1488,11 +1488,18 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   游戏内自检 `Server/Debug/McdkCabinetTest`（照客户端的样子报开 / 关走一遍人头和声音：场地在玩家 8 格以内、两个橱柜直接带 aux 3 / 5 放；
   再让玩家面朝四个方向各放一个橱柜读 aux；`tests/test_cabinet_selftest.py` 离线把它整条跑一遍）。2026-12-09 实机真开真关过（`PlayerUseItemToPos` 打开、
   Esc 关上，橱柜在玩家 3 格内）：开、关各只发一次木桶的开 / 关声，人头记上又清空，连做两轮一样；声音还没有人听过。
-  橱柜"开着"的样子（JE 的 OPEN 状态，对照表 A-193）还没做，先量（2026-12-10）：要给 `netease:block_chest` 加一个自定义状态、按状态换柜门那一面，
-  没量过的是旧存档里已经摆着的橱柜换了定义以后朝向和东西还在不在、新状态占 aux 的哪几位（`chestFrontOfAux` 按 aux 读朝向）、新格式的 permutation 认不认引擎
-  自己加的 `facing_direction`（Strata 不认）、有人开着箱子界面时 `SetBlockStates` 会不会关掉界面。Strata 知识库：旧管线里贴图写成数组时第 k 个排列用第 k 项、
-  1.10 格式的方块用 `properties` 写状态、各状态按名字降序从低位起占位，`netease:face_directional`（`block_chest` 注册时引擎自己加的）加状态的先后没读到。
-  探针自检 `Server/Debug/McdkCabinetProbeTest`（要一个只在本机装的探针方块 `arrisprobe:cabinet`，不进仓库；`tests/test_cabinet_probe_selftest.py`）。
+  橱柜"开着"的样子（JE 的 `CabinetBlock.OPEN`：有人看着时换成开着门的模型、正面换一张贴图，对照表 A-193）没做，做不到。思路是给橱柜加一个自定义状态、
+  有人开着时（就是放开门声 / 关门声的那两个时刻）`SetBlockStates` 换过去、按状态换柜门那一面。2026-12-10 实机（3.10.0.467018，单机）拿一个只在本机装的
+  探针橱柜（照橱柜写的 `netease:block_chest`，四个朝向各摆一口、各放了苹果，存盘后换定义、重启再读）量了两种写法：
+  - 旧格式（1.10，橱柜现在的写法）在 `description.properties` 里加一个状态：方块照样注册上，但引擎不给它加这个状态——日志 `has 6 permutations`
+    （只有 `facing_direction` 的 6 个），`GetBlockStates` 里只有 `facing_direction`；`SetBlockStates` 带上它返回 True、什么都不变（aux、方块态都原样），
+    引擎日志每次一行 `old block states can not find state with name:… it will be upgraded to a new state or not working`。存档里四口的朝向、苹果都还在。
+  - 新格式（1.21.90）写 `states` + 按 `facing_direction` 写的 permutations：注册得上（12 个排列），箱子界面照常开（`netease_custom_chest_screen`）。
+    但自定义状态占 aux 的最低位（aux = 这个状态 + 2 × `facing_direction`），旧存档里按旧格式存的 aux 2 / 3 / 4 / 5（柜门朝北 / 南 / 西 / 东）
+    读成 `facing_direction` 1 / 1 / 2 / 2、状态 0 / 1 / 0 / 1——摆着的橱柜朝向全乱；而且状态一变柜里的东西就掉出来：现放一口、0 号格放 5 个苹果，
+    `SetBlockStates` 把状态设成 1（返回 True，aux 4 → 5），0 号格当场空了、旁边多一个装着 5 个苹果的掉落物；开着界面时改也一样（界面不关，格子空了）。
+  也就是旧格式没有状态可换，新格式换状态等于把箱子拆了重放，"有人开着时换方块状态"这条路走不通。还有一条没做的路：不动方块，有人开着时
+  在柜门那一面贴一张开门贴图的粒子（和「煎锅 / 炉灶上东西朝上那面的熟色」一样是贴着一个面放的粒子；亮度和方块面不完全一样，可能看得出浮在上面）。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
     判断用掉落物碰撞盒（0.25）与收集区严格相交（边贴边不算）。
@@ -1919,6 +1926,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   （官方文档：枚举的方式配置、不支持附加值），连不连是引擎每次画、每次算选取框时看邻居在不在名单里，没有"放下那一刻"的记号；按名单常连实心方块，
   贴着墙从上往下挂的每一节绳子都会往墙里伸臂（JE 只有点侧面放的那一节，邻居一变也断开），所以只连铁栏杆一类和墙（见「篮子、绳子、安全网、炉灶」）。
   原版的铁栏杆、玻璃板、墙自己连不连过来是引擎的事（JE 里连，因为绳子是 `IronBarsBlock`），附加包改不了。
+- 橱柜开着门的样子（JE 的 `CabinetBlock.OPEN`，对照表 A-193）：箱子式方块（`netease:block_chest`）旧格式加不上自定义状态（引擎不注册它、`SetBlockStates`
+  不起作用）；新格式的自定义状态占 aux 的最低位，旧存档里摆着的橱柜朝向会读错，而且状态一变柜里的东西就掉出来（2026-12-10 实机，见「篮子、绳子、安全网、炉灶」
+  的橱柜一条）。没做的另一条路：有人开着时在柜门那一面贴一张开门贴图的粒子。
 - 声音（见「声音（对照 JE）」）：
   - 厨锅烧着时的沸腾声是方块实体模型的动画放的，传不了音量音调：JE 每声在 0.9 ~ 1.1 里随机的音调只能拆成定义里五档等概率的变体，
     节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时换汤沸声照 JE 做了（2026-12-09，对照表 C-234：服务端推 `mod_meal`）。
