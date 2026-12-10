@@ -16,6 +16,9 @@ start：主手换成一把煎锅、副手清空（原来的记着），玩家脚
 mark(名字)：把上一次 mark 之后记下的提示（语言文件的键）归到这个名字下。
 collect 返回 tips：{名字: [键]}；ok：air 里有 item.farmersdelight.skillet.how_to_cook，block 里一句都没有；placed：这一轮新放下的煎锅方块。
 收尾：提示函数换回去，主手 / 副手照原样，营火那一格换回原来的方块，这一轮新放下的煎锅不掉东西地拆掉（照创造模式拆）。
+2026-12-10 实机（主会话投递的按键，3.10.0.467018，没装前置包）：ok——朝天潜行右键，air 里有 item.farmersdelight.skillet.how_to_cook；
+看着脚边地面潜行右键，block 里一句都没有，那一下在地上放下了一口煎锅（placed 一格）。客户端报"按着"和引擎发"点到方块"谁先到、隔多久没量
+（SkilletHand 两种先后都照顾到；这一轮 air、block 两次都对）。
 """
 import math
 import time

@@ -13,11 +13,16 @@ Server/Straw.OnBalePlaced 照点的面写方块态。手里原来的东西放完
 collect 返回：
 - cells：每一下点的面、方块放在哪、读回来的方块名和方块态（GetBlockStates）；ok：稻草捆点上下是 y、南北是 z、东西是 x，稻米捆朝着点的那一面，
   arris:legacy_direction 都是 0；
-- aux：GetBlockStatesFromAuxValue 把 aux 0..3 拆成方块态的样子（旧存档里的捆 aux 是 0..3；要是引擎按 aux 读旧存档，读出来就是这个——
+- aux：GetBlockStatesFromAuxValue 把 aux 0..3 拆成方块态的样子（旧存档里的捆 aux 是 0..3，引擎读档就是这么拆的，见下面的第 2 步——
   该都是竖着 / 朝上，0..3 落进 arris:legacy_direction）和 GetBlockAuxValueFromStates 把"横着 x / 朝北"拼回 aux 的样子，只记不判；
 - props：两种捆的挖掘时间（GetDestroyTotalTime，空手 / 铁锄，2026-12-09 实机旧写法是 0.75 / 0.12）和 GetBlockBasicInfo 的 solid、
   blockLightAbsorption（旧写法 True / 15）；props_ok 是这几个数和旧写法一样（铁锄的允许差 0.02）。
 收尾：摆的方块和放下的捆换回原来的方块。
+2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：start 12 下 used 都是 True；collect ok、props_ok——稻草捆点下 / 上是 y、点北 / 南是 z、
+点西 / 东是 x，稻米捆朝着点的那一面，legacy_direction 都是 0；挖掘时间两种捆都是空手 0.75、铁锄 0.12，solid True、挡光 15（和旧写法一样，
+新格式里 netease:tier 管用）；aux：states_of_aux 0..3 都是竖着 / 朝上 + legacy 0..3，aux_of_turned 稻草捆 4、稻米捆 8。
+引擎日志：Block tile.arris:rice_bale has 24 permutations。同一天 McdkBaleFallTest（简单难度）10 格高摔在石头上 7 点、两种捆上各 2 点：
+新格式里 netease:on_before_fall_on 照样起作用。
 
 旧存档里的捆（改之前是 netease:face_directional，存档里记着方块态 direction 0..3 和 val）读出来是什么样，要两个版本各跑一步：
 1. 用改之前的版本（还是 face_directional 的那一版）进世界，execute_code 跑下面这段，记下返回的坐标，存盘（暂停菜单开合一次、等 6 秒）、停游戏：
@@ -31,8 +36,10 @@ collect 返回：
 2. 换成这一版、完整重启进同一个世界：
        return T.mcdk_test_bale_old_read(x, y, z)     # 第 1 步返回的坐标
    返回 cells：八块各自的方块名、方块态、aux；ok：都还是那种捆、都是竖着 / 朝上（arris:axis y / arris:facing up）。
-   legacy 是每块读到的 arris:legacy_direction：全是 0 说明引擎按方块态名字对（direction 不认识、丢掉），0..3 跟着原来的朝向说明是按 val 拆的
-   （两条路样子都一样，见 Shared/Rules/BaleFacing 的说明）。读完不拆，留在原地。
+   legacy 是每块读到的 arris:legacy_direction：0..3 跟着原来的朝向说明引擎是按 val（aux）拆的，全是 0 才是按方块态名字对。读完不拆，留在原地。
+   2026-12-10 实机（主会话：main a24ff58 摆、存盘，换成这一版完整重启）：ok，8 块都还是那种捆、都竖着 / 朝上，
+   legacy 是 [0, 1, 2, 3, 0, 1, 2, 3]，aux 读回来还是 0..3——引擎按 aux 读旧存档，arris:legacy_direction 接住了旧的 0..3，
+   不能去掉（去掉的话旧的 aux 1..3 落进 arris:axis / arris:facing 的位，见 Shared/Rules/BaleFacing 的说明）。
 """
 import math
 

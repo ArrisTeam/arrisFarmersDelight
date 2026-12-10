@@ -1350,7 +1350,8 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   雪只有一层的算（`SnowLayerBlock.canBeReplaced`；基岩版 `snow_layer` 的方块态 `height` 0），基岩版的名字和地物"上面一格可替换"那张名单是同一张
   （`Shared/Rules/Replaceable.py`，`tests/test_replaceable.py` 核两张一样）。2026-12-10 之前只放进空气（草丛里放不下）。被替换掉的草、雪不掉东西（`SetBlockNew` 的替换，
   JE 的 `BlockItem.place` 也不掉）。煎锅方块写了 `netease:water_source`：放进水源格时水留在液体层里，含水的锅照下一条处理（JE 的 WATERLOGGED）。
-  派还是只放进空气（JE 的派也照 `BlockItem` 放，这一条只改了煎锅）。游戏内自检 `Server/Debug/McdkSkilletPlaceTest` 放进水、草、一层雪、两层雪、熔岩、花各读一次（还没在游戏里跑）。
+  派还是只放进空气（JE 的派也照 `BlockItem` 放，这一条只改了煎锅）。游戏内自检 `Server/Debug/McdkSkilletPlaceTest` 放进水、草、一层雪、两层雪、熔岩、花各读一次，
+  2026-12-10 实机六格都对：水里放进去、液体层是水、拆完那一格是水；草、一层雪那一格放进去；两层雪放到雪上面、雪还在；熔岩里放进去、熔岩没了；虞美人放不进、花还在。
 - 拆掉：方块的战利品表改成空的（`air_loot.json`），`Skillet.OnSkilletRemove`（`BlockRemoveServerEvent`）调 `SkilletItem.dropStored` 掉出存着的那件；
   创造模式在 `ServerPlayerTryDestroyBlockEvent` 记一笔（`SkilletRules.BreakMarks`，按位置、5 秒过期），方块真没了时认这笔记录不掉煎锅；
   没存过的（/setblock、旧存档）掉一把新的。方块的火焰附加读 `skilletItem`，`Skillet._timerStart` 换成倒计时起点（秒数 + 1）。
@@ -1397,7 +1398,7 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   每 0.2 秒报一次，`RightClickReleaseClientEvent` 报松开（`Client/Input.py` + `SkilletHandRules.HoldReporter`，RPC `SkilletUseHeld`）；服务端按最后一次"按着"的时间判断还按不按着
   （超过 0.8 秒没消息就当松手）。每次"按着"没有在煎的话就是 JE 的 `use()`：主手煎锅，着火或脚下 3x3x3 有热源（只看方块名，不看营火 / 炉灶点没点着，与 JE 一致），
   副手食物在 `CanCookedFoodDict`（= JE 营火配方 16 条，补上了海带），头没泡在水里（脚 + 1.62 那一格的液体层）→ 开始；副手没食物 / 不能煎提示"用另一只手拿着原料！"，
-  泡在水里提示"在水里可没法煎啊……"，没热源什么都不说。潜行右键方块是放煎锅（JE 的 `useOn` 吃掉这一下、不走 `use()`）：不提示、不开始煎；潜行对着空气右键照样走 `use()`，照样提示、照样能煎（对照表 B-141；2026-12-10 之前潜行一律不提示）。服务端分不出"按着"的报告是点了方块还是点了空气，靠 `SkilletItem.OnUseSkilletItem`（潜行拿煎锅右键方块时引擎发的 `ServerItemUseOnEvent`）报一声 `SkilletHand.onUsedOnBlock`：它可能比"按着"的报告早到也可能晚到，所以潜行时要提示的话等 0.2 秒、看按下前后 0.3 秒以内有没有点到方块；晚到的那种这一下可能已经开始煎了（生存模式下煎锅随即放下、手里没了，下一步就停）。两个事件的先后和间隔没量过：游戏内自检 `Server/Debug/McdkSkilletTipTest`（要投递 Shift + 右键，对着空气一次、对着方块一次）。按满 6 / 4 / 3 秒做好：副手少 1 件（创造模式也扣，JE 就是这样）、
+  泡在水里提示"在水里可没法煎啊……"，没热源什么都不说。潜行右键方块是放煎锅（JE 的 `useOn` 吃掉这一下、不走 `use()`）：不提示、不开始煎；潜行对着空气右键照样走 `use()`，照样提示、照样能煎（对照表 B-141；2026-12-10 之前潜行一律不提示）。服务端分不出"按着"的报告是点了方块还是点了空气，靠 `SkilletItem.OnUseSkilletItem`（潜行拿煎锅右键方块时引擎发的 `ServerItemUseOnEvent`）报一声 `SkilletHand.onUsedOnBlock`：它可能比"按着"的报告早到也可能晚到，所以潜行时要提示的话等 0.2 秒、看按下前后 0.3 秒以内有没有点到方块；晚到的那种这一下可能已经开始煎了（生存模式下煎锅随即放下、手里没了，下一步就停）。游戏内自检 `Server/Debug/McdkSkilletTipTest`（要投递 Shift + 右键，对着空气一次、对着方块一次）2026-12-10 实机：朝天那一下提示了"用另一只手拿着原料！"，看着脚边地面那一下一句没说、放下了一口煎锅；两个事件的先后和间隔没量过。按满 6 / 4 / 3 秒做好：副手少 1 件（创造模式也扣，JE 就是这样）、
   成品进背包（`GiveOrDropItem`，满了掉脚下）、不磨损煎锅；中途松手、换主手物品、掉线什么都不做——食物到做好那一刻才从副手拿走，所以不会丢东西
   （JE 是开始就拿走、松手放回背包）。按住不放，下一次"按着"的报告接着煎下一件（JE 按住右键每 4 刻重新使用）。滋滋声每刻 1/50（每 0.25 步 9.6%），音量 0.4、音调 0.9~1.1、
   位置是脚下 x / z 各加 0.5（`SkilletHandRules.SIZZLE_VOLUME / sizzlePitch / soundSpot`），经 `Fx.ToAllPlayerPlaySound` 广播：JE 是 `playLocalSound`，
@@ -1552,12 +1553,13 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   和绳子自己）或者在 `#minecraft:walls` 里（`RopeBlock.java:95-122,140-153`）。这边的名单是绳子、铁栏杆、玻璃板、16 种染色玻璃板、26 种墙（和绳栅栏门那张一样；另有钟，见下一条），
   模型的四条臂、选取框的四条臂都按 `query.is_connect` 开关（2026-12-10 之前名单里只有绳子）。"连实心的面"做不到，见「和 JE 的出入」。
   `tests/test_rope_block.py` 守着；`McdkRopeTest.mcdk_test_rope_connect` 摆铁栏杆、玻璃板、墙、石头读选取框：2026-12-10 实机挨着铁栏杆、玻璃板、墙的那根
-  读回 (0, 0, 0, 9, 16, 16)（往北、南、西伸臂），只挨着石头的 (7, 0, 7, 9, 16, 9)，服务端算选取框认 `is_connect`。臂的样子没人看过。
+  读回 (0, 0, 0, 9, 16, 16)（往北、南、西伸臂），只挨着石头的 (7, 0, 7, 9, 16, 9)，服务端算选取框认 `is_connect`。截图里挨着铁栏杆 / 玻璃板 / 圆石墙的绳子往三边伸了臂，没有人凑近看过。
 - 绳子系在钟上（对照表 A-207）：JE 上面是钟时 `TIED_TO_BELL`，多画 `rope_bell_tie`（中间那根往上伸进钟那一格 6 像素）。绳子的样子是网易方块模型，骨骼的 `enable`
   只有 `query.is_connect`（Strata 知识库：引擎求 `enable` 时只给邻居、位置和朝向，语料里全是 `is_connect`），读不到"上面是钟"这种方块态，也分不出上面是钟还是绳子。
   做法：钟进名单，模型多一段 `bell_tie`（JE 的那一段，x、z 各收进 1/16 像素），`enable` 是 `query.is_connect(1)`——上面是钟时露出来；上面是绳子时整个藏在那一节绳子
   中间那根柱子里（柱子用的贴图第 7、8 列每一行都不透明，收进去的 1/16 像素让两个面不重合、不闪）。代价：上面是玻璃板、铁栏杆这些名单里的方块时这一段伸进它们那一格
-  （玻璃板透明，看得见）；旁边挨着钟时也往钟那边伸臂、选取框也伸过去（JE 不伸）。样子只在 Strata 里出过图，游戏里没看过。
+  （玻璃板透明，看得见）；旁边挨着钟时也往钟那边伸臂、选取框也伸过去（JE 不伸）——2026-12-10 主会话接受了，记在「和 JE 的出入」。
+  2026-12-10 实机截图：钟下面挂的绳子顶上那一节接上了钟；没有人凑近看过。
 - 稻草捆、稻米捆的朝向（`Straw.OnBalePlaced`，`Shared/Rules/BaleFacing.py`；对照表 A-161）：JE 的稻草捆是原版 `RotatedPillarBlock`（axis = 点的那一面的轴：
   点顶 / 底竖着、点侧面横着），稻米捆 `FACING` = 点的那一面（六个朝向）。这边原来两个都是 `netease:face_directional`（四个水平朝向、按玩家朝向定，样子只有顶面 /
   底面的贴图跟着转），2026-12-10 换成新管线（1.21.90 格式、`minecraft:geometry.full_block` + 每个状态一条 permutation 的 `material_instances`，和榻榻米一样）：
@@ -1565,10 +1567,16 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   `EntityPlaceBlockAfterServerEvent`（`face` 是被点的那一面）照它写。样子由 `tools/gen_bales.py` 照 JE 的方块状态和原版的 `cube_column` / `cube_column_horizontal` /
   `cube_bottom_top` 生成（换算和 `gen_tatami.turnedLook` 是同一套，转好的贴图 `*_cw90 / 180 / 270`），`tests/test_bale_look.py` 不走生成器、把每个状态六个面的每个像素
   对回 JE 模型上那一点再比 JE 的贴图。别的属性换成新写法、数不变（摔落减伤的 `netease:on_before_fall_on`、挡光 15、抗爆、锄、可燃 60 / 20、燃料、掉落 `set_data 0`），
-  `blocks.json` 只留声音。旧存档：存档里的捆记着方块态 `direction` 和 val，读档时不管按方块态名字对（不认识的状态名丢掉，Strata 知识库的结构调色板读法 [核实]）
-  还是按 val 拆，都落到竖着 / 朝上——后一条靠多出来的 `arris:legacy_direction`（名字最大、占 aux 最低两位，旧的 0..3 落进它；样子不看它），见 `BaleFacing` 的说明；
-  只是旧的捆顶面 / 底面的贴图不再跟着原来的朝向转。游戏内自检 `Server/Debug/McdkBaleTest`（引擎放下点六个面读方块态、两种捆的挖掘时间和挡光；
-  旧存档那条要两个版本各跑一步），还没在游戏里跑；新写法里 `netease:on_before_fall_on`、`netease:tier` 起不起作用要重跑 `McdkBaleFallTest` 和这个自检的 props。
+  `blocks.json` 只留声音。旧存档：存档里的捆记着方块态 `direction` 和 val（aux 0..3），**引擎读档按 aux 拆进新方块态**——自定义状态按名字降序从低位排，
+  多出来的 `arris:legacy_direction`（名字最大、四个值，占 aux 最低两位；样子不看它，新放的一直是 0）接住旧的 0..3，`arris:axis` / `arris:facing` 那几位是 0，
+  也就是竖着 / 朝上；只是旧的捆顶面 / 底面的贴图不再跟着原来的朝向转。2026-12-10 实机（`McdkBaleTest.mcdk_test_bale_old_read`：改之前的版本摆两种捆各 aux 0..3、
+  存盘，换这一版完整重启）：8 块都竖着 / 朝上，`legacy_direction` 读到 0, 1, 2, 3, 0, 1, 2, 3，aux 还是 0..3。所以 `arris:legacy_direction` **不能去掉**，
+  名字也不能改得比另外两个小：没有它，旧的 aux 1..3 落进 `arris:axis` / `arris:facing` 的位，旧捆一进世界就躺倒、侧过去
+  （`tests/test_bale_facing.py` 的 `testOldSavesStayUprightThroughTheLegacyState` 守着；见 `BaleFacing` 的说明）。
+  游戏内自检 `Server/Debug/McdkBaleTest` 2026-12-10 实机：引擎放下点六个面读回来的方块态都对（稻草捆点上下 y、南北 z、东西 x，稻米捆朝着点的面）；
+  挖掘时间空手 0.75、铁锄 0.12，`solid` True、挡光 15，和旧写法一样（新格式里 `netease:tier` 管用）；`GetBlockAuxValueFromStates` 给"稻草捆横着 x"4、"稻米捆朝北"8。
+  同一天 `McdkBaleFallTest`（简单难度）10 格高摔在石头上 7 点、两种捆上各 2 点：新格式里 `netease:on_before_fall_on` 照样起作用。
+  截图里稻草捆三种、稻米捆六种朝向的样子各不相同、端面在对的那一面；没有人凑近看过。
 - 稻草捆、稻米捆的摔落减伤（`RopeAndNet.OnFallOnBale`，`Shared/Rules/BaleFall.py`；对照表 A-159），照 HayBlock / RiceBaleBlock.fallOn：`causeFallDamage(距离, 0.2F)`，
   伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
   事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算
@@ -1948,6 +1956,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 橱柜开着门的样子（JE 的 `CabinetBlock.OPEN`，对照表 A-193）：箱子式方块（`netease:block_chest`）旧格式加不上自定义状态（引擎不注册它、`SetBlockStates`
   不起作用）；新格式的自定义状态占 aux 的最低位，旧存档里摆着的橱柜朝向会读错，而且状态一变柜里的东西就掉出来（2026-12-10 实机，见「篮子、绳子、安全网、炉灶」
   的橱柜一条）。没做的另一条路：有人开着时在柜门那一面贴一张开门贴图的粒子。
+- 绳子系在钟上的那一段（对照表 A-207）：网易方块模型的骨骼 `enable` 只认 `query.is_connect`，分不出上面是钟还是绳子，所以钟进了 `netease:connection` 的名单、
+  那一段按"上面连着"露出来（见「篮子、绳子、安全网、炉灶」）。连带的两处 JE 没有：旁边挨着钟时绳子往钟那边伸臂、选取框也伸过去；上面是玻璃板、铁栏杆时
+  那一段伸进它们那一格。2026-12-10 主会话定了：接受，不另做。
 - 声音（见「声音（对照 JE）」）：
   - 厨锅烧着时的沸腾声是方块实体模型的动画放的，传不了音量音调：JE 每声在 0.9 ~ 1.1 里随机的音调只能拆成定义里五档等概率的变体，
     节拍是固定的 3 秒一声（JE 每次 `animateTick` 抽 1/10，离玩家越远越稀）。锅里有煮好的菜时换汤沸声照 JE 做了（2026-12-09，对照表 C-234：服务端推 `mod_meal`）。
