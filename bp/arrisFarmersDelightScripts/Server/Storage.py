@@ -42,7 +42,8 @@ def _fill(pos, dimensionId):
 def _claims(level, itemDict):
     """这一下归不归堆肥桶：手里是能堆肥的、桶没到 8 层（7 层也归：不收、不扣，但也不让别的处理把东西放下）。
     JE ComposterBlock.use：不潜行时方块的 use 先于物品；8 层是取骨粉，交给原版。"""
-    return bool(itemDict) and (itemDict["newItemName"], itemDict["newAuxValue"]) in ComposterItemDict and         level is not None and level < Composter.FULL
+    return bool(itemDict) and (itemDict["newItemName"], itemDict["newAuxValue"]) in ComposterItemDict and \
+        level is not None and level < Composter.FULL
 
 
 def _compost(playerId, itemDict, pos, dimensionId, blockStates):
