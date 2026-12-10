@@ -1,21 +1,25 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""橱柜的开门 / 关门声（Shared/Rules/CabinetOpeners.py、Server/CabinetDoors.py；对照表 A-194、C-232），假引擎驱动。
+"""橱柜的开门 / 关门声和开着门的样子（Shared/Rules/CabinetOpeners.py、Server/CabinetDoors.py；对照表 A-194、C-232、A-193），假引擎驱动。
 
-JE 的 CabinetBlockEntity（ContainerOpenersCounter）：第一个人打开（0 -> 1）响开门声、最后一个人离开（-> 0）响关门声；每 5 刻重数一遍
-（方块往外扩 5 格的盒子里、开着这个橱柜的玩家），离远了 / 换维度 / 下线的不算了，到 0 也响；方块被拆了不响。声音是木桶的开 / 关声，
-音量 0.5、音调 nextFloat() × 0.1 + 0.9，在柜门那一面的中心（方块中心沿 FACING 走半格）。
+JE 的 CabinetBlockEntity（ContainerOpenersCounter）：第一个人打开（0 -> 1）响开门声、OPEN 置真，最后一个人离开（-> 0）响关门声、OPEN 置假；
+每 5 刻重数一遍（方块往外扩 5 格的盒子里、开着这个橱柜的玩家），离远了 / 换维度 / 下线的不算了，到 0 也响、也关上；方块被拆了不响。
+声音是木桶的开 / 关声，音量 0.5、音调 nextFloat() × 0.1 + 0.9，在柜门那一面的中心（方块中心沿 FACING 走半格）。
 这边客户端报开 / 关（Client/CabinetDoors.py），服务端端点 CabinetDoorReport：玩家 id 只信框架注入的，开的那一格要在他现在的维度里真是橱柜、离他不超过 8 格。
+开着门的样子是本包橱柜的方块态 arris:open（经 Server/CabinetStates.apply，假引擎 tests/cabinetkit.py 照实机改方块态时把柜里的东西倒出来）；
+没人开着却还开着门的随机刻里换回关门。下游加进 cabinetList 的旧格式橱柜没有这个方块态：只响声音。
 """
 from __future__ import print_function
 
 import sys
 import types
 
+import cabinetkit
 import fakeengine
 import fdtest
 
 world = fakeengine.install()
+cabinetkit.extend(world)
 # 端点模块从 QuModLibs.Server 拿 AllowCall / InjectHttpPlayerId：离线没有引擎，换成原样返回函数的替身（端点就照 (注入的玩家 id, 数据) 直接调）
 _qu = types.ModuleType(fdtest.SCRIPTS + ".QuModLibs.Server")
 _qu.AllowCall = _qu.InjectHttpPlayerId = lambda func: func
@@ -26,6 +30,7 @@ Sounds = fdtest.load("Shared.Rules.JeSounds")
 Placement = fdtest.load("Shared.Rules.Placement")
 Doors = fdtest.load("Server.CabinetDoors")
 Registry = fdtest.load("Server.EventRegistry")
+Blocks = fdtest.load("Shared.Data.Blocks")
 
 POS = (3, 64, 3)
 HERE = (0, POS)
@@ -175,6 +180,94 @@ def testAPlayerLeavingClosesWhatHeHadOpen():
     _call("p1", {"open": True, "pos": list(POS)})
     Registry.dispatch("DelServerPlayerEvent", {"id": "p1"})
     assert Doors.openers.openers() == [] and [name for name, _pos, _volume in _heard()] == ["block.barrel.open", "block.barrel.close"]
+
+
+# ---------------------------------------------------------------- 开着门的样子（对照表 A-193）
+
+def _setUpCabinet(facing="south", chest=3, opened=0):
+    """本包的新格式橱柜（方块态 facing_direction + arris:facing + arris:open），里面放着几样东西；返回放进去以后的 27 格。"""
+    _setUp()
+    world.containers.clear()
+    del world.stateWrites[:]
+    del world.spawned[:]
+    cabinetkit.cabinet(world, POS, facing=facing, opened=opened, chest=chest)
+    cabinetkit.fill(world, POS, cabinetkit.GOODS)
+    return cabinetkit.slots(world, POS)
+
+
+def _opened():
+    return world.blocks[(0,) + POS]["states"]["arris:open"]
+
+
+def _tick():
+    args = {"posX": POS[0], "posY": POS[1], "posZ": POS[2], "dimensionId": 0, "fullName": "arris:oak_cabinet", "brightness": 15}
+    Registry.dispatch("BlockRandomTickServerEvent", args, "arris:oak_cabinet")
+
+
+def testTheFirstOpenerOpensTheDoorAndTheLastOneShutsIt():
+    before = _setUpCabinet()
+    _call("p1", {"open": True, "pos": list(POS)})
+    assert _opened() == 1 and len(world.stateWrites) == 1, "第一个人打开：换成开着门的样子"
+    _call("p2", {"open": True, "pos": list(POS)})
+    _call("p1", {"open": False})
+    assert _opened() == 1 and len(world.stateWrites) == 1, "还有人开着：不动"
+    _call("p2", {"open": False})
+    assert _opened() == 0 and len(world.stateWrites) == 2, "最后一个人离开：换回关着门的"
+    assert cabinetkit.slots(world, POS) == before and world.spawned == [], "换了两回样子，柜里的东西一件不少、一件不多"
+    assert [name for name, _pos, _volume in _heard()] == ["block.barrel.open", "block.barrel.close"], "声音照旧：开、关各一声"
+
+
+def testWalkingAwayOrLeavingTheGameShutsTheDoorToo():
+    before = _setUpCabinet()
+    _call("p1", {"open": True, "pos": list(POS)})
+    world.players["p1"]["pos"] = (3.5, 64.0, 20.0)
+    Doors.recheck()
+    assert _opened() == 0, "重数时走远了：人头到 0，关上"
+    world.players["p1"]["pos"] = (3.5, 64.0, 6.5)
+    _call("p1", {"open": True, "pos": list(POS)})
+    assert _opened() == 1
+    Registry.dispatch("DelServerPlayerEvent", {"id": "p1"})
+    assert _opened() == 0 and cabinetkit.slots(world, POS) == before and world.spawned == [], "下线：关上"
+
+
+def testABrokenCabinetIsLeftAlone():
+    _setUpCabinet()
+    _call("p1", {"open": True, "pos": list(POS)})
+    world.setBlock(POS[0], POS[1], POS[2], "minecraft:air")
+    del world.stateWrites[:]
+    Doors.recheck()
+    assert world.stateWrites == [] and Doors.openers.openers() == [], "橱柜被拆了：不算了、不响，也不去改方块态"
+
+
+def testADownstreamOldFormatCabinetOnlyGetsTheSounds():
+    _setUp()
+    world.containers.clear()
+    del world.stateWrites[:]
+    Blocks.cabinetList.append("mymod:old_cabinet")
+    try:
+        cabinetkit.oldCabinet(world, POS, "mymod:old_cabinet", 3)
+        _call("p1", {"open": True, "pos": list(POS)})
+        _call("p1", {"open": False})
+    finally:
+        Blocks.cabinetList.remove("mymod:old_cabinet")
+    assert world.stateWrites == [], "旧格式的没有 arris:open：方块态不动"
+    assert [name for name, _pos, _volume in _heard()] == ["block.barrel.open", "block.barrel.close"], "声音照响"
+
+
+def testARandomTickShutsADoorNobodyHasOpen():
+    before = _setUpCabinet(opened=1)
+    _tick()
+    assert _opened() == 0, "存档里留着开门的样子、人头里没人：换回关门"
+    assert cabinetkit.slots(world, POS) == before and world.spawned == [] and _heard() == [], "东西都在、不响"
+    _tick()
+    assert len(world.stateWrites) == 1, "已经关着：不再动"
+
+
+def testARandomTickLeavesAnOpenedCabinetOpen():
+    _setUpCabinet()
+    _call("p1", {"open": True, "pos": list(POS)})
+    _tick()
+    assert _opened() == 1 and len(world.stateWrites) == 1, "有人开着：不动"
 
 
 if __name__ == "__main__":

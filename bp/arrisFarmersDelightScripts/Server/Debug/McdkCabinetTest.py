@@ -134,9 +134,9 @@ def _steps(run):
     south, east, player = places["door_south"], places["door_east"], run["player"]
     return (("player_opens_door_south", lambda: CabinetDoors.report(player, {"open": True, "pos": list(south[1])}),
              [(JeSounds.CABINET_OPEN, doors["door_south"])]),
-            ("probe_opens_door_south", lambda: CabinetDoors._play(CabinetDoors.openers.open(PROBE, south)), []),
+            ("probe_opens_door_south", lambda: CabinetDoors._doors(CabinetDoors.openers.open(PROBE, south)), []),
             ("player_closes", lambda: CabinetDoors.report(player, {"open": False}), []),
-            ("probe_leaves", lambda: CabinetDoors._play(CabinetDoors.openers.drop(PROBE)), [(JeSounds.CABINET_CLOSE, doors["door_south"])]),
+            ("probe_leaves", lambda: CabinetDoors._doors(CabinetDoors.openers.drop(PROBE)), [(JeSounds.CABINET_CLOSE, doors["door_south"])]),
             ("player_opens_door_east", lambda: CabinetDoors.report(player, {"open": True, "pos": list(east[1])}),
              [(JeSounds.CABINET_OPEN, doors["door_east"])]),
             ("player_closes_door_east", lambda: CabinetDoors.report(player, {"open": False}), [(JeSounds.CABINET_CLOSE, doors["door_east"])]))
