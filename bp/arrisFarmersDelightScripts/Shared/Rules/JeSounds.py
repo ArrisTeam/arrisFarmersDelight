@@ -14,7 +14,7 @@ from .Placement import FACING_VECTORS
 
 # 橱柜开门 / 关门（CabinetBlockEntity.playSound，java:124-131）：FD 的 block.cabinet.open / close 就是原版木桶的开门 / 关门声（FD sounds.json），
 # 基岩版 block.barrel.open / block.barrel.close 同（定义里没带音量音调）；音量 0.5、音调 nextFloat() * 0.1 + 0.9。JE 在柜门那一面的中心放
-# （方块中心沿 FACING 走半格，cabinetDoor；柜门朝哪由 Placement.chestFrontOfAux 从 aux 读）；
+# （方块中心沿 FACING 走半格，cabinetDoor；柜门朝哪由 CabinetLook.doorFront 读：本包的橱柜看方块态 arris:facing，下游的旧格式橱柜看 aux）；
 # 第一个人打开才响开门声、最后一个人离开才响关门声（Shared/Rules/CabinetOpeners，Server/CabinetDoors）。
 CABINET_OPEN = "block.barrel.open"
 CABINET_CLOSE = "block.barrel.close"
@@ -36,9 +36,9 @@ def cabinetPitch(roll):
 
 
 def cabinetDoor(blockPos, front):
-    """柜门那一面的中心：方块中心沿正面走半格。front 是柜门朝哪（Placement.chestFrontOfAux 从橱柜的 aux 读：0 南 1 西 2 北 3 东；
-    橱柜是 netease:block_chest，aux 是原版箱子的 facing_direction，不是 direction 状态），放下时正面朝着玩家（JE 的 FACING = 玩家朝向的反方向）。
-    None（aux 0 / 1：只有脚本、命令、结构摆得出来，四个侧面都没有柜门）在方块中心。"""
+    """柜门那一面的中心：方块中心沿正面走半格。front 是柜门朝哪（CabinetLook.doorFront：0 南 1 西 2 北 3 东；本包的橱柜读方块态 arris:facing，
+    下游的旧格式橱柜读 aux——原版箱子的 facing_direction，不是 direction 状态），放下时正面朝着玩家（JE 的 FACING = 玩家朝向的反方向）。
+    None（旧格式的 aux 0 / 1：只有脚本、命令、结构摆得出来，四个侧面都没有柜门）在方块中心。"""
     if front is None:
         return center(blockPos)
     dx, dy, dz = FACING_VECTORS[front]

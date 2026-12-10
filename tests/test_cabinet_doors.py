@@ -35,9 +35,13 @@ Blocks = fdtest.load("Shared.Data.Blocks")
 POS = (3, 64, 3)
 HERE = (0, POS)
 REPEATED = []
-# 橱柜（netease:block_chest）的 aux 就是原版箱子的 facing_direction（2026-12-09 实机：玩家面朝南 / 北 / 东 / 西放出来是 2 / 3 / 4 / 5，
+# 本包的橱柜（2026-12-10 起新格式）：柜门那一面是方块态 arris:facing -> 声音在那一面的中心；aux 是几个方块态拼起来的，柜门不看它
+FACING_DOORS = {"north": (3.5, 64.5, 3.0), "south": (3.5, 64.5, 4.0), "west": (3.0, 64.5, 3.5), "east": (4.0, 64.5, 3.5)}
+CHEST = {"north": 2, "south": 3, "west": 4, "east": 5}         # 放下时引擎给的 facing_direction
+# 下游加进 cabinetList 的旧格式橱柜（netease:block_chest）：aux 就是原版箱子的 facing_direction（2026-12-09 实机：玩家面朝南 / 北 / 东 / 西放出来是 2 / 3 / 4 / 5，
 # 柜门在北 / 南 / 西 / 东面、朝着玩家；SetBlockNew 不给 aux 是 0，四个侧面都没有柜门）-> 声音在哪：柜门那一面的中心，0 / 1 在方块中心
 DOORS = {0: (3.5, 64.5, 3.5), 1: (3.5, 64.5, 3.5), 2: (3.5, 64.5, 3.0), 3: (3.5, 64.5, 4.0), 4: (3.0, 64.5, 3.5), 5: (4.0, 64.5, 3.5)}
+OLD = "mymod:old_cabinet"
 
 
 def _install():
@@ -54,16 +58,21 @@ def _install():
 _install()
 
 
-def _setUp(aux=2):
+def _setUp(facing="north", aux=0):
+    """POS 摆一个本包的新格式橱柜（柜门朝 facing、关着、空的；aux 随便写多少都行），两个玩家。"""
     world.players.clear()
     world.entities.clear()
     world.blocks.clear()
+    world.containers.clear()
     world.sounds[:] = []
     world.soundArgs[:] = []
+    del world.stateWrites[:]
+    del world.spawned[:]
     Doors.openers.clear()
     del Doors._timer[:]
     del REPEATED[:]
-    world.setBlock(POS[0], POS[1], POS[2], "arris:oak_cabinet", aux=aux)
+    cabinetkit.cabinet(world, POS, facing=facing, chest=CHEST[facing])
+    world.blocks[(0,) + POS]["aux"] = aux
     world.addPlayer("p1", pos=(3.5, 64.0, 6.5))
     world.addPlayer("p2", pos=(1.5, 64.0, 3.5))
 
@@ -126,19 +135,32 @@ def testTheChestFacingDirectionSaysWhichSideTheDoorIsOn():
 # ---------------------------------------------------------------- 端点
 
 def testEachFacingIsHeardAtItsOwnDoor():
-    for aux, door in sorted(DOORS.items()):
-        _setUp(aux=aux)
+    for facing, door in sorted(FACING_DOORS.items()):
+        _setUp(facing=facing, aux=7)                  # aux 写一个对不上的：本包的橱柜柜门只看 arris:facing
         _call("p1", {"open": True, "pos": list(POS)})
         _call("p1", {"open": False})
-        assert _heard() == [("block.barrel.open", door, 0.5), ("block.barrel.close", door, 0.5)], (aux, _heard())
+        assert _heard() == [("block.barrel.open", door, 0.5), ("block.barrel.close", door, 0.5)], (facing, _heard())
+
+
+def testAnOldFormatCabinetIsStillHeardAtTheDoorItsAuxSays():
+    Blocks.cabinetList.append(OLD)
+    try:
+        for aux, door in sorted(DOORS.items()):
+            _setUp()
+            cabinetkit.oldCabinet(world, POS, OLD, aux)
+            _call("p1", {"open": True, "pos": list(POS)})
+            _call("p1", {"open": False})
+            assert _heard() == [("block.barrel.open", door, 0.5), ("block.barrel.close", door, 0.5)], (aux, _heard())
+    finally:
+        Blocks.cabinetList.remove(OLD)
 
 
 def testTheFirstOpenAndTheLastCloseAreHeardAtTheDoor():
-    _setUp(aux=3)
+    _setUp(facing="south")
     _call("p1", {"open": True, "pos": list(POS)})
     _call("p2", {"open": True, "pos": list(POS)})
     _call("p1", {"open": False})
-    assert _heard() == [("block.barrel.open", (3.5, 64.5, 4.0), 0.5)], "第一个人打开：门朝南（aux 3），在南面的中心"
+    assert _heard() == [("block.barrel.open", (3.5, 64.5, 4.0), 0.5)], "第一个人打开：门朝南（arris:facing south），在南面的中心"
     _call("p2", {"open": False})
     assert _heard()[-1] == ("block.barrel.close", (3.5, 64.5, 4.0), 0.5) and len(_heard()) == 2, "最后一个人关上：关门声"
     assert all(0.9 <= call["pitch"] <= 1.0 for call in world.soundArgs)
@@ -184,13 +206,10 @@ def testAPlayerLeavingClosesWhatHeHadOpen():
 
 # ---------------------------------------------------------------- 开着门的样子（对照表 A-193）
 
-def _setUpCabinet(facing="south", chest=3, opened=0):
-    """本包的新格式橱柜（方块态 facing_direction + arris:facing + arris:open），里面放着几样东西；返回放进去以后的 27 格。"""
-    _setUp()
-    world.containers.clear()
-    del world.stateWrites[:]
-    del world.spawned[:]
-    cabinetkit.cabinet(world, POS, facing=facing, opened=opened, chest=chest)
+def _setUpCabinet(facing="south", opened=0):
+    """本包的新格式橱柜，开没开着门照 opened，里面放着几样东西；返回放进去以后的 27 格。"""
+    _setUp(facing=facing)
+    world.blocks[(0,) + POS]["states"]["arris:open"] = opened
     cabinetkit.fill(world, POS, cabinetkit.GOODS)
     return cabinetkit.slots(world, POS)
 
@@ -241,15 +260,13 @@ def testABrokenCabinetIsLeftAlone():
 
 def testADownstreamOldFormatCabinetOnlyGetsTheSounds():
     _setUp()
-    world.containers.clear()
-    del world.stateWrites[:]
-    Blocks.cabinetList.append("mymod:old_cabinet")
+    Blocks.cabinetList.append(OLD)
     try:
-        cabinetkit.oldCabinet(world, POS, "mymod:old_cabinet", 3)
+        cabinetkit.oldCabinet(world, POS, OLD, 3)
         _call("p1", {"open": True, "pos": list(POS)})
         _call("p1", {"open": False})
     finally:
-        Blocks.cabinetList.remove("mymod:old_cabinet")
+        Blocks.cabinetList.remove(OLD)
     assert world.stateWrites == [], "旧格式的没有 arris:open：方块态不动"
     assert [name for name, _pos, _volume in _heard()] == ["block.barrel.open", "block.barrel.close"], "声音照响"
 

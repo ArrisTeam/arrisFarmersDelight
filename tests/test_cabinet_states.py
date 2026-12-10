@@ -51,6 +51,13 @@ def testThePlacedFacingFollowsTheChestFacingTheEngineGives():
         assert Look.placedStates(states) == {}, "朝上 / 朝下、读不到：不写，留着缺省的 north（%r）" % (states,)
 
 
+
+def testTheDoorFaceComesFromTheOwnStateOrFromTheOldAux():
+    assert [Look.doorFront({"arris:facing": facing, "facing_direction": 0}, 7) for facing in Look.FACINGS] == [2, 0, 1, 3],         "本包的橱柜按 arris:facing 读（FACING_VECTORS 的下标 0 南 1 西 2 北 3 东），aux 不管"
+    assert [Look.doorFront({"facing_direction": aux}, aux) for aux in range(6)] == [None, None, 2, 0, 1, 3], "旧格式的橱柜照旧按 aux 读"
+    assert Look.doorFront(None, 3) == 0, "读不到方块态：按 aux"
+
+
 def testOnlyTheStatesThatDifferAreChanged():
     states = {"facing_direction": 3, "arris:facing": "south", "arris:open": 0}
     assert Look.toChange(states, {"arris:open": 1}) == {"arris:open": 1}

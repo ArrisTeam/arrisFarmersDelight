@@ -103,14 +103,15 @@ def stepFacing(pos, facing, steps=1):
     return (pos[0] + dx * steps, pos[1] + dy * steps, pos[2] + dz * steps)
 
 
-# 箱子式方块（netease:block_chest，没写 netease:face_directional 的：橱柜）的朝向是引擎给的原版箱子那一套 facing_direction
-# （0 下 1 上 2 北 3 南 4 西 5 东），aux 就等于它——和 directionOfAux 读的 direction 状态不是一套。2026-12-09 实机（橡木橱柜）：
-# 玩家面朝南 / 北 / 东 / 西放出来 aux 是 2 / 3 / 4 / 5，正面（柜门）分别在北 / 南 / 西 / 东面、朝着玩家；SetBlockNew 给 aux 2..5 读回来就是它，
-# 不给（aux 0）四个侧面都没有柜门。
+# 旧格式（1.10）的箱子式方块（netease:block_chest，没写 netease:face_directional 的：下游加进 cabinetList 的旧格式橱柜）的朝向是引擎给的
+# 原版箱子那一套 facing_direction（0 下 1 上 2 北 3 南 4 西 5 东），aux 就等于它——和 directionOfAux 读的 direction 状态不是一套。
+# 2026-12-09 实机（那时还是旧格式的橡木橱柜）：玩家面朝南 / 北 / 东 / 西放出来 aux 是 2 / 3 / 4 / 5，正面（柜门）分别在北 / 南 / 西 / 东面、
+# 朝着玩家；SetBlockNew 给 aux 2..5 读回来就是它，不给（aux 0）四个侧面都没有柜门。本包的 11 种橱柜 2026-12-10 起是新格式：引擎照样给
+# facing_direction，可 aux 是几个方块态按位拼起来的、不等于它，柜门朝哪读方块态 arris:facing（Shared/Rules/CabinetLook.doorFront）。
 _CHEST_FRONT = {2: 2, 3: 0, 4: 1, 5: 3}
 
 
 def chestFrontOfAux(aux):
-    """箱子式方块的 aux（facing_direction）-> 正面朝哪：FACING_VECTORS 的下标（0 南 1 西 2 北 3 东）。
+    """旧格式箱子式方块的 aux（facing_direction）-> 正面朝哪：FACING_VECTORS 的下标（0 南 1 西 2 北 3 东）。
     0 / 1（朝下 / 朝上：只有脚本、命令、结构摆得出来）和别的值侧面没有正面，返回 None。"""
     return _CHEST_FRONT.get(aux)

@@ -5,7 +5,8 @@ JE 的 CabinetBlockEntity（ContainerOpenersCounter）：第一个人打开时�
 （规则 Shared/Rules/CabinetOpeners；先放声音再改方块态）；声音在柜门那一面的中心放（Shared/Rules/JeSounds.cabinetDoor），木桶的开 / 关声 0.5、
 音调 0.9 ~ 1.0。对照表 A-194、C-232、A-193。样子是本包橱柜的方块态 arris:open（Server/CabinetStates.apply：先把柜里的东西取出来、改、原样放回；
 下游加进 cabinetList 的旧格式橱柜没有这个方块态，只响声音）。
-柜门朝哪按橱柜的 aux 读：旧格式的 netease:block_chest，aux 是原版箱子的 facing_direction（Shared/Rules/Placement.chestFrontOfAux，2026-12-09 实机）。
+柜门朝哪（Shared/Rules/CabinetLook.doorFront）：本包的橱柜按方块态 arris:facing 读（新格式的 aux 是几个方块态拼起来的，不再等于朝向）；
+下游加进 cabinetList 的旧格式橱柜照旧按 aux 读（原版箱子的 facing_direction，Placement.chestFrontOfAux，2026-12-09 实机）。
 服务端没有容器开 / 关的事件；客户端的 ClientChestOpenEvent / ClientChestCloseEvent 对橱柜（netease:block_chest）来（2026-12-09 实机），
 Client/CabinetDoors.py 收到是橱柜就报到端点 CabinetDoorReport：玩家 id 只信框架注入的；开的那一格要在这个玩家现在的维度里真是橱柜、
 离他不超过 8 格（原版 Container.stillValidBlockEntity）；关不带坐标，就是他开着的那一个。
@@ -22,7 +23,6 @@ from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, serverApi, GetBlockAux, GetBlockName
 from .Helpers.Fx import ToAllPlayerPlaySound
 from ..Shared.Rules import CabinetLook, CabinetOpeners as Rules, JeSounds
-from ..Shared.Rules.Placement import chestFrontOfAux
 
 openers = Rules.Openers()
 _timer = []
@@ -33,7 +33,8 @@ def _doors(events):
     for kind, (dimensionId, blockPos) in events:
         opened = kind == Rules.OPEN
         sound = JeSounds.CABINET_OPEN if opened else JeSounds.CABINET_CLOSE
-        spot = JeSounds.cabinetDoor(blockPos, chestFrontOfAux(GetBlockAux(blockPos, dimensionId)))
+        states = compFactory.CreateBlockState(levelId).GetBlockStates(blockPos, dimensionId)
+        spot = JeSounds.cabinetDoor(blockPos, CabinetLook.doorFront(states, GetBlockAux(blockPos, dimensionId)))
         ToAllPlayerPlaySound(dimensionId, spot, sound, JeSounds.CABINET_VOLUME, JeSounds.cabinetPitch(random.random()))
         CabinetStates.apply(blockPos, dimensionId, {CabinetLook.OPEN: CabinetLook.OPENED if opened else CabinetLook.CLOSED})
 
