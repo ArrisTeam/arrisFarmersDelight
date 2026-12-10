@@ -18,17 +18,17 @@ start：玩家脚下往南 2.3 格生成一只（关 AI），定义栈里没有 
 interacts（PlayerDoInteractServerEvent 来时手里的物品）、try_uses（ServerItemTryUseEvent 几次：比如开始吃狗粮）、interact（它身上的 minecraft:interact：
 条数 count、本包那一条在不在 ours、是不是第 0 条 first、该有几条 expected）、bribeable（本包旧的喂食记号还在不在，别的模组的不算）、tamed、stack（定义栈）。
 expected = 1 + 这一组写明的那一处（KINDS 最后一项：马 minecraft:horse_tamed、驯服的狼 minecraft:wolf_armorable、野狼没有）在定义里写的条数（AnimalFood._feeds[类型]
-.places；本机原版 5 / 4 / 1），定义里没有那一处（别的包改了定义）是 None、collect 不算过。不照定义栈折：2026-12-11 主会话实机，我们打上去以后只带这一个组件的组
+.places；本机原版 5 / 4 / 1），定义里没有那一处（别的包改了定义）是 None、collect 不算过。不照定义栈折：2026-12-10 主会话实机，我们打上去以后只带这一个组件的组
 （狼的 +minecraft:wolf_armorable）不在 GetEntityDefinitions() 的列表里了，照栈折狼是 1（实际 4 条，是对的）；带很多组件的组（马的 horse_tamed）照旧列着。
 算过的标准（每一步的 ok）：hover：手里还是 16、fed 0、try_uses 0。
     click：驯服的——手里 15、fed 1、正好一撮 5 颗 arris:star、interacts 里有饲料、try_uses 0；没驯服的——手里 16、fed 0、interacts 里有狗粮（点到的是并进去的
     那一条）、try_uses 0（玩家没开始吃）。驯服的两组读完以后用 SpawnItemToPlayerCarried 把手里换成 1 个马铠 / 狼铠，读回是不是它（armor_in_hand）：
-    2026-12-11 实机，SetEntityItem(CARRIED)（Helpers.Engine.SetCarriedItem）换马铠 / 狼铠返回 False、手里还是饲料（换成马饲料返回 True；
+    2026-12-10 实机，SetEntityItem(CARRIED)（Helpers.Engine.SetCarriedItem）换马铠 / 狼铠返回 False、手里还是饲料（换成马饲料返回 True；
     minecraft:horsearmoriron 也是 False），SpawnItemToPlayerCarried 返回 True、读回就是它。
     vanilla（可选）：再点一下，interacts 里有马铠 / 狼铠、fed 还是 1：原版那几条交互并过以后还管用（PlayerDoInteractServerEvent 对哪一条交互都来）；
     armor_in_hand 为假时判不过、why 写明是没换上（不是交互不管用）。collect：做过的几步都 ok，ours、first 为真，count == expected（不是 None），bribeable 为假。
 要人看的：点那一下冒 5 颗黄色的四角星，往上飘约 0.6 格、不到 1 秒没了。量完看一眼 collect 的 restored（开发世界是和平难度：生存那几秒里没有怪）。
-2026-12-11 主会话实机（3.10.0.467018 单机，没装前置包，键鼠投递；喂食本身三组都对，自检这两处是那次之后改的）：horse hover 16、fed 0、try_uses 0、
+2026-12-10 主会话实机（3.10.0.467018 单机，没装前置包，键鼠投递；喂食本身三组都对，自检这两处是那次之后改的）：horse hover 16、fed 0、try_uses 0、
 aim_events 1，click 15、fed 1、5 颗星、interacts ["arris:horse_feed"]，count 5、本包那条第 0 个，vanilla（换上马铠以后）多一项 minecraft:iron_horse_armor、fed 还是 1；
 wolf 同样（count 4 = 本包 1 + 装 / 卸 / 修狼铠 3，vanilla 多 minecraft:wolf_armor）；wild_wolf click 手里 16、fed 0、try_uses 0、interacts ["arris:dog_food"]、count 1。
 """

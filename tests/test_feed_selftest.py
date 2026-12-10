@@ -6,7 +6,7 @@ mark("hover") / mark("click") / mark("vanilla") 记读数；collect 交回、换
 collect 把游戏模式、饥饿值、手里的东西、广播都换回去。
 假引擎：生成实体时照引擎发 AddEntityServerEvent（Server/AnimalFood 晚两拍把那一条交互并进去）；触发 on_tame 往定义栈上压驯服的组；
 "对准"是调一下自检经 ListenForEvent 挂的 PlayerInteractServerEvent 监听，"点一下"是照引擎发一次 PlayerDoInteractServerEvent（手里的东西是玩家手里现在的）。
-照 2026-12-11 主会话实机量到的引擎做了三处：
+照 2026-12-10 主会话实机量到的引擎做了三处：
 - SetEntityItem(CARRIED) 换不上马铠 / 狼铠（返回 False、手里不变），SpawnItemToPlayerCarried 换得上；
 - 加一个带 minecraft:interact 的组件组，栈上的 +##netease::minecraft:interact 当场没了、读回的就是那一组的；
 - 我们 AddActorComponent 打上去以后，只带这一个组件的组（狼的 minecraft:wolf_armorable）不在定义栈的列表里了（马的 horse_tamed 带着很多组件，照旧列着）。
@@ -47,7 +47,7 @@ DEFINITIONS = {
 GROUPS = dict((name, body) for path, definition in DEFINITIONS.items() for name, body in definition["minecraft:entity"]["component_groups"].items())
 TAMES = {"minecraft:horse": ["-minecraft:horse_wild", "+minecraft:horse_tamed"],
          "minecraft:wolf": ["-minecraft:wolf_wild", "+minecraft:wolf_tame", "+minecraft:wolf_armorable"]}
-REFUSED = ("minecraft:iron_horse_armor", "minecraft:wolf_armor")      # SetEntityItem(CARRIED) 换不上的（2026-12-11 实机）
+REFUSED = ("minecraft:iron_horse_armor", "minecraft:wolf_armor")      # SetEntityItem(CARRIED) 换不上的（2026-12-10 实机）
 NETEASE = "+##netease::"
 STATE = {"babies": 0, "spawned": 0}
 
@@ -227,7 +227,7 @@ def testATamedHorseIsNotFedByAimingButByOneClickAndEverythingIsPutBack():
 
 
 def testATamedWolfsExpectedCountComesFromItsArmorGroupEvenWhenTheStackNoLongerListsIt():
-    # 2026-12-11 实机：驯服的狼并过以后 4 条（本包 1 + 狼铠 3），定义栈里已经没有 +minecraft:wolf_armorable，原来照栈折算出的 expected 是 1
+    # 2026-12-10 实机：驯服的狼并过以后 4 条（本包 1 + 狼铠 3），定义栈里已经没有 +minecraft:wolf_armorable，原来照栈折算出的 expected 是 1
     _fresh()
     mob = _tamedRound("wolf", "arris:dog_food", "minecraft:wolf_armor", 4)
     assert "+minecraft:wolf_armorable" not in world.stacks[mob]

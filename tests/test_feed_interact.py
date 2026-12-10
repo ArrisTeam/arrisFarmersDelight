@@ -152,8 +152,8 @@ def testOursIsRecognisedByTheFeedItemInTheHandTest():
 
 
 def testOnlyOurOwnOldMarkerIsRemoved():
-    # 旧存档、上一局留下的实体：AddActorComponent 加的组件随实体存着（2026-12-11 实机：区块卸载再加载以后还在）；留着的话点一下引擎自己又扣一个。
-    # 只认本包那种：bribe_items 里有狗粮 / 马饲料。2026-12-11 实机读回的样子：{u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}
+    # 旧存档、上一局留下的实体：AddActorComponent 加的组件随实体存着（2026-12-10 实机：区块卸载再加载以后还在）；留着的话点一下引擎自己又扣一个。
+    # 只认本包那种：bribe_items 里有狗粮 / 马饲料。2026-12-10 实机读回的样子：{u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}
     for item in ("arris:horse_feed", "arris:dog_food", u"arris:horse_feed"):
         ours = {"minecraft:bribeable": {"bribe_items": [item], "bribe_cooldown": 0}, "minecraft:health": {}}
         assert Rules.stale(ours, FEEDS) == ["minecraft:bribeable"], item

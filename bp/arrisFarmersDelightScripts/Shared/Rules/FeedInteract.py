@@ -12,19 +12,19 @@ AddActorComponent 是整个换掉这个组件（同一天实机），驯服的�
   本包这一条在、也没有旧版的另一条就不发，不然把旧的换成现在的、排最前，别的照留；
 - 谁都不提供（野马、野狼、骷髅马）：只有本包这一条。
 按栈认出处：栈说的是"现在由谁提供"，出处是定义里的一处时就用定义原样写的条目（不把引擎读回的规整写法打回去），只有出处是打过的那一份时
-读回的才是打下去的写法、拿它并。2026-12-11 主会话实机（狼、马）量到的栈和这个折法对得上，三种出处都走对了：
+读回的才是打下去的写法、拿它并。2026-12-10 主会话实机（狼、马）量到的栈和这个折法对得上，三种出处都走对了：
 - 加一个带 interact 的组件组（驯服时的 minecraft:wolf_armorable、minecraft:horse_tamed），栈上的 +##netease::minecraft:interact 随之没了，
   读回的就是那一组写的条目（驯服以后 0.137 秒读到的；更早的那一拍没量）——出处是那一组，发本包这一条 + 那一组的；
 - 我们打上去以后，只带这一个组件的组（狼的 +minecraft:wolf_armorable）不在 GetEntityDefinitions() 的列表里了，带很多组件的组（马的 +minecraft:horse_tamed）
   照旧列着——两种出处都是打过的那一份，读回里本包这一条在，再 apply 一次什么都不发（条数不变）。
 折法和 Shared/Rules/AnimalFood.current 一样（后加的盖掉同名组件；减一个带它的组连现在的一起拿掉），只多认栈上打过的那一份。
 本包那一条怎么认：on_interact 的过滤器里有"手里是 X"（has_equipment）而 X 是狗粮 / 马饲料。
-驴（2026-12-11 主会话实机，干净重启的一局）：野驴只有本包这一条；驯服（on_tame）以后栈上是 -donkey_wild、+donkey_tamed、+donkey_unchested，
+驴（2026-12-10 主会话实机，干净重启的一局）：野驴只有本包这一条；驯服（on_tame）以后栈上是 -donkey_wild、+donkey_tamed、+donkey_unchested，
 读回 saddle / removesaddle / attachchest 三条；我们并过以后 feed 加在最前、+donkey_unchested 不在列表里了；装箱子（on_chest）以后栈上是 +donkey_chested
 （没有 -donkey_unchested 那一项，打过的那一项也没了），读回 saddle / removesaddle；再并过以后 feed + 那两条。每一步和这里的折法一致。
-旧存档、上一局留下的实体身上可能还挂着原来的喂食记号 minecraft:bribeable（AddActorComponent 加的组件随实体存盘：2026-12-11 主会话实机，
+旧存档、上一局留下的实体身上可能还挂着原来的喂食记号 minecraft:bribeable（AddActorComponent 加的组件随实体存盘：2026-12-10 主会话实机，
 区块卸载再加载以后狼、马身上的 interact 条数、顺序、定义栈都没变；整局重启没量）：留着的话点一下引擎自己又扣一个（2026-12-10 实机），stale() 说要去掉。
-只认本包那种：读回的 bribe_items 里有狗粮 / 马饲料（2026-12-11 实机读回 {u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}，去掉以后栈上多一项
+只认本包那种：读回的 bribe_items 里有狗粮 / 马饲料（2026-12-10 实机读回 {u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}，去掉以后栈上多一项
 -##netease::minecraft:bribeable）；别的模组给这些生物加的（bribe_items 是别的东西）、读回看不懂的不动——原来不分是谁的，苹果的那种也去掉了（同一天实机）。
 """
 import json
