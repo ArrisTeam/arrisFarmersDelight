@@ -1,0 +1,38 @@
+# -*- coding: utf-8 -*-
+"""CabinetLook - 橱柜的朝向、开没开着：方块态的名字和取值、放下时朝哪、要改哪几个方块态（双端，纯规则）
+
+JE（FD 1.3.4 CabinetBlock / CabinetBlockEntity；对照表 A-193）：FACING（水平四向，放下时是放的人水平朝向的反面，柜门朝着他）和 OPEN
+（ContainerOpenersCounter：第一个人打开时置真，最后一个人离开时置假）；模型是原版 orientable，开着时柜门换成 <木头>_cabinet_front_open。
+这边的 11 种橱柜（CABINETS）是新格式（1.21.90）的 netease:block_chest，方块态 FACING = arris:facing（north / south / west / east，头一个是缺省）、
+OPEN = arris:open（0 / 1）；样子由方块态选 permutation（tools/gen_cabinets.py 生成，tests/test_cabinet_states.py 和方块 JSON 对账）。
+引擎给箱子式方块的 facing_direction（原版箱子那一套，0 下 1 上 2 北 3 南 4 西 5 东）在新格式里照样有：玩家面朝南 / 北 / 东 / 西放下是 2 / 3 / 4 / 5，
+和旧格式一样，柜门（正面）朝着玩家；可引擎不按它转新格式的模型，permutation 的条件里也读不到它（2026-12-10 实机：引擎日志
+query.block_state is making use of non-registered block state），所以放下以后照它写 arris:facing（placedStates，Server/CabinetStates）。
+命令、结构、脚本 SetBlockNew 摆的不来放下的事件，是缺省状态：arris:facing north、arris:open 0。
+下游往联动表 cabinetList 里加的旧格式橱柜没有这两个方块态：样子归引擎（旧格式按 facing_direction 转），这边不动它们的方块态（toChange）。
+改方块态一律走 Server/CabinetStates.apply（新格式的 block_chest 直接 SetBlockStates 会把柜里的东西倒出来，见那里的说明）。
+"""
+FACING = "arris:facing"
+FACINGS = ("north", "south", "west", "east")
+OPEN = "arris:open"
+CLOSED, OPENED = 0, 1
+OPENS = (CLOSED, OPENED)
+WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
+CABINETS = tuple("arris:%s_cabinet" % wood for wood in WOODS)          # 带这两个方块态的：本包自己的 11 种
+SLOTS = 27                                                             # netease:block_chest 的 chest_capacity 3 行 × 9 格
+CHEST_FACING = "facing_direction"                                      # 引擎给箱子式方块的朝向（原版箱子那一套）
+_FACING_OF_CHEST = {2: "north", 3: "south", 4: "west", 5: "east"}      # facing_direction -> arris:facing（柜门那一面）
+
+
+def placedStates(states):
+    """玩家刚放下的橱柜：照引擎给的 facing_direction（2 / 3 / 4 / 5）要写的 {FACING: 柜门那一面}；读不到、不是这四个值（朝上 / 朝下）什么都不写。"""
+    facing = _FACING_OF_CHEST.get((states or {}).get(CHEST_FACING))
+    return {FACING: facing} if facing else {}
+
+
+def toChange(states, wanted):
+    """方块现在的方块态 states、想要的 wanted（{方块态: 值}）：真要改的那几个 {方块态: 值}；读不到方块态、这个方块缺 wanted 里的某个方块态
+    （下游的旧格式橱柜没有 arris:open）、或者值都一样，是 {}——什么都不改。"""
+    if not states or not wanted or any(name not in states for name in wanted):
+        return {}
+    return dict((name, value) for name, value in wanted.items() if states[name] != value)

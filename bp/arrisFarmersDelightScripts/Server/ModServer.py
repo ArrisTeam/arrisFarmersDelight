@@ -38,6 +38,7 @@ from . import WildCrops  # noqa: F401
 from . import FortuneDrops  # noqa: F401
 from . import FoodBlocks  # noqa: F401
 from . import Storage  # noqa: F401
+from . import CabinetStates  # noqa: F401
 from . import CabinetDoors  # noqa: F401
 from . import RopeAndNet  # noqa: F401
 from . import TatamiMats  # noqa: F401
