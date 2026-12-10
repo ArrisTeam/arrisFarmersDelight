@@ -13,6 +13,7 @@ from stovekit import fake
 
 import prereq  # noqa: F401 - 前置包不在这个仓库里：旁边没有它就跳过（tests/prereq.py）
 import dgtest
+import linkkit
 
 SELFTEST = F.potfake.load("Server.Debug.McdkStoveFireTest")
 POS = (25, 64, 25)                           # 玩家 a 在 (10.5, 64, 8.5)：+x 15 / +z 17 之前取整是 (10, 64, 8) -> (25, 64, 25)
@@ -84,6 +85,27 @@ def testTheCollectSaysNotOkWhenTheFoodIsLost():
     started, collected = _run("silent", "never", tick=False)
     assert started["ok"] is True and started["entity_there_right_after"] is False and started["data_pending_right_after"] is True, started
     assert collected["ok"] is False and collected["checks"]["items_all_there_and_in_place"] is False, collected
+
+
+def testTheHandLaidFlagIsKeptWhileTheStationIsOn():
+    started, collected = _run("sync", "now")
+    assert collected["stove_station_on"] is True and collected["checks"]["hand_laid_flag_as_expected"] is True, collected
+    assert collected["by_hand"][2] == 1 and collected["by_hand"][0] == 0, collected
+
+
+def testWithTheStationOffTheHandLaidPieceIsHandedBackToFarmersDelight():
+    """没装前置包（或配置把炉灶站点关了）：HandsOnOptions.stove() 为假，换方块把 handGrill 带过去了，之后炉灶的那一步 tick
+    照 HoD 的 StoveCooking.tick（!HandsOnConfig.stove()）把手放的交回 FD 原样烤（HandGrill.handOver）：byHand[2] 清成 0、2 号的 cookTimer 是正数。
+    2026-12-10 主会话实机：不带前置包的游戏里原来的"标记还在"每次都是假，是这一步，不是换方块丢了东西。"""
+    for toUnlit in (True, False):
+        with linkkit.Modes(linkkit.Mode.STANDALONE):
+            started, collected = _run("sync", "now", toUnlit=toUnlit)
+        assert collected["stove_station_on"] is False and collected["ok"] is True, (toUnlit, collected)
+        assert collected["checks"]["hand_laid_flag_as_expected"] is True and collected["by_hand"][2] == 0, (toUnlit, collected)
+        assert collected["slot_2_cook_timer"] > 0, (toUnlit, collected)
+    with linkkit.Modes(linkkit.Mode.STANDALONE):
+        started, collected = _run("sync", "now", tick=False)            # 还没 tick 过：标记还在，站点关着时就不对
+    assert collected["checks"]["hand_laid_flag_as_expected"] is False and collected["ok"] is False, collected
 
 
 def testTheHooksAreTakenOffAgainAndTheStartRefusesToRunTwice():

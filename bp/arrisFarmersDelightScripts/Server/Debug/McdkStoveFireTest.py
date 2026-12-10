@@ -6,7 +6,12 @@
 5 号熟牛肉），给 StoveSwap.claims / apply 套上记录，再直接调 StoveSwap.swap 换成对面的方块（不用打火石、铲子：要看的是引擎的反应，手上的工具另有清单）。
 返回里的 log 是事件到的先后：("claims", 旧 / 新方块名, 认没认) 是引擎给旧方块发的 BlockRemoveServerEvent 来了、StoveSwap 把它当换方块挡住了没有，
 ("apply", 写成了没有) 是快照写进新方块实体（swap 里当场写、放置事件里写、炉灶的下一步里写，谁先到谁写），("swap_returned",) 是 swap 返回的那一刻——
-它前面的是 SetBlockNew 里同步到的，后面的是晚到的。约 3 秒后调 collect：核对东西一件不少、位置没变、手放的标记和朝向还在，还原那一格。
+它前面的是 SetBlockNew 里同步到的，后面的是晚到的。约 3 秒后调 collect：核对东西一件不少、位置没变、手放的标记照预期、朝向还在，还原那一格。
+手放的标记（handGrill 的 byHand）按炉灶站点开没开（HandsOnOptions.stove()，返回里的 stove_station_on）分两种预期，checks 里是 hand_laid_flag_as_expected：
+    站点开着（装了前置包、联动了、配置没关）：换方块带过去了、炉灶的 tick 接着手工烤——byHand[2] == 1、byHand[0] == 0；
+    站点关着（没装前置包，或配置把炉灶站点关了）：换方块照样带过去，但之后炉灶的那一步 tick 照 HoD 的 StoveCooking.tick（!HandsOnConfig.stove()）
+    把手放的交回 FD 原样烤（HandGrill.handOver）——byHand[2] == 0，2 号烤位的鸡肉还在、cookTimer 是个正数（返回里的 slot_2_cook_timer）。
+    2026-12-10 主会话实机：Q 波起不带前置包的游戏里原来的"标记还在"每次都是假，就是这一步，不是换方块丢了东西。
     from arrisFarmersDelightScripts.Server.Debug import McdkStoveFireTest as T
     return T.mcdk_test_stove_swap_start()                   # 点着 -> 熄着；T.mcdk_test_stove_swap_start(False) 是熄着 -> 点着
     return T.mcdk_test_stove_swap_collect()                 # 约 3 秒后
@@ -17,6 +22,7 @@ import time
 from .. import HandGrill, StoveSwap
 from ..Helpers.Engine import GetBlockEntityData, compFactory, levelId, serverApi
 from ..Stove import InitStoveData
+from ...Shared.Rules import HandsOnOptions
 
 OFFSET = (15, 17)
 LIT, UNLIT = "arris:stove", "arris:stove_extinguish"
@@ -86,8 +92,18 @@ def mcdk_test_stove_swap_start(toUnlit=True):
             "collect_after_seconds": 3}
 
 
+def _handLaidAsExpected(stationOn, hand, slot):
+    """手放的标记照预期：站点开着 2 号还是手放的、0 号不是；站点关着 2 号已经交回 FD 原样（标记清掉、cookTimer 是正数）。"""
+    if hand is None:
+        return False
+    if stationOn:
+        return hand[2] == 1 and hand[0] == 0
+    timer = (slot or {}).get("cookTimer")
+    return hand[2] == 0 and isinstance(timer, (int, float)) and not isinstance(timer, bool) and timer > 0
+
+
 def mcdk_test_stove_swap_collect():
-    """测试函数：核对换完之后东西、手放的标记、朝向，还原那一格。"""
+    """测试函数：核对换完之后东西、手放的标记（按站点开没开，见文件头）、朝向，还原那一格。"""
     run = _run.pop("swap", None)
     if not run:
         return {"case": "stove_swap_collect", "ok": False, "error": "not started"}
@@ -98,10 +114,12 @@ def mcdk_test_stove_swap_collect():
     same = dict((key, (after.get(key) or {}).get("itemDict") == (before.get(key) or {}).get("itemDict")) for key in ("0", "1", "2", "3", "4", "5"))
     name = (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name")
     hand = (after.get(HandGrill.SAVE_KEY) or {}).get("byHand")
+    stationOn = HandsOnOptions.stove()
     checks = {"block_is_goal": name == run["goal"], "items_all_there_and_in_place": all(same.values()),
-              "hand_laid_flag_kept": hand is not None and hand[2] == 1 and hand[0] == 0, "direction_kept": _direction(pos, dim) == NORTH,
+              "hand_laid_flag_as_expected": _handLaidAsExpected(stationOn, hand, after.get("2")), "direction_kept": _direction(pos, dim) == NORTH,
               "swap_record_gone_or_applied": StoveSwap._swaps.get((dim, pos)) is None or StoveSwap._swaps[(dim, pos)].data is None}
     result = {"case": "stove_swap_collect", "ok": all(checks.values()), "checks": checks, "items_same": same, "block": name, "log": run["log"],
+              "stove_station_on": stationOn, "by_hand": hand, "slot_2_cook_timer": (after.get("2") or {}).get("cookTimer"),
               "removal_events_claimed": [entry[2] for entry in run["log"] if entry[0] == "claims"], "seconds": round(time.time() - run["started"], 1)}
     if data:
         InitStoveData(data)                          # 不然拆炉灶时烤位上的东西会掉出来
