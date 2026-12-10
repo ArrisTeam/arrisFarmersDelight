@@ -32,6 +32,9 @@ engine = sys.modules[fakeengine.ENGINE_MODULE]
 
 CABINET, AIR = "arris:oak_cabinet", "minecraft:air"
 PLACED_CHEST = {0: 2, 2: 3, 3: 4, 1: 5}        # 玩家面朝（0 南 1 西 2 北 3 东）-> 放出来的 facing_direction（2026-12-09 / 12-10 实机）
+OUTWARD = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}     # 柜门那一面朝外的方向 (x, z)
+LOOKING = {"north": 0, "south": 2, "west": 3, "east": 1}                          # 看着柜门时玩家面朝哪（0 南 1 西 2 北 3 东）
+FLYING = set()
 POSITIONS = {}                                 # 掉落物实体 id -> 位置
 REPEATED = []
 SCREEN = []                                    # 空手 PlayerUseItemToPos 打开的箱子界面（客户端的事）
@@ -59,7 +62,7 @@ def _install():
         return entityId
 
     engine.System.CreateEngineItemEntity = create
-    baseBlockInfo, baseRot, baseGame, baseItem = world._BlockInfo, world._Rot, world._Game, world._Item
+    baseBlockInfo, baseRot, baseGame, baseItem, basePos = world._BlockInfo, world._Rot, world._Game, world._Item, world._Pos
 
     def _BlockInfo(target):
         methods = dict(baseBlockInfo(target))
@@ -84,8 +87,9 @@ def _install():
             hand = world.players[target]["hand"]
             above = (pos[0], pos[1] + 1, pos[2])
             if not hand and world.blockName(*pos) == CABINET:
-                SCREEN.append(tuple(pos))                          # 空手点橱柜：客户端弹出箱子界面（报开由测试替客户端做）
-                return True
+                if _atTheDoor(target, pos):
+                    SCREEN.append(tuple(pos))                      # 空手点橱柜：客户端弹出箱子界面（报开由测试替客户端做）
+                return True                                        # 2026-12-10 实机：站在 5 格外、背对着点，也返回 True，界面不弹
             if not hand or hand["newItemName"] != CABINET or face != 1 or world.blockName(*above) != AIR:
                 return False
             yaw = (world.entities[target].get("rot") or (0.0, 0.0))[1]
@@ -101,6 +105,15 @@ def _install():
         methods = dict(baseRot(target))
         methods["SetRot"] = lambda rot: world.entities[target].__setitem__("rot", tuple(rot)) or True
         return methods
+
+    def _Pos(target):
+        methods = dict(basePos(target))
+        methods["SetFootPos"] = lambda pos: world.players[target].__setitem__("pos", tuple(pos)) or True
+        return methods
+
+    def _Fly(target):
+        return {"IsPlayerFlying": lambda: target in FLYING,
+                "ChangePlayerFlyState": lambda flying: (FLYING.add(target) if flying else FLYING.discard(target)) or True}
 
     def _Game(target):
         methods = dict(baseGame(target))
@@ -130,6 +143,17 @@ def _install():
 
     baseState = world._BlockState
     world._BlockInfo, world._Rot, world._Game, world._Item, world._Command, world._BlockState = _BlockInfo, _Rot, _Game, _Item, _Command, _BlockState
+    world._Pos, world._Fly = _Pos, _Fly
+
+
+def _atTheDoor(playerId, pos):
+    """玩家站在柜门那一面外 1..4 格、面朝柜门（照 2026-12-10 实机：站在柜门正前方、看着它，PlayerUseItemToPos 才弹出界面）。"""
+    facing = world.blocks[(0,) + tuple(pos)]["states"]["arris:facing"]
+    dx, dz = OUTWARD[facing]
+    foot = world.players[playerId]["pos"]
+    out = (foot[0] - pos[0] - 0.5) * dx + (foot[2] - pos[2] - 0.5) * dz
+    yaw = (world.entities[playerId].get("rot") or (0.0, 0.0))[1]
+    return 1.0 < out <= 4.0 and Placement.facingOfYaw(yaw) == LOOKING[facing]
 
 
 _install()
@@ -145,6 +169,7 @@ def _setUp():
     world.reset()
     world.containers.clear()
     POSITIONS.clear()
+    FLYING.clear()
     del SCREEN[:]
     T._run.clear()
     Doors.openers.clear()
@@ -248,19 +273,32 @@ def testTheRealOpenAndCloseSteps():
     _setUp()
     _startAndRun()
     opened = R.mcdk_test_cabinet_real_open()
-    assert opened["ok"] and SCREEN == [T._run["cabinet"]["cells"]["faces_west"]], opened
-    assert world.players["p1"]["hand"] == HAND, "手里的东西放回去了"
+    assert opened["ok"] and SCREEN == [T._run["cabinet"]["cells"]["faces_west"]], "站到柜门正前方看着它点，界面才弹：%r" % opened
+    assert world.players["p1"]["pos"] == (7.5, 64, 4.5) and world.entities["p1"]["rot"] == (25.0, 90.0),         "faces_west 的柜门朝东（东面在 x 5）：站在外面 2.5 格、朝西、俯 25°"
+    assert "p1" in FLYING and world.players["p1"]["hand"] == HAND, "飞着（柜门前面没垫地面），手里的东西放回去了"
     Doors.report("p1", {"open": True, "pos": list(SCREEN[0])})            # 客户端的 ClientChestOpenEvent 报开（Client/CabinetDoors）
     checked = R.mcdk_test_cabinet_real_check()
     assert checked["ok"] and checked["open"] == 1 and checked["opener"], checked
     Doors.report("p1", {"open": False})                                   # 投递 Esc：客户端报关
+    assert world.players["p1"]["pos"] == (7.5, 64, 4.5), "界面开着时玩家还站在柜门前面（离远了界面就关了）"
     closed = R.mcdk_test_cabinet_real_closed()
     assert closed["ok"] and closed["open"] == 0 and not closed["opener"], closed
+    assert world.players["p1"]["pos"] == (0.5, 64.0, 0.5) and world.entities["p1"]["rot"] == (10.0, 45.0) and "p1" not in FLYING,         "real_closed 读完把玩家放回原处、原来的朝向、原来不飞"
     posed = R.mcdk_test_cabinet_pose(1)
     assert posed["ok"] and all(posed["changed"].values()) and posed["doors"]["faces_west"] == "east"
     assert all(world.blocks[(0,) + cell]["states"]["arris:open"] == 1 for cell in posed["cells"].values())
     assert all(R.mcdk_test_cabinet_pose(0)["changed"].values())
     assert _collect()["ok"]
+
+
+def testCollectPutsThePlayerBackIfRealClosedWasSkipped():
+    _setUp()
+    _startAndRun()
+    R.mcdk_test_cabinet_real_open()
+    assert world.players["p1"]["pos"] != (0.5, 64.0, 0.5)
+    Doors.report("p1", {"open": False})
+    assert _collect()["ok"]
+    assert world.players["p1"]["pos"] == (0.5, 64.0, 0.5) and world.entities["p1"]["rot"] == (10.0, 45.0) and "p1" not in FLYING
 
 
 def testTheOldSaveReadClosesWhatReadsOpenAndKeepsTheApples():

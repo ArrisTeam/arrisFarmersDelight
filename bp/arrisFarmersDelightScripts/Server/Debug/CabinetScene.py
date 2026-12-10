@@ -167,8 +167,18 @@ def tooFar(run):
     return [label for label in REPORTED if foot is None or not CabinetOpeners.stillValid(foot, run["cells"][label])]
 
 
+def putBack(run):
+    """McdkCabinetRealTest 把玩家挪到柜门前面过的：放回原来的位置、朝向、飞不飞（没挪过什么都不做）。"""
+    came = run.pop("real_from", None)
+    if came:
+        compFactory.CreatePos(run["player"]).SetFootPos(came["foot"])
+        compFactory.CreateRot(run["player"]).SetRot(came["rot"])
+        compFactory.CreateFly(run["player"]).ChangePlayerFlyState(came["flying"])
+
+
 def restore(run):
-    """柜里的东西先清空（拆的时候不往外掉），方块、手里的东西、朝向放回去，场地里新出来的掉落物删掉。"""
+    """柜里的东西先清空（拆的时候不往外掉），方块、手里的东西、朝向（被挪过的玩家还有位置）放回去，场地里新出来的掉落物删掉。"""
+    putBack(run)
     itemComp, dim = compFactory.CreateItem(levelId), run["dim"]
     for label in LABELS:
         pos = run["cells"][label]
