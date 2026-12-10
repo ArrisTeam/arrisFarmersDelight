@@ -36,7 +36,8 @@ def _isTamed(entityId):
 @registerHandler("PlayerInteractServerEvent", match=FEED_USERS)
 def OnFeedTamedAnimal(args):
     # 右键驯服的目标：回满血、加状态效果、吃掉一份，并取消原版对这次右键的处理（JE 同样取消，不骑也不开背包）。
-    # 这种物品对这种生物的右键一律由这里接管：没驯服的什么都不发生（JE 也是），也不让 bribeable 记号白白吃掉物品
+    # 这种物品对这种生物的右键一律由这里接管：没驯服的什么都不发生，也不让 bribeable 记号白白吃掉物品。JE 不是什么都不发生：没驯服的落到原版
+    # （野马 / 驴 / 骡 / 羊驼发怒，成年野狼把狗粮当肉吃掉、进求爱），这边没做，见 docs/ARCHITECTURE.md「和 JE 的出入」（对照表 C-041）
     playerId = args["playerId"]
     victimId = args["victimId"]
     feed = feedFor(args["itemDict"]["newItemName"], GetEngineTypeStr(victimId))

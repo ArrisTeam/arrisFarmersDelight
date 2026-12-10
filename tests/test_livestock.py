@@ -149,7 +149,7 @@ def testEveryJeHorseFeedUserAcceptsTheFeedAndTheTraderLlamaDoesNot():
 
 
 def testWildAnimalsGetNothingAndTheItemIsNotEaten():
-    # 没驯服：什么都不发生（JE 也是）；右键仍被接管（取消），免得 bribeable 记号让引擎白白吃掉物品
+    # 没驯服：这边什么都不发生（JE 落到原版：野马发怒、成年野狼吃掉狗粮，没做，C-041）；右键仍被接管（取消），免得 bribeable 记号让引擎白白吃掉物品
     for hand, entityType in ((HORSE_FEED, "minecraft:horse"), (DOG_FOOD, "minecraft:wolf")):
         _setUp(hand)
         world.addEntity("v1", entityType, tamed=False, health=2.0)

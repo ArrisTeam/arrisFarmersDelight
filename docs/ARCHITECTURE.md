@@ -1070,7 +1070,7 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   （`Rules.Eating.canEat`），拿刀切不受限。
 - 喂食（马饲料、狗粮）：`Livestock.py` 在 `PlayerInteractServerEvent` 里直接处理并取消（JE 同样用右键事件）。官方文档说这个事件在玩家"可以与实体交互"时才来，
   也就是目标对手里的物品有交互时；所以马和狼身上加了 `minecraft:bribeable` 记号（原版只有海豚用，没有自带行为，见 `Shared/Data/Mobs.py` 开头），
-  否则马饲料触发不了事件、能吃的狗粮会被玩家吃掉。野生的目标也由这里接管取消，什么都不发生。
+  否则马饲料触发不了事件、能吃的狗粮会被玩家吃掉。野生的目标也由这里接管取消，什么都不发生（和 JE 不一样，见「和 JE 的出入」的 C-041 一条）。
   喂成功时在它身上冒 5 颗 FD 的星星（对照表 C-039 / C-257，JE `DogFoodItem` / `HorseFeedItem` 的 `addParticle(STAR, …)` + `StarParticle`）：
   位置照 JE 由服务端算（`Shared/Rules/UseBursts.starPositions`：x、z 在生物位置 ± 碰撞箱的整个宽、y 从脚下往上 碰撞箱高 × 随机 再 + 0.5 + Factory 的 0.3），
   经 `Helpers/Fx.ToAllPlayerBurst` 广播，客户端 `Client/UseBursts.PlayUseBurst` 每处放一颗 `arris:star`（`rp/particles/arris_star.json`，贴图取 JE 的 `star.png`：
@@ -1914,6 +1914,11 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 创造栏里刀在原版装备页（分组 `minecraft:itemGroup.name.farmer_knife`），不在"农夫乐事"那一页（2026-12-09 刀改成组件式物品，见「刀」）：组件式物品
   进不了网易的自定义页签——2026-12-09 实机，自定义页名写进 `menu_category.category` 或 `description.category` 的几种写法物品都注册得上，`itemCategory`
   都读出 `items`；`netease_group` 只改组、改不了分类（Strata 知识库）。这个组在装备页里显示成什么、图标对不对没核。
+- 拿狗粮 / 马饲料右键没驯服的狼、马类（对照表 C-041）：JE 的事件只处理驯服的，别的落到原版——野马、驴、骡、羊驼拿着不是它们食物的东西右键会发怒
+  （`AbstractHorse.makeMad`：立起来叫一声、不吃；`Horse.mobInteract`、`AbstractChestedHorse.mobInteract`），成年野狼把狗粮当肉吃掉、进求爱、不还碗
+  （`Wolf.isFood` 认 `isMeat`，狗粮是 meat；`Animal.mobInteract`），幼年的吃了长大一点。这边对这两样东西、这几种生物的右键一律在 `PlayerInteractServerEvent`
+  里取消，没驯服的什么都不发生：不取消的话引擎会执行我们挂的喂食记号 `bribeable` 自己的"贿赂"（多半把东西吃掉、什么效果都没有，没量过），
+  和 JE 也对不上；发怒（立起来的动画）、野狼吃掉进求爱都要另做，没做。
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
   arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
