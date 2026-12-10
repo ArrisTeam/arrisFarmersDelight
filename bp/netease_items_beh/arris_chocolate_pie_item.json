@@ -2,6 +2,7 @@
     "format_version": "1.10",
     "minecraft:item": {
         "components": {
+            "netease:compostable": 100,
             "netease:customtips": {
                 "value": "§8§o可放置"
             },

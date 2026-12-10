@@ -6,6 +6,7 @@
 - 7 层不收、不扣（JE use：i < 7 才放；实测 7 层右键层数不变、物品不扣）；8 层是取骨粉，交给原版；
 - 涨到 7 层后过 1 秒变成可取的 8 层（JE scheduleTick 20 刻；脚本设的 7 层引擎会不会自己变 8 没核实，所以自己排一个定时器，
   到点还是 7 层才变）。
+漏斗往里送是引擎自己做的（物品 JSON 的 netease:compostable，engineChance），这里只管右键。
 """
 READY = 7                 # 到这一层就不收了，等它变成 FULL
 FULL = 8                  # 可以取骨粉
@@ -20,6 +21,13 @@ def accepts(level):
 def nextLevel(level, lucky):
     """放进一件后的层数；lucky 是按物品概率掷的结果（0 层不看它）。"""
     return level + 1 if level == 0 or lucky else level
+
+
+def engineChance(percent):
+    """物品 JSON 的 netease:compostable 写几（漏斗往原版堆肥桶里送东西时引擎读它，对照表 C-122）：引擎的 ComposterBlock::addItems 拿
+    nextInt(100) <= 这个数 判成不成，真实概率比写的数多 1%（Strata 引擎研究 09_items placers.md §4：组件式的 composting_chance 写 1，2000 次成 38 次），
+    所以 JE 的 p% 写 p - 1；100% 写 100（0 ~ 99 都不大于它）。"""
+    return percent if percent >= 100 else percent - 1
 
 
 def fillSound(rose):

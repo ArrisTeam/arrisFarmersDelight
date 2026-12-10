@@ -2,7 +2,8 @@
 # runner: both
 """原版堆肥桶收本包的物品（Server/Storage.OnUseComposter + Shared/Rules/Composter.py）对照 JE 的 ComposterBlock，
 基岩原版 2026-11-26 实测一样（INGAME-FACTS-1 §3，小麦种子 30%）：空桶第一件 60 次里 60 次成功；7 层不收、不扣、层数不变。
-每收一件冒 JE handleFill 的 10 颗堆肥粒子（arris:composter_fill，对照表 C-121）。
+每收一件冒 JE handleFill 的 10 颗堆肥粒子（arris:composter_fill，对照表 C-121）。漏斗往里送（C-122）：有物品 JSON 的可堆肥物品
+都写了 netease:compostable（引擎自己的堆肥桶认它），值是 Composter.engineChance。
 """
 from __future__ import print_function
 
@@ -36,6 +37,7 @@ Registry = fdtest.load("Server.EventRegistry")
 Storage = fdtest.load("Server.Storage")
 Composter = fdtest.load("Shared.Rules.Composter")
 UseBursts = fdtest.load("Shared.Rules.UseBursts")
+Farming = fdtest.load("Shared.Data.Farming")
 
 POS = (3, 64, 3)
 SEEDS = {"newItemName": "arris:tomato_seeds", "newAuxValue": 0, "count": 10}          # 30%
@@ -251,6 +253,56 @@ def testTheSpeckPictureIsJavasGlint():
         for x in range(8):
             ours, java = atlas[40 + y][16 + x], glint[y][x]
             assert ours == java or (ours[3] == 0 and java[3] == 0), (x, y, ours, java)
+
+
+
+# ---- 漏斗往里送（对照表 C-122）：物品 JSON 写 netease:compostable，引擎的堆肥桶自己认 ----
+
+def _itemJson(name):
+    path = os.path.join(fdtest.BP, "netease_items_beh", "arris_%s.json" % name.split(":")[1])
+    if not os.path.isfile(path):
+        return None
+    with io.open(path, encoding="utf-8") as handle:
+        return json.load(handle)["minecraft:item"]["components"]
+
+
+def testCompostableItemsCarryTheEngineChanceSoHoppersCanFillTheComposter():
+    assert Composter.engineChance(30) == 29 and Composter.engineChance(85) == 84 and Composter.engineChance(100) == 100, \
+        "引擎拿 nextInt(100) <= 数 判，真实概率 (数 + 1)%"
+    blocks = []
+    for (name, aux), percent in sorted(Farming.ComposterItemDict.items()):
+        components = _itemJson(name)
+        if components is None:
+            blocks.append(name)
+            continue
+        assert components.get("netease:compostable") == Composter.engineChance(percent), name
+    assert len(blocks) == 12 and all(name in BLOCK_ITEMS for name in blocks), "没有物品 JSON 的是方块物品（写不了这个键）：%s" % blocks
+
+
+BLOCK_ITEMS = ("arris:sandy_shrub", "arris:wild_cabbages", "arris:wild_onions", "arris:wild_tomatoes", "arris:wild_carrots",
+               "arris:wild_potatoes", "arris:wild_beetroots", "arris:wild_rice", "arris:rice_bale", "arris:stuffed_pumpkin_block_stage0",
+               "arris:brown_mushroom_colony", "arris:red_mushroom_colony")
+
+
+def testTheComposterSelfTestLoadsAndGivesUpCleanlyWhenTheSceneIsNotThere():
+    """游戏内自检 Server/Debug/McdkComposterTest 至少导得进来、场景摆不上时还原并直接返回（假引擎读不到层数）。"""
+    T = fdtest.load("Server.Debug.McdkComposterTest")
+    world.players.clear()
+    world.addPlayer("p1")
+    world.setBlock(3, 94, 0, "minecraft:dirt")
+    baseBlockInfo = world._BlockInfo
+
+    def _BlockInfo(target):
+        methods = dict(baseBlockInfo(target))
+        methods["SetBlockNew"] = lambda pos, blockDict, handling=0, dim=0, *rest: True     # 区块没好：写方块悄悄失败
+        return methods
+
+    world._BlockInfo = _BlockInfo
+    try:
+        result = T.mcdk_test_composter_click()
+    finally:
+        world._BlockInfo = baseBlockInfo
+    assert result["ok"] is False and result["not_placed"] == [(3, 94, 0)] and world.blockName(3, 94, 0) == "minecraft:dirt"
 
 
 if __name__ == "__main__":

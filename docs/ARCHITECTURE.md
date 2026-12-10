@@ -1083,6 +1083,16 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   客户端每处一颗 `arris:composter_fill`（`rp/particles/arris_composter_fill.json`）：贴图是原版 `particles.png` 的 (16, 40)，和 JE 的 `glint.png` 逐像素一样
   （JE 的 composter / happy_villager 都用它），看得见 4 ~ 8 刻、半边长 0.05 ~ 0.22、白色、跟着光照；JE 的初速乘了 0.02，一生走不到 0.04 格，没做。
   基岩原版的粒子包里没有堆肥桶的粒子，原版堆肥桶的 `ComposterBlock::addItems`（Strata 反编译）里只看到放声音。演示：`McdkUseBurstsTest.mcdk_test_composter_fill_show`（要人看）。
+  漏斗往里送（对照表 C-122，JE `ComposterBlock.InputContainer`）：引擎的堆肥桶认一件东西的概率，按先后看组件式物品的 `minecraft:compostable`、
+  写死的原版表、旧格式物品的 `netease:compostable`（官方文档「自定义基础物品」；Strata 引擎研究 09_items legacy_format.md §5.2、placers.md §4，
+  3.9 反编译的 `addItems` 和只查概率的那个函数都是这三处）。所以有物品 JSON 的 26 样都写了 `netease:compostable`（`tests/test_composter.py` 守着）。
+  引擎判"成"是 `nextInt(100) <= 写的数`，真实概率比写的数多 1%（Strata 实测：组件式写 1 是 1.9%），所以写 JE 的百分数减 1、100% 写 100
+  （`Composter.engineChance`；以前番茄种子的物品 JSON 写过和表里不一样的 50，那时就禁了这个键，现在只许写表里那个数换成的引擎写法，
+  `tests/test_farm_data_tables.py` 守着）。漏斗那一支走不走这个概率是推断（代码没读到），右键照旧由脚本做：方块使用里置了 `cancel`，引擎自己那一份不该再收
+  （也没量过）——游戏内自检 `Server/Debug/McdkComposterTest`：`mcdk_test_composter_hopper_*`（卷心菜、小麦种子作对照、野生胡萝卜三个漏斗）、
+  `mcdk_test_composter_click`（点 6 下，每下正好扣一个、最多涨一层）。做不到的（见「和 JE 的出入」）：12 样方块物品（沙地灌木、七种野生作物、稻米捆、
+  填馅南瓜、两种菌落）没有物品 JSON，写不了这个键；下游往 `ComposterItemDict` 或 `ext.registerCompostable` 登记的也只有右键认；漏斗往原版容器送东西
+  没有能接的事件（`HopperTryPullOutServerEvent` 只在接上时来一次、只能开关）。引擎收漏斗送来的东西时冒不冒粒子是引擎的事（JE 这时也放 `levelEvent 1500`）。
 - 烂番茄（JE `RottenTomatoItem` / `RottenTomatoEntity`；`bp/entities/rotten_tomato.json`、`Server/Tools.py`、规则 `Shared/Rules/RottenTomato.py`）：
   打中实体是 `hurt(thrown, 0)`：生物照常挨这一下、被击退（`LivingEntity.hurt` 的 `knockback(0.4, …)`，方向背着扔的人），玩家不被击退（`Player.hurt` 对 0 伤害直接返回 false）。
   基岩的投掷物组件 `impact_damage.knockback` 分不了目标（`filter` 只管伤害，Strata 引擎研究 projectile.md §2.1），所以 JSON 照旧开着击退，
@@ -1904,6 +1914,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
   arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
 - 帆布地毯不画挖掘裂纹（JE `HideBlockBreakProgressMixin`）：引擎没有按方块关掉裂纹的开关。
+- 漏斗送不进堆肥桶的（对照表 C-122）：沙地灌木、七种野生作物、稻米捆、填馅南瓜、两种菌落是方块物品，没有物品 JSON，写不了 `netease:compostable`；
+  下游往 `ComposterItemDict` / `ext.registerCompostable` 登记的东西也一样。这些只能右键放（脚本），漏斗往原版容器送东西没有能接的事件。
+  有物品 JSON 的 26 样漏斗送得进（见「战利品、刀与喂养」的堆肥桶一条）。
 - 发射器射不出烂番茄（JE `CommonSetup.registerDispenserBehaviors` 给它登记了投掷物的发射行为；对照表 C-090）：基岩的发射器只给组件式物品的
   `minecraft:projectile` 组件射投掷物（`ComponentItem::dispense` 的先后：projectile → entity_placer → wearable → 原样吐出，Strata 引擎研究 09_items projectiles.md §1.2）。
   本包的烂番茄是旧格式物品（`bp/netease_items_beh/`：`Item::initServer` 只读一小套键，没有这个组件），扔出去靠脚本（`ItemUseAfterServerEvent` 里 `CreateProjectileEntity`）。

@@ -5,7 +5,8 @@
 （客户端报开 / 关、按格子数人头，第一个人打开响开门声、最后一个人离开响关门声，照 JE；原来这里每次右键都响开门声、没有关门声）。
 橱柜的方块 JSON 写着 netease:block_chest.mute 为 true，照官方文档是关掉引擎自己的开关声。
 堆肥桶右键收本包的东西由这里做（概率、层数、声音照 JE 的 ComposterBlock），每收一件冒 10 颗堆肥粒子（JE handleFill；位置 Shared/Rules/UseBursts，
-广播 Helpers/Fx.ToAllPlayerBurst，原来放的是骨粉的绿色粒子）。
+广播 Helpers/Fx.ToAllPlayerBurst，原来放的是骨粉的绿色粒子）。漏斗往堆肥桶里送是引擎自己做的：物品 JSON 写了 netease:compostable
+（Shared/Rules/Composter.engineChance），方块物品和下游登记的写不了，只有右键认。
 """
 import random
 

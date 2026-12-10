@@ -10,6 +10,7 @@ import os
 import fdtest
 
 Farming = fdtest.load("Shared.Data.Farming")
+Composter = fdtest.load("Shared.Rules.Composter")
 
 # JE CommonSetup.registerCompostables：{概率: [本模组里对应的物品标识]}（JE 物品名 → Bedrock 标识）
 JE_COMPOSTABLES = {
@@ -59,16 +60,26 @@ def testComposterChancesAreWholePercents():
         assert isinstance(percent, int) and 0 < percent <= 100
 
 
-def testNoItemDefinitionCarriesItsOwnCompostChance():
-    # 堆肥只走脚本这一张表（Server/Storage 读 ComposterItemDict，照 JE 的 CommonSetup）：物品 JSON 再写 netease:compostable
-    # 就成了两份概率（番茄种子写过 50，JE 是 30）；引擎那份和脚本那份谁先算、会不会各算一遍没在游戏里量过
+def testAnItemDefinitionsCompostChanceIsTheTablesOne():
+    # 右键堆肥走脚本这一张表（Server/Storage 读 ComposterItemDict，照 JE 的 CommonSetup）。物品 JSON 的 netease:compostable 是给引擎自己的
+    # 堆肥桶用的（漏斗往里送，对照表 C-122）：只许写表里有的物品、写的必须是同一个概率换成引擎的写法（Composter.engineChance），
+    # 不许再出两份不一样的概率（番茄种子以前写过 50，JE 是 30）。右键时引擎那份不该再收一遍：脚本在方块使用里置了 cancel，
+    # 实机看 Server/Debug/McdkComposterTest.mcdk_test_composter_click
     folder = os.path.join(fdtest.BP, "netease_items_beh")
+    written = 0
     for root, _, files in os.walk(folder):
         for name in files:
             if name.endswith(".json"):
                 with io.open(os.path.join(root, name), encoding="utf-8") as handle:
-                    components = json.load(handle)["minecraft:item"].get("components", {})
-                assert "netease:compostable" not in components, name
+                    item = json.load(handle)["minecraft:item"]
+                chance = item.get("components", {}).get("netease:compostable")
+                if chance is None:
+                    continue
+                key = (item["description"]["identifier"], 0)
+                assert key in Farming.ComposterItemDict, name
+                assert chance == Composter.engineChance(Farming.ComposterItemDict[key]), name
+                written += 1
+    assert written == 26, written
 
 
 # JE 1.20.1：BlockTags.DIRT = dirt、grass_block、podzol、coarse_dirt、mycelium、rooted_dirt、moss_block、mud、muddy_mangrove_roots，

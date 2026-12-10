@@ -2,6 +2,7 @@
     "format_version": "1.10",
     "minecraft:item": {
         "components": {
+            "netease:compostable": 49,
             "minecraft:food": {
                 "nutrition": 3,
                 "saturation_modifier": 0.3
