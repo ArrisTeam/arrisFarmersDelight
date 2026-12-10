@@ -8,7 +8,7 @@ from ..QuModLibs.Client import AllowCall
 from . import Texts
 from .Engine import compFactory, levelId, playerId
 from ..Shared.Data.FoodColors import FoodColors
-from ..Shared.Rules import BlockCrumbs, BoardDust, TipWire
+from ..Shared.Rules import BlockCrumbs, ItemCrumbs, TipWire
 
 
 def _elsewhere(args):
@@ -26,21 +26,21 @@ def OnPlaySound(args):
 
 @AllowCall
 def PlayCrumbs(args):
-    # 砧板切了一件：FD 的 spawnCuttingParticles（方块中心上方 5 颗这件东西的碎屑）。基岩版没有按物品贴图碎开的粒子，用站点也用的 arris:board_dust，按这件东西的颜色染
+    # 经典砧板切了一件：FD 的 spawnCuttingParticles（Shared/Rules/ItemCrumbs：板中心上方 5 颗物品碎片）。基岩版没有按物品贴图碎开的粒子，
+    # 本包的 arris:item_crumbs 按这件东西的颜色染，大小、初速照 JE；JE 只发给离得不到 32 格的玩家（BlockCrumbs.inReach）
     if _elsewhere(args):
         return
+    at = ItemCrumbs.startOf(ItemCrumbs.BOARD, args["blockPos"])
+    foot = compFactory.CreatePos(playerId).GetFootPos()
+    if not foot or not BlockCrumbs.inReach(foot, at):
+        return
     system = compFactory.CreateParticleSystem(None)
-    at = tuple(float(corner + shift) for corner, shift in zip(args["blockPos"], BoardDust.CRUMB_AT))
-    particleId = system.Create(BoardDust.CRUMB_PARTICLE, at)
+    particleId = system.Create(ItemCrumbs.PARTICLE, at)
     if not particleId:                    # 进世界头几秒粒子系统还没好：引擎回 0（不是 None），不能当编号去设变量
         return
-    color = FoodColors.get(args["itemName"], BoardDust.CRUMB_COLOR)
-    for name, shift in (("variable.tint_r", 16), ("variable.tint_g", 8), ("variable.tint_b", 0)):
-        system.SetVariable(particleId, name, ((color >> shift) & 0xFF) / 255.0)
-    system.SetVariable(particleId, "variable.tint_set", 1.0)
-    for name, value in (("variable.count", BoardDust.CRUMB_COUNT), ("variable.vx", 0.0), ("variable.vy", BoardDust.CRUMB_SPEED), ("variable.vz", 0.0),
-                        ("variable.spread", BoardDust.CRUMB_SPREAD)):
-        system.SetVariable(particleId, name, float(value))
+    color = FoodColors.get(args["itemName"], ItemCrumbs.DEFAULT_COLOR)
+    for name, value in ItemCrumbs.emitterVariables(ItemCrumbs.BOARD, color):
+        system.SetVariable(particleId, name, value)
 
 
 @AllowCall

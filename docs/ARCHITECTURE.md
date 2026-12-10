@@ -59,6 +59,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         FarmEdits（随机刻 / 骨粉要改哪些方块） BoneMealRules（骨粉照 JE） WildSpread（野生作物骨粉蔓延）
                         CompostRules（有机肥堆沤） CompostDust（有机肥顶上冒菌丝：1/10、冒在哪） ColonyRules（蘑菇菌落） RichSoilRules（沃土催熟与湿度） StrawRules（刀收草秆）
                         BlockCrumbs（盛菜、吃 / 切派、收菌落时飞的方块碎屑：JE 的 sendParticles(BLOCK) 在哪、几颗、散多开，哪块方块用 JE 的哪张粒子贴图）
+                        ItemCrumbs（经典砧板切一件时飞的物品碎片：JE 的 sendParticles(ITEM) 在哪、几颗、散多开、给的速度多大）
                         Sparkle（闪亮沙拉的闪光粒子：哪些阶段冒、概率 0.05 × 份数、冒在哪）
                         Crafting（工作台合成：格子里摆的是哪条配方、实际做了几份、剩余物放回哪）
                         Backstabbing（背刺魔咒：物品上几级、是不是从背后打的、伤害乘多少）
@@ -141,7 +142,7 @@ Client/                 客户端
   ModClient.py          入口：query 变量、指南书界面
   ExtensionReady.py     LoadClientAddonScriptsAfter：发新联动接口的客户端 ready 事件（ExtensionSystem.py 是广播用的系统）
   Engine.py             compFactory 等 + unwrap（客户端方块实体数据的 __value__ 解包）
-  Endpoints.py          服务端调用的 7 个客户端端点：放声音（可带音量 / 音调）、砧板切一件的碎屑、盛菜 / 吃派 / 切派 / 收菌落的方块碎屑、粒子、方块实体 molang、挥手、提示（OnTip：按玩家的语言查出那一句再弹）
+  Endpoints.py          服务端调用的 7 个客户端端点：放声音（可带音量 / 音调）、经典砧板切一件的物品碎片、盛菜 / 吃派 / 切派 / 收菌落的方块碎屑、粒子、方块实体 molang、挥手、提示（OnTip：按玩家的语言查出那一句再弹）
   TableSync.py          客户端端点 OnTableSync：把服务端发来的"下游追加的表内容"并进本端自己的表，重算依赖它的缓存
   Texts.py              站点界面上我们自己写的字按玩家的语言给：of(键, 缺省中文) / fill(键, 缺省, 值)，查 rp/texts 的语言文件，见「砧板和站点的几处补齐」
   BlockEntityRestore.py BlockItems.py（方块上的物品用客户端掉落物渲染）
@@ -1687,6 +1688,16 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   选中的第 0 格就是第一个空格，进了手上——和 JE 的 `getFreeSlot` 一样）；叠不叠到同种上没量，2026-12 实机写测试时撞见过它会把同名不同 aux 的并成一叠
   （砧板上很少有带 aux 的东西）。取回的声音照旧 `hit.wood` 0.25 / 0.5，创造模式不给。`tests/test_classic_cutting_board.py` 守着；
   进了背包哪几格由游戏内自检 `McdkClassicUseTest` 的 board 一项读（生存模式下点，选中的第 4 格空着、第 0 格是第一个空格；`tests/test_classic_use_selftest.py` 离线跑它）。
+- **经典玩法切一件飞的碎片照 JE 的大小和运动**（2026-12-10，对照表 B-171 的那一半；贴图做不到，同 B-171）：JE 的 `CuttingBoardBlockEntity.spawnCuttingParticles`
+  是 `sendParticles(ITEM(这件东西), 板中心 (0.5, 0.2, 0.5), 5 颗, 散 0.1, 速度 0.05)`——每颗起点加各轴高斯 σ 0.1、给的速度各轴高斯 σ 0.05 格/刻（1 格/秒）；
+  碎片是原版的 `BreakingItemParticle`：`Particle` 自带的那一份速度（和方块碎屑一样的随机方向、1.2 ~ 3.6 格/秒、向上 2 格/秒）乘 0.1 再加给的速度，
+  所以主要是各方向 1 格/秒的随机、向上只有 0.2 格/秒；重力、阻力、寿命（0.2 ~ 2 秒）、大小（半边长 0.05 ~ 0.1 格）和方块碎屑同一个 `Particle`，颜色不压暗。
+  这边 `Shared/Rules/ItemCrumbs`（起点、个数、散布、给的速度）+ 粒子 `arris:item_crumbs`（`rp/particles/arris_item_crumbs.json`：除了速度乘的 0.1、加上给的速度，
+  和「盛菜、吃派、切派、收菌落的碎屑」的 `arris:block_crumbs` 一样，高斯换成同样标准差的均匀分布），客户端 `Endpoints.PlayCrumbs` 按这件东西的颜色
+  （`FoodColors`，没有记录的 `ItemCrumbs.DEFAULT_COLOR`）染，只给离起点不到 32 格的玩家放（JE 的 `sendParticles`，`BlockCrumbs.inReach`）。
+  2026-12-10 之前借的是站点的细屑 `arris:board_dust`（半边长 0.0047 ~ 0.0094 格，JE 的十分之一；写死向上 1.2 格/秒、散布也小一半）；站点自己的碎屑照旧用它。
+  `tests/test_board_crumbs.py`（JE 的数从 `.refs` 的源码读回来对、粒子文件对 JE、和方块碎屑同一套物理、客户端端点）；游戏内自检 `Server/Debug/McdkBoardCrumbsTest`
+  （摆砧板、放 2 个卷心菜、拿铁刀真点一下，记下发出去的那一阵，`puff` 再发一遍好截图；`tests/test_board_crumbs_selftest.py` 离线跑一遍）。没进过游戏，新粒子要完整重启。
 - **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物是缩小的立体小模型。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
   砧板上的那一件画成它（`BoardStation.shownItem`：站点里 `BoardThing`、世界里 `Client/BlockItems._layoutOf`），手上的经前置包的可选钩子 `shownAs`（`Compat/Diegesis/FlatSprites`）。板上存的、取回的仍是蘑菇丛本身。
