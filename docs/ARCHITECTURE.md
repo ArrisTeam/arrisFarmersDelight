@@ -934,6 +934,7 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   带一张名字表（`names`：第 3 级是 `age3`，第 4..7 级是 `stage3..6`，`splitStage` / `stageName` 按表认），同种作物认苗的四级（`rowStages` 0–3）、第 4 级起爬绳；
   骨粉（`BoneMealRules.BASE_FIRST_TOMATO_STAGE` 4）、`cropsDict`（stage2 → age3 → stage3）跟着改。原来 stage2 一级两次 CropBlock 转变，拆成两级各一次，
   种下到长成番茄藤的平均时间不变（`tests/test_crop_tick.py` 用平均随机刻数盯着）；旧存档里的 stage2 还是年龄 2、接着长到 age3。新方块要完整重启才有。
+  游戏内自检 `Server/Debug/McdkBuddingTest`（湿耕地上并排摆 stage2、age3、地上 0 龄那株，读选取框，对另一格 age3 用骨粉看长成番茄藤；`tests/test_budding_selftest.py` 核它的期望）。
 
 ## 蘑菇菌落（对照 JE）
 
