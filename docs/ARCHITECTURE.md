@@ -1077,6 +1077,12 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   往上 0.1 格每刻、每刻乘 0.86——连续写法初速 2.155、阻力 3.016，每一刻末的位置和 JE 对上；活 16 刻、半边长 0.15 ~ 0.3、头半刻里从 0 长到满、跟着光照）。
   和 JE 不一样的地方：JE 的这个事件两端都跑、服务端的 `addParticle` 什么都不做，只有喂的那个人自己的客户端冒星星；这边广播给附近的人，大家都看得见。
   JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。演示：`Server/Debug/McdkUseBurstsTest.mcdk_test_feed_stars_show`（要人看）。
+- 原版堆肥桶收本包的东西（JE `CommonSetup.registerCompostables` + 原版 `ComposterBlock`；`Server/Storage.py`，规则 `Shared/Rules/Composter.py`，表 `Shared/Data/Farming.ComposterItemDict`）：
+  右键由脚本做（概率、层数、7 层不收、声音照 JE）。每收一件冒 JE `handleFill` 的 10 颗堆肥粒子（对照表 C-121，原来放的是骨粉的 `crop_growth_emitter`）：
+  位置照 JE 由服务端算（`UseBursts.composterPositions`：x、z 从方块边往里 0.13125、宽 0.7375，y 从收完以后那一层的堆肥面往上 1/32 到桶口），
+  客户端每处一颗 `arris:composter_fill`（`rp/particles/arris_composter_fill.json`）：贴图是原版 `particles.png` 的 (16, 40)，和 JE 的 `glint.png` 逐像素一样
+  （JE 的 composter / happy_villager 都用它），看得见 4 ~ 8 刻、半边长 0.05 ~ 0.22、白色、跟着光照；JE 的初速乘了 0.02，一生走不到 0.04 格，没做。
+  基岩原版的粒子包里没有堆肥桶的粒子，原版堆肥桶的 `ComposterBlock::addItems`（Strata 反编译）里只看到放声音。演示：`McdkUseBurstsTest.mcdk_test_composter_fill_show`（要人看）。
 - 烂番茄（JE `RottenTomatoItem` / `RottenTomatoEntity`；`bp/entities/rotten_tomato.json`、`Server/Tools.py`、规则 `Shared/Rules/RottenTomato.py`）：
   打中实体是 `hurt(thrown, 0)`：生物照常挨这一下、被击退（`LivingEntity.hurt` 的 `knockback(0.4, …)`，方向背着扔的人），玩家不被击退（`Player.hurt` 对 0 伤害直接返回 false）。
   基岩的投掷物组件 `impact_damage.knockback` 分不了目标（`filter` 只管伤害，Strata 引擎研究 projectile.md §2.1），所以 JSON 照旧开着击退，

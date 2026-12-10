@@ -2,13 +2,21 @@
 # runner: both
 """原版堆肥桶收本包的物品（Server/Storage.OnUseComposter + Shared/Rules/Composter.py）对照 JE 的 ComposterBlock，
 基岩原版 2026-11-26 实测一样（INGAME-FACTS-1 §3，小麦种子 30%）：空桶第一件 60 次里 60 次成功；7 层不收、不扣、层数不变。
+每收一件冒 JE handleFill 的 10 颗堆肥粒子（arris:composter_fill，对照表 C-121）。
 """
 from __future__ import print_function
 
+import io
+import json
+import os
 import sys
+import tempfile
+import zipfile
 
 import fakeengine
 import fdtest
+import molangkit
+import pngkit
 
 world = fakeengine.install()
 sys.modules[fakeengine.ENGINE_MODULE].GetLoadedEntities = lambda: {}        # Storage 导入篮子（篮子的轮询要它，这里用不到）
@@ -27,6 +35,7 @@ world._Player = _player
 Registry = fdtest.load("Server.EventRegistry")
 Storage = fdtest.load("Server.Storage")
 Composter = fdtest.load("Shared.Rules.Composter")
+UseBursts = fdtest.load("Shared.Rules.UseBursts")
 
 POS = (3, 64, 3)
 SEEDS = {"newItemName": "arris:tomato_seeds", "newAuxValue": 0, "count": 10}          # 30%
@@ -162,6 +171,86 @@ def testOtherItemsAreIgnored():
     _setUp(2, hand={"newItemName": "minecraft:stone", "newAuxValue": 0, "count": 1})
     _use(True)
     assert _level() == 2 and world.players["p1"]["hand"]["count"] == 1
+
+
+
+
+# ---- 粒子（对照表 C-121）：JE handleFill 的 10 颗堆肥粒子，不是骨粉的 ----
+
+def testEachItemMakesTenComposterSpecksAboveTheNewSurface():
+    _setUp(3)
+    world.calls[:] = []
+    _use(True)                                                              # 3 → 4 层
+    bursts = [data for target, endpoint, data in world.calls if endpoint == "PlayUseBurst"]
+    assert len(bursts) == 1 and bursts[0]["particle"] == UseBursts.COMPOSTER == "arris:composter_fill" and bursts[0]["dimensionId"] == 0
+    assert not [call for call in world.calls if call[1] == "PlayParticle"], "原来放的是骨粉的绿色粒子"
+    positions = bursts[0]["positions"]
+    low = POS[1] + 9 / 16.0 + 1 / 32.0                                     # 4 层：堆肥面 max(2, 1 + 2 × 4) / 16，再往上 1/32
+    assert len(positions) == 10
+    for x, y, z in positions:
+        assert POS[0] + 0.13125 <= x <= POS[0] + 0.86875 and POS[2] + 0.13125 <= z <= POS[2] + 0.86875
+        assert low <= y <= POS[1] + 1.0
+    world.runTimers()
+    world.calls[:] = []
+    _use(False)                                                             # 没涨也冒（JE handleFill 不看成没成）
+    assert [endpoint for target, endpoint, data in world.calls if endpoint == "PlayUseBurst"] == ["PlayUseBurst"]
+
+
+def testTheCompostSurfaceIsJavasShape():
+    assert [UseBursts.compostSurface(level) * 16 for level in range(9)] == [2, 3, 5, 7, 9, 11, 13, 15, 15]
+
+
+CLIENT_JAR = os.path.expanduser(os.path.join("~", ".gradle", "caches", "fabric-loom", "1.20.1", "minecraft-client.jar"))
+
+
+def _speck():
+    with io.open(os.path.join(fdtest.ROOT, "rp", "particles", "arris_composter_fill.json"), encoding="utf-8-sig") as handle:
+        return json.load(handle)["particle_effect"]
+
+
+def testTheSpeckIsJavasComposterParticle():
+    """JE SuspendedTownParticle.ComposterFillProvider：glint 那张图、白色、lifetime 3 + nextInt(5)（最后那一刻也画，看得见 4 ~ 8 刻）、
+    quadSize 0.1 ~ 0.2 再 × (0.5 ~ 1.1)、不透明（PARTICLE_SHEET_OPAQUE）、跟着光照；初速乘了 0.02，一生走不到 0.04 格，不做。"""
+    effect = _speck()
+    assert effect["description"]["identifier"] == UseBursts.COMPOSTER
+    assert effect["description"]["basic_render_parameters"] == {"material": "particles_alpha", "texture": "textures/particle/particles"}
+    parts = effect["components"]
+    life = parts["minecraft:particle_lifetime_expression"]["max_lifetime"]
+    assert [round(molangkit.value(life, particle_random_3=r) * 20, 6) for r in (0.0, 0.199, 0.2, 0.999)] == [4, 4, 5, 8]
+    size = parts["minecraft:particle_appearance_billboard"]["size"]
+    assert size[0] == size[1]
+    assert abs(molangkit.value(size[0], particle_random_1=0.0, particle_random_2=0.0) - 0.05) < 1e-9
+    assert abs(molangkit.value(size[0], particle_random_1=1.0, particle_random_2=1.0) - 0.22) < 1e-9
+    uv = parts["minecraft:particle_appearance_billboard"]["uv"]
+    assert uv == {"texture_width": 128, "texture_height": 128, "uv": [16, 40], "uv_size": [8, 8]}
+    assert parts["minecraft:particle_appearance_lighting"] == {} and "minecraft:particle_initial_speed" not in parts
+    assert parts["minecraft:emitter_rate_instant"]["num_particles"] == 1, "一处一颗：位置由服务端算好"
+
+
+def testTheSpeckPictureIsJavasGlint():
+    """JE 的 composter.json 用 glint.png（和快乐村民同一张）：就是基岩原版 particles.png 的 (16, 40) 那一格，取原版的、不重画。"""
+    rp = fdtest.vanilla()
+    if rp is None or not os.path.isfile(CLIENT_JAR):
+        print("跳过：本机没有游戏目录或 JE 的客户端 jar")
+        return
+    with zipfile.ZipFile(CLIENT_JAR) as archive:
+        data = archive.read("assets/minecraft/textures/particle/glint.png")
+        assert json.loads(archive.read("assets/minecraft/particles/composter.json").decode("utf-8")) == {"textures": ["minecraft:glint"]}
+    handle, path = tempfile.mkstemp(suffix=".png")
+    try:
+        os.write(handle, data)
+    finally:
+        os.close(handle)
+    try:
+        width, height, glint = pngkit.read(path)
+    finally:
+        os.remove(path)
+    _w, _h, atlas = pngkit.read(rp + "/textures/particle/particles.png")
+    assert (width, height) == (8, 8)
+    for y in range(8):
+        for x in range(8):
+            ours, java = atlas[40 + y][16 + x], glint[y][x]
+            assert ours == java or (ours[3] == 0 and java[3] == 0), (x, y, ours, java)
 
 
 if __name__ == "__main__":

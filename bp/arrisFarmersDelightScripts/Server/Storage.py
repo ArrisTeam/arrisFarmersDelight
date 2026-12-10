@@ -4,15 +4,19 @@
 橱柜与篮子是 netease:block_chest，界面与存储都由引擎负责；篮子吸掉落物在 Basket.py，橱柜的开门 / 关门声在 CabinetDoors.py（端点模块，ModServer 导入）
 （客户端报开 / 关、按格子数人头，第一个人打开响开门声、最后一个人离开响关门声，照 JE；原来这里每次右键都响开门声、没有关门声）。
 橱柜的方块 JSON 写着 netease:block_chest.mute 为 true，照官方文档是关掉引擎自己的开关声。
+堆肥桶右键收本包的东西由这里做（概率、层数、声音照 JE 的 ComposterBlock），每收一件冒 10 颗堆肥粒子（JE handleFill；位置 Shared/Rules/UseBursts，
+广播 Helpers/Fx.ToAllPlayerBurst，原来放的是骨粉的绿色粒子）。
 """
+import random
+
 from . import Basket  # noqa: F401 - 导入即登记
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, GetCarriedItem
-from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerGrowthParticle
+from .Helpers.Fx import ToAllPlayerBurst, ToAllPlayerPlaySound
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
 from ..Shared.Data.Blocks import cabinetList
 from ..Shared.Data.Farming import ComposterItemDict
-from ..Shared.Rules import Composter
+from ..Shared.Rules import Composter, UseBursts
 from ..Shared.Rules.Ticks import probability
 
 COMPOSTER = "minecraft:composter"
@@ -46,12 +50,12 @@ def _compost(playerId, itemDict, pos, dimensionId, blockStates):
     if not Composter.accepts(level) or SetPlayerUsedCD(playerId) is True:
         return                                         # 按住右键每刻重发：一下只放一件（JE 的右键间隔 4 刻）；同一下的另一个事件也在这里挡住
     x, y, z = pos
-    ToAllPlayerGrowthParticle((x + 0.5, y + 0.8, z + 0.5))
     SetNotCreateItem(playerId, itemDict)
     item = (itemDict["newItemName"], itemDict["newAuxValue"])
     after = Composter.nextLevel(level, level > 0 and probability(ComposterItemDict[item]))
-    # JE handleFill（原版一样）：每放一件只响一声，涨了一层 fill_success，没涨 fill
+    # JE handleFill（原版一样）：每放一件只响一声，涨了一层 fill_success，没涨 fill；成没成都冒 10 颗堆肥粒子，落在收完以后那一层的堆肥面上方（C-121）
     ToAllPlayerPlaySound(dimensionId, (x + 0.5, y, z + 0.5), Composter.fillSound(after > level))
+    ToAllPlayerBurst(dimensionId, UseBursts.COMPOSTER, UseBursts.composterPositions(pos, after, random))
     if after > level:
         blockStates[FILL] = after
         compFactory.CreateBlockState(levelId).SetBlockStates(pos, blockStates, dimensionId)

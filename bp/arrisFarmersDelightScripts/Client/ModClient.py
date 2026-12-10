@@ -20,7 +20,7 @@ from . import StoveFlame  # noqa: F401
 from . import SkilletSteam  # noqa: F401
 from . import Input  # noqa: F401
 from . import CabinetDoors  # noqa: F401  橱柜开 / 关报给服务端（开门 / 关门声）
-from . import UseBursts  # noqa: F401  喂狗粮 / 马饲料的星星（服务端广播位置）
+from . import UseBursts  # noqa: F401  喂狗粮 / 马饲料的星星、堆肥桶收东西的粒子（服务端广播位置）
 from . import CookingPotUi  # noqa: F401
 from .Ui import CookingPotScreen  # noqa: F401
 from . import ExtensionReady  # noqa: F401  新联动接口的客户端 ready 事件
