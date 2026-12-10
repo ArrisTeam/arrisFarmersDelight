@@ -4,11 +4,23 @@
         "arris:acacia_cabinet_front": {
             "textures": "textures/blocks/acacia_cabinet_front"
         },
+        "arris:acacia_cabinet_front_open": {
+            "textures": "textures/blocks/acacia_cabinet_front_open"
+        },
         "arris:acacia_cabinet_side": {
             "textures": "textures/blocks/acacia_cabinet_side"
         },
         "arris:acacia_cabinet_top": {
             "textures": "textures/blocks/acacia_cabinet_top"
+        },
+        "arris:acacia_cabinet_top_cw90": {
+            "textures": "textures/blocks/acacia_cabinet_top_cw90"
+        },
+        "arris:acacia_cabinet_top_cw180": {
+            "textures": "textures/blocks/acacia_cabinet_top_cw180"
+        },
+        "arris:acacia_cabinet_top_cw270": {
+            "textures": "textures/blocks/acacia_cabinet_top_cw270"
         },
         "arris:apple_pie": {
             "textures": "textures/blocks/apple_pie"
@@ -19,11 +31,23 @@
         "arris:bamboo_cabinet_front": {
             "textures": "textures/blocks/bamboo_cabinet_front"
         },
+        "arris:bamboo_cabinet_front_open": {
+            "textures": "textures/blocks/bamboo_cabinet_front_open"
+        },
         "arris:bamboo_cabinet_side": {
             "textures": "textures/blocks/bamboo_cabinet_side"
         },
         "arris:bamboo_cabinet_top": {
             "textures": "textures/blocks/bamboo_cabinet_top"
+        },
+        "arris:bamboo_cabinet_top_cw90": {
+            "textures": "textures/blocks/bamboo_cabinet_top_cw90"
+        },
+        "arris:bamboo_cabinet_top_cw180": {
+            "textures": "textures/blocks/bamboo_cabinet_top_cw180"
+        },
+        "arris:bamboo_cabinet_top_cw270": {
+            "textures": "textures/blocks/bamboo_cabinet_top_cw270"
         },
         "arris:basket": {
             "textures": "textures/blocks/basket"
@@ -52,11 +76,23 @@
         "arris:birch_cabinet_front": {
             "textures": "textures/blocks/birch_cabinet_front"
         },
+        "arris:birch_cabinet_front_open": {
+            "textures": "textures/blocks/birch_cabinet_front_open"
+        },
         "arris:birch_cabinet_side": {
             "textures": "textures/blocks/birch_cabinet_side"
         },
         "arris:birch_cabinet_top": {
             "textures": "textures/blocks/birch_cabinet_top"
+        },
+        "arris:birch_cabinet_top_cw90": {
+            "textures": "textures/blocks/birch_cabinet_top_cw90"
+        },
+        "arris:birch_cabinet_top_cw180": {
+            "textures": "textures/blocks/birch_cabinet_top_cw180"
+        },
+        "arris:birch_cabinet_top_cw270": {
+            "textures": "textures/blocks/birch_cabinet_top_cw270"
         },
         "arris:budding_tomatoes_stage0": {
             "textures": "textures/blocks/budding_tomatoes_stage0"
@@ -136,11 +172,23 @@
         "arris:cherry_cabinet_front": {
             "textures": "textures/blocks/cherry_cabinet_front"
         },
+        "arris:cherry_cabinet_front_open": {
+            "textures": "textures/blocks/cherry_cabinet_front_open"
+        },
         "arris:cherry_cabinet_side": {
             "textures": "textures/blocks/cherry_cabinet_side"
         },
         "arris:cherry_cabinet_top": {
             "textures": "textures/blocks/cherry_cabinet_top"
+        },
+        "arris:cherry_cabinet_top_cw90": {
+            "textures": "textures/blocks/cherry_cabinet_top_cw90"
+        },
+        "arris:cherry_cabinet_top_cw180": {
+            "textures": "textures/blocks/cherry_cabinet_top_cw180"
+        },
+        "arris:cherry_cabinet_top_cw270": {
+            "textures": "textures/blocks/cherry_cabinet_top_cw270"
         },
         "arris:chocolate_pie": {
             "textures": "textures/blocks/chocolate_pie"
@@ -163,11 +211,23 @@
         "arris:crimson_cabinet_front": {
             "textures": "textures/blocks/crimson_cabinet_front"
         },
+        "arris:crimson_cabinet_front_open": {
+            "textures": "textures/blocks/crimson_cabinet_front_open"
+        },
         "arris:crimson_cabinet_side": {
             "textures": "textures/blocks/crimson_cabinet_side"
         },
         "arris:crimson_cabinet_top": {
             "textures": "textures/blocks/crimson_cabinet_top"
+        },
+        "arris:crimson_cabinet_top_cw90": {
+            "textures": "textures/blocks/crimson_cabinet_top_cw90"
+        },
+        "arris:crimson_cabinet_top_cw180": {
+            "textures": "textures/blocks/crimson_cabinet_top_cw180"
+        },
+        "arris:crimson_cabinet_top_cw270": {
+            "textures": "textures/blocks/crimson_cabinet_top_cw270"
         },
         "arris:custom_dirt": {
             "textures": "textures/blocks/custom_dirt"
@@ -178,11 +238,23 @@
         "arris:dark_oak_cabinet_front": {
             "textures": "textures/blocks/dark_oak_cabinet_front"
         },
+        "arris:dark_oak_cabinet_front_open": {
+            "textures": "textures/blocks/dark_oak_cabinet_front_open"
+        },
         "arris:dark_oak_cabinet_side": {
             "textures": "textures/blocks/dark_oak_cabinet_side"
         },
         "arris:dark_oak_cabinet_top": {
             "textures": "textures/blocks/dark_oak_cabinet_top"
+        },
+        "arris:dark_oak_cabinet_top_cw90": {
+            "textures": "textures/blocks/dark_oak_cabinet_top_cw90"
+        },
+        "arris:dark_oak_cabinet_top_cw180": {
+            "textures": "textures/blocks/dark_oak_cabinet_top_cw180"
+        },
+        "arris:dark_oak_cabinet_top_cw270": {
+            "textures": "textures/blocks/dark_oak_cabinet_top_cw270"
         },
         "arris:gleaming_salad": {
             "textures": "textures/blocks/gleaming_salad"
@@ -211,14 +283,29 @@
         "arris:jungle_cabinet_front": {
             "textures": "textures/blocks/jungle_cabinet_front"
         },
+        "arris:jungle_cabinet_front_open": {
+            "textures": "textures/blocks/jungle_cabinet_front_open"
+        },
         "arris:jungle_cabinet_side": {
             "textures": "textures/blocks/jungle_cabinet_side"
         },
         "arris:jungle_cabinet_top": {
             "textures": "textures/blocks/jungle_cabinet_top"
         },
+        "arris:jungle_cabinet_top_cw90": {
+            "textures": "textures/blocks/jungle_cabinet_top_cw90"
+        },
+        "arris:jungle_cabinet_top_cw180": {
+            "textures": "textures/blocks/jungle_cabinet_top_cw180"
+        },
+        "arris:jungle_cabinet_top_cw270": {
+            "textures": "textures/blocks/jungle_cabinet_top_cw270"
+        },
         "arris:mangrove_cabinet_front": {
             "textures": "textures/blocks/mangrove_cabinet_front"
+        },
+        "arris:mangrove_cabinet_front_open": {
+            "textures": "textures/blocks/mangrove_cabinet_front_open"
         },
         "arris:mangrove_cabinet_side": {
             "textures": "textures/blocks/mangrove_cabinet_side"
@@ -226,14 +313,35 @@
         "arris:mangrove_cabinet_top": {
             "textures": "textures/blocks/mangrove_cabinet_top"
         },
+        "arris:mangrove_cabinet_top_cw90": {
+            "textures": "textures/blocks/mangrove_cabinet_top_cw90"
+        },
+        "arris:mangrove_cabinet_top_cw180": {
+            "textures": "textures/blocks/mangrove_cabinet_top_cw180"
+        },
+        "arris:mangrove_cabinet_top_cw270": {
+            "textures": "textures/blocks/mangrove_cabinet_top_cw270"
+        },
         "arris:oak_cabinet_front": {
             "textures": "textures/blocks/oak_cabinet_front"
+        },
+        "arris:oak_cabinet_front_open": {
+            "textures": "textures/blocks/oak_cabinet_front_open"
         },
         "arris:oak_cabinet_side": {
             "textures": "textures/blocks/oak_cabinet_side"
         },
         "arris:oak_cabinet_top": {
             "textures": "textures/blocks/oak_cabinet_top"
+        },
+        "arris:oak_cabinet_top_cw90": {
+            "textures": "textures/blocks/oak_cabinet_top_cw90"
+        },
+        "arris:oak_cabinet_top_cw180": {
+            "textures": "textures/blocks/oak_cabinet_top_cw180"
+        },
+        "arris:oak_cabinet_top_cw270": {
+            "textures": "textures/blocks/oak_cabinet_top_cw270"
         },
         "arris:onion_crate_side": {
             "textures": "textures/blocks/onion_crate_side"
@@ -481,11 +589,23 @@
         "arris:spruce_cabinet_front": {
             "textures": "textures/blocks/spruce_cabinet_front"
         },
+        "arris:spruce_cabinet_front_open": {
+            "textures": "textures/blocks/spruce_cabinet_front_open"
+        },
         "arris:spruce_cabinet_side": {
             "textures": "textures/blocks/spruce_cabinet_side"
         },
         "arris:spruce_cabinet_top": {
             "textures": "textures/blocks/spruce_cabinet_top"
+        },
+        "arris:spruce_cabinet_top_cw90": {
+            "textures": "textures/blocks/spruce_cabinet_top_cw90"
+        },
+        "arris:spruce_cabinet_top_cw180": {
+            "textures": "textures/blocks/spruce_cabinet_top_cw180"
+        },
+        "arris:spruce_cabinet_top_cw270": {
+            "textures": "textures/blocks/spruce_cabinet_top_cw270"
         },
         "arris:stove_bottom": {
             "textures": "textures/blocks/stove_bottom"
@@ -637,11 +757,23 @@
         "arris:warped_cabinet_front": {
             "textures": "textures/blocks/warped_cabinet_front"
         },
+        "arris:warped_cabinet_front_open": {
+            "textures": "textures/blocks/warped_cabinet_front_open"
+        },
         "arris:warped_cabinet_side": {
             "textures": "textures/blocks/warped_cabinet_side"
         },
         "arris:warped_cabinet_top": {
             "textures": "textures/blocks/warped_cabinet_top"
+        },
+        "arris:warped_cabinet_top_cw90": {
+            "textures": "textures/blocks/warped_cabinet_top_cw90"
+        },
+        "arris:warped_cabinet_top_cw180": {
+            "textures": "textures/blocks/warped_cabinet_top_cw180"
+        },
+        "arris:warped_cabinet_top_cw270": {
+            "textures": "textures/blocks/warped_cabinet_top_cw270"
         },
         "arris:wheat_stage0": {
             "textures": "textures/blocks/wheat_stage_0"

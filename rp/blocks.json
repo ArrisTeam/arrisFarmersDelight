@@ -1,14 +1,6 @@
 {
     "arris:acacia_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:acacia_cabinet_top",
-            "east": "arris:acacia_cabinet_side",
-            "north": "arris:acacia_cabinet_front",
-            "south": "arris:acacia_cabinet_side",
-            "up": "arris:acacia_cabinet_top",
-            "west": "arris:acacia_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:apple_pie": {
         "client_entity": {
@@ -21,15 +13,7 @@
         "textures": "arris:apple_pie"
     },
     "arris:bamboo_cabinet": {
-        "sound": "bamboo_wood",
-        "textures": {
-            "down": "arris:bamboo_cabinet_top",
-            "east": "arris:bamboo_cabinet_side",
-            "north": "arris:bamboo_cabinet_front",
-            "south": "arris:bamboo_cabinet_side",
-            "up": "arris:bamboo_cabinet_top",
-            "west": "arris:bamboo_cabinet_side"
-        }
+        "sound": "bamboo_wood"
     },
     "arris:basket": {
         "netease_model": "arris:basket",
@@ -50,15 +34,7 @@
         }
     },
     "arris:birch_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:birch_cabinet_top",
-            "east": "arris:birch_cabinet_side",
-            "north": "arris:birch_cabinet_front",
-            "south": "arris:birch_cabinet_side",
-            "up": "arris:birch_cabinet_top",
-            "west": "arris:birch_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:brown_mushroom_colony": {
         "sound": "grass"
@@ -213,15 +189,7 @@
         }
     },
     "arris:cherry_cabinet": {
-        "sound": "cherry_wood",
-        "textures": {
-            "down": "arris:cherry_cabinet_top",
-            "east": "arris:cherry_cabinet_side",
-            "north": "arris:cherry_cabinet_front",
-            "south": "arris:cherry_cabinet_side",
-            "up": "arris:cherry_cabinet_top",
-            "west": "arris:cherry_cabinet_side"
-        }
+        "sound": "cherry_wood"
     },
     "arris:chocolate_pie": {
         "client_entity": {
@@ -253,15 +221,7 @@
         "sound": "lantern"
     },
     "arris:crimson_cabinet": {
-        "sound": "nether_wood",
-        "textures": {
-            "down": "arris:crimson_cabinet_top",
-            "east": "arris:crimson_cabinet_side",
-            "north": "arris:crimson_cabinet_front",
-            "south": "arris:crimson_cabinet_side",
-            "up": "arris:crimson_cabinet_top",
-            "west": "arris:crimson_cabinet_side"
-        }
+        "sound": "nether_wood"
     },
     "arris:cutting_board": {
         "client_entity": {
@@ -274,15 +234,7 @@
         "textures": "arris:cutting_board"
     },
     "arris:dark_oak_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:dark_oak_cabinet_top",
-            "east": "arris:dark_oak_cabinet_side",
-            "north": "arris:dark_oak_cabinet_front",
-            "south": "arris:dark_oak_cabinet_side",
-            "up": "arris:dark_oak_cabinet_top",
-            "west": "arris:dark_oak_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:gleaming_salad_block_leftover": {
         "netease_model": "arris:gleaming_salad_block_leftover",
@@ -325,37 +277,13 @@
         "sound": "wood"
     },
     "arris:jungle_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:jungle_cabinet_top",
-            "east": "arris:jungle_cabinet_side",
-            "north": "arris:jungle_cabinet_front",
-            "south": "arris:jungle_cabinet_side",
-            "up": "arris:jungle_cabinet_top",
-            "west": "arris:jungle_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:mangrove_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:mangrove_cabinet_top",
-            "east": "arris:mangrove_cabinet_side",
-            "north": "arris:mangrove_cabinet_front",
-            "south": "arris:mangrove_cabinet_side",
-            "up": "arris:mangrove_cabinet_top",
-            "west": "arris:mangrove_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:oak_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:oak_cabinet_top",
-            "east": "arris:oak_cabinet_side",
-            "north": "arris:oak_cabinet_front",
-            "south": "arris:oak_cabinet_side",
-            "up": "arris:oak_cabinet_top",
-            "west": "arris:oak_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:onion_crate": {
         "sound": "wood",
@@ -1020,15 +948,7 @@
         "textures": "arris:skillet_icon"
     },
     "arris:spruce_cabinet": {
-        "sound": "wood",
-        "textures": {
-            "down": "arris:spruce_cabinet_top",
-            "east": "arris:spruce_cabinet_side",
-            "north": "arris:spruce_cabinet_front",
-            "south": "arris:spruce_cabinet_side",
-            "up": "arris:spruce_cabinet_top",
-            "west": "arris:spruce_cabinet_side"
-        }
+        "sound": "wood"
     },
     "arris:stove": {
         "textures": {
@@ -1135,15 +1055,7 @@
         "sound": "grass"
     },
     "arris:warped_cabinet": {
-        "sound": "nether_wood",
-        "textures": {
-            "down": "arris:warped_cabinet_top",
-            "east": "arris:warped_cabinet_side",
-            "north": "arris:warped_cabinet_front",
-            "south": "arris:warped_cabinet_side",
-            "up": "arris:warped_cabinet_top",
-            "west": "arris:warped_cabinet_side"
-        }
+        "sound": "nether_wood"
     },
     "arris:wild_beetroots": {
         "netease_model": "arris:wild_beetroots",

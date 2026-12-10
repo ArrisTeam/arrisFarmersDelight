@@ -1,32 +1,50 @@
 {
-    "format_version": "1.10.0",
+    "format_version": "1.21.90",
     "minecraft:block": {
         "components": {
-            "minecraft:block_light_absorption": {
-                "value": 15
+            "minecraft:destructible_by_explosion": {
+                "explosion_resistance": 12.5
             },
-            "minecraft:block_light_emission": {
-                "emission": 0
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": 2.5
             },
-            "minecraft:destroy_time": {
-                "value": 2.5
+            "minecraft:geometry": "minecraft:geometry.full_block",
+            "minecraft:light_dampening": 15,
+            "minecraft:loot": "loot_tables/crimson_cabinet.json",
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": "arris:crimson_cabinet_side"
+                },
+                "down": {
+                    "texture": "arris:crimson_cabinet_top_cw180"
+                },
+                "east": {
+                    "texture": "arris:crimson_cabinet_side"
+                },
+                "north": {
+                    "texture": "arris:crimson_cabinet_front"
+                },
+                "south": {
+                    "texture": "arris:crimson_cabinet_side"
+                },
+                "up": {
+                    "texture": "arris:crimson_cabinet_top"
+                },
+                "west": {
+                    "texture": "arris:crimson_cabinet_side"
+                }
             },
-            "minecraft:explosion_resistance": {
-                "value": 12.5
-            },
-            "minecraft:loot": {
-                "table": "loot_tables/crimson_cabinet.json"
-            },
-            "netease:connection": {
-                "blocks": []
+            "minecraft:redstone_conductivity": {
+                "redstone_conductor": true
             },
             "netease:block_chest": {
                 "chest_capacity": 3,
                 "custom_description": "橱柜",
                 "mute": true
             },
-            "netease:render_layer": {
-                "value": "opaque"
+            "netease:random_tick": {
+                "enable": true,
+                "tick_to_script": true
             },
             "netease:solid": {
                 "value": true
@@ -40,7 +58,245 @@
         "description": {
             "category": "arris_farmers_delight",
             "identifier": "arris:crimson_cabinet",
-            "register_to_creative_menu": true
-        }
+            "register_to_creative_menu": true,
+            "states": {
+                "arris:facing": [
+                    "north",
+                    "south",
+                    "west",
+                    "east"
+                ],
+                "arris:open": [
+                    0,
+                    1
+                ]
+            }
+        },
+        "permutations": [
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top_cw180"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_front"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'north' && q.block_state('arris:open') == 0"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top_cw180"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_front_open"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'north' && q.block_state('arris:open') == 1"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_front"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top_cw180"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'south' && q.block_state('arris:open') == 0"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_front_open"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top_cw180"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'south' && q.block_state('arris:open') == 1"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top_cw270"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top_cw270"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_front"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'west' && q.block_state('arris:open') == 0"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top_cw270"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top_cw270"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_front_open"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'west' && q.block_state('arris:open') == 1"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top_cw90"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_front"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top_cw90"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'east' && q.block_state('arris:open') == 0"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "down": {
+                            "texture": "arris:crimson_cabinet_top_cw90"
+                        },
+                        "east": {
+                            "texture": "arris:crimson_cabinet_front_open"
+                        },
+                        "north": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "south": {
+                            "texture": "arris:crimson_cabinet_side"
+                        },
+                        "up": {
+                            "texture": "arris:crimson_cabinet_top_cw90"
+                        },
+                        "west": {
+                            "texture": "arris:crimson_cabinet_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'east' && q.block_state('arris:open') == 1"
+            }
+        ]
     }
 }
