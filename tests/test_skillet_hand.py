@@ -38,6 +38,7 @@ def _setUp(skillet=SKILLET, food=BEEF, heat=True, creative=False, fireAspect=0):
     world.reset()
     SkilletHand._sessions.clear()
     SkilletHand._holds._beat.clear()
+    SkilletHand._blockClicks.clear()
     dice.value = 0.99
     clock[0] = 1000.0
     main = dict(skillet)
@@ -184,19 +185,74 @@ def testHeatButNoFoodInTheOtherHandShowsTheHowToCookTip():
         assert _tips() == ["用另一只手拿着原料！"] and not SkilletHand._sessions
 
 
-def testSneakingStaysQuietBecauseThatClickPlacesTheSkillet():
-    # 潜行右键方块是放煎锅：站在炉灶边放煎锅，手里没食物也不该每次都冒一句提示；有食物和热源时照样能开始
+def testSneakingAtABlockStaysQuietBecauseThatClickPlacesTheSkillet():
+    # JE：潜行右键方块是放煎锅（SkilletItem.place，useOn 吃掉这一下），不走 use()：不提示、不煎。哪一下点到了方块由
+    # Server/SkilletItem 报（引擎的 ServerItemUseOnEvent），它可能在"按着"的报告之前到，也可能在之后到
+    for blockFirst in (True, False):
+        _setUp(food=None)
+        world.sneaking.add("p1")
+        if blockFirst:
+            SkilletHand.onUsedOnBlock("p1")
+            _press()
+        else:
+            _press()
+            clock[0] += 0.05
+            SkilletHand.onUsedOnBlock("p1")
+        _advance(2, beat=False)
+        assert _tips() == [] and not SkilletHand._sessions, blockFirst
+    _setUp()
+    world.sneaking.add("p1")
+    SkilletHand.onUsedOnBlock("p1")
+    _press()
+    assert not SkilletHand._sessions                                                # 有食物、有热源：点的是方块，照样不开始煎
+
+
+def testSneakingAtTheAirStillShowsTheTipsLikeJava():
+    # JE：潜行对着空气右键照样走 use()：手里没食物提示"用另一只手拿着原料！"，泡在水里提示"在水里可没法煎啊……"（对照表 B-141）；
+    # 等一下（TIP_WAIT）没有点到方块的报告才提示
     _setUp(food=None)
     world.sneaking.add("p1")
     _press()
-    assert _tips() == [] and not SkilletHand._sessions
+    assert _tips() == []
+    _advance(1, beat=False)
+    assert _tips() == ["用另一只手拿着原料！"] and not SkilletHand._sessions
+    _setUp()
+    world.sneaking.add("p1")
     world.water.add((0, 0, 65, 0))
-    world.offhand["p1"] = dict(BEEF)
     _press()
-    assert _tips() == [] and not SkilletHand._sessions                              # 在水里也不提示
-    world.water.clear()
+    _advance(1, beat=False)
+    assert _tips() == ["在水里可没法煎啊……"] and not SkilletHand._sessions
+
+
+def testSneakingAtTheAirStartsCookingLikeJava():
+    _setUp()
+    world.sneaking.add("p1")
     _press()
-    assert "p1" in SkilletHand._sessions
+    assert "p1" in SkilletHand._sessions and _tips() == []
+
+
+def testAnOldBlockClickDoesNotSilenceALaterPress():
+    _setUp(food=None)
+    world.sneaking.add("p1")
+    SkilletHand.onUsedOnBlock("p1")
+    clock[0] += 2.0
+    _press()
+    _advance(1, beat=False)
+    assert _tips() == ["用另一只手拿着原料！"]
+
+
+def testTheSkilletItemReportsSneakingClicksOnBlocks():
+    # Server/SkilletItem.OnUseSkilletItem：潜行拿着煎锅右键方块（JE 放煎锅的那一下）告诉 SkilletHand；不潜行的不报（JE 那一下照样走 use()）
+    SkilletItem = fdtest.load("Server.SkilletItem")
+    _setUp()
+    SkilletHand._blockClicks.clear()
+    args = {"entityId": "p1", "itemDict": dict(SKILLET), "x": 5, "y": 63, "z": 5, "blockName": "minecraft:stone", "face": 1, "dimensionId": 0,
+            "ret": False}
+    SkilletItem.OnUseSkilletItem(dict(args))
+    assert "p1" not in SkilletHand._blockClicks
+    world.sneaking.add("p1")
+    SkilletItem.OnUseSkilletItem(dict(args))
+    assert SkilletHand._blockClicks["p1"] == clock[0]
 
 
 def testUnderwaterShowsTheUnderwaterTipAndDoesNotStart():

@@ -10,6 +10,7 @@ JE：SkilletItem.place（不潜行不放，右键走手持烹饪，见 SkilletHa
 """
 import time
 
+from . import SkilletHand
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, System, GetBlockEntityData, GetBlockName, GetCarriedItem
 from .Helpers.Player import IsCreative
@@ -54,6 +55,7 @@ def OnUseSkilletItem(args):
     playerId = args["entityId"]
     if compFactory.CreatePlayer(playerId).isSneaking() is not True:
         return True
+    SkilletHand.onUsedOnBlock(playerId)          # 这一下点的是方块：手持烹饪那边不提示、不煎（JE 的 use() 不走，对照表 B-141）
     held = GetCarriedItem(playerId, True) or args["itemDict"]
     dimensionId = args["dimensionId"]
     setPos = targetCell(args)                   # JE 的 BlockItem：能被替换的格子都放得进（草丛、水里），见 ItemToBlock

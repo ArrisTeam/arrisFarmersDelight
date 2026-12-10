@@ -7,8 +7,10 @@ JE SkilletItem.use / getUseDuration / onUseTick / releaseUsing / finishUsingItem
   JE 标签里的熔岩炼药锅在基岩版是盛着熔岩的炼药锅；一格一格问 Helpers/Heat.IsNearHeat，规则在 Shared/Rules/HeatSources.heats；
   食物要有营火配方：CanCookedFoodDict，表里没有的问引擎的营火配方，Shared/Rules/Grilling）；
 - 煎一件的时间 = SkilletBlock.getSkilletCookingTime(营火配方 600 刻, 这把煎锅的火焰附加)：6 / 4 / 3 秒；
-- 另一只手没有能煎的食物：提示"用另一只手拿着原料！"；头泡在水里：提示"在水里可没法煎啊……"（潜行时不提示：潜行右键方块是放煎锅，
-  那一下 JE 不走 use()，总不能每放一次煎锅都冒一句）；
+- 另一只手没有能煎的食物：提示"用另一只手拿着原料！"；头泡在水里：提示"在水里可没法煎啊……"。潜行右键方块是放煎锅（JE 的 useOn 吃掉这一下，
+  不走 use()）：不提示、不煎；潜行对着空气右键照样走 use()（对照表 B-141）。哪一下点到了方块，由 Server/SkilletItem 在引擎的
+  ServerItemUseOnEvent 里报（onUsedOnBlock）；它可能比客户端"按着"的报告早到，也可能晚到，所以潜行时要提示的话等 TIP_WAIT 秒再看
+  前后 BLOCK_CLICK_WINDOW 秒以内有没有点到方块；
 - 按住期间每刻 1/50 的概率响一声滋滋（JE 是 playLocalSound，但每个正在 tick 这个玩家的客户端都走 onUseTick，附近的人各自也听得到；
   这里由服务端掷一次、广播给所有人）；
 - 按住时点一下左键翻面（FlipSkilletMessage）：13 刻之后响一声下料（音量 0.4，音调 0.9 ~ 1.1，所有人听得到，JE 是服务端放的声音），翻的过程中再点不算；
@@ -36,12 +38,17 @@ from ..Shared.Rules import SkilletRules as Rules
 STEP = 0.25
 # 站着时眼睛比脚高多少（判断头泡没泡在水里）
 EYE_HEIGHT = 1.62
+# 潜行时：等多久再决定提示不提示、按下前后多久以内点到了方块就算这一下点的是方块（秒）
+TIP_WAIT = 0.2
+BLOCK_CLICK_WINDOW = 0.3
+NO_FOOD, UNDERWATER = "no_food", "underwater"          # 两句提示（_say）
 SIZZLE_SOUND = "ambient.skillet.sizzle"
 FLIP_SOUND = "ambient.skillet.addfood"          # FD 的 block.skillet.add_food（放进煎锅的下料声）
 _WATER = ("minecraft:water", "minecraft:flowing_water")
 
 _holds = Hand.HoldTracker()
 _sessions = {}          # 玩家 -> 正在煎的这一件（Hand.HandCook）
+_blockClicks = {}       # 玩家 -> 最近一次潜行拿着煎锅右键方块的时刻
 _now = time.time        # 测试里换成假时钟
 
 
@@ -56,6 +63,37 @@ def onHeld(playerId):
 def onRelease(playerId):
     """客户端报告松开。正在煎的那一件在下一步看到不按着就算了（食物还在副手，什么都没丢）。"""
     _holds.release(playerId)
+
+
+def onUsedOnBlock(playerId):
+    """玩家潜行拿着煎锅右键了方块（Server/SkilletItem 报的）：JE 里这一下是放煎锅，不走 use()。"""
+    _blockClicks[playerId] = _now()
+
+
+def _clickedABlock(playerId, at):
+    when = _blockClicks.get(playerId)
+    return when is not None and abs(when - at) <= BLOCK_CLICK_WINDOW
+
+
+def _say(playerId, what):
+    """两句提示（ShowTip 写字面的 Tips.某句：tests/test_tips.py 逐处核对）。"""
+    if what == NO_FOOD:
+        ShowTip(playerId, Tips.SKILLET_HOW_TO_COOK)
+    else:
+        ShowTip(playerId, Tips.SKILLET_UNDERWATER_HAND)
+
+
+def _tip(playerId, what, sneaking, now):
+    """不潜行当场提示；潜行时等 TIP_WAIT 秒，这一下没点到方块（点的是空气）才提示。"""
+    if not sneaking:
+        _say(playerId, what)
+        return
+    compFactory.CreateGame(levelId).AddTimer(TIP_WAIT, _tipIfAir, playerId, what, now)
+
+
+def _tipIfAir(playerId, what, pressedAt):
+    if not _clickedABlock(playerId, pressedAt):
+        _say(playerId, what)
 
 
 def _offhand(playerId):
@@ -85,20 +123,20 @@ def _begin(playerId, now):
     if hands is None:
         return
     held, food = hands[0], hands[1]
+    sneaking = compFactory.CreatePlayer(playerId).isSneaking() is True
+    if sneaking and _clickedABlock(playerId, now):
+        return                                  # 潜行右键方块：JE 那一下是放煎锅，不走 use()
     dimensionId = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     footPos = compFactory.CreatePos(playerId).GetFootPos()
     onFire = bool(compFactory.CreateAttr(playerId).IsEntityOnFire())
     if not Rules.nearHeat(footPos, lambda pos: IsNearHeat(pos, dimensionId), onFire):
         return
     result = Grilling.resultOf(food["newItemName"], food.get("newAuxValue") or 0) if food else None
-    quiet = compFactory.CreatePlayer(playerId).isSneaking() is True
     if result is None:
-        if not quiet:
-            ShowTip(playerId, Tips.SKILLET_HOW_TO_COOK)
+        _tip(playerId, NO_FOOD, sneaking, now)
         return
     if _underWater(footPos, dimensionId):
-        if not quiet:
-            ShowTip(playerId, Tips.SKILLET_UNDERWATER_HAND)
+        _tip(playerId, UNDERWATER, sneaking, now)
         return
     seconds = Rules.cookingSeconds(Rules.CAMPFIRE_TICKS, Rules.fireAspectLevel(held))
     _sessions[playerId] = Hand.HandCook(food["newItemName"], result, seconds, now)
