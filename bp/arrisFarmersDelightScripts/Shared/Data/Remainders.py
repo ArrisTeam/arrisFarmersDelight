@@ -51,6 +51,7 @@ CRAFT = {
     "arris:stuffed_pumpkin": _BOWL,
     "arris:honey_glazed_ham": _BOWL,
     "arris:shepherds_pie": _BOWL,
+    "arris:gleaming_salad": _BOWL,
     "arris:dog_food": _BOWL,
 }
 

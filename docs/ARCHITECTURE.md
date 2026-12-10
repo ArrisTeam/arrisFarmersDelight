@@ -770,7 +770,9 @@ JE 的 `CookingPotBlock` 有方块状态 `support`：`none` / `tray` / `handle`�
 ## 合成与合成剩余物（对照 JE）
 
 JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶桶 / 水桶剩空桶，蜂蜜瓶、FD 的饮料剩玻璃瓶，FD 的碗装食物和番茄酱剩碗。
-表只有一份：`Shared/Data/Remainders.py`（`CRAFT`；厨锅另认 `POT_OVERRIDES`，即 JE 的 `INGREDIENT_REMAINDER_OVERRIDES`）。三处都按它还：
+表只有一份：`Shared/Data/Remainders.py`（`CRAFT`；厨锅另认 `POT_OVERRIDES`，即 JE 的 `INGREDIENT_REMAINDER_OVERRIDES`）。三处都按它还。
+`tests/test_remainders.py` 有 `.refs` 时逐条对 JE：`ModItems` 里 `bowlFoodItem`（剩碗）、`drinkItem`（剩玻璃瓶）、写了 `craftRemainder` 的 36 样加原版自带剩余物的 5 样，
+厨锅的 14 条覆盖照 `CookingPotBlockEntity`（对照表 B-073：原来漏了闪亮沙拉，JE 是 `bowlFoodItem`；现在没有配方拿它当料，补的是表）：
 
 - **厨锅**：`Shared/Rules/CookingPot.pushItemsOf`，出一份吐出配料剩下的容器（番茄酱进锅会吐碗）。
 - **工作台**（`Server/CraftReturns.py`）：照 JE 的 `ResultSlot.onTake`——做完一份，每格原料的剩余物放回原来那格（那格空了才放得回，同种就叠上去），
