@@ -1094,15 +1094,23 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   - 脚本生成的马有两成是幼年的（`spawn_wild_baby`）；`SetBlockControlAi(False, False)` + `SetEntityTamed` + `TriggerCustomEvent("minecraft:on_tame")` 以后成年马 `IsTamed()` 为真。
   并在哪（`FeedInteract.send`）：照定义栈折出 `minecraft:interact` 现在由谁提供——定义里的顶层 / 某个组件组：那一处在定义里写的条目原样留着（不拿 `GetComponents`
   读回的规整写法打回去），本包那一条排最前；栈上的 `+##netease::minecraft:interact`（我们或别的模组打的）：读回的就是打下去的写法，本包那一条在了就不发，
-  不然把旧版的换掉、别的照留；谁都不提供（野马、野狼、骷髅马）：只有本包那一条。按栈认出处是因为加减组件组当场压栈、下一次 reload 才折成组件
-  （Strata 引擎研究 ENTITY_ENGINE §3，3.9 读的代码，没实测），换组那一拍读回的可能是旧值，照它打回去会盖掉新加的那一组。什么时候并和"原版动物认农夫乐事的东西"
+  不然把旧版的换掉、别的照留；谁都不提供（野马、野狼、骷髅马）：只有本包那一条。按栈认出处：出处是定义里的一处时用定义原样写的条目、不把引擎读回的规整写法
+  打回去，只有出处是打过的那一份时读回的才是打下去的写法。2026-12-11 主会话实机（狼、马）量到的栈和这个折法对得上：加一个带 `interact` 的组件组
+  （驯服时的 `minecraft:wolf_armorable`、`minecraft:horse_tamed`），栈上的 `+##netease::minecraft:interact` 随之没了、读回的就是那一组写的条目
+  （驯服以后 0.137 秒读到的，更早的那一拍没量）；我们打上去以后，只带这一个组件的组（狼的 `+minecraft:wolf_armorable`）不在 `GetEntityDefinitions()`
+  的列表里了，带很多组件的组（马的 `+minecraft:horse_tamed`）照旧列着，两种都是"出处是打过的那一份、本包那一条在了"，再 apply 一次什么都不发。
+  什么时候并和"原版动物认农夫乐事的东西"
   是同一套调度（出现以后、换带 `interact` 的组件组的事件以后，都晚两拍；事件从定义里读：马 `minecraft:on_tame`，驴 / 骡 / 羊驼还有 `minecraft:on_chest`，
   狼是驯服以后环境感应器触发的 `minecraft:become_armorable`）。旧存档、上一局留下的实体身上要是还挂着 bribeable（`AddActorComponent` 加的组件随实体存盘：
-  ENTITY_ENGINE §7，3.9 读的代码），顺手 `RemoveActorComponent` 掉（只在读回里有它时去：每去一次往栈上压一项）。
+  2026-12-11 主会话实机，区块卸载再加载以后狼、马身上的 `interact` 条数、顺序、定义栈都没变，整局重启没量），顺手 `RemoveActorComponent` 掉
+  （只在读回里有它时去：Strata 引擎研究 ENTITY_ENGINE §8.2 说每去一次往栈上压一项）。
   `minecraft:interact` 排在原版的喂食 / 驯服 / 骑乘前面（Strata 引擎研究 interact.md §4），所以拿着饲料点驯服的马不会骑上去；
   同一篇说交互成功以后引擎把这只设成不会消失（`setPersistent`），拿饲料点过的野狼、野马也就不会自然消失了（没量）。只量了键鼠：触屏的交互按钮、手柄没量。
   游戏内自检 `Server/Debug/McdkFeedTest`（对准不喂、真点一下喂一次、没驯服的狼不喂也不吃，可选一步点马铠 / 狼铠看原版那几条还管用）；
   离线 `tests/test_livestock.py`、`tests/test_feed_interact.py`、`tests/test_feed_selftest.py`。
+  2026-12-11 主会话实机（`McdkFeedTest` 三组，3.10 单机，没装前置包，键鼠投递）：对准 3 秒不点手里还是 16；真点一下 15、喂 1 次、一撮 5 颗星；
+  没驯服的狼不喂、玩家没开始吃；驯服的马 5 条（本包 1 + 原版 4）、驯服的狼 4 条（本包 1 + 装 / 卸 / 修狼铠 3），本包那条都在第 0 个；
+  手里换成马铠 / 狼铠再点，`PlayerDoInteractServerEvent` 照来、没喂——原版那几条并过以后还管用。`PlayerInteractServerEvent` 照旧在准星对上时来，没人接它。
   喂成功时在它身上冒 5 颗 FD 的星星（对照表 C-039 / C-257，JE `DogFoodItem` / `HorseFeedItem` 的 `addParticle(STAR, …)` + `StarParticle`）：
   位置照 JE 由服务端算（`Shared/Rules/UseBursts.starPositions`：x、z 在生物位置 ± 碰撞箱的整个宽、y 从脚下往上 碰撞箱高 × 随机 再 + 0.5 + Factory 的 0.3），
   经 `Helpers/Fx.ToAllPlayerBurst` 广播，客户端 `Client/UseBursts.PlayUseBurst` 每处放一颗 `arris:star`（`rp/particles/arris_star.json`，贴图取 JE 的 `star.png`：
@@ -1165,8 +1173,9 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
     排在它后面两家的种子鸡都认（2026-11-26 第十一轮实机：先手工把成年鸡的 tempt 打成只多一个 `minecraft:apple` 的值再 apply，
     读回是原版 6 样 + 本包 3 样 + 苹果，两家都在；和森罗物语一起装着实测还没做）；比我们更晚、又不合并的模组会盖掉我们的。
   - 代价：真下发 `behavior.tempt` 这种 AI 目标组件时，实体的 AI 目标整套重建（Strata 引擎研究 GOAL_ENGINE §7）；重新加上的组件状态清零（ENT-04）。
-    `AddActorComponent` 加的组件随不随实体存盘没量成（2026-11-26：传到 2000 格外 6 秒区块没卸）；存了的话读档时现值里本包的都在、不再发。
-    还没量的：存盘；专用服务器、打包发布以后 `server_resource` 读不读得到定义；触屏下拿着本包的食物对着动物交互按钮出不出（引擎研究说按钮文字是服务端每刻
+    `AddActorComponent` 加的组件随实体存着：2026-12-11 主会话实机（狼、马的 `minecraft:interact`，玩家传到 1900 格外 10 秒、那片区域查不到它们了再传回），
+    区块卸载再加载以后条数、顺序、定义栈都没变，手动再 apply 一次条数不变（2026-11-26 那次传到 2000 格外 6 秒区块没卸，没量成）；读档时现值里本包的都在、不再发。
+    还没量的：整局重启以后的存盘；专用服务器、打包发布以后 `server_resource` 读不读得到定义；触屏下拿着本包的食物对着动物交互按钮出不出（引擎研究说按钮文字是服务端每刻
     用同一段判定算好、经玩家同步数据 #100 发给客户端的，INTERACTION_ENGINE §2.1，3.9 读的代码）。
   马、驴、骡被马饲料吸引、狼的讨食还是 `Shared/Data/Mobs.py` 里写死的 JSON 串、在实体出现时加（`horseComponentsDict` / `wolfComponentsDict` 是联动契约；
   2026-12-10 起两张表里没有 `minecraft:bribeable` 那一项了，那是 2026-11-16 自己加的喂食记号，换成了并进 `minecraft:interact` 的一条，见上面"喂食"）。
@@ -1216,9 +1225,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 待实机验证（写完这一版时没进过游戏）：
 
-1. 换成 `PlayerDoInteractServerEvent` 以后（2026-12-10）：驯服的马、狼对准不喂、点一下喂一次，没驯服的狼不喂也不吃（`McdkFeedTest`，马铠 / 狼铠那一步看
-   原版几条交互并过以后还管用）；驯服的驴 / 骡 / 羊驼 / 骷髅马 / 僵尸马拿马饲料：回满血、状态效果各 5 分钟、扣一个，驴 / 骡 / 羊驼的鞍、箱子、地毯照旧能上；
-   触屏下交互按钮写不写"喂养"。（旧的接法 2026-12-10 实机喂得上马、狼、冒星星，也就是那次量出了"对准就喂"。）
+1. 驯服的驴 / 骡 / 羊驼 / 骷髅马 / 僵尸马拿马饲料：回满血、状态效果各 5 分钟、扣一个，驴 / 骡 / 羊驼的鞍、箱子、地毯并过以后照旧能上；
+   触屏下交互按钮写不写"喂养"。（驯服的马、狼和没驯服的狼 2026-12-11 实机核过，见上面"喂食"。）
 2. 用刀右键原版蛋糕：不再吃蛋糕、掉一片蛋糕片，`bite_counter` 读写正常；插蜡烛的蛋糕变成少一片的蛋糕并掉出蜡烛。用刀拆派 / 蛋糕 / 南瓜掉的切片数。
 3. 用刀杀着火的猪 / 疣猪兽掉烟熏火腿；抢夺等级是否读得到。
 4. 引擎采用了两张交易表（农民收洋葱、流浪商人卖种子）。（六种动物运行时加的组件 2026-11-26 用 `Server/Debug/McdkAnimalsTest.py` 实机核过，

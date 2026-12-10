@@ -11,11 +11,16 @@ AddActorComponent 是整个换掉这个组件（同一天实机），驯服的�
 - 栈上的 +##netease::minecraft:interact（我们或别的模组 AddActorComponent 打的，Strata 引擎研究 ENTITY_ENGINE §8.2）：它就是现值，读回的是打下去的写法；
   本包这一条在、也没有旧版的另一条就不发，不然把旧的换成现在的、排最前，别的照留；
 - 谁都不提供（野马、野狼、骷髅马）：只有本包这一条。
-按栈认出处、不按读回的现值：加减组件组是当场压栈、下一次 reload 才折成组件（Strata 引擎研究 ENTITY_ENGINE §3，3.9 读的代码，没实测），
-换组那一拍读回的可能还是换组前的值，照它打回去会盖掉新加的那一组。
+按栈认出处：栈说的是"现在由谁提供"，出处是定义里的一处时就用定义原样写的条目（不把引擎读回的规整写法打回去），只有出处是打过的那一份时
+读回的才是打下去的写法、拿它并。2026-12-11 主会话实机（狼、马）量到的栈和这个折法对得上，三种出处都走对了：
+- 加一个带 interact 的组件组（驯服时的 minecraft:wolf_armorable、minecraft:horse_tamed），栈上的 +##netease::minecraft:interact 随之没了，
+  读回的就是那一组写的条目（驯服以后 0.137 秒读到的；更早的那一拍没量）——出处是那一组，发本包这一条 + 那一组的；
+- 我们打上去以后，只带这一个组件的组（狼的 +minecraft:wolf_armorable）不在 GetEntityDefinitions() 的列表里了，带很多组件的组（马的 +minecraft:horse_tamed）
+  照旧列着——两种出处都是打过的那一份，读回里本包这一条在，再 apply 一次什么都不发（条数不变）。
 折法和 Shared/Rules/AnimalFood.current 一样（后加的盖掉同名组件；减一个带它的组连现在的一起拿掉），只多认栈上打过的那一份。
 本包那一条怎么认：on_interact 的过滤器里有"手里是 X"（has_equipment）而 X 是狗粮 / 马饲料。
-旧存档、上一局留下的实体身上可能还挂着原来的喂食记号 minecraft:bribeable（AddActorComponent 加的组件随实体存盘，ENTITY_ENGINE §7，3.9 读的代码）：
+旧存档、上一局留下的实体身上可能还挂着原来的喂食记号 minecraft:bribeable（AddActorComponent 加的组件随实体存盘：2026-12-11 主会话实机，
+区块卸载再加载以后狼、马身上的 interact 条数、顺序、定义栈都没变；整局重启没量）：
 留着的话点一下引擎自己又扣一个（同一天实机），stale() 说要去掉。
 """
 import json
