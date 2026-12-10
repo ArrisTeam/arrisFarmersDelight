@@ -74,7 +74,8 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         TatamiMat（长榻榻米垫两格怎么摆、另一半在哪、脚下没了方块） RopeFence（绳栅栏门的开关、朝向、声音）
                         TatamiPair（榻榻米方块两两配对：放下时和谁配、另一半没了拆开；方块态 arris:tatami_facing / arris:paired 的取值）
                         SoundMix（JE 的音量 / 音调换成交给引擎的数：乘上 JE 采样自带的、除掉这边定义里采样自带的，见「声音（对照 JE）」）
-                        JeSounds（橱柜开门 / 关门、吃派、喂食这几声的数和方块中心、柜门那一面） CabinetOpeners（橱柜开着的人头：第一个人开、最后一个人走才响） CutMaterials（砧板上被切的东西的材质、它的破坏 / 被敲声、配方自带的切声）
+                        JeSounds（橱柜开门 / 关门、吃派、喂食这几声的数和方块中心、柜门那一面） CabinetOpeners（橱柜开着的人头：第一个人开、最后一个人走才响）
+                        CabinetLook（橱柜的方块态 arris:facing / arris:open：放下时柜门朝哪、柜门在哪一面、要改的是哪几个；本包的 11 种） CutMaterials（砧板上被切的东西的材质、它的破坏 / 被敲声、配方自带的切声）
                         ItemDrops（东西从方块里掉出来 / 弹出去的位置和初速，照 JE 的 Containers.dropItemStack / ItemUtils.spawnItemEntity；砧板切出来、煎锅煎好的往方块侧面弹：boardPop / panPop）
     HandsOn/            Hands-On Delight 规则内核的移植：搅锅评星、批量烹饪、刀口、煎锅 / 灶台两面、摆盘（MIT）；
                         厨锅的表现也在这里（纯计算，Pot 开头的那些）：汤面（水位、汤色、沸腾）、勺子的手感、漂着的料、碎料、
@@ -129,7 +130,9 @@ Server/                 服务端
   AnimalFood            原版猫 / 鸡 / 猪 / 兔子 / 鹦鹉 / 狼认本包的食物：读生效的实体定义、实体出现和换组以后晚两拍读现值、合并、AddActorComponent（见"战利品、刀与喂养"）
   TableSync             下游在服务端追加的表发给客户端：玩家进服发一次累计的差异，之后每 5 秒看表变没变、补发（客户端的站点表现读的是客户端那一份表）
   Basket                篮子吸掉落物（事件 + 每 0.25 秒轮询，由 Storage 导入来登记）；RopeAndNet 另管卷绳子、安全网弹跳、两种捆的摔落减伤，Stove 另管站上去的烫伤
-  CabinetDoors          橱柜的开门 / 关门声：客户端（Client/CabinetDoors）报开 / 关到端点 CabinetDoorReport，按格子数人头，第一个人开、最后一个人走才响，每 0.25 秒重数
+  CabinetDoors          橱柜开 / 关门的那两个时刻：客户端（Client/CabinetDoors）报开 / 关到端点 CabinetDoorReport，按格子数人头，第一个人开、最后一个人走才响、
+                        换开着 / 关着门的样子（arris:open），每 0.25 秒重数；随机刻里没人开着却还开着门的换回关门
+  CabinetStates         改橱柜方块态的唯一一处（apply：柜里的东西先取出来、改、原样放回——直接 SetBlockStates 会把东西倒出来）；放下时照 facing_direction 写柜门朝向
   KnifeSlicing          刀切蛋糕、用刀拆派 / 蛋糕 / 南瓜掉切片（拆的时候先记切片单、方块真没了才兑现）
   PumpkinCarving        拿刀右键南瓜雕成雕刻南瓜、弹出 4 颗南瓜种子（ServerItemUseOnEvent 优先级 60，见「刀」）
   ChestLoot             战利品箱第一次打开时追加 FD 的物品（JE 的 add_loot_table），原版战利品表一个字不动
@@ -1564,31 +1567,55 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   配方（木棍 + 帆布，摆法同竹篮）与砧板（斧 -> 帆布 + 木棍）照 JE。两种篮子的硬度、爆炸抗性都是 JE 的 1.5（爆炸抗性在 JSON 里写 7.5：JE × 5，见「引擎坑」）。
 - 橱柜的开门 / 关门声（对照表 A-194、C-232），照 JE 的 `CabinetBlockEntity`（`ContainerOpenersCounter`）：第一个人打开响开门声、最后一个人离开响关门声
   （木桶的开 / 关声 `block.barrel.open` / `close`，0.5 / 0.9 ~ 1.0），在柜门那一面的中心（方块中心沿正面走半格，`JeSounds.cabinetDoor`）。
-  柜门朝哪按 aux 读（`Placement.chestFrontOfAux`）：橱柜是 `netease:block_chest`，引擎给它的是原版箱子那一套 `facing_direction`（0 下 1 上 2 北 3 南 4 西 5 东），
-  aux 就等于它，不是 `netease:face_directional` 的 direction（`directionOfAux` 那一套；起初按 direction 读，柜门朝南、朝东的两种放错了面）。
-  2026-12-09 实机（橡木橱柜）：玩家面朝南 / 北 / 东 / 西放出来 aux 是 2 / 3 / 4 / 5，柜门在北 / 南 / 西 / 东面、朝着玩家；`SetBlockNew` 给 aux 2..5 读回来就是它，
-  不给是 0、四个侧面都没有柜门（这种只有脚本、命令、结构摆得出来，声音放在方块中心）。服务端没有容器开 / 关的事件，
+  柜门朝哪（`CabinetLook.doorFront`）：本包的 11 种橱柜按自己的方块态 `arris:facing` 读（见下一条：2026-12-10 起是新格式，aux 是几个方块态拼起来的，不再等于朝向）；
+  下游加进 `cabinetList` 的旧格式橱柜照旧按 aux 读（`Placement.chestFrontOfAux`：旧格式的 `netease:block_chest` 引擎给的是原版箱子那一套 `facing_direction`
+  （0 下 1 上 2 北 3 南 4 西 5 东），aux 就等于它，不是 `netease:face_directional` 的 direction）。
+  2026-12-09 实机（旧格式的橡木橱柜）：玩家面朝南 / 北 / 东 / 西放出来 aux 是 2 / 3 / 4 / 5，柜门在北 / 南 / 西 / 东面、朝着玩家；`SetBlockNew` 给 aux 2..5 读回来就是它，
+  不给是 0、四个侧面都没有柜门。服务端没有容器开 / 关的事件，
   客户端的 `ClientChestOpenEvent` / `ClientChestCloseEvent` 对橱柜、篮子都来（2026-12-09 实机，`Client/Debug/McdkChestEventsTest`；载荷 playerId、x、y、z、fullName、dimensionId）：
   `Client/CabinetDoors.py` 是橱柜（`cabinetList` ∪ 方块标签 `farmersdelight:cabinets`）就报开和坐标、关的时候报关（不带坐标，一个玩家同一时间只开着一个界面）；
   `Server/CabinetDoors.py` 的端点 `CabinetDoorReport` 只信框架注入的玩家 id，开的那一格要在他现在的维度里真是橱柜、离方块中心不超过 8 格（原版 `stillValidBlockEntity`），
   按格子数人头（`Shared/Rules/CabinetOpeners`）；每 0.25 秒（JE 每 5 刻）重数一遍：下线、换维度、走出方块往外扩 5 格的盒子的不算了（到 0 响关门声），
   橱柜被拆了的不算、不响（JE `stopOpen` 先看 `!this.remove`）；下线另外在 `DelServerPlayerEvent` 里马上清掉。右键橱柜这一下（`Storage.OnOpenCabinet`）只占交互冷却、
-  不再响（2026-12-09 之前每次右键都在方块中心响开门声、没有关门声）。JE 的篮子没有开 / 关声，不报。`tests/test_cabinet_doors.py`、`tests/test_cabinet_doors_client.py` 守着；
-  游戏内自检 `Server/Debug/McdkCabinetTest`（照客户端的样子报开 / 关走一遍人头和声音：场地在玩家 8 格以内、两个橱柜直接带 aux 3 / 5 放；
-  再让玩家面朝四个方向各放一个橱柜读 aux；`tests/test_cabinet_selftest.py` 离线把它整条跑一遍）。2026-12-09 实机真开真关过（`PlayerUseItemToPos` 打开、
-  Esc 关上，橱柜在玩家 3 格内）：开、关各只发一次木桶的开 / 关声，人头记上又清空，连做两轮一样；声音还没有人听过。
-  橱柜"开着"的样子（JE 的 `CabinetBlock.OPEN`：有人看着时换成开着门的模型、正面换一张贴图，对照表 A-193）没做，做不到。思路是给橱柜加一个自定义状态、
-  有人开着时（就是放开门声 / 关门声的那两个时刻）`SetBlockStates` 换过去、按状态换柜门那一面。2026-12-10 实机（3.10.0.467018，单机）拿一个只在本机装的
-  探针橱柜（照橱柜写的 `netease:block_chest`，四个朝向各摆一口、各放了苹果，存盘后换定义、重启再读）量了两种写法：
-  - 旧格式（1.10，橱柜现在的写法）在 `description.properties` 里加一个状态：方块照样注册上，但引擎不给它加这个状态——日志 `has 6 permutations`
-    （只有 `facing_direction` 的 6 个），`GetBlockStates` 里只有 `facing_direction`；`SetBlockStates` 带上它返回 True、什么都不变（aux、方块态都原样），
-    引擎日志每次一行 `old block states can not find state with name:… it will be upgraded to a new state or not working`。存档里四口的朝向、苹果都还在。
-  - 新格式（1.21.90）写 `states` + 按 `facing_direction` 写的 permutations：注册得上（12 个排列），箱子界面照常开（`netease_custom_chest_screen`）。
-    但自定义状态占 aux 的最低位（aux = 这个状态 + 2 × `facing_direction`），旧存档里按旧格式存的 aux 2 / 3 / 4 / 5（柜门朝北 / 南 / 西 / 东）
-    读成 `facing_direction` 1 / 1 / 2 / 2、状态 0 / 1 / 0 / 1——摆着的橱柜朝向全乱；而且状态一变柜里的东西就掉出来：现放一口、0 号格放 5 个苹果，
-    `SetBlockStates` 把状态设成 1（返回 True，aux 4 → 5），0 号格当场空了、旁边多一个装着 5 个苹果的掉落物；开着界面时改也一样（界面不关，格子空了）。
-  也就是旧格式没有状态可换，新格式换状态等于把箱子拆了重放，"有人开着时换方块状态"这条路走不通。还有一条没做的路：不动方块，有人开着时
-  在柜门那一面贴一张开门贴图的粒子（和「煎锅 / 炉灶上东西朝上那面的熟色」一样是贴着一个面放的粒子；亮度和方块面不完全一样，可能看得出浮在上面）。
+  不再响（2026-12-09 之前每次右键都在方块中心响开门声、没有关门声）。JE 的篮子没有开 / 关声，不报。`tests/test_cabinet_doors.py`、`tests/test_cabinet_doors_client.py` 守着。
+  2026-12-09 实机真开真关过（`PlayerUseItemToPos` 打开、Esc 关上，橱柜在玩家 3 格内）：开、关各只发一次木桶的开 / 关声，人头记上又清空，连做两轮一样；声音还没有人听过。
+- 橱柜的朝向和开着门的样子（对照表 A-193），照 JE 的 `CabinetBlock`：`FACING` 水平四向，放下时是放的人水平朝向的反面（柜门朝着他）；`OPEN` 在开门 / 关门声的那两个时刻
+  置真 / 置假（`onOpen` / `onClose`：先放声音再 `setBlock`）；模型是原版 `orientable`（front / side / top，下面也是 top，面都不转），blockstate 按 FACING 转 y
+  （north 0、east 90、south 180、west 270），开着时 front 换成 `<木头>_cabinet_front_open`。2026-12-10 起 11 种橱柜是新格式（1.21.90）的 `netease:block_chest`
+  （用户："橱柜可以不考虑向下兼容，换成方块状态"），方块态 `arris:facing`（north / south / west / east，缺省 north）、`arris:open`（0 / 1）选 permutation
+  （规则 `Shared/Rules/CabinetLook`）。旧格式（1.10）加的自定义状态引擎不注册（T 波量过），所以只能换新格式。
+  - 样子：`tools/gen_cabinets.py` 整份写 11 个方块 JSON（components 手写在工具里，属性和旧格式时一样：挖掘、抗爆、挡光、斧、燃料、掉落表、箱子 3 行、实心；
+    旧格式里引擎自己按红石导体算——1.21.30 以下、没写 `material_instances` 的方块，Strata 引擎研究 behavior_components §12——新格式写明 `redstone_conductor`），
+    每个状态一条 `material_instances`：柜门那张图贴到朝向那一面，顶面 / 底面用转好的 top（`<木头>_cabinet_top_cw90 / 180 / 270`，换算是 `gen_tatami.turnedLook`，
+    基岩 full_block 的底面和 JE 差 180° 也在里面）。`tests/test_cabinet_look.py` 不走生成器，把每个状态六个面的每个像素对回 JE 模型上那一点再比 JE 的贴图。
+    没用 `minecraft:transformation` 整块转（柜门写在 north、按朝向转 y）：2026-12-10 实机照 JE 的度数转（east 90、west 270）南北对、东西反了，
+    改成 360 − y 是推断、没核过；而且基岩 full_block 的底面和 JE 差 180°，整块转也得给底面一张转好的图，省不下贴图。换面这条路实机四个朝向开 / 关都对，
+    转顶面的换算榻榻米（2026-11-18）、两种捆（2026-12-10）都实机核过。
+  - 朝向：引擎给箱子式方块的 `facing_direction` 在新格式里照样有（玩家面朝南 / 北 / 东 / 西放下是 2 / 3 / 4 / 5，和旧格式一样），但不按它转新格式的模型
+    （柜门写在 north 的探针四个方向放下柜门都在北面），permutation 的条件里也读不到它（引擎日志 `query.block_state is making use of non-registered block state`）；
+    放置特性 `minecraft:placement_direction`（`minecraft:cardinal_direction`、`y_rotation_offset` 180）注册得上、条件里读得到，可对 block_chest 不起作用
+    （四个方向放下来都是缺省的 south）。所以玩家放下时（`EntityPlaceBlockAfterServerEvent`）照 `facing_direction` 写 `arris:facing`（`Server/CabinetStates.OnCabinetPlaced`）。
+    命令、结构、脚本 `SetBlockNew` 摆的不来这个事件，是缺省的朝北（柜门画在北面、声音也在北面）。
+  - 开 / 关：`Server/CabinetDoors` 放开门 / 关门声的那两个时刻（第一个人打开、最后一个人离开；重数时走远 / 换维度 / 下线到 0 也算）把 `arris:open` 置 1 / 0，
+    先放声音再换样子（照 JE）。服务器停掉、崩掉时有人开着，存档里就留着开门的样子：`netease:random_tick` 的随机刻来时（`OnCabinetRandomTick`），
+    人头里这一格没人就换回关门、不响（JE 没有这一步，那里要等下一个人开、关一回）。默认的随机刻速度下一格平均约 87 秒轮到一次（2.35 / 4096 每刻，见「作物生长与耕地」）。
+  - 改方块态的唯一一处是 `CabinetStates.apply`：新格式的 block_chest `SetBlockStates` 改任何一个方块态，柜里的东西当场全掉成掉落物（2026-12-10 实机，T 波也量到过：
+    0 号格的 5 个苹果成了掉落物），所以同一次调用里先把 27 格读出来（`GetContainerItem` 带 userData）、有东西的清空（`SpawnItemToContainer` 放 `minecraft:air` 0 个）、
+    `SetBlockStates`、原样放回；放回某一格返回 False（实机没碰到过）的那件照原样掉在橱柜上面、打一行日志。只动"是橱柜、有要改的那几个方块态、值不一样"的：
+    下游加进 `cabinetList` 的旧格式橱柜没有这两个方块态，只响声音、样子归引擎。放下时写朝向也走它（空柜子一样）。`tests/test_cabinet_states.py`（假引擎照实机把东西倒出来）、
+    `tests/test_cabinet_doors.py` 守着。
+  - 2026-12-10 实机（3.10.0.467018，单机；主会话照橱柜写的新格式 block_chest 探针，format 1.21.90、`minecraft:geometry.full_block` + `material_instances`）：
+    取出—清空—改—放回做了几十次，逐格一模一样（附魔、耐久、改过的名字、装着 5 个钻石的潜影盒），旁边没有掉落物，一次约 2 毫秒，中间不来 `BlockRemoveServerEvent` /
+    `DestroyBlockEvent` / `ServerPlaceBlockEntityEvent`；玩家开着箱子界面时这样改，界面不关（`GetTopUI()` 还是 `netease_custom_chest_screen`），之后服务端往柜里放的东西
+    客户端界面上当场看得到，玩家在界面里 Shift 点出 64 个苹果、服务端读到柜里那一格空了、背包多了 64 个，关界面照来 `ClientChestCloseEvent`，`ClientChestOpenEvent` 也照来；
+    漏斗改状态前后都照送；拆一个开着门的（`SetBlockNew` 换空气、照销毁）掉 aux 0 的方块物品（掉落表 `set_data 0`）、柜里的东西照掉；新格式方块在"农夫乐事"页签里
+    （`itemCategory` custom，两种捆也是）；`netease:fuel` 照样管用（漏斗送一个新格式的稻草捆进熔炉，点着了）；`netease:random_tick` 照来 `BlockRandomTickServerEvent`。
+    aux 是方块态按位拼起来的：一个自定义状态的探针 aux = 那个状态 + 2 × `facing_direction`，自定义状态按名字降序从低位排（`arris:open` 比 `arris:facing` 大、在最低位），
+    `facing_direction` 在最上面（照这个推本包的是 aux = open + 2 × facing 的序号 + 8 × `facing_direction`，没量过）。
+  - 游戏内自检（主会话来跑，还没跑过）：`Server/Debug/McdkCabinetTest`（`start` / `run` / `collect`：玩家面朝四个方向各放一个读 `arris:facing`，命令、脚本摆的读缺省；
+    放进五样东西以后一步一步开 / 关，每步读 `arris:open`、柜里的东西、场地里的掉落物、放声调用；两个人开着的先后；随机刻；拆开着门的；记下 aux 的拼法）、
+    `McdkCabinetRealTest`（真的打开、关上：客户端报开 / 关；摆开着门的样子给人截图）、`McdkCabinetOldTest`（旧存档里的橱柜换版本以后读回来：要两个版本各跑一步）。
+    `tests/test_cabinet_selftest.py` 离线把它们整条跑一遍。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
     判断用掉落物碰撞盒（0.25）与收集区严格相交（边贴边不算）。
@@ -2065,9 +2092,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   （官方文档：枚举的方式配置、不支持附加值），连不连是引擎每次画、每次算选取框时看邻居在不在名单里，没有"放下那一刻"的记号；按名单常连实心方块，
   贴着墙从上往下挂的每一节绳子都会往墙里伸臂（JE 只有点侧面放的那一节，邻居一变也断开），所以只连铁栏杆一类和墙（见「篮子、绳子、安全网、炉灶」）。
   原版的铁栏杆、玻璃板、墙自己连不连过来是引擎的事（JE 里连，因为绳子是 `IronBarsBlock`），附加包改不了。
-- 橱柜开着门的样子（JE 的 `CabinetBlock.OPEN`，对照表 A-193）：箱子式方块（`netease:block_chest`）旧格式加不上自定义状态（引擎不注册它、`SetBlockStates`
-  不起作用）；新格式的自定义状态占 aux 的最低位，旧存档里摆着的橱柜朝向会读错，而且状态一变柜里的东西就掉出来（2026-12-10 实机，见「篮子、绳子、安全网、炉灶」
-  的橱柜一条）。没做的另一条路：有人开着时在柜门那一面贴一张开门贴图的粒子。
+- 橱柜、篮子的比较器信号（对照表 A-198、A-186）：它们是 `netease:block_chest`，不是原版箱子那个类，反编译里一般方块 `hasComparatorSignal` 为假
+  （只有 `base_block: netease_container` 的方块读自己的容器给信号，厨锅就是这么有信号的），官方文档里也没有给比较器信号的组件或接口（R 波查过）；
+  2026-12-10 橱柜换成新格式以后还是箱子式方块，照旧没有（新格式下没在游戏里重量）。
 - 绳子系在钟上的那一段（对照表 A-207）：网易方块模型的骨骼 `enable` 只认 `query.is_connect`，分不出上面是钟还是绳子，所以钟进了 `netease:connection` 的名单、
   那一段按"上面连着"露出来（见「篮子、绳子、安全网、炉灶」）。连带的两处 JE 没有：旁边挨着钟时绳子往钟那边伸臂、选取框也伸过去；上面是玻璃板、铁栏杆时
   那一段伸进它们那一格。2026-12-10 主会话定了：接受，不另做。
@@ -2078,7 +2105,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
     经典玩法的这两个变量重建后丢不丢没量过。
   - 橱柜的开门 / 关门声靠客户端报（2026-12-09 起照 JE 按人头放，见「声音（对照 JE）」）：服务端没有容器打开 / 关上的事件，开着界面的人数是客户端报上来的；
     改过的客户端可以不报（少一个人头、声音早响 / 晚响），报假的开会被核（那一格得真是橱柜、离他 8 格以内）。玩家没报关就走远 / 换维度 / 下线，服务端每 0.25 秒重数时清掉。
-    柜门那一面按橱柜的 aux（原版箱子的 `facing_direction`，`Placement.chestFrontOfAux`）放，2026-12-09 实机核过朝向；两声都还没有人听过。
+    柜门那一面：本包的橱柜按方块态 `arris:facing`、下游的旧格式橱柜按 aux（原版箱子的 `facing_direction`）读（`CabinetLook.doorFront`），2026-12-09 实机核过旧格式的朝向；
+    两声都还没有人听过。
   - 背刺的暴击声：基岩版原版 `game.player.attack.critical` 每个采样自带 0.2（JE 的 0.7），调用给的音量钳在 1，听到的比 JE 小。
   - JE 同一个事件里一部分采样另带音调的：削皮（`item.axe.strip` 一半采样音调 0.85）、倒桶（`item.bucket.empty` 一个采样 0.9），基岩版的定义里没有这几个变体，
     只照了音量。锄沃土：基岩版没有 JE 锄地的采样（`item/hoe/till`），用 `use.gravel`。JE 的字幕（`sounds.json` 的 `subtitle`）：引擎不读
@@ -2105,6 +2133,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   下游往 `cropsDict` 里登记的作物照旧不判光（不知道它们在 JE 里看不看光）。
 
 用户定了的：
+- 旧存档里摆着的橱柜朝向会乱（2026-12-10，用户："橱柜可以不考虑向下兼容，换成方块状态"；对照表 A-193）：橱柜换成新格式以后（见「篮子、绳子、安全网、炉灶」的橱柜一条），
+  存档里旧格式的橱柜记着 aux = `facing_direction`（2..5），引擎读档按位重新拆成新的几个方块态（T 波一个自定义状态的探针实机是这样：旧的 aux 2 / 3 / 4 / 5 读成
+  `facing_direction` 1 / 1 / 2 / 2、状态 0 / 1 / 0 / 1），柜门画在哪一面就不对了，有的读成开着门的（随机刻里没人开着就换回关门）。本包的橱柜照这个推是旧的 2 / 3 / 4 / 5
+  读成柜门朝南关着 / 朝南开着 / 朝西关着 / 朝西开着（推断，游戏内自检 `Server/Debug/McdkCabinetOldTest` 量）；柜里的东西不受影响。不加旧存档的修正。
 - 熔岩炼药锅 / 热源按方块状态判（2026-11-26，用户："热源标签可以支持一下方块状态判定"）：JE 的 `heat_sources` 里有 `minecraft:lava_cauldron`，
   基岩版没有这个方块（3.10 实机：`SetBlockNew("minecraft:lava_cauldron")` 放出来的是盛水、0 级的 `minecraft:cauldron`），它是炼药锅的状态 `cauldron_liquid` = lava。
   这边标签里写的是 `minecraft:cauldron`，另带状态条件（`cauldron_liquid` 是 lava、`fill_level` 至少 1；`Shared/Data/Cooking.HeatSourceStateDict`），
@@ -2222,11 +2254,16 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 新加的自定义魔咒（`netease_enchants/`）、方块、物品定义要**完整重启游戏**才登记，重进存档不够（配方 JSON 重进存档就生效）。
 - 带方块态的自定义方块不写战利品表时，掉出来的物品带着方块的 aux（实机：配了对的榻榻米掉 `arris:tatami` aux 8，和普通的叠不到一起）：写战利品表 `set_data 0`。
   `netease:face_directional` 的 `direction`、`netease:block_chest`（注册时引擎自己加朝向：原版箱子的 `facing_direction`，2 北 3 南 4 西 5 东，
-  2026-12-09 实机读的橡木橱柜；见「橱柜的开门 / 关门声」）也一样（2026-12-07 实机：橱柜、篮子、短垫、长垫的脚、关着的绳栅栏门、
+  2026-12-09 实机读的旧格式橡木橱柜；见「橱柜的开门 / 关门声」；新格式的橱柜还带自己的方块态，aux 是它们按位拼起来的）也一样（2026-12-07 实机：橱柜、篮子、短垫、长垫的脚、关着的绳栅栏门、
   砧板、点着的炉灶拆下来物品的 aux 就是朝向；捡起来能和 aux 0 的叠在一起，可脚本里按 (名字, 0) 查表的地方认不出）。战利品表里点名的物品不写 `set_data` 时
   aux 是 0（2026-12-07 实机：剪刀剪下的满龄菌落），本包照样写明；`tests/test_block_drops.py` 守着。`netease:block_chest` 写了战利品表以后，拆下来箱子里的东西
   照掉、方块自己只掉表里那一个（2026-12-09 实机：放了一个苹果的橡木橱柜掉橱柜 1 个 + 苹果 1 个）。
   1.19.10 起的格式 `minecraft:loot` 直接写路径字符串，网易 1.10 格式是 `{"table": 路径}`。
+- 新格式（1.21.90）的 `netease:block_chest`（2026-12-10 实机，橱柜的探针）：`SetBlockStates` 改任何一个方块态，柜里的东西当场全掉成掉落物（开着界面时也一样，界面不关）——
+  要改就同一次调用里先把格子读出来、清空、改、原样放回（`Server/CabinetStates.apply`）；引擎照样给原版箱子的 `facing_direction`，但不按它转新格式的模型、
+  permutation 的条件里也读不到它（`query.block_state is making use of non-registered block state`）；放置特性 `minecraft:placement_direction` 对它不起作用
+  （放下来都是缺省值）。旧格式（1.10）的 block_chest 加的自定义状态引擎不注册（只有 `facing_direction` 的 6 个排列，`SetBlockStates` 返回 True、什么都不变）。
+  详见「篮子、绳子、安全网、炉灶」的橱柜两条。
 - 方块被活塞推、被流水冲（官方文档 + 实机）：不写组件的自定义方块被活塞推着走、流水冲不掉也不进它的液体层（2026-12-07 实机）。`netease:redstone_property` 的 `value`
   只认 `break_on_push`（被推就碎、照战利品表掉东西，闪亮沙拉和短垫 2026-12-07 实机碎了并掉出自己）；`netease:water_destory`（官方的拼写）写 `true`："无法摆放在水源和流水方块中，
   会被流水摧毁，可以在方块的 loottable 中设置被水流摧毁后的掉落物"。2026-12-09 实机（`McdkBlockPropsTest`）：被推碎、被冲掉的都照方块的战利品表掉东西，
@@ -2331,6 +2368,10 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
   `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有人监听，触发组件在方块 JSON 里）。
   `RopeAndNet` 导入了离线导入不了的 `QuModLibs.Server`，这几个测试先往 `sys.modules` 里塞一个只有两个装饰器的替身。
+- 橱柜（见「篮子、绳子、安全网、炉灶」的橱柜两条）：`test_cabinet_look.py`（方块 JSON 的方块态和排列、属性和旧格式时一样、`tools/gen_cabinets.py` 的生成物是最新的、
+  抄的 JE 数据、每个状态六个面逐像素对回 JE 模型、开门贴图是 JE 的原图）、`test_cabinet_states.py`（`CabinetLook` 的规则；`CabinetStates.apply` 取出—改—放回，
+  假引擎 `cabinetkit.py` 照实机改方块态时把东西倒出来；放下时的朝向）、`test_cabinet_doors.py`（人头、声音和柜门那一面、开 / 关换样子、随机刻）、
+  `test_cabinet_doors_client.py`（客户端报开 / 关）、`test_cabinet_selftest.py`（三个游戏内自检离线整条跑一遍）。
 - 方块 JSON 照 JE 的属性（见「方块 JSON 照 JE 的方块属性」，JE 的表写在各自文件里，有 `.refs` 时从 JE 的源码 / 数据再推一遍）：`test_block_push.py`（被推就碎）、
   `test_block_water.py`（被流水冲掉）、`test_block_shapes.py`（选取框 / 碰撞箱）、`test_block_tools.py`（`netease:tier`）、`test_block_drops.py`（带方块态的方块由战利品表掉 aux 0 的物品）；
   JE 名到这边方块的对照、读方块 / 战利品表的小工具在 `blockkit.py`；`test_block_props_selftest.py` 把游戏内自检 `McdkBlockPropsTest` 离线整条跑一遍。

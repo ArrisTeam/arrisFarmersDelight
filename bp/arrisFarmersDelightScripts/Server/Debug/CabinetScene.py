@@ -4,7 +4,7 @@
 场地在第一个玩家脚下那一层：+z 4 那一排四个由玩家放（面朝南 / 北 / 东 / 西各一个，PlayerUseItemToPos 点下面那块石头的顶面），
 +z 6 那一排一个 /setblock 摆、一个 SetBlockNew 不带 aux 摆（这两个 facing_direction 不是 2..5、不来放下的事件）；拆的那一个离开别的几格
 （+x -6、+z 8，SetBlockNew 摆），它掉的东西不和别的混。每个格子下面一块石头、上面一格空气；服务端只收离玩家不超过 8 格的"开"
-（CabinetOpeners.stillValid），要开的那几个都在 8 格以内（_tooFar 核）。自定义箱子要先放空气、延后再放（官方文档），SetBlockNew 摆的两个由定时器放。
+（CabinetOpeners.stillValid），要开的那几个都在 8 格以内（tooFar 核）。自定义箱子要先放空气、延后再放（官方文档），SetBlockNew 摆的两个由定时器放。
 """
 import math
 

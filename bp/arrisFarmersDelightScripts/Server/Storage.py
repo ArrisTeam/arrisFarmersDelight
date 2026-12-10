@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Storage - 橱柜这一下归它、堆肥桶接受本模组物品；导入篮子的模块来登记它（服务端）
 
-橱柜与篮子是 netease:block_chest，界面与存储都由引擎负责；篮子吸掉落物在 Basket.py，橱柜的开门 / 关门声在 CabinetDoors.py（端点模块，ModServer 导入）
+橱柜与篮子是 netease:block_chest，界面与存储都由引擎负责；篮子吸掉落物在 Basket.py，橱柜的开门 / 关门声和开着门的样子在 CabinetDoors.py（端点模块，ModServer 导入；改橱柜方块态的唯一一处是 CabinetStates.py）
 （客户端报开 / 关、按格子数人头，第一个人打开响开门声、最后一个人离开响关门声，照 JE；原来这里每次右键都响开门声、没有关门声）。
 橱柜的方块 JSON 写着 netease:block_chest.mute 为 true，照官方文档是关掉引擎自己的开关声。
 堆肥桶右键收本包的东西由这里做（概率、层数、声音照 JE 的 ComposterBlock），每收一件冒 10 颗堆肥粒子（JE handleFill；位置 Shared/Rules/UseBursts，
