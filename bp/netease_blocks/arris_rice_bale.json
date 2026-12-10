@@ -1,39 +1,48 @@
 {
-    "format_version": "1.10.0",
+    "format_version": "1.21.90",
     "minecraft:block": {
         "components": {
+            "minecraft:destructible_by_explosion": {
+                "explosion_resistance": 2.5
+            },
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": 0.5
+            },
             "minecraft:flammable": {
-                "burn_odds": 20,
-                "flame_odds": 60
+                "catch_chance_modifier": 60,
+                "destroy_chance_modifier": 20
             },
-            "minecraft:block_light_absorption": {
-                "value": 15
+            "minecraft:geometry": "minecraft:geometry.full_block",
+            "minecraft:light_dampening": 15,
+            "minecraft:loot": "loot_tables/rice_bale.json",
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": "arris:rice_bale_side"
+                },
+                "down": {
+                    "texture": "arris:rice_bale_bottom_cw180"
+                },
+                "east": {
+                    "texture": "arris:rice_bale_side"
+                },
+                "north": {
+                    "texture": "arris:rice_bale_side"
+                },
+                "south": {
+                    "texture": "arris:rice_bale_side"
+                },
+                "up": {
+                    "texture": "arris:rice_bale_top"
+                },
+                "west": {
+                    "texture": "arris:rice_bale_side"
+                }
             },
-            "minecraft:block_light_emission": {
-                "emission": 0
-            },
-            "minecraft:destroy_time": {
-                "value": 0.5
-            },
-            "minecraft:explosion_resistance": {
-                "value": 2.5
-            },
-            "minecraft:loot": {
-                "table": "loot_tables/rice_bale.json"
-            },
-            "netease:connection": {
-                "blocks": [
-
-                ]
-            },
-            "netease:face_directional": {
-                "type": "direction"
+            "minecraft:redstone_conductivity": {
+                "redstone_conductor": true
             },
             "netease:on_before_fall_on": {
                 "send_python_event": true
-            },
-            "netease:render_layer": {
-                "value": "opaque"
             },
             "netease:solid": {
                 "value": true
@@ -47,7 +56,193 @@
         "description": {
             "category": "arris_farmers_delight",
             "identifier": "arris:rice_bale",
-            "register_to_creative_menu": true
-        }
+            "register_to_creative_menu": true,
+            "states": {
+                "arris:facing": [
+                    "up",
+                    "down",
+                    "north",
+                    "south",
+                    "west",
+                    "east"
+                ],
+                "arris:legacy_direction": [
+                    0,
+                    1,
+                    2,
+                    3
+                ]
+            }
+        },
+        "permutations": [
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:rice_bale_bottom_cw180"
+                        },
+                        "east": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "north": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "south": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "up": {
+                            "texture": "arris:rice_bale_top"
+                        },
+                        "west": {
+                            "texture": "arris:rice_bale_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'up'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:rice_bale_top_cw180"
+                        },
+                        "east": {
+                            "texture": "arris:rice_bale_side_cw180"
+                        },
+                        "north": {
+                            "texture": "arris:rice_bale_side_cw180"
+                        },
+                        "south": {
+                            "texture": "arris:rice_bale_side_cw180"
+                        },
+                        "up": {
+                            "texture": "arris:rice_bale_bottom"
+                        },
+                        "west": {
+                            "texture": "arris:rice_bale_side_cw180"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'down'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "east": {
+                            "texture": "arris:rice_bale_side_cw90"
+                        },
+                        "north": {
+                            "texture": "arris:rice_bale_top_cw180"
+                        },
+                        "south": {
+                            "texture": "arris:rice_bale_bottom"
+                        },
+                        "up": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "west": {
+                            "texture": "arris:rice_bale_side_cw270"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'north'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:rice_bale_side_cw180"
+                        },
+                        "east": {
+                            "texture": "arris:rice_bale_side_cw270"
+                        },
+                        "north": {
+                            "texture": "arris:rice_bale_bottom"
+                        },
+                        "south": {
+                            "texture": "arris:rice_bale_top_cw180"
+                        },
+                        "up": {
+                            "texture": "arris:rice_bale_side_cw180"
+                        },
+                        "west": {
+                            "texture": "arris:rice_bale_side_cw90"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'south'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:rice_bale_side_cw90"
+                        },
+                        "east": {
+                            "texture": "arris:rice_bale_bottom"
+                        },
+                        "north": {
+                            "texture": "arris:rice_bale_side_cw90"
+                        },
+                        "south": {
+                            "texture": "arris:rice_bale_side_cw270"
+                        },
+                        "up": {
+                            "texture": "arris:rice_bale_side_cw270"
+                        },
+                        "west": {
+                            "texture": "arris:rice_bale_top_cw180"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'west'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:rice_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:rice_bale_side_cw270"
+                        },
+                        "east": {
+                            "texture": "arris:rice_bale_top_cw180"
+                        },
+                        "north": {
+                            "texture": "arris:rice_bale_side_cw270"
+                        },
+                        "south": {
+                            "texture": "arris:rice_bale_side_cw90"
+                        },
+                        "up": {
+                            "texture": "arris:rice_bale_side_cw90"
+                        },
+                        "west": {
+                            "texture": "arris:rice_bale_bottom"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:facing') == 'east'"
+            }
+        ]
     }
 }

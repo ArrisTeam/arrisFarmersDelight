@@ -1,42 +1,51 @@
 {
-    "format_version": "1.10.0",
+    "format_version": "1.21.90",
     "minecraft:block": {
         "components": {
+            "minecraft:destructible_by_explosion": {
+                "explosion_resistance": 2.5
+            },
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": 0.5
+            },
             "minecraft:flammable": {
-                "burn_odds": 20,
-                "flame_odds": 60
+                "catch_chance_modifier": 60,
+                "destroy_chance_modifier": 20
+            },
+            "minecraft:geometry": "minecraft:geometry.full_block",
+            "minecraft:light_dampening": 15,
+            "minecraft:loot": "loot_tables/straw_bale.json",
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": "arris:straw_bale_side"
+                },
+                "down": {
+                    "texture": "arris:straw_bale_end_cw180"
+                },
+                "east": {
+                    "texture": "arris:straw_bale_side"
+                },
+                "north": {
+                    "texture": "arris:straw_bale_side"
+                },
+                "south": {
+                    "texture": "arris:straw_bale_side"
+                },
+                "up": {
+                    "texture": "arris:straw_bale_end"
+                },
+                "west": {
+                    "texture": "arris:straw_bale_side"
+                }
+            },
+            "minecraft:redstone_conductivity": {
+                "redstone_conductor": true
             },
             "netease:fuel": {
                 "duration": 50
             },
-            "minecraft:block_light_absorption": {
-                "value": 15
-            },
-            "minecraft:block_light_emission": {
-                "emission": 0
-            },
-            "minecraft:destroy_time": {
-                "value": 0.5
-            },
-            "minecraft:explosion_resistance": {
-                "value": 2.5
-            },
-            "minecraft:loot": {
-                "table": "loot_tables/straw_bale.json"
-            },
-            "netease:connection": {
-                "blocks": [
-
-                ]
-            },
-            "netease:face_directional": {
-                "type": "direction"
-            },
             "netease:on_before_fall_on": {
                 "send_python_event": true
-            },
-            "netease:render_layer": {
-                "value": "opaque"
             },
             "netease:solid": {
                 "value": true
@@ -50,7 +59,106 @@
         "description": {
             "category": "arris_farmers_delight",
             "identifier": "arris:straw_bale",
-            "register_to_creative_menu": true
-        }
+            "register_to_creative_menu": true,
+            "states": {
+                "arris:axis": [
+                    "y",
+                    "x",
+                    "z"
+                ],
+                "arris:legacy_direction": [
+                    0,
+                    1,
+                    2,
+                    3
+                ]
+            }
+        },
+        "permutations": [
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:straw_bale_end_cw180"
+                        },
+                        "east": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "north": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "south": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "up": {
+                            "texture": "arris:straw_bale_end"
+                        },
+                        "west": {
+                            "texture": "arris:straw_bale_side"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:axis') == 'y'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:straw_bale_side_cw270"
+                        },
+                        "east": {
+                            "texture": "arris:straw_bale_end"
+                        },
+                        "north": {
+                            "texture": "arris:straw_bale_side_cw270"
+                        },
+                        "south": {
+                            "texture": "arris:straw_bale_side_cw90"
+                        },
+                        "up": {
+                            "texture": "arris:straw_bale_side_cw90"
+                        },
+                        "west": {
+                            "texture": "arris:straw_bale_end"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:axis') == 'x'"
+            },
+            {
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "down": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "east": {
+                            "texture": "arris:straw_bale_side_cw90"
+                        },
+                        "north": {
+                            "texture": "arris:straw_bale_end"
+                        },
+                        "south": {
+                            "texture": "arris:straw_bale_end"
+                        },
+                        "up": {
+                            "texture": "arris:straw_bale_side"
+                        },
+                        "west": {
+                            "texture": "arris:straw_bale_side_cw270"
+                        }
+                    }
+                },
+                "condition": "q.block_state('arris:axis') == 'z'"
+            }
+        ]
     }
 }

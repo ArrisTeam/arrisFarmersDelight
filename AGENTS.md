@@ -23,6 +23,7 @@
   | `bp/recipes/**` | `py -3 tools/gen_crafts.py`、`py -3 tools/gen_dishes.py` |
   | `Shared/Data/Tags.py`、厨锅配方的 `Slots`、`CuttingTagDict` | `py -3 tools/gen_tags.py`（写 `bp/netease_tags/` 和 `docs/TAGS.md`） |
   | 榻榻米贴图 | `py -3 tools/gen_tatami.py` |
+  | 稻草捆、稻米捆的贴图 | `py -3 tools/gen_bales.py` |
   | 游戏更新后原版交易表变了 | `py -3 tools/gen_vanilla_overrides.py` |
 - 发版：改版本号用 `py -3 tools/version.py bump --new-uuid`（每次发版都换 UUID、升版本号），提交后打 `vX.Y.Z` 的 tag，`.github/workflows/release.yml` 核对、跑测试、出包。打 tag 和推送由仓库所有者来做。
 

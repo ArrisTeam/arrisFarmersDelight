@@ -436,12 +436,7 @@
         }
     },
     "arris:rice_bale": {
-        "sound": "grass",
-        "textures": {
-            "down": "arris:rice_bale_bottom",
-            "side": "arris:rice_bale_side",
-            "up": "arris:rice_bale_top"
-        }
+        "sound": "grass"
     },
     "arris:rice_roll_medley_block_leftover": {
         "netease_model": "arris:rice_roll_medley_block_leftover",
@@ -1056,12 +1051,7 @@
         }
     },
     "arris:straw_bale": {
-        "sound": "grass",
-        "textures": {
-            "down": "arris:straw_bale_end",
-            "side": "arris:straw_bale_side",
-            "up": "arris:straw_bale_end"
-        }
+        "sound": "grass"
     },
     "arris:stuffed_pumpkin_block_stage0": {
         "netease_model": "arris:stuffed_pumpkin_block_stage0",

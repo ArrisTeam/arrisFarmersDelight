@@ -102,19 +102,25 @@ def _bedrockCorner(face, point):
     return (16 if sum(a * b for a, b in zip(point, right)) > 0 else 0, 0 if sum(a * b for a, b in zip(point, up)) > 0 else 16)
 
 
-def appearance(facing, paired):
-    """JE 的 (facing, paired) 在世界里六个面的样子：{世界面: (贴图键, 顺时针转几个直角)}，按基岩 full_block 的贴图坐标。"""
-    model, xDegrees, yDegrees = JE_VARIANTS[(facing, bool(paired))]
+def turnedLook(modelFaces, xDegrees, yDegrees):
+    """JE 的整格模型（{面: (贴图键, rotation)}）按方块状态转 x / y 度以后，世界里六个面的样子：{世界面: (贴图键, 顺时针转几个直角)}，
+    按基岩 full_block 的贴图坐标（tools/gen_bales.py 也用它）。"""
     look = {}
-    for face, (key, rotation) in JE_MODELS[model].items():
+    for face, (key, rotation) in modelFaces.items():
         world = _FACE_OF[_turn(_DIRS[face], xDegrees, yDegrees)]
         lands = dict((_jeCorner(vertex, rotation), _bedrockCorner(world, _turn(point, xDegrees, yDegrees)))
                      for vertex, point in enumerate(_JE_VERTICES[face]))
         turns = [k for k in range(4) if all(lands[_CLOCKWISE[i]] == _CLOCKWISE[(i + k) % 4] for i in range(4))]
-        assert len(turns) == 1, (facing, paired, face, lands)  # 只会是转动，不会是镜像
+        assert len(turns) == 1, (xDegrees, yDegrees, face, lands)  # 只会是转动，不会是镜像
         look[world] = (key, turns[0])
-    assert sorted(look) == sorted(FACES), (facing, paired)
+    assert sorted(look) == sorted(FACES), (xDegrees, yDegrees)
     return look
+
+
+def appearance(facing, paired):
+    """JE 的 (facing, paired) 在世界里六个面的样子：{世界面: (贴图键, 顺时针转几个直角)}，按基岩 full_block 的贴图坐标。"""
+    model, xDegrees, yDegrees = JE_VARIANTS[(facing, bool(paired))]
+    return turnedLook(JE_MODELS[model], xDegrees, yDegrees)
 
 
 def textureName(key, turns):

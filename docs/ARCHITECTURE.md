@@ -67,6 +67,8 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         Basket（篮子吸掉落物：收集区、往 27 格里塞的次序、冷却） RopeReel（卷绳子：整根绳子最下面一节）
                         NetBounce（安全网：摔落距离推撞击速度、弹跳系数） StoveBurn（站在点燃炉灶上的烫伤：烤架区、豁免条件）
                         BaleFall（摔在稻草捆、稻米捆上只受两成伤害：JE 的伤害、交还引擎的摔落距离）
+                        BaleFacing（稻草捆、稻米捆放下时朝哪：点的那一面；方块态 arris:axis / arris:facing / arris:legacy_direction 的取值）
+                        RopeClimb（爬绳子：下一刻该走的那一步） Replaceable（放方块时能直接占掉的格子、点了哪个方块放进哪一格）
                         StoveFlame（点着的炉灶自己的火：火口的火星 / 烟 / 噼啪声、灶上每件东西冒烟的概率和位置，JE 的 animateTick / particleTick）
                         TatamiMat（长榻榻米垫两格怎么摆、另一半在哪、脚下没了方块） RopeFence（绳栅栏门的开关、朝向、声音）
                         TatamiPair（榻榻米方块两两配对：放下时和谁配、另一半没了拆开；方块态 arris:tatami_facing / arris:paired 的取值）
@@ -1540,6 +1542,17 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   做法：钟进名单，模型多一段 `bell_tie`（JE 的那一段，x、z 各收进 1/16 像素），`enable` 是 `query.is_connect(1)`——上面是钟时露出来；上面是绳子时整个藏在那一节绳子
   中间那根柱子里（柱子用的贴图第 7、8 列每一行都不透明，收进去的 1/16 像素让两个面不重合、不闪）。代价：上面是玻璃板、铁栏杆这些名单里的方块时这一段伸进它们那一格
   （玻璃板透明，看得见）；旁边挨着钟时也往钟那边伸臂、选取框也伸过去（JE 不伸）。样子只在 Strata 里出过图，游戏里没看过。
+- 稻草捆、稻米捆的朝向（`Straw.OnBalePlaced`，`Shared/Rules/BaleFacing.py`；对照表 A-161）：JE 的稻草捆是原版 `RotatedPillarBlock`（axis = 点的那一面的轴：
+  点顶 / 底竖着、点侧面横着），稻米捆 `FACING` = 点的那一面（六个朝向）。这边原来两个都是 `netease:face_directional`（四个水平朝向、按玩家朝向定，样子只有顶面 /
+  底面的贴图跟着转），2026-12-10 换成新管线（1.21.90 格式、`minecraft:geometry.full_block` + 每个状态一条 permutation 的 `material_instances`，和榻榻米一样）：
+  方块态 `arris:axis`（`y` / `x` / `z`）、`arris:facing`（`up` / `down` / `north` / `south` / `west` / `east`），取值表的头一个是缺省（竖着 / 朝上）；放下以后
+  `EntityPlaceBlockAfterServerEvent`（`face` 是被点的那一面）照它写。样子由 `tools/gen_bales.py` 照 JE 的方块状态和原版的 `cube_column` / `cube_column_horizontal` /
+  `cube_bottom_top` 生成（换算和 `gen_tatami.turnedLook` 是同一套，转好的贴图 `*_cw90 / 180 / 270`），`tests/test_bale_look.py` 不走生成器、把每个状态六个面的每个像素
+  对回 JE 模型上那一点再比 JE 的贴图。别的属性换成新写法、数不变（摔落减伤的 `netease:on_before_fall_on`、挡光 15、抗爆、锄、可燃 60 / 20、燃料、掉落 `set_data 0`），
+  `blocks.json` 只留声音。旧存档：存档里的捆记着方块态 `direction` 和 val，读档时不管按方块态名字对（不认识的状态名丢掉，Strata 知识库的结构调色板读法 [核实]）
+  还是按 val 拆，都落到竖着 / 朝上——后一条靠多出来的 `arris:legacy_direction`（名字最大、占 aux 最低两位，旧的 0..3 落进它；样子不看它），见 `BaleFacing` 的说明；
+  只是旧的捆顶面 / 底面的贴图不再跟着原来的朝向转。游戏内自检 `Server/Debug/McdkBaleTest`（引擎放下点六个面读方块态、两种捆的挖掘时间和挡光；
+  旧存档那条要两个版本各跑一步），还没在游戏里跑；新写法里 `netease:on_before_fall_on`、`netease:tier` 起不起作用要重跑 `McdkBaleFallTest` 和这个自检的 props。
 - 稻草捆、稻米捆的摔落减伤（`RopeAndNet.OnFallOnBale`，`Shared/Rules/BaleFall.py`；对照表 A-159），照 HayBlock / RiceBaleBlock.fallOn：`causeFallDamage(距离, 0.2F)`，
   伤害 = ceil((距离 − 3 − 跳跃提升) × 0.2)（float 运算；跳跃提升 = 效果的 amplifier + 1）。两个方块的 JSON 开 `netease:on_before_fall_on`，
   事件里把 `fallDistance` 换成"引擎照它算出来正好是 JE 那个伤害"的距离（3 + 跳跃提升 + 伤害 − 0.5；伤害不到 1 的原样给）：引擎自己按 ceil(距离 − 3 − 跳跃提升) 算

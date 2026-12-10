@@ -40,9 +40,24 @@ def testOnlyJavasFlammableBlocksBurn():
     assert burning == FLAMMABLE, sorted(set(burning.items()) ^ set(FLAMMABLE.items()))
 
 
-def testTheOldFormatUsesTheOldNames():
+def _formatVersions():
+    """{标识符: format_version}"""
+    found = {}
+    for root, _dirs, files in os.walk(blockkit.BLOCKS_DIR):
+        for name in files:
+            if name.endswith(".json"):
+                document = blockkit.readJson(os.path.join(root, name))
+                found[document["minecraft:block"]["description"]["identifier"]] = document["format_version"]
+    return found
+
+
+def testEachFormatUsesItsOwnNames():
+    # 1.10 格式的方块写旧名字（flame_odds / burn_odds），1.20 起的写新名字（两种捆 2026-12-10 换成 1.21.90 格式，对照表 A-161）
+    versions = _formatVersions()
     for identifier in FLAMMABLE:
-        assert set(blockkit.components(identifier)["minecraft:flammable"]) == set(["flame_odds", "burn_odds"]), identifier
+        names = set(blockkit.components(identifier)["minecraft:flammable"])
+        old = versions[identifier] == "1.10.0"
+        assert names == (set(["flame_odds", "burn_odds"]) if old else set(["catch_chance_modifier", "destroy_chance_modifier"])), identifier
 
 
 def _read(path):

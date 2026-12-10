@@ -301,11 +301,26 @@
         "arris:rice_bale_bottom": {
             "textures": "textures/blocks/rice_bale_bottom"
         },
+        "arris:rice_bale_bottom_cw180": {
+            "textures": "textures/blocks/rice_bale_bottom_cw180"
+        },
         "arris:rice_bale_side": {
             "textures": "textures/blocks/rice_bale_side"
         },
+        "arris:rice_bale_side_cw90": {
+            "textures": "textures/blocks/rice_bale_side_cw90"
+        },
+        "arris:rice_bale_side_cw180": {
+            "textures": "textures/blocks/rice_bale_side_cw180"
+        },
+        "arris:rice_bale_side_cw270": {
+            "textures": "textures/blocks/rice_bale_side_cw270"
+        },
         "arris:rice_bale_top": {
             "textures": "textures/blocks/rice_bale_top"
+        },
+        "arris:rice_bale_top_cw180": {
+            "textures": "textures/blocks/rice_bale_top_cw180"
         },
         "arris:rice_roll_medley": {
             "textures": "textures/blocks/rice_roll_medley"
@@ -493,8 +508,17 @@
         "arris:straw_bale_end": {
             "textures": "textures/blocks/straw_bale_end"
         },
+        "arris:straw_bale_end_cw180": {
+            "textures": "textures/blocks/straw_bale_end_cw180"
+        },
         "arris:straw_bale_side": {
             "textures": "textures/blocks/straw_bale_side"
+        },
+        "arris:straw_bale_side_cw90": {
+            "textures": "textures/blocks/straw_bale_side_cw90"
+        },
+        "arris:straw_bale_side_cw270": {
+            "textures": "textures/blocks/straw_bale_side_cw270"
         },
         "arris:stuffed_pumpkin_block_icon": {
             "textures": "textures/blocks/stuffed_pumpkin_block"
