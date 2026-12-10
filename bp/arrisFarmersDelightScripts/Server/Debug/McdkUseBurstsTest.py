@@ -1,82 +1,108 @@
 # -*- coding: utf-8 -*-
-"""McdkUseBurstsTest - 喂狗粮 / 马饲料的星星（对照表 C-039 / C-257）、堆肥桶的堆肥粒子（C-121）给人看的游戏内演示（服务端）
+"""McdkUseBurstsTest - 喂狗粮 / 马饲料的星星（对照表 C-039 / C-257）、堆肥桶的堆肥粒子（C-121）的游戏内演示（服务端）
 
-测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用。
-
-不会自动运行，没有 RPC 端点。粒子只能看，这里只把场面摆出来、反复喂，方便截图：
+测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用，不会自动运行，没有 RPC 端点。粒子只能看，这里把场面摆好、记下发生了什么。
+一、喂食的星星（三步，中间要人投递一下右键）：
     from arrisFarmersDelightScripts.Server.Debug import McdkUseBurstsTest as T
-    return T.mcdk_test_feed_stars_show()        # 当场返回；之后 6 秒里每 0.5 秒喂一次，6 秒后删掉两只、手里换回原来的东西
-在第一个玩家正南 3 格生成一只狼、东南 3 格一匹马（都关了 AI，不走开），脚本驯服（SetEntityTamed），手里换成狗粮 / 马饲料，
-PlayerUseItemToEntity 喂（走 PlayerInteractServerEvent → Server/Livestock.OnFeedTamedAnimal，和真右键同一条路）。玩家面朝南（yaw 0）就看得见。
-返回 wolf / horse（实体 id）、tamed（SetEntityTamed 的返回）、fed（第一次 PlayerUseItemToEntity 的返回）。
-看什么：每喂一次，狼 / 马身上冒 5 颗白色的四角星（FD 的 star.png），一闪往上飘约 0.6 格、不到 1 秒没了，暗处跟着暗；JE 是同样 5 颗、在生物的
-碰撞箱范围里（横向到整个宽、竖直从脚下往上 0.8 到头顶往上 0.8）。创造模式不扣物品。
+    return T.mcdk_test_feed_stars_start("horse")   # 或 "wolf"：摆好、驯服、手里换上饲料，玩家朝南、俯角对准它
+    # ……等 0.5 秒以上，投递一下右键（准星要在它身上）……
+    return T.mcdk_test_feed_stars_collect()        # 交回记下的东西，删掉它、手里换回原来的东西
+start：在第一个玩家脚下往南 2.3 格生成一只（关了 AI，不走开），SetEntityTamed 记主人、再触发原版的驯服事件 minecraft:on_tame
+（wolf.json / horse.json 里都叫这个：去掉 *_wild 组、加上驯服的组），手里换成 16 个狗粮 / 马饲料，玩家转向正南、俯角狼 28°、马 12°
+（2026-12-10 主会话实机：站在北边 2.3 格时这两个角准星读到的是实体）。0.5 秒后读 IsTamed() 和定义栈。
+start 之后到 collect 之间：Server/Livestock 广播的每一撮星星（particle、几处）记进 bursts；PlayerInteractServerEvent（排在 Livestock 后面、只记）
+记进 interacts：(start 之后几秒, 手里的物品, Livestock 处理完的 cancel)。
+collect 返回 tamed（0.5 秒时的 IsTamed()）、stack（定义栈）、interacts、bursts、effects（它身上的效果）。
+ok：tamed 为真、bursts 里至少一撮、每撮 5 处、都是 arris:star。看什么（要人看）：每喂一次它身上冒 5 颗黄色的四角星（FD 的 star.png），
+往上飘约 0.6 格、不到 1 秒没了，暗处跟着暗；JE 是同样 5 颗、在生物的碰撞箱范围里（横向到整个宽、竖直从脚下往上 0.8 到头顶往上 0.8）。
+interacts 顺便量一下右键来几次：2026-12-10 主会话投递一下右键喂马，声音和星星各来了两次（创造模式没扣东西）——PlayerInteractServerEvent
+引擎只在 Player::interact 开头发（Strata 事件表），两次就是客户端发了两次交互；JE 按住右键也是每 4 刻（rightClickDelay）再交互一次、每次喂一份，
+所以先看两次之间隔了多久、和投递的按住时长对不对得上。
+2026-12-10 主会话实机（上一版的 show）：PlayerUseItemToEntity 对狼、马都返回 False，也不来 PlayerInteractServerEvent，所以改成真右键；
+马的 SetEntityTamed 返回 False；狼的返回 True、主人也对，但 IsTamed() 还是 False（定义栈里还是 +minecraft:wolf_wild），所以加了驯服事件。
+二、堆肥桶的粒子（一步）：
     return T.mcdk_test_composter_fill_show()    # 玩家正南 3 格放一个堆肥桶，每 0.5 秒涨一层、冒一撮堆肥粒子，4 秒后还原那一格（看什么写在函数的说明里）
 """
 import math
 import random
+import time
 
+from .. import Livestock
+from ..EventRegistry import registerHandler
 from ..Helpers.Engine import compFactory, levelId, serverApi, System, DestroyEntity, GetCarriedItem, SetCarriedItem
 from ..Helpers.Fx import ToAllPlayerBurst
-from ..Helpers.Player import ResetPlayerUsedCD
 from ...Shared.Rules import Composter as ComposterRules
 from ...Shared.Rules import UseBursts
 
-SHOW_SECONDS, EVERY = 6.0, 0.5
-CASES = (("wolf", "minecraft:wolf", "arris:dog_food", (0.0, 3.0)), ("horse", "minecraft:horse", "arris:horse_feed", (3.0, 3.0)))
+EVERY = 0.5
+GAP = 2.3
+TAME_EVENT = "minecraft:on_tame"
+FEEDS = {"wolf": ("minecraft:wolf", "arris:dog_food", 28.0), "horse": ("minecraft:horse", "arris:horse_feed", 12.0)}
 _run = {}
 
 
-def _feed(name):
+@registerHandler("PlayerInteractServerEvent", priority=-100)
+def _noteInteract(args):
+    # 只记、不改：排在 Livestock.OnFeedTamedAnimal（优先级 0）后面
     run = _run.get("stars")
-    playerId = run["player"]
-    entityId = run["mobs"][name]
-    SetCarriedItem(playerId, {"newItemName": dict((case[0], case[2]) for case in CASES)[name], "newAuxValue": 0, "count": 16})
-    ResetPlayerUsedCD(playerId)
-    return compFactory.CreateBlockInfo(playerId).PlayerUseItemToEntity(entityId)
+    if run is None or args.get("victimId") != run["mob"]:
+        return
+    run["interacts"].append((round(time.time() - run["started"], 3), (args.get("itemDict") or {}).get("newItemName"), args.get("cancel")))
 
 
-def _tick(left):
+def _recordBurst(dimensionId, particle, positions):
     run = _run.get("stars")
-    if run is None:
-        return
-    if left <= 0:
-        for entityId in run["mobs"].values():
-            DestroyEntity(entityId)
-        SetCarriedItem(run["player"], run["hand"] or {"newItemName": "minecraft:air", "count": 0})
-        _run.pop("stars")
-        return
-    for name in run["mobs"]:
-        _feed(name)
-    compFactory.CreateGame(levelId).AddTimer(EVERY, _tick, left - EVERY)
+    if run is not None:
+        run["bursts"].append((round(time.time() - run["started"], 3), particle, len(positions)))
+    return ToAllPlayerBurst(dimensionId, particle, positions)
 
 
-def mcdk_test_feed_stars_show():
+def _readTamed():
+    run = _run.get("stars")
+    if run is not None:
+        definitions = compFactory.CreateEntityDefinitions(run["mob"])
+        run["tamed"], run["stack"] = definitions.IsTamed(), definitions.GetEntityDefinitions()
+
+
+def mcdk_test_feed_stars_start(kind="horse"):
     players = serverApi.GetPlayerList()
-    if not players:
-        return {"case": "feed_stars_show", "ok": False, "error": "no player"}
+    if not players or kind not in FEEDS:
+        return {"case": "feed_stars_start", "ok": False, "error": "no player" if not players else "kind 是 wolf 或 horse"}
     if _run.get("stars"):
-        return {"case": "feed_stars_show", "ok": False, "error": "上一次还在演"}
+        return {"case": "feed_stars_start", "ok": False, "error": "上一次还没 collect"}
     playerId = players[0]
+    entityType, food, pitch = FEEDS[kind]
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     x, y, z = compFactory.CreatePos(playerId).GetFootPos()
-    run = {"player": playerId, "hand": GetCarriedItem(playerId, True), "mobs": {}}
-    tamed = {}
-    for name, kind, _food, (dx, dz) in CASES:
-        entityId = System.CreateEngineEntityByTypeStr(kind, (math.floor(x) + dx + 0.5, y, math.floor(z) + dz + 0.5), (0.0, 180.0), dim)
-        if entityId:
-            compFactory.CreateControlAi(entityId).SetBlockControlAi(False, False)
-            tamed[name] = compFactory.CreateTame(entityId).SetEntityTamed(playerId, entityId)
-            run["mobs"][name] = entityId
-    if len(run["mobs"]) != len(CASES):
-        for entityId in run["mobs"].values():
-            DestroyEntity(entityId)
-        return {"case": "feed_stars_show", "ok": False, "not_placed": [case[0] for case in CASES if case[0] not in run["mobs"]]}
-    _run["stars"] = run
-    compFactory.CreateRot(playerId).SetRot((10.0, 0.0))
-    fed = dict((name, _feed(name)) for name in run["mobs"])
-    compFactory.CreateGame(levelId).AddTimer(EVERY, _tick, SHOW_SECONDS - EVERY)
-    return {"case": "feed_stars_show", "ok": all(fed.values()), "wolf": run["mobs"]["wolf"], "horse": run["mobs"]["horse"], "tamed": tamed, "fed": fed}
+    entityId = System.CreateEngineEntityByTypeStr(entityType, (x, y, z + GAP), (0.0, 180.0), dim)
+    if not entityId:
+        return {"case": "feed_stars_start", "ok": False, "not_placed": [entityType]}
+    compFactory.CreateControlAi(entityId).SetBlockControlAi(False, False)
+    owner = compFactory.CreateTame(entityId).SetEntityTamed(playerId, entityId)
+    event = compFactory.CreateEntityEvent(entityId).TriggerCustomEvent(entityId, TAME_EVENT)
+    _run["stars"] = {"player": playerId, "mob": entityId, "hand": GetCarriedItem(playerId, True), "started": time.time(),
+                     "interacts": [], "bursts": [], "tamed": None, "stack": None}
+    Livestock.ToAllPlayerBurst = _recordBurst
+    SetCarriedItem(playerId, {"newItemName": food, "newAuxValue": 0, "count": 16})
+    compFactory.CreateRot(playerId).SetRot((pitch, 0.0))
+    compFactory.CreateGame(levelId).AddTimer(EVERY, _readTamed)
+    return {"case": "feed_stars_start", "ok": True, "mob": entityId, "owner_set": owner, "tame_event": event,
+            "next": "等 0.5 秒以上，投递一下右键（准星在它身上），再调 mcdk_test_feed_stars_collect"}
+
+
+def mcdk_test_feed_stars_collect():
+    run = _run.pop("stars", None)
+    Livestock.ToAllPlayerBurst = ToAllPlayerBurst
+    if run is None:
+        return {"case": "feed_stars", "ok": False, "error": "先调 mcdk_test_feed_stars_start"}
+    effects = [(effect.get("effectName"), effect.get("duration"), effect.get("amplifier"))
+               for effect in compFactory.CreateEffect(run["mob"]).GetAllEffects() or ()]
+    DestroyEntity(run["mob"])
+    SetCarriedItem(run["player"], run["hand"] or {"newItemName": "minecraft:air", "count": 0})
+    bursts = run["bursts"]
+    ok = bool(run["tamed"]) and bool(bursts) and all(particle == UseBursts.STAR and count == UseBursts.STAR_COUNT for _t, particle, count in bursts)
+    return {"case": "feed_stars", "ok": ok, "tamed": run["tamed"], "stack": run["stack"], "interacts": run["interacts"], "bursts": bursts,
+            "effects": effects}
 
 
 # ---- 堆肥桶收东西的粒子（对照表 C-121）----

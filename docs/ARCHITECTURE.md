@@ -1076,7 +1076,10 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   经 `Helpers/Fx.ToAllPlayerBurst` 广播，客户端 `Client/UseBursts.PlayUseBurst` 每处放一颗 `arris:star`（`rp/particles/arris_star.json`，贴图取 JE 的 `star.png`：
   往上 0.1 格每刻、每刻乘 0.86——连续写法初速 2.155、阻力 3.016，每一刻末的位置和 JE 对上；活 16 刻、半边长 0.15 ~ 0.3、头半刻里从 0 长到满、跟着光照）。
   和 JE 不一样的地方：JE 的这个事件两端都跑、服务端的 `addParticle` 什么都不做，只有喂的那个人自己的客户端冒星星；这边广播给附近的人，大家都看得见。
-  JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。演示：`Server/Debug/McdkUseBurstsTest.mcdk_test_feed_stars_show`（要人看）。
+  JE 粒子初速里的高斯随机乘了 0.01，一生横向走不到 0.02 格，没做。2026-12-10 实机（主会话投递真右键喂驯服的马）：`PlayUseBurst` 发了，马身上冒出 JE 的黄色四角星。
+  游戏内自检 `Server/Debug/McdkUseBurstsTest.mcdk_test_feed_stars_start / collect`（摆好、驯服、换上饲料，要人投递一下右键：`PlayerUseItemToEntity`
+  对狼、马都返回 False、也不来 `PlayerInteractServerEvent`，2026-12-10 实机）。脚本驯服要触发原版的 `minecraft:on_tame`：`SetEntityTamed` 对马返回 False，
+  对狼返回 True、主人也对，但 `IsTamed()` 还是 False（定义栈里还是 `+minecraft:wolf_wild`），`Livestock` 就当它没驯服（同一天实机）。
 - 原版堆肥桶收本包的东西（JE `CommonSetup.registerCompostables` + 原版 `ComposterBlock`；`Server/Storage.py`，规则 `Shared/Rules/Composter.py`，表 `Shared/Data/Farming.ComposterItemDict`）：
   右键由脚本做（概率、层数、7 层不收、声音照 JE）。每收一件冒 JE `handleFill` 的 10 颗堆肥粒子（对照表 C-121，原来放的是骨粉的 `crop_growth_emitter`）：
   位置照 JE 由服务端算（`UseBursts.composterPositions`：x、z 从方块边往里 0.13125、宽 0.7375，y 从收完以后那一层的堆肥面往上 1/32 到桶口），
