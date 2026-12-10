@@ -4,9 +4,10 @@
 JE（原版 1.20.1）：BlockItem 放方块要那一格 canBeReplaced——方块的 replaceable 属性（Blocks.java 里写了 .replaceable() 的 24 种：空气、水、熔岩、
 草、蕨、枯萎的灌木、海草、高海草、火、灵魂火、雪、藤蔓、发光地衣、光源方块、高草丛、大型蕨、结构空位、两种洞穴空气、气泡柱、诡异 / 绯红菌索、
 下界苗、垂根），农夫乐事的沙生灌木照抄高草丛也是；雪只有一层的才算（SnowLayerBlock.canBeReplaced：拿的不是雪时 layers == 1）。
-点到的方块自己能被占掉就放进它那一格（BlockPlaceContext.replaceClicked），否则放在点到的那一面外侧。
+点到的方块自己能被占掉就放进它那一格（BlockPlaceContext.replaceClicked），否则放在点到的那一面外侧。用的是 Server/ItemToBlock.targetCell：
+煎锅和派（JE 里都是 BlockItem）。
 基岩版的名字和 bp/netease_features/floor_coarse_dirt_feature.json 地物"上面一格可替换"的名单是同一张（tests/test_worldgen_grounds.py 对着 JE 核过，
-tests/test_skillet_place.py 核两张一样）：水、熔岩各是源头 / 流动两个方块名，光源方块按亮度是 16 个，雪是 snow_layer（一层 = 方块态 height 0）。
+tests/test_replaceable.py 核两张一样）：水、熔岩各是源头 / 流动两个方块名，光源方块按亮度是 16 个，雪是 snow_layer（一层 = 方块态 height 0）。
 """
 from .Placement import placePositions
 

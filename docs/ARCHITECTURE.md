@@ -1295,12 +1295,15 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   下半砖、地毯、耕地、箱子、栅栏、墙、玻璃板、灯笼、砧板、厨锅不行。规则在 `Shared/Rules/RigidSupport.py`，和砧板一样拿引擎的 `GetBlockCollision`
   （碰撞盒的包围盒）判、包围盒说不准的按名字（BoardSupport 那几样，另加会和邻居连起来的栅栏 / 墙 / 玻璃板 / 铁栏杆 / 紫颂植株：连满四面时包围盒是整格）。
   - 盛宴的整份是方块物品、引擎放：`FoodBlocks.OnTryPlaceFeast`（`ServerEntityTryPlaceBlockEvent`，`cancel`）撑不住就放不下、物品留在手里；
-  - 派是 `ItemToBlock` 用脚本放的：放之前问 `FoodBlocks.standsOn`，撑不住和那一格被占着一样什么都不动；
+  - 派是 `ItemToBlock` 用脚本放的：放之前问 `FoodBlocks.standsOn`，撑不住和那一格被占着一样什么都不动。放进哪一格和煎锅一样照 JE 的 `BlockItem`
+    （FD 的 `PlaceableItem`、原版南瓜派借的 `DEBUG_PUMPKIN_PIE` 都是 `BlockItem`，走 `BlockPlaceContext`）：点到的方块能被替换就放进它那一格，不然放在点到的那一面外侧、
+    那一格要能被替换——草丛、一层雪、水、熔岩里都放得下（`ItemToBlock.targetCell` → `Shared/Rules/Replaceable`，见「煎锅」的放置一条）；"撑不撑得住"看的是放进去的那一格下面
+    （点草丛就是草那一格下面）。2026-12-10 之前派只放进空气。派不含水（JE 的 `PieBlock` 没有 `WATERLOGGED`，放进水源格那一格的水就没了）；
+    这边脚本 `SetBlockNew` 换掉水以后液体层空不空没量过，`McdkSkilletPlaceTest` 的 `pie_water` 一格量（`pie_grass` 一格量放进草丛）。`tests/test_item_to_block.py` 守着；
   - 已经放着的：六种盛宴各级、空盘和四种派的方块 JSON 写 `netease:neighborchanged_sendto_script`，`FoodBlocks.OnFoodBlockNeighborChanged` 在正下面那格变了、
     撑不住时 `SetBlockNew(空气, 1)`——照战利品表掉（JE 的 `updateShape` 返回空气 → `destroyBlock(pos, true)`）：整份掉自己、吃过的掉碗（烤鸡 / 火腿另加骨粉 / 骨头），
     派的战利品表是空的什么都不掉（用刀拆派掉切片的是玩家拆，`KnifeSlicing` 只认玩家的破坏）。
-  - 和 JE 不一样的：JE 的 `BlockItem` 也能放进能替换的格子（草丛、一层雪），这边派只放进空气（同煎锅的 B-108）；`/setblock`、结构放出来的不问下面（JE 也不问，
-    要等邻居变了才掉）。`tests/test_feast_support.py` 守着；游戏里拆掉下面那格的样子由 `Server/Debug/McdkFeastTest` 量（2026-12-09 实机：侧面放不下，
+  - `/setblock`、结构放出来的不问下面（JE 也不问，要等邻居变了才掉）。`tests/test_feast_support.py` 守着；游戏里拆掉下面那格的样子由 `Server/Debug/McdkFeastTest` 量（2026-12-09 实机：侧面放不下，
     下面没了就掉——整份的烤鸡掉它自己、吃过两份的火腿掉 1 根骨头 + 1 个碗、派什么都不掉，换成地毯也掉，换成泥土的还在）。
 - 寻路当障碍（对照表 B-216、B-243）：JE 的 `isPathfindable` 一律假，原版 `WalkNodeEvaluator` 据此把这一格当 BLOCKED（不从这一格穿过去，上面那格算能站的地面）。
   同一批 37 个方块 JSON 写 `netease:pathable {"value": false}`（官方文档：false 寻路时当障碍物、可在上方行走；true 当空气）。不写时引擎按什么算没核实
@@ -1350,7 +1353,7 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   雪只有一层的算（`SnowLayerBlock.canBeReplaced`；基岩版 `snow_layer` 的方块态 `height` 0），基岩版的名字和地物"上面一格可替换"那张名单是同一张
   （`Shared/Rules/Replaceable.py`，`tests/test_replaceable.py` 核两张一样）。2026-12-10 之前只放进空气（草丛里放不下）。被替换掉的草、雪不掉东西（`SetBlockNew` 的替换，
   JE 的 `BlockItem.place` 也不掉）。煎锅方块写了 `netease:water_source`：放进水源格时水留在液体层里，含水的锅照下一条处理（JE 的 WATERLOGGED）。
-  派还是只放进空气（JE 的派也照 `BlockItem` 放，这一条只改了煎锅）。游戏内自检 `Server/Debug/McdkSkilletPlaceTest` 放进水、草、一层雪、两层雪、熔岩、花各读一次，
+  派也走同一个 `targetCell`（JE 的派也照 `BlockItem` 放，2026-12-10 跟着改了，见「盛宴和派的放置条件」）。游戏内自检 `Server/Debug/McdkSkilletPlaceTest` 放进水、草、一层雪、两层雪、熔岩、花各读一次，
   2026-12-10 实机六格都对：水里放进去、液体层是水、拆完那一格是水；草、一层雪那一格放进去；两层雪放到雪上面、雪还在；熔岩里放进去、熔岩没了；虞美人放不进、花还在。
 - 拆掉：方块的战利品表改成空的（`air_loot.json`），`Skillet.OnSkilletRemove`（`BlockRemoveServerEvent`）调 `SkilletItem.dropStored` 掉出存着的那件；
   创造模式在 `ServerPlayerTryDestroyBlockEvent` 记一笔（`SkilletRules.BreakMarks`，按位置、5 秒过期），方块真没了时认这笔记录不掉煎锅；

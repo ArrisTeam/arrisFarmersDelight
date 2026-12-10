@@ -48,8 +48,8 @@ def _setUp(hand=PIE, sneaking=False, creative=False):
     world.setBlock(CLICKED[0], CLICKED[1], CLICKED[2], "minecraft:stone")
 
 
-def _use(blockName="minecraft:stone", face=1, then=True):
-    args = {"entityId": "p1", "x": CLICKED[0], "y": CLICKED[1], "z": CLICKED[2], "face": face, "dimensionId": 0,
+def _use(blockName="minecraft:stone", face=1, then=True, at=CLICKED):
+    args = {"entityId": "p1", "x": at[0], "y": at[1], "z": at[2], "face": face, "dimensionId": 0,
             "blockName": blockName, "itemDict": dict(world.players["p1"]["hand"]), "ret": False}
     Registry.dispatch("ServerItemUseOnEvent", args, blockName)
     if then:
@@ -169,6 +169,45 @@ def testCreativeKeepsThePie():
     _setUp(creative=True)
     _use()
     assert world.blockName(*ABOVE) == "arris:pumpkin_pie" and _handCount() == 3
+
+
+def testPiesGoIntoReplaceableBlocksLikeJava():
+    """JE 的派都是 BlockItem（FD PlaceableItem extends BlockItem；原版南瓜派经 PlacePumpkinPieMixin 走 DEBUG_PUMPKIN_PIE.useOn，也是 BlockItem），
+    和煎锅（对照表 B-108）走同一个 BlockPlaceContext：那一格能被替换就放——水里、熔岩里、草丛、一层雪、沙生灌木都行（Shared/Rules/Replaceable）。
+    2026-12-10 之前派只放进空气。派不含水（PieBlock 没有 WATERLOGGED），放进水里那一格的水就没了：这是引擎替换方块的事，这里不管。"""
+    for hand, block in ((PIE, "arris:pumpkin_pie"), (APPLE_PIE, "arris:apple_pie")):
+        for name, states in (("minecraft:water", None), ("minecraft:flowing_water", None), ("minecraft:lava", None),
+                             ("minecraft:short_grass", None), ("minecraft:snow_layer", {"height": 0}), ("arris:sandy_shrub", None)):
+            _setUp(hand=hand)
+            _pieData()
+            world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name, states=states)
+            _use()
+            assert world.blockName(*ABOVE) == block, (block, name)
+            assert _handCount() == hand["count"] - 1, (block, name)
+
+
+def testThickSnowAndFlowersAreNotReplacedByPies():
+    for name, states in (("minecraft:snow_layer", {"height": 1}), ("minecraft:poppy", None), ("arris:wild_cabbages", None)):
+        _setUp(hand=APPLE_PIE)
+        world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name, states=states)
+        _use()
+        assert world.blockName(*ABOVE) == name and _handCount() == 2, name
+
+
+def testClickingTheGrassItselfPutsThePieInItsPlaceAndLooksUnderThatCell():
+    # 点到的方块自己能被替换（草、一层雪）就放进它那一格（BlockPlaceContext.replaceClicked），不是放到它朝着的那一面外侧；
+    # 下面撑不撑得住（PieBlock.canSurvive，FoodBlocks.standsOn）看的是放进去的那一格下面
+    for name, states in (("minecraft:short_grass", None), ("minecraft:snow_layer", {"height": 0})):
+        _setUp(hand=APPLE_PIE)
+        world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], name, states=states)
+        _use(blockName=name, face=2, at=ABOVE)
+        assert world.blockName(*ABOVE) == "arris:apple_pie", name
+        assert world.blockName(ABOVE[0], ABOVE[1], ABOVE[2] - 1) == "minecraft:air" and _handCount() == 1, name
+    _setUp(hand=APPLE_PIE)
+    world.setBlock(CLICKED[0], CLICKED[1], CLICKED[2], "minecraft:air")
+    world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:short_grass")
+    _use(blockName="minecraft:short_grass", face=2, at=ABOVE)
+    assert world.blockName(*ABOVE) == "minecraft:short_grass" and _handCount() == 2, "草那一格下面是空的：撑不住，放不下、手里不少"
 
 
 def testThePlacementFollowsTheClickedFace():

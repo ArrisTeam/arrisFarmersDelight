@@ -164,12 +164,12 @@ def testWildCropsAndRopesAreNotReplaced():
         assert world.blockName(*ABOVE) == name, name
 
 
-def testPiesStillOnlyGoIntoTheAir():
-    # 派不在这一条里（只改了煎锅）：点到草丛照旧放不下
+def testPiesGoIntoTheGrassLikeTheSkillet():
+    # JE 的派也是 BlockItem：和煎锅同一个 ItemToBlock.targetCell，草丛里放得进（tests/test_item_to_block.py 管派的其余几种）
     _setUp(sneaking=False, hand={"newItemName": "arris:apple_pie_item", "newAuxValue": 0, "count": 1})
     world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "minecraft:short_grass")
     _click()
-    assert world.blockName(*ABOVE) == "minecraft:short_grass"
+    assert world.blockName(*ABOVE) == "arris:apple_pie"
 
 
 def testBreakingDropsTheSameItemBack():
