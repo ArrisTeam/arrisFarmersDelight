@@ -1962,6 +1962,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   这边锅本身由脚本在 `BlockRemoveServerEvent` 里掉（`CookingPot.OnCookingPotRemove`、`Skillet.py` → `SkilletItem.dropStored`），总是掉：`ExplosionServerEvent` 只给炸掉的方块
   （每格能单独取消）、爆炸的位置和创建者（官方文档：苦力怕的爆炸创建者是 None），没有半径，分不出是苦力怕还是 TNT，算不出 JE 的概率；
   ModAPI 里没找到别的能拿到半径的事件。
+- 中键选取厨锅 / 煎锅（对照表 B-093、B-114；JE `CookingPotBlock.getCloneItemStack` 给带着菜和名字的锅，`SkilletBlock.getCloneItemStack` 给存着的那把煎锅）：
+  ModAPI 里没有"选取方块"的事件，也没有改选到的物品的组件或接口（官方文档、Strata 的事件表都查过）；客户端只有 `OnMouseMiddleDownClientEvent`
+  （官方文档：只给按下 / 弹起和屏幕坐标，没有 `cancel`，也不知道点的是哪个方块）。中键拿到的是引擎按方块给的那件，没在游戏里看过是什么（多半是空锅、没附魔的煎锅）。
 - 刀的攻击伤害只能写整数（`netease:weapon.attack_damage` 是 int，加在玩家基础 1 点之上：总伤害取 JE 的向上取整）；发光浆果布丁的"发光"基岩没有；砧板拆解里的动力矿车基岩没有。
 - 宝箱里的刀不出效率、精准采集（JE 的 `enchant_randomly` 对刀能抽 12 种，这两种在里面；对照表 C-154）：我们的刀附魔槽位是 sword（2026-12-09 起是组件式物品，
   之前是 `netease:weapon` 的 sword 型），引擎按槽位验魔咒，剑类物品带不了挖掘类魔咒（2026-12-07 实机：铁刀、铁剑带效率 / 精准采集 / 时运时 `SpawnItemToPlayerInv` 返回 False、物品没生成，
