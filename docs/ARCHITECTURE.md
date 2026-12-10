@@ -1485,7 +1485,11 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   游戏内自检 `Server/Debug/McdkCabinetTest`（照客户端的样子报开 / 关走一遍人头和声音：场地在玩家 8 格以内、两个橱柜直接带 aux 3 / 5 放；
   再让玩家面朝四个方向各放一个橱柜读 aux；`tests/test_cabinet_selftest.py` 离线把它整条跑一遍）。2026-12-09 实机真开真关过（`PlayerUseItemToPos` 打开、
   Esc 关上，橱柜在玩家 3 格内）：开、关各只发一次木桶的开 / 关声，人头记上又清空，连做两轮一样；声音还没有人听过。
-  橱柜"开着"的样子（JE 的 OPEN 状态，对照表 A-193）没做。
+  橱柜"开着"的样子（JE 的 OPEN 状态，对照表 A-193）还没做，先量（2026-12-10）：要给 `netease:block_chest` 加一个自定义状态、按状态换柜门那一面，
+  没量过的是旧存档里已经摆着的橱柜换了定义以后朝向和东西还在不在、新状态占 aux 的哪几位（`chestFrontOfAux` 按 aux 读朝向）、新格式的 permutation 认不认引擎
+  自己加的 `facing_direction`（Strata 不认）、有人开着箱子界面时 `SetBlockStates` 会不会关掉界面。Strata 知识库：旧管线里贴图写成数组时第 k 个排列用第 k 项、
+  1.10 格式的方块用 `properties` 写状态、各状态按名字降序从低位起占位，`netease:face_directional`（`block_chest` 注册时引擎自己加的）加状态的先后没读到。
+  探针自检 `Server/Debug/McdkCabinetProbeTest`（要一个只在本机装的探针方块 `arrisprobe:cabinet`，不进仓库；`tests/test_cabinet_probe_selftest.py`）。
 - 篮子吸掉落物（`Server/Basket.py`，规则在 `Shared/Rules/Basket.py`），照 JE BasketBlockEntity：
   - 收集区 = 篮子自己那一格 + 朝向那一格（JE 六种朝向的盒子都写在 `AREAS` 里）。本模组的篮子 `face_directional` 只有水平四向、碰撞盒也只朝上开口，所以取朝上：身体加上面一格，1×2×1。
     判断用掉落物碰撞盒（0.25）与收集区严格相交（边贴边不算）。
