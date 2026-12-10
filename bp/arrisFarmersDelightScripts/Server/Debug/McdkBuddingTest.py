@@ -14,6 +14,8 @@
 start 的返回：cells 里每一格的方块名、选取框（这一格里的像素，GetBlockClip）；bone 是骨粉用没用掉、之后那一格是什么；ok = stage2 / age3 的名字和选取框对、
 bone 用掉了且变成 arris:budding_tomatoes_stage3..6 之一。要人看的：age3 那一格是 JE 年龄 3 的样子（比 stage2 高、叶子更密，还没有番茄），
 从侧面平视和 stage2、地上 0 龄那株并排比。
+2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：start ok——stage2 的选取框 16 × 10 × 16、age3 16 × 14 × 16，bone 那一格骨粉以后变成了
+arris:budding_tomatoes_stage5；截图里 stage2、age3、地上 0 龄三株并排，age3 比 stage2 高。
 """
 import math
 

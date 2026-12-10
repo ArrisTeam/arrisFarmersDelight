@@ -14,7 +14,10 @@
     return T.mcdk_test_crumbs_use()        # 拿东西 PlayerUseItemToPos 点每一格（真的走 ServerBlockUseEvent），记下发给客户端的每一阵碎屑
     return T.mcdk_test_crumbs_puff()       # 截图用：把 use 记下的那几阵原样再发一遍（可以反复调；碎屑最多飞 2 秒）
     return T.mcdk_test_crumbs_collect()    # 还原场地、手上的东西，删掉这一行新掉的东西
-use 的返回：cases 里每一项 used（PlayerUseItemToPos 的返回）、bursts（发出去的每一阵：at、count、spread、color）、expect、ok；顶上的 ok = 每一项正好一阵、和期望一样。
+use 的返回：cases 里每一项 used（PlayerUseItemToPos 的返回，只记不算）、bursts（发出去的每一阵：at、count、spread、color）、expect、ok；顶上的 ok = 每一项正好一阵、和期望一样。
+2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：use ok，五格各正好一阵，起点、个数、散布、颜色都和期望一样；五格的 used 都是 False
+（PlayerUseItemToPos 返回 False，处理函数照样跑了、碎屑照样发了）；客户端 CreateParticleSystem(None).Create("arris:block_crumbs", …) 返回了编号；
+截图里看得到染色的小方块往上蹦、再落下（红菌落那一阵是红的）。
 开发世界是创造模式：碗、刀、剪刀都不扣，吃派不看饥饿值。要人看的：每一格冒出几颗小方块碎屑、颜色像那块方块（烤鸡的焦黄、苹果派的浅棕、
 巧克力派的深棕、棕菌落的灰棕、红菌落的红），往上带着往四周蹦一下再落下、在地上停一会儿消失（JE 的 TerrainParticle：0.2 ~ 2 秒）；割菌落那一阵最多、最散。
 """

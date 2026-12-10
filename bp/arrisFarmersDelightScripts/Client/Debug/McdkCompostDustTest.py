@@ -7,9 +7,11 @@
     return T.mcdk_test_compost_dust_listen()     # 开始记（重复调只挂一次监听，记录清空）
     return T.mcdk_test_compost_dust_read()       # 过 20 秒左右读：一共几条、多少格来过、每格每秒几条、离玩家最远的那条多远
     return T.mcdk_test_compost_dust_puff(5)      # 截图用：玩家周围 5 格内的每块有机肥顶上照 JE 的位置各放一颗菌丝（和事件来了放的是同一颗）
-看什么算过：read 的 events > 0（引擎真的为有机肥发了事件；没有就是组件没生效：方块 JSON 改了要完整重启）；每格每秒的条数照官方文档，
-trigger_rate 1 时 16 格以内"几乎每秒一次"，这里是 0.1，约每格每 10 秒一条（只记不算）。要人看的：铺的有机肥顶上时不时冒出一颗深灰的小点，
-慢慢飘、1 ~ 5 秒消失（原版菌丝方块上的那种）；puff 之后每块顶上一颗。
+看什么算过：read 的 events > 0（引擎真的为有机肥发了事件；没有就是组件没生效：方块 JSON 改了要完整重启）；每格每秒的条数只记不算。
+要人看的：铺的有机肥顶上时不时冒出一颗深灰的小点，慢慢飘、1 ~ 5 秒消失（原版菌丝方块上的那种）；puff 之后每块顶上一颗。
+2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：read 在 22.2 秒里记到 92 条，25 格都来过，每格每秒 0.166 条（约 6 秒一条），
+最远的一条离玩家 9.2 格（主会话按 JE ClientLevel.animateTick 的抽法估：JE 在这个距离上每格每秒约 0.2 颗，同一个量级，trigger_rate 0.1 不动）；
+客户端 Create("arris:mycelium", …) 返回了编号，puff 放出来的那几颗对着天看和原版 minecraft:mycelium_dust_particle 一样是深色小点。
 """
 import math
 import random

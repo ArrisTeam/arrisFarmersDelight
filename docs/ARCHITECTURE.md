@@ -939,6 +939,8 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   骨粉（`BoneMealRules.BASE_FIRST_TOMATO_STAGE` 4）、`cropsDict`（stage2 → age3 → stage3）跟着改。原来 stage2 一级两次 CropBlock 转变，拆成两级各一次，
   种下到长成番茄藤的平均时间不变（`tests/test_crop_tick.py` 用平均随机刻数盯着）；旧存档里的 stage2 还是年龄 2、接着长到 age3。新方块要完整重启才有。
   游戏内自检 `Server/Debug/McdkBuddingTest`（湿耕地上并排摆 stage2、age3、地上 0 龄那株，读选取框，对另一格 age3 用骨粉看长成番茄藤；`tests/test_budding_selftest.py` 核它的期望）。
+  2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：新方块、新贴图都在，启动没报错；stage2 的选取框 16 × 10 × 16、age3 16 × 14 × 16，
+  age3 骨粉以后变成了 `arris:budding_tomatoes_stage5`；截图里 stage2、age3、地上 0 龄三株并排，age3 比 stage2 高。
 
 ## 蘑菇菌落（对照 JE）
 
@@ -1031,8 +1033,11 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   `BlockAnimateRandomTickEvent`，16 格以内轮得勤、越远越少，32 ~ 40 格外不发，帧耗时超了的刻不发；闪亮沙拉、炉灶、煎锅也是这么做的），
   `Client/CompostDust.py` 收到就在 `Shared/Rules/CompostDust.dustSpot` 放一颗 `arris:mycelium`（`rp/particles/arris_mycelium.json`）：原版
   `minecraft:mycelium_dust_particle` 的样子（大小、深灰的颜色、1 ~ 5 秒的寿命、几乎不动），原版的是 `emitter_rate_manual`（和「引擎坑」里火焰 / 烟那几种一样，
-  那几种量过 `Create` 出来一颗也不发），改成放一次出一颗；颜色的 alpha 原版写 0、这边写 1（`particles_alpha` 下这一项看不出来，Strata 知识库）。和 JE 差在"轮到"的频率：两边都是引擎在玩家周围
-  随机抽格子，抽法没对过，只有 1/10 这一步是一样的。测试 `tests/test_compost_dust.py`（概率、位置、四个方块 JSON、粒子文件对原版、客户端处理），
+  那几种量过 `Create` 出来一颗也不发），改成放一次出一颗；颜色的 alpha 原版写 0、这边写 1（`particles_alpha` 下这一项看不出来，Strata 知识库）。"轮到"的频率两边都是引擎在玩家周围
+  随机抽格子、抽法不一样，1/10 这一步一样；2026-12-10 实机（3.10.0.467018，单机，没装前置包）：玩家脚边 5 × 5 一共 25 格，22.2 秒里客户端收到 92 条
+  `BlockAnimateRandomTickEvent`，25 格都来过，每格每秒 0.166 条，最远的一条离玩家 9.2 格；JE 在这个距离上按 `ClientLevel.animateTick` 的抽法算下来
+  每格每秒约 0.2 颗，同一个量级，`trigger_rate` 0.1 不动。同一次 `Create("arris:mycelium", …)` 返回了编号，放出来的对着天看和原版
+  `minecraft:mycelium_dust_particle` 一样是深色小点。测试 `tests/test_compost_dust.py`（概率、位置、四个方块 JSON、粒子文件对原版、客户端处理），
   游戏内自检 `Server/Debug/McdkCompostDustTest`（铺 5 × 5 有机肥）+ `Client/Debug/McdkCompostDustTest`（数事件、截图用的一阵），`tests/test_compost_dust_selftest.py` 离线跑一遍。
 
 ## 战利品、刀与喂养（对照 JE）
@@ -1321,6 +1326,9 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   `tests/test_crumb_colors.py`（表和 JE 的贴图一致）、`tests/test_food_blocks.py`、`tests/test_farm_server_glue.py`（菌落）、`tests/test_crumbs_selftest.py`；游戏内自检 `Server/Debug/McdkCrumbsTest.py`（真的拿碗 / 木棍 / 刀点，记下发出去的每一阵，
   `puff` 再发一遍好截图）。服务端广播给全体，客户端按维度和距离收（JE 只发给所在那一格的中心离起点不到 32 格的玩家，`BlockCrumbs.inReach`）。
   和 JE 不一样的：每颗是一种颜色的小方块，不是贴图的一小块。
+- 2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：客户端 `Create("arris:block_crumbs", …)` 返回了编号；`McdkCrumbsTest` 的 use 五格各正好一阵，
+  起点、个数、散布、颜色都和期望一样（五格的 `PlayerUseItemToPos` 都返回 False，处理函数照样跑了、碎屑照样发了）；截图里染色的小方块往上蹦、再落下
+  （红菌落那一阵是红的）。经典砧板切一件的物品碎片是同一个 `Particle`，见「砧板和站点的几处补齐」。
 
 ## 煎锅（对照 JE，FD 1.3.4）
 

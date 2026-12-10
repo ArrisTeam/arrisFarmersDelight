@@ -8,6 +8,7 @@ Client/Debug/McdkCompostDustTest.py；这里只在第一个玩家脚边 +x 2..6�
     return T.mcdk_test_compost_dust_start()      # 铺场地，核对铺上了没有（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）
     # ……客户端：Client.Debug.McdkCompostDustTest 的 listen，等 20 秒，read；截图……
     return T.mcdk_test_compost_dust_collect()    # 换回原来的方块
+2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：start 铺上了 25 格；客户端 read 在 22.2 秒里记到 92 条，读数见那边的文件头。
 """
 import math
 
