@@ -151,10 +151,18 @@ def testOursIsRecognisedByTheFeedItemInTheHandTest():
         assert not Rules.feeds(entry, FEEDS), entry
 
 
-def testTheOldMarkerIsRemovedWhenItIsStillThere():
-    # 旧存档、上一局留下的实体：AddActorComponent 加的组件随实体存盘（Strata 引擎研究 ENTITY_ENGINE §7）；留着的话点一下引擎自己又扣一个
-    assert Rules.stale({"minecraft:bribeable": {"bribe_items": ["arris:horse_feed"]}, "minecraft:health": {}}) == ["minecraft:bribeable"]
-    assert Rules.stale({"minecraft:health": {}}) == [] and Rules.stale(None) == []
+def testOnlyOurOwnOldMarkerIsRemoved():
+    # 旧存档、上一局留下的实体：AddActorComponent 加的组件随实体存着（2026-12-11 实机：区块卸载再加载以后还在）；留着的话点一下引擎自己又扣一个。
+    # 只认本包那种：bribe_items 里有狗粮 / 马饲料。2026-12-11 实机读回的样子：{u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}
+    for item in ("arris:horse_feed", "arris:dog_food", u"arris:horse_feed"):
+        ours = {"minecraft:bribeable": {"bribe_items": [item], "bribe_cooldown": 0}, "minecraft:health": {}}
+        assert Rules.stale(ours, FEEDS) == ["minecraft:bribeable"], item
+    assert Rules.stale({"minecraft:bribeable": {"bribe_items": ["minecraft:apple", {"item": "arris:dog_food"}]}}, FEEDS) == ["minecraft:bribeable"]
+    # 别的模组给马 / 狼加的（实机：bribe_items 是苹果的那种原来也被去掉了）、看不懂的：不动
+    for theirs in ({"bribe_items": ["minecraft:apple"], "bribe_cooldown": 0}, {"bribe_items": [{"item": "minecraft:apple"}]}, {"bribe_items": "arris:horse_feed"},
+                   {"bribe_items": None}, {}, "arris:horse_feed", None, [1, 2]):
+        assert Rules.stale({"minecraft:bribeable": theirs}, FEEDS) == [], theirs
+    assert Rules.stale({"minecraft:health": {}}, FEEDS) == [] and Rules.stale(None, FEEDS) == []
 
 
 # ---- 本机原版 ----
@@ -300,6 +308,15 @@ def testWhatIsAlreadyThereIsNotSentAgainAndTheOldMarkerGoes():
     _add("h1", "minecraft:horse")
     world.runTimers()
     assert SENT == [] and REMOVED == [("h1", "minecraft:bribeable")]           # 去过了不再去（RemoveActorComponent 每次都往栈上压一项）
+
+
+def testAnotherModsBribeableIsLeftAlone():
+    theirs = {"bribe_items": ["minecraft:apple"], "bribe_cooldown": 0}
+    state = _server({"entities/horse.json": json.dumps(HORSE)}, {"h1": TAMED + [NETEASE]},
+                    before={"h1": {"minecraft:interact": {"interactions": [_plain(OURS), _plain(SADDLE)]}, "minecraft:bribeable": theirs}})
+    _add("h1", "minecraft:horse")
+    world.runTimers()
+    assert REMOVED == [] and state["h1"]["minecraft:bribeable"] == theirs
 
 
 def testTheWolfGetsItsFoodAndTheInteractionInTheSameRound():

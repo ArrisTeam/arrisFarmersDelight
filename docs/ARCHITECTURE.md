@@ -1101,9 +1101,14 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   的列表里了，带很多组件的组（马的 `+minecraft:horse_tamed`）照旧列着，两种都是"出处是打过的那一份、本包那一条在了"，再 apply 一次什么都不发。
   什么时候并和"原版动物认农夫乐事的东西"
   是同一套调度（出现以后、换带 `interact` 的组件组的事件以后，都晚两拍；事件从定义里读：马 `minecraft:on_tame`，驴 / 骡 / 羊驼还有 `minecraft:on_chest`，
-  狼是驯服以后环境感应器触发的 `minecraft:become_armorable`）。旧存档、上一局留下的实体身上要是还挂着 bribeable（`AddActorComponent` 加的组件随实体存盘：
+  狼是驯服以后环境感应器触发的 `minecraft:become_armorable`）。旧存档、上一局留下的实体身上要是还挂着本包原来的 bribeable 记号（`AddActorComponent` 加的组件随实体存盘：
   2026-12-11 主会话实机，区块卸载再加载以后狼、马身上的 `interact` 条数、顺序、定义栈都没变，整局重启没量），顺手 `RemoveActorComponent` 掉
-  （只在读回里有它时去：Strata 引擎研究 ENTITY_ENGINE §8.2 说每去一次往栈上压一项）。
+  （`FeedInteract.stale`：只认读回的 `bribe_items` 里有狗粮 / 马饲料的——2026-12-11 实机读回 `{u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}`，
+  去掉以后栈上多一项 `-##netease::minecraft:bribeable`；别的模组给这些生物加的 bribeable（`bribe_items` 是别的东西）、读回看不懂的不动——
+  原来不分是谁的，`bribe_items` 是苹果的那种也被去掉了，同一天实机；只在读回里有它时去：Strata 引擎研究 ENTITY_ENGINE §8.2 说每去一次往栈上压一项）。
+  驴（2026-12-11 主会话实机，干净重启的一局）：野驴只有本包这一条；驯服以后栈上 `-donkey_wild`、`+donkey_tamed`、`+donkey_unchested`，读回鞍 / 卸鞍 / 装箱子三条；
+  并过以后本包那条在最前、`+donkey_unchested` 不在列表里了；装箱子（`on_chest`）以后栈上 `+donkey_chested`（没有 `-donkey_unchested` 那一项，打过的那一项也没了），
+  读回鞍 / 卸鞍两条；再并过以后本包那条 + 那两条，再 apply 一次不变——被盖住、不在列表里的组之后被事件换掉，引擎和这边的折法照样一致。
   `minecraft:interact` 排在原版的喂食 / 驯服 / 骑乘前面（Strata 引擎研究 interact.md §4），所以拿着饲料点驯服的马不会骑上去；
   同一篇说交互成功以后引擎把这只设成不会消失（`setPersistent`），拿饲料点过的野狼、野马也就不会自然消失了（没量）。只量了键鼠：触屏的交互按钮、手柄没量。
   游戏内自检 `Server/Debug/McdkFeedTest`（对准不喂、真点一下喂一次、没驯服的狼不喂也不吃，可选一步点马铠 / 狼铠看原版那几条还管用）；
@@ -1225,8 +1230,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 待实机验证（写完这一版时没进过游戏）：
 
-1. 驯服的驴 / 骡 / 羊驼 / 骷髅马 / 僵尸马拿马饲料：回满血、状态效果各 5 分钟、扣一个，驴 / 骡 / 羊驼的鞍、箱子、地毯并过以后照旧能上；
-   触屏下交互按钮写不写"喂养"。（驯服的马、狼和没驯服的狼 2026-12-11 实机核过，见上面"喂食"。）
+1. 驯服的骡 / 羊驼 / 骷髅马 / 僵尸马拿马饲料：回满血、状态效果各 5 分钟、扣一个，骡 / 羊驼的鞍、箱子、地毯并过以后照旧能上；驴拿马饲料点一下的效果、
+   点着装鞍 / 箱子；触屏下交互按钮写不写"喂养"。（驯服的马、狼和没驯服的狼 2026-12-11 实机核过；驴并交互前后、装箱子前后的条目和折法也量过，见上面"喂食"。）
 2. 用刀右键原版蛋糕：不再吃蛋糕、掉一片蛋糕片，`bite_counter` 读写正常；插蜡烛的蛋糕变成少一片的蛋糕并掉出蜡烛。用刀拆派 / 蛋糕 / 南瓜掉的切片数。
 3. 用刀杀着火的猪 / 疣猪兽掉烟熏火腿；抢夺等级是否读得到。
 4. 引擎采用了两张交易表（农民收洋葱、流浪商人卖种子）。（六种动物运行时加的组件 2026-11-26 用 `Server/Debug/McdkAnimalsTest.py` 实机核过，

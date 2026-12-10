@@ -19,9 +19,13 @@ AddActorComponent 是整个换掉这个组件（同一天实机），驯服的�
   照旧列着——两种出处都是打过的那一份，读回里本包这一条在，再 apply 一次什么都不发（条数不变）。
 折法和 Shared/Rules/AnimalFood.current 一样（后加的盖掉同名组件；减一个带它的组连现在的一起拿掉），只多认栈上打过的那一份。
 本包那一条怎么认：on_interact 的过滤器里有"手里是 X"（has_equipment）而 X 是狗粮 / 马饲料。
+驴（2026-12-11 主会话实机，干净重启的一局）：野驴只有本包这一条；驯服（on_tame）以后栈上是 -donkey_wild、+donkey_tamed、+donkey_unchested，
+读回 saddle / removesaddle / attachchest 三条；我们并过以后 feed 加在最前、+donkey_unchested 不在列表里了；装箱子（on_chest）以后栈上是 +donkey_chested
+（没有 -donkey_unchested 那一项，打过的那一项也没了），读回 saddle / removesaddle；再并过以后 feed + 那两条。每一步和这里的折法一致。
 旧存档、上一局留下的实体身上可能还挂着原来的喂食记号 minecraft:bribeable（AddActorComponent 加的组件随实体存盘：2026-12-11 主会话实机，
-区块卸载再加载以后狼、马身上的 interact 条数、顺序、定义栈都没变；整局重启没量）：
-留着的话点一下引擎自己又扣一个（同一天实机），stale() 说要去掉。
+区块卸载再加载以后狼、马身上的 interact 条数、顺序、定义栈都没变；整局重启没量）：留着的话点一下引擎自己又扣一个（2026-12-10 实机），stale() 说要去掉。
+只认本包那种：读回的 bribe_items 里有狗粮 / 马饲料（2026-12-11 实机读回 {u'bribe_items': [u'arris:horse_feed'], u'bribe_cooldown': 0}，去掉以后栈上多一项
+-##netease::minecraft:bribeable）；别的模组给这些生物加的（bribe_items 是别的东西）、读回看不懂的不动——原来不分是谁的，苹果的那种也去掉了（同一天实机）。
 """
 import json
 
@@ -125,6 +129,10 @@ def send(thePlan, stack, current, ours, items):
     return json.dumps({FIELD: [mine] + others}, sort_keys=True, separators=(",", ":"))
 
 
-def stale(components):
-    """GetComponents() 读回的组件里要 RemoveActorComponent 的：还挂着的旧喂食记号。"""
-    return [MARKER] if isinstance(components, dict) and MARKER in components else []
+def stale(components, items):
+    """GetComponents() 读回的组件里要 RemoveActorComponent 的：本包还挂着的旧喂食记号（bribe_items 里有 items 里的饲料；条目是名字，
+    {"item": 名字} 也认）。别人的、看不懂的不动。"""
+    marker = components.get(MARKER) if isinstance(components, dict) else None
+    entries = marker.get("bribe_items") if isinstance(marker, dict) else None
+    names = [entry.get("item") if isinstance(entry, dict) else entry for entry in entries] if isinstance(entries, list) else []
+    return [MARKER] if any(isinstance(name, _TEXT) and name in items for name in names) else []

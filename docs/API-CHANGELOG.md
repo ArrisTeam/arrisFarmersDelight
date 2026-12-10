@@ -26,9 +26,10 @@
 - **兼容入口的 `horseComponentsDict` / `wolfComponentsDict` 里不再有 `minecraft:bribeable` 这个键**：`ArrisFarmersDelightObtain("horseComponentsDict")` /
   `("wolfComponentsDict")` 拿到的还是同一个字典对象，`minecraft:behavior.tempt` / `minecraft:behavior.beg` 照旧在、照旧在马 / 狼出现时加上；
   去掉的那一项是 2026-11-16 加的喂食记号（1.0.1–1.0.3 里有）。狗粮 / 马饲料的喂食改成往生物现在的 `minecraft:interact` 里并一条交互
-  （[ARCHITECTURE.md](ARCHITECTURE.md)「战利品、刀与喂养」的喂食一条）。马、驴、骡、骷髅马、僵尸马、羊驼、狼身上的 `minecraft:bribeable`，
-  不管是谁加的（往这两张表里自己加回去的也一样），农夫乐事在这只出现以后约 0.1 秒、换了带 `minecraft:interact` 的组件组以后约 0.1 秒读到就
-  `RemoveActorComponent` 掉（读不到这种生物的实体定义时不去）：留着的话点一下引擎会按"贿赂"自己多扣一个。
+  （[ARCHITECTURE.md](ARCHITECTURE.md)「战利品、刀与喂养」的喂食一条）。马、驴、骡、骷髅马、僵尸马、羊驼、狼身上
+  `bribe_items` 里有狗粮 / 马饲料的 `minecraft:bribeable`（本包原来那种；往这两张表里把它加回去的也一样），农夫乐事在这只出现以后约 0.1 秒、
+  换了带 `minecraft:interact` 的组件组以后约 0.1 秒读到就 `RemoveActorComponent` 掉（读不到这种生物的实体定义时不去）：留着的话点一下引擎会按"贿赂"
+  自己多扣一个。别的模组给这些生物加的 `minecraft:bribeable`（`bribe_items` 里没有狗粮 / 马饲料）、读回看不懂的不动。
 - **修了**：拿着狗粮 / 马饲料，准星一对上驯服的狼 / 马、不用点就喂掉一份（2026-11-16 起）；现在真点一下才喂，没驯服的点了什么都不发生、玩家也不会吃狗粮。
 
 ---

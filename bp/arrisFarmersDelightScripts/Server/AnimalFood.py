@@ -15,7 +15,7 @@
 数据 Shared/Data/Mobs.ANIMAL_FOOD；马饲料 / 狗粮、马和狼的吸引 / 讨食是 Server/Livestock.py。
 同一套调度还给狗粮 / 马饲料的使用者（马、驴、骡、骷髅马、僵尸马、羊驼、狼：Shared/Data/Mobs.FEED_INTERACTIONS）并喂食那一条交互
 （规则 Shared/Rules/FeedInteract.py：按定义栈认 minecraft:interact 现在的出处，本包那一条排最前、原来的照留；会换带它的组件组的事件也从定义里读），
-顺手去掉 2026-12-10 以前挂的 bribeable 记号。Server/Livestock 在真点了才来的 PlayerDoInteractServerEvent 里喂。
+顺手去掉 2026-12-10 以前本包挂的 bribeable 记号（别的模组加的不动）。Server/Livestock 在真点了才来的 PlayerDoInteractServerEvent 里喂。
 打过的组件随实体存着（2026-12-11 主会话实机：狼、马的 interact 区块卸载再加载以后条数、顺序、定义栈都没变，整局重启没量），
 所以区块加载时再来的 AddEntityServerEvent 读回本包的都在、不再发。
 """
@@ -94,7 +94,7 @@ def apply(entityId):
     for name, value in Rules.merged(plan, sends, components) if sends else ():
         eventComp.AddActorComponent(name, value)
     if feed is not None:
-        for name in Feed.stale(components):
+        for name in Feed.stale(components, FEED_USERS):
             eventComp.RemoveActorComponent(name)
         current = components.get(Feed.INTERACT) if isinstance(components, dict) else None
         text = Feed.send(feed, stack, current, FEED_INTERACTIONS[entityType], FEED_USERS)

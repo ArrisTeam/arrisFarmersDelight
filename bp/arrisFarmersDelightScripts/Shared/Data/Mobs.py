@@ -13,7 +13,7 @@
 喂食要靠 FEED_INTERACTIONS 这一条交互：生物的 minecraft:interact 里有一条对上了、玩家真点了，引擎才发 PlayerDoInteractServerEvent
 （Server/Livestock.py 在那里喂；2026-12-10 实机：对准不来，每点一下正好一次）。Server/AnimalFood.py 运行时把它并进生物现在的 interact
 （规则 Shared/Rules/FeedInteract.py）。2026-12-10 以前用的是 bribeable 记号 + PlayerInteractServerEvent：那个事件准星一对上就来、不用点，
-对准就喂掉了一份；记号留着的话点一下引擎自己还会多扣一个（同一天实机），所以不挂了、旧实体身上的也去掉。
+对准就喂掉了一份；记号留着的话点一下引擎自己还会多扣一个（同一天实机），所以不挂了、旧实体身上本包的那种也去掉（别的模组加的 bribeable 不动）。
 """
 HORSE_FEED = "arris:horse_feed"
 DOG_FOOD = "arris:dog_food"

@@ -16,7 +16,7 @@ start：玩家脚下往南 2.3 格生成一只（关 AI），定义栈里没有 
 直接返回 ok 为假。aim：玩家朝南、俯角马 12°、狼 28°（北边 2.3 格时准星读到的是实体，2026-12-10 实机）。
 每一步的读数：hand（[物品, 数量]）、fed（Livestock 喂了几次：喂食声音的次数）、bursts（[(粒子, 几颗)]）、aim_events（PlayerInteractServerEvent 几次，只记）、
 interacts（PlayerDoInteractServerEvent 来时手里的物品）、try_uses（ServerItemTryUseEvent 几次：比如开始吃狗粮）、interact（它身上的 minecraft:interact：
-条数 count、本包那一条在不在 ours、是不是第 0 条 first、该有几条 expected）、bribeable（旧的喂食记号还在不在）、tamed（IsTamed()）、stack（定义栈）。
+条数 count、本包那一条在不在 ours、是不是第 0 条 first、该有几条 expected）、bribeable（本包旧的喂食记号还在不在，别的模组的不算）、tamed、stack（定义栈）。
 expected = 1 + 这一组写明的那一处（KINDS 最后一项：马 minecraft:horse_tamed、驯服的狼 minecraft:wolf_armorable、野狼没有）在定义里写的条数（AnimalFood._feeds[类型]
 .places；本机原版 5 / 4 / 1），定义里没有那一处（别的包改了定义）是 None、collect 不算过。不照定义栈折：2026-12-11 主会话实机，我们打上去以后只带这一个组件的组
 （狼的 +minecraft:wolf_armorable）不在 GetEntityDefinitions() 的列表里了，照栈折狼是 1（实际 4 条，是对的）；带很多组件的组（马的 horse_tamed）照旧列着。
@@ -41,7 +41,7 @@ from ..EventRegistry import registerHandler
 from ..Helpers.Engine import compFactory, levelId, serverApi, System, DestroyEntity, GetCarriedItem, SetCarriedItem
 from ..Helpers.Fx import ToAllPlayerBurst, ToAllPlayerPlaySound
 from ..Helpers.Player import ResetPlayerUsedCD
-from ...Shared.Data.Mobs import FEED_INTERACTIONS
+from ...Shared.Data.Mobs import FEED_INTERACTIONS, FEED_USERS
 from ...Shared.Rules import FeedInteract, UseBursts
 
 GAP = 2.3
@@ -170,7 +170,7 @@ def _reading(run):
     return {"t": _now(run), "hand": [item.get("newItemName"), item.get("count", 0)], "fed": len(run["sounds"]), "bursts": list(run["bursts"]),
             "aim_events": len([note for note in notes if note[1] == "aim"]), "interacts": [note[2] for note in notes if note[1] == "interact"],
             "try_uses": len([note for note in notes if note[1] == "try_use"]), "interact": interact,
-            "bribeable": FeedInteract.MARKER in components, "tamed": compFactory.CreateEntityDefinitions(run["mob"]).IsTamed(), "stack": stack}
+            "bribeable": bool(FeedInteract.stale(components, FEED_USERS)), "tamed": compFactory.CreateEntityDefinitions(run["mob"]).IsTamed(), "stack": stack}
 
 
 def mcdk_test_feed_aim():
