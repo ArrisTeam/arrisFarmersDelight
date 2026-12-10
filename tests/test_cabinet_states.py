@@ -142,6 +142,34 @@ def testAnItemThatCannotGoBackIsDroppedOnTopAndLogged():
     assert "第 1 格" in out.getvalue() and "minecraft:diamond_sword" in out.getvalue(), "打一行日志：哪一格、什么东西：%r" % out.getvalue()
 
 
+
+def testAnErrorHalfwayStillPutsEverythingBack():
+    """清空以后中途出错（假引擎的 SetBlockStates 抛异常）：东西照样都回到柜里、一件不掉，异常照旧往外抛（事件注册表那一层接住、打出来）。"""
+    _setUp()
+    cabinetkit.cabinet(world, POS)
+    cabinetkit.fill(world, POS, cabinetkit.GOODS)
+    before, base = cabinetkit.slots(world, POS), world._BlockState
+
+    def broken(target):
+        methods = dict(base(target))
+
+        def fail(pos, states, dim=0):
+            raise RuntimeError("引擎这一下出错了")
+        methods["SetBlockStates"] = fail
+        return methods
+
+    world._BlockState, raised = broken, False
+    try:
+        States.apply(POS, 0, {"arris:open": 1})
+    except RuntimeError:
+        raised = True
+    finally:
+        world._BlockState = base
+    assert raised, "异常照旧往外抛"
+    assert cabinetkit.slots(world, POS) == before and world.spawned == [], "东西都回到柜里、一件没掉"
+    assert _states()["arris:open"] == 0, "方块态没改成"
+
+
 # ---------------------------------------------------------------- 放下时定朝向
 
 def _place(chest, name="arris:oak_cabinet"):
