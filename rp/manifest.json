@@ -2,21 +2,21 @@
   "modules": [
     {
       "type": "resources",
-      "uuid": "20760925-4246-4f79-964e-190bdf2c19fd",
+      "uuid": "4f97aab9-acf7-4ede-a58f-fbbfb18dfd89",
       "version": [
         1,
         0,
-        3
+        4
       ],
       "description": "棱花Arris-农夫乐事"
     }
   ],
   "header": {
-    "uuid": "88a17fac-b881-4367-9064-421d6e31c77c",
+    "uuid": "b8f08a5d-a4db-44cd-be84-3e3c8b160ba1",
     "version": [
       1,
       0,
-      3
+      4
     ],
     "description": "棱花Arris-农夫乐事",
     "name": "棱花Arris-农夫乐事",
