@@ -7,7 +7,7 @@
 
 ---
 
-## 未发版（apiVersion 1）
+## hostVersion 1.0.4（2026-12-11，apiVersion 1）
 
 新增：
 
