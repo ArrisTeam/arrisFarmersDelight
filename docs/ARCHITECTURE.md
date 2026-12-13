@@ -2469,5 +2469,21 @@ py -3 tools/release_zips.py --version X.Y.Z --out dist           本机出一次
 （只给 MCDK 调试时手动调的游戏内自检：进包的模块一个也不导入它们，`--check` 守着）、`__pycache__` / `*.pyc`、点开头的文件、`.md` 开发文档；
 `bp/` 下多一份 `LICENSE` 和 `THIRD_PARTY_NOTICES.md`。`arrisFarmersDelight_v<版本>.zip`（本体）根目录是 `arrisFarmersDelightBp/`、`arrisFarmersDelightRp/`，
 一共四个文件。来源信息（仓库、commit、版本、这次运行的地址、作品名）在每个 zip 的注释里（7-Zip 或 `unzip -z`）。
+
+Actions 用不了的时候，在本机照 `release` 那几步出包：
+
+1. 照常 `bump --new-uuid`，跑全量（带 `FD_REVIEW_LINT=required`，机审那一项不许跳过），然后提交、`git tag vX.Y.Z`。
+2. 跑 `py -3 tools/version.py check --tag vX.Y.Z` 和 `py -3 tools/release_zips.py --check --version X.Y.Z`。
+3. **从 tag 的干净检出里出包，不要在平时干活的目录里出**：`git -c core.autocrlf=input worktree add --detach <目录> vX.Y.Z`。
+   出包工具读的是磁盘上的文件。Windows 上平时干活的目录里，可能有文件在磁盘上是 CRLF、git 里是 LF（`git ls-files --eol` 里 `i/lf w/crlf` 的那些；
+   2026-12-14 有 64 个），在那里出的 zip 会带上 CRLF。
+4. 在那个目录里依次跑：
+   - `py -3 tools/version.py notes --tag vX.Y.Z --out <输出目录>/changelog.txt`；
+   - 写一份 `<输出目录>/build_info.json`：`repository`、`commit`（tag 指的提交）、`version`，再加一项 `build` 写明是本机手动打包，代替工作流运行的地址；
+   - `py -3 tools/release_zips.py --version X.Y.Z --comment <输出目录>/build_info.json --out <输出目录>/dist`。
+5. 推送分支和 tag，再建 Release：`gh release create vX.Y.Z <输出目录>/dist/*.zip --verify-tag --title vX.Y.Z --notes-file <输出目录>/changelog.txt --repo ArrisTeam/arrisFarmersDelight`。
+   tag 推上去照样会触发工作流：它要是跑得起来，会自己建 Release。先用 `gh run list` 看它跑没跑，跑完了就不用自己建。
+
+这样出的 zip 和工作流出的逐个文件一样，只有注释不同（v1.0.5 两边都出过，逐项比过）。
 沉浸式交互前置（独立工程 arrisDiegesis）有它自己的一套：`tools/dg_version.py`、`tools/dg_release_zips.py`、`tools/dg_release.json`，当初照这里的两个工具写的、只差配置文件那一行；
 搬成独立工程以后两边各管各的（它的 `docs/diegesis/DESIGN.md` §3）。
