@@ -5,7 +5,9 @@
 当初两个仓库叠在同一个目录里，所以名字不同、两份只差 CONFIG 那一行；2026-11-25 前置包搬成独立工程以后两边各管各的，不再逐行比。
 
 每次发版都要换 UUID、提升版本号（仓库主人定的规矩，这两个仓库一直这么发）：发版的第一步是 bump --new-uuid（或 set X.Y.Z --new-uuid），
-工作流会核对（check --tag 和上一个发版 tag 比，header / module 的 UUID 有一个没换就报错）。
+工作流会核对（check --tag 和上一个发版 tag 比，header / module 的 UUID 有一个是上一版用过的就报错）。
+配置里的几个 manifest（农夫乐事是四个：前置的 bp、rp，本体的 arrisFarmersDelightBp、arrisFarmersDelightRp）同一个版本号，
+header / module 的 UUID 两两不同（show / check 都查，有重的报错）。
 版本号的权威来源是配置里 manifests 的第一个的 header.version。别的位置由本工具一起改，不要手改：
   - 每个 manifest 的 header.version 和 modules[].version；
   - dependencies 里指向本配置另一个 manifest（uuid 等于它的 header.uuid）的那几项的 version：同一套包之间的依赖跟着走；
@@ -17,9 +19,10 @@
 不是这种标准排版的 manifest 不改（改了会打乱格式），报错让人先规整。
 
 用法（仓库根目录下；<工具> 是 tools/version.py 或 tools/dg_version.py）：
-    py -3 <工具> show                                第一行是版本号，下面逐处列出版本号和 UUID；不一致时报错、退出码 1
+    py -3 <工具> show                                第一行是版本号，下面逐处列出版本号和 UUID；不一致、UUID 有重的时报错、退出码 1
     py -3 <工具> check [--tag vX.Y.Z]                只检查；给了 tag 再核对它形如 vX.Y.Z、等于版本号，
-                                                     有上一个发版 tag 时每个 header / module 的 UUID 都要和那一版的不一样
+                                                     有上一个发版 tag 时每个 header / module 的 UUID 都不能是那一版任何一个 manifest 用过的
+                                                     （上一版里还没有的 manifest 算新加的：不报错，它的 UUID 照样不许和上一版的重）
     py -3 <工具> set X.Y.Z [--new-uuid]              改成 X.Y.Z（发版时带 --new-uuid）
     py -3 <工具> bump [--new-uuid]                   末位加一（发版时带 --new-uuid）
     py -3 <工具> notes [--tag vX.Y.Z] [--out 文件]    这一版的更新说明（发版工作流写进 Release 的正文）
@@ -223,8 +226,32 @@ def check(cfg):
     return expected
 
 
+def repeatedUuids(loaded):
+    """[(uuid, [位置, …])]：header / module 的 UUID 在这几个 manifest 里出现不止一次的（同一个 manifest 里 header 和 module 重了也算），按第一次出现的先后。"""
+    places, order = {}, []
+    for rel, _path, data, _fmt in loaded:
+        for where, value in uuidsOf(rel, data):
+            if value not in places:
+                places[value] = []
+                order.append(value)
+            places[value].append(where)
+    return [(value, places[value]) for value in order if len(places[value]) > 1]
+
+
+def checkUuids(cfg):
+    """header / module 的 UUID 两两不同；有重的抛 VersionError（逐个列出重在哪几处）。依赖里的 uuid 不算（同一套包之间的依赖本来就写着别的包的 header.uuid）。"""
+    loaded, _own = loadAll(cfg)
+    repeated = repeatedUuids(loaded)
+    if repeated:
+        lines = ["UUID 重了（每个 manifest 的 header、每个 module 各用各的）："]
+        lines += ["  %s 同时是 %s" % (value, "、".join(places)) for value, places in repeated]
+        lines.append("用 py -3 %s set <版本号> --new-uuid 全部换成新的" % tool())
+        raise VersionError("\n".join(lines))
+
+
 def checkTag(cfg, tag, version):
-    """tag 形如 vX.Y.Z、等于版本号；有上一个发版 tag 时每个 header / module 的 UUID 都要和那一版的不一样。返回要打印的说明。"""
+    """tag 形如 vX.Y.Z、等于版本号；有上一个发版 tag 时每个 header / module 的 UUID 都不能是那一版任何一个 manifest 用过的。返回要打印的说明。
+    上一版里还没有的 manifest（新加的包，或者路径改了）算新的：不报错，它的 UUID 照样和上一版用过的比（新包抄了旧包的 UUID 也拦得住）。"""
     if not TAG_RE.match(tag or ""):
         raise VersionError("tag %r 不是 vX.Y.Z 的样子：发版工作流只认 v 加三段数字的 tag" % (tag,))
     if tag != "v" + version:
@@ -236,23 +263,33 @@ def checkTag(cfg, tag, version):
     if previous is None:
         return ["没有上一个发版 tag：不比 UUID"]
     loaded, _own = loadAll(cfg)
-    stale, missing, compared = [], [], 0
-    for rel, _path, data, _fmt in loaded:
+    usedBy, missing = {}, []            # 上一版用过的 uuid -> 上一版里哪个 manifest 用的
+    for rel, _path, _data, _fmt in loaded:
         used = previousUuids(base, previous, rel)
         if used is None:
             missing.append(rel)
             continue
+        for value in sorted(used):
+            usedBy.setdefault(value, rel)
+    if not usedBy:
+        return ["上一版 %s 里这几个 manifest 一个也没有（路径都改了？）：不比 UUID" % previous]
+    stale, compared = [], 0
+    for rel, _path, data, _fmt in loaded:
         current = uuidsOf(rel, data)
         compared += len(current)
-        stale += [(where, value) for where, value in current if value in used]
+        stale += [(rel, where, value) for where, value in current if value in usedBy]
     if stale:
         lines = ["和上一版 %s 比，有 UUID 没换（每次发版都要换 UUID、提升版本号）：" % previous]
-        lines += ["  %s 还是 %s" % item for item in stale]
+        for rel, where, value in stale:
+            if usedBy[value] == rel:
+                lines.append("  %s 还是 %s" % (where, value))
+            else:
+                lines.append("  %s 用了上一版 %s 的 %s" % (where, usedBy[value], value))
         lines.append("先 py -3 %s set %s --new-uuid 换掉 UUID、提交，再把 tag %s 打到新的提交上"
                      "（以后发版用 py -3 %s bump --new-uuid 或 set X.Y.Z --new-uuid，版本号和 UUID 一步换好）" % (tool(), version, tag, tool()))
         raise VersionError("\n".join(lines))
-    info = ["和上一版 %s 比，%d 个 UUID 都换了" % (previous, compared)] if compared else []
-    info += ["%s 在上一版 %s 里没有（路径改了？）：这一个不比 UUID" % (rel, previous) for rel in missing]
+    info = ["和上一版 %s 比，%d 个 UUID 都换了" % (previous, compared)]
+    info += ["%s 在上一版 %s 里还没有（新加的包，或者路径改了）：算新的，只核对它没用上一版的 UUID" % (rel, previous) for rel in missing]
     return info
 
 
@@ -264,6 +301,8 @@ def setVersion(cfg, version, newUuid=False):
     triple = [int(part) for part in m.groups()]
     loaded, own = loadAll(cfg)
     constants = loadConstants()
+    if not newUuid:
+        checkUuids(cfg)                 # UUID 有重的：不带 --new-uuid 就一个文件也不写（带了正好全换掉）
     taken, renamed, replaced = set(), {}, 0
     for rel, _path, data, _fmt in loaded:
         taken.update(value for _where, value in uuidsOf(rel, data))
@@ -398,7 +437,7 @@ def parser():
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("show", help="打印版本号（第一行）并逐处列出版本号和 UUID")
     c = sub.add_parser("check", help="只检查各处一致")
-    c.add_argument("--tag", help="再核对这个 tag 形如 vX.Y.Z、等于版本号，UUID 都和上一个发版 tag 的不一样")
+    c.add_argument("--tag", help="再核对这个 tag 形如 vX.Y.Z、等于版本号，UUID 都不是上一个发版 tag 用过的")
     s = sub.add_parser("set", help="改成给定的版本号")
     s.add_argument("version", help="X.Y.Z")
     s.add_argument("--new-uuid", action="store_true", help="每个 header / module 换新的 UUID（发版时都要带）")
@@ -422,6 +461,7 @@ def main(argv=None):
         cfg = loadConfig()
         if args.cmd == "show":
             version = check(cfg)
+            checkUuids(cfg)
             found, outside = collect(cfg)
             loaded, _own = loadAll(cfg)
             print(version)
@@ -431,6 +471,7 @@ def main(argv=None):
                 print("  %s 指向本配置以外的 %s：不跟着改" % (where, name))
         elif args.cmd == "check":
             version = check(cfg)
+            checkUuids(cfg)
             if args.tag is not None:
                 info = checkTag(cfg, args.tag, version)
                 print("\n".join(["版本号一致：%s，tag %s 对得上" % (version, args.tag)] + info))

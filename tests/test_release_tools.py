@@ -3,7 +3,8 @@
 """发版的两个工具（tools/version.py、tools/release_zips.py，配置 release.json）和发版工作流（.github/workflows/release.yml）。
 
 工具在临时目录的副本上跑，不碰本仓库的文件：version 的 show / check / set / bump（同一套包之间的依赖跟着变、别的依赖不动、
-排版不动、不一致时报错）、tag 的核对、更新说明（没有上一个 tag / 有上一个 tag、标题按字符截短、条数上限、不含合并）；
+排版不动、不一致时报错、header / module 的 UUID 两两不同）、tag 的核对（UUID 不许是上一版任何一个 manifest 用过的，上一版还没有的
+manifest 算新的）、更新说明（没有上一个 tag / 有上一个 tag、标题按字符截短、条数上限、不含合并）；
 真打一个本仓库的 zip 看根目录、排除项、许可文件、注释、版本核对，结构检查和导入检查各种写法的报错；进包的模块不导入
 不进包的游戏内自检；工作流的触发条件、job 之间的依赖、权限、钉住的 action、它调到的脚本和参数、Windows 上装的第三方库。
 没有 PyYAML 时工作流只做文本断言（CI 上没装它）。前置包有它自己的一套（独立工程 arrisDiegesis 的 tools/dg_*.py，测试是它的 tests/test_diegesis_release.py）。
@@ -116,6 +117,12 @@ def currentVersion():
         return "%d.%d.%d" % tuple(json.load(handle)["header"]["version"])
 
 
+def configuredManifests():
+    """release.json 的 manifests：版本号工具管的那几个 manifest（第一个是版本号的权威来源）。"""
+    with io.open(CONFIG, encoding="utf-8") as handle:
+        return json.load(handle)["manifests"]
+
+
 def versionConstants():
     """版本号工具和 manifest 一起改的脚本常量（它的 PYTHON_CONSTANTS）：[(相对仓库根的路径, 常量名)]。"""
     return list(loadTool(VERSION_TOOL, "fd_version_constants").PYTHON_CONSTANTS)
@@ -151,9 +158,12 @@ def testShowAndCheckOnThisRepo():
     code, out = run(VERSION_TOOL, "show")
     assert code == 0, out
     assert out.splitlines()[0] == currentVersion(), out
-    assert "bp/manifest.json header.version" in out and "rp/manifest.json modules[0].version" in out, out
-    for rel in ("bp/manifest.json", "rp/manifest.json"):
+    manifests = configuredManifests()
+    assert manifests[0] == "bp/manifest.json", "版本号的权威来源是前置行为包的 manifest"
+    for rel in manifests:
         data = layoutOf(io.open(os.path.join(ROOT, *rel.split("/")), "rb").read())[0]
+        assert re.search(r"^  %s header.version\s+%s$" % (re.escape(rel), re.escape(currentVersion())), out, re.M), (rel, out)
+        assert re.search(r"^  %s modules\[0\].version\s+%s$" % (re.escape(rel), re.escape(currentVersion())), out, re.M), (rel, out)
         for where, value in zip(("header.uuid", "modules[0].uuid"), uuidsIn(data)):
             assert re.search(r"^  %s %s\s+%s$" % (re.escape(rel), re.escape(where), value), out, re.M), (rel, where, out)
     assert "bp/manifest.json dependencies[0] 指向本配置以外的 %s：不跟着改" % JEI_DEPENDENCY in out, out
@@ -162,7 +172,7 @@ def testShowAndCheckOnThisRepo():
 
 
 def testSetMovesEveryManifestAndTheDependencyBetweenThemButNothingElse():
-    """set 改两个 manifest 的 header / modules，bp 依赖 rp 的那一项跟着改，依赖别的作品的不动；排版（缩进、键序、换行符、末尾换行）不动。"""
+    """set 改配置里每个 manifest 的 header / modules，bp 依赖 rp 的那一项跟着改，依赖别的作品的不动；排版（缩进、键序、换行符、末尾换行）不动。"""
     box = Sandbox()
     try:
         bp, bpLayout = layoutOf(box.read("bp/manifest.json"))
@@ -188,6 +198,12 @@ def testSetMovesEveryManifestAndTheDependencyBetweenThemButNothingElse():
             assert layoutOf(after)[0] == want, rel
             assert after == render(want, layout), rel
             assert onlyNumbersChanged(before[rel], after), rel
+        for rel in box.manifests:
+            if rel in ("bp/manifest.json", "rp/manifest.json"):
+                continue
+            data = layoutOf(box.read(rel))[0]
+            assert data["header"]["version"] == [2, 3, 4] and [module["version"] for module in data["modules"]] == [[2, 3, 4]], rel
+            assert onlyNumbersChanged(before[rel], box.read(rel)), "别的 manifest 也只动了版本号：" + rel
         deps = layoutOf(box.read("bp/manifest.json"))[0]["dependencies"]
         assert [dep["version"] for dep in deps if dep["uuid"] == OUTSIDE] == [[9, 9, 9]], "依赖别的作品的版本号不跟着改"
         code, out = box.version("bump")
@@ -416,9 +432,14 @@ def testNotesSincePreviousTagAreCutShortAndCapped():
 # ---------------------------------------------------------------- UUID（每次发版都要换）
 
 
+def allUuids(box):
+    """box 里配置的每个 manifest 的 header / module UUID，按配置的先后：[uuid, ...]。"""
+    return [value for rel in box.manifests for value in uuidsIn(layoutOf(box.read(rel))[0])]
+
+
 def testNewUuidReplacesEveryUuidAndOnlyTheDependencyBetweenThePacks():
-    """set / bump --new-uuid：两个 manifest 的 header、module 一共四个 UUID 都换成新的 uuid4、互不相同；bp 依赖 rp 的那一项跟着换，
-    对别的作品的依赖（仓库里真的那条 3ca4eaf4-… 和一条造的）一字不变、位置不变；排版不动。不带 --new-uuid 时 UUID 不变。"""
+    """set / bump --new-uuid：配置里每个 manifest 的 header、module 的 UUID 都换成新的 uuid4、两两不同（农夫乐事四个 manifest、八个 UUID）；
+    bp 依赖 rp 的那一项跟着换，对别的作品的依赖（仓库里真的那条 3ca4eaf4-… 和一条造的）一字不变、位置不变；排版不动。不带 --new-uuid 时 UUID 不变。"""
     box = Sandbox()
     try:
         bp, bpLayout = layoutOf(box.read("bp/manifest.json"))
@@ -430,14 +451,16 @@ def testNewUuidReplacesEveryUuidAndOnlyTheDependencyBetweenThePacks():
         box.write("bp/manifest.json", render(bp, bpLayout))
         box.write("rp/manifest.json", render(rp, rpLayout))
         foreign = [(i, dep) for i, dep in enumerate(bp["dependencies"]) if dep["uuid"] != rp["header"]["uuid"]]
-        old = uuidsIn(bp) + uuidsIn(rp)
+        old = allUuids(box)
+        total = len(old)
+        assert total == 2 * len(box.manifests), "每个 manifest 一个 header、一个 module"
         before = {rel: box.read(rel) for rel in box.manifests}
         code, out = box.version("set", "2.3.4", "--new-uuid")
-        assert code == 0 and "已改成 2.3.4，换了 4 个新的 UUID" in out, out
+        assert code == 0 and "已改成 2.3.4，换了 %d 个新的 UUID" % total in out, out
         newBp, newRp = (layoutOf(box.read(rel))[0] for rel in ("bp/manifest.json", "rp/manifest.json"))
-        new = uuidsIn(newBp) + uuidsIn(newRp)
-        assert len(new) == 4 and len(set(new)) == 4 and all(UUID4_RE.match(value) for value in new), new
-        assert not set(new) & (set(old) | {JEI_DEPENDENCY, OUTSIDE}), "四个都是新的"
+        new = allUuids(box)
+        assert len(set(new)) == total and all(UUID4_RE.match(value) for value in new), new
+        assert not set(new) & (set(old) | {JEI_DEPENDENCY, OUTSIDE}), "全都是新的"
         assert [(i, newBp["dependencies"][i]) for i, _dep in foreign] == foreign, "对别的作品的依赖一字不变"
         assert newBp["dependencies"][len(bp["dependencies"]) - 2] == {"uuid": newRp["header"]["uuid"], "version": [2, 3, 4]}, "bp 依赖 rp 的跟着换"
         for rel, data, layout, fresh in (("bp/manifest.json", bp, bpLayout, newBp), ("rp/manifest.json", rp, rpLayout, newRp)):
@@ -451,20 +474,56 @@ def testNewUuidReplacesEveryUuidAndOnlyTheDependencyBetweenThePacks():
             after = box.read(rel)
             assert after == render(want, layout), rel
             assert layoutOnly(before[rel]) == layoutOnly(after), "只有版本号和 uuid 的值变了：" + rel
+        for rel in box.manifests:
+            assert layoutOnly(before[rel]) == layoutOnly(box.read(rel)), "别的 manifest 也只有版本号和 uuid 的值变了：" + rel
         code, out = box.version("bump", "--new-uuid")
-        assert code == 0 and "已改成 2.3.5，换了 4 个新的 UUID" in out, out
-        third = [value for rel in box.manifests for value in uuidsIn(layoutOf(box.read(rel))[0])]
-        assert len(set(third)) == 4 and not set(third) & set(new), third
+        assert code == 0 and "已改成 2.3.5，换了 %d 个新的 UUID" % total in out, out
+        third = allUuids(box)
+        assert len(set(third)) == total and not set(third) & set(new), third
         assert layoutOf(box.read("bp/manifest.json"))[0]["dependencies"][0] == foreign[0][1], "那条固定依赖还是原样"
         code, out = box.version("bump")
         assert code == 0 and "已改成 2.3.6；UUID 没换（发版要带 --new-uuid" in out, out
-        assert [value for rel in box.manifests for value in uuidsIn(layoutOf(box.read(rel))[0])] == third, "不带 --new-uuid 时 UUID 不变"
+        assert allUuids(box) == third, "不带 --new-uuid 时 UUID 不变"
         code, out = box.version("show")
         assert code == 0 and out.splitlines()[0] == "2.3.6", out
-        for where, value in zip(("bp/manifest.json header.uuid", "bp/manifest.json modules[0].uuid",
-                                 "rp/manifest.json header.uuid", "rp/manifest.json modules[0].uuid"), third):
+        places = [rel + where for rel in box.manifests for where in (" header.uuid", " modules[0].uuid")]
+        for where, value in zip(places, third):
             assert re.search(r"^  %s\s+%s$" % (re.escape(where), value), out, re.M), (where, out)
         assert "指向本配置以外的 %s：不跟着改" % JEI_DEPENDENCY in out, out
+    finally:
+        box.close()
+
+
+def testEveryHeaderAndModuleUuidIsDifferent():
+    """各 manifest 的 header / module UUID 两两不同（农夫乐事四个 manifest 共八个）：别的 manifest 的、同一个 manifest 里 header 和 module 重了，
+    show / check 报错、逐个写出重在哪几处；不带 --new-uuid 的 set / bump 一个文件也不写，带了就全换成新的。依赖里写别的包的 header.uuid 不算重。"""
+    box = Sandbox()
+    try:
+        rp = layoutOf(box.read("rp/manifest.json"))[0]
+        bpHeader = layoutOf(box.read("bp/manifest.json"))[0]["header"]["uuid"]
+        restore(box, "rp/manifest.json", module=bpHeader)
+        for command in (["check"], ["show"], ["check", "--tag", "v" + currentVersion()]):
+            code, out = box.version(*command)
+            assert code == 1, (command, out)
+            assert "UUID 重了" in out and "  %s 同时是 bp/manifest.json header.uuid、rp/manifest.json modules[0].uuid" % bpHeader in out, (command, out)
+            assert "py -3 tools/version.py set <版本号> --new-uuid" in out, out
+        files = dict((rel, box.read(rel)) for rel in box.manifests + [rel for rel, _name in box.constants])
+        for command in (["set", "2.0.0"], ["bump"]):
+            code, out = box.version(*command)
+            assert code == 1 and "UUID 重了" in out, (command, out)
+            assert dict((rel, box.read(rel)) for rel in files) == files, "查出 UUID 重了就一个文件也不写：%s" % command
+        restore(box, "rp/manifest.json", header=rp["header"]["uuid"], module=rp["header"]["uuid"])
+        code, out = box.version("check")
+        assert code == 1 and "  %s 同时是 rp/manifest.json header.uuid、rp/manifest.json modules[0].uuid" % rp["header"]["uuid"] in out, out
+        code, out = box.version("set", "2.0.0", "--new-uuid")
+        assert code == 0, out
+        assert len(set(allUuids(box))) == 2 * len(box.manifests), allUuids(box)
+        assert box.version("check")[0] == 0 and box.version("show")[0] == 0
+        bp, bpLayout = layoutOf(box.read("bp/manifest.json"))
+        bp.setdefault("dependencies", []).append({"uuid": layoutOf(box.read("rp/manifest.json"))[0]["header"]["uuid"], "version": [2, 0, 0]})
+        box.write("bp/manifest.json", render(bp, bpLayout))
+        code, out = box.version("check")
+        assert code == 0, "依赖写着 rp 的 header.uuid 不算重：" + out
     finally:
         box.close()
 
@@ -488,8 +547,8 @@ def restore(box, rel, header=None, module=None):
 
 
 def testCheckTagWantsEveryUuidToDifferFromThePreviousRelease():
-    """check --tag 取上一个发版 tag 上的同名 manifest：每个 header / module 的 UUID 都要和它的不一样。没有上一个 tag 不比；
-    只升了版本号、漏换 header、漏换 module 都报，写明哪一处、该敲什么；不带 --tag 的 check 不比。"""
+    """check --tag 取上一个发版 tag 上的这几个 manifest：每个 header / module 的 UUID 都不能是那一版用过的。没有上一个 tag 不比；
+    只升了版本号、漏换 header、漏换 module、拿了另一个 manifest 上一版的 UUID 都报，写明哪一处、该敲什么；不带 --tag 的 check 不比。"""
     if not hasGit():
         print("跳过：没有 git")
         return
@@ -513,7 +572,8 @@ def testCheckTagWantsEveryUuidToDifferFromThePreviousRelease():
         assert box.version("check", env=gitEnv(box))[0] == 0, "不带 --tag 的 check 不比 UUID"
         assert box.version("set", "1.0.1", "--new-uuid")[0] == 0
         code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
-        assert code == 0 and "和上一版 v1.0.0 比，4 个 UUID 都换了" in out, out
+        assert code == 0 and "和上一版 v1.0.0 比，%d 个 UUID 都换了" % (2 * len(box.manifests)) in out, out
+        assert "还没有" not in out, "上一版里都有：没有新加的"
         fresh = layoutOf(box.read("bp/manifest.json"))[0]["header"]["uuid"]
         restore(box, "bp/manifest.json", header=old["bp/manifest.json"]["header"]["uuid"])
         code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
@@ -522,16 +582,24 @@ def testCheckTagWantsEveryUuidToDifferFromThePreviousRelease():
         code, out = box.version("check", "--tag", "v1.0.1", env=dict(gitEnv(box), GITHUB_ACTIONS="true"))
         assert code == 1 and out.startswith("::error::和上一版 v1.0.0 比，有 UUID 没换"), "在 GitHub Actions 里成为注解：" + out
         restore(box, "bp/manifest.json", header=fresh)
+        rpFresh = layoutOf(box.read("rp/manifest.json"))[0]["modules"][0]["uuid"]
         restore(box, "rp/manifest.json", module=old["rp/manifest.json"]["modules"][0]["uuid"])
         code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
         assert code == 1 and out.count(" 还是 ") == 1, out
         assert "  rp/manifest.json modules[0].uuid 还是 %s" % old["rp/manifest.json"]["modules"][0]["uuid"] in out, out
+        restore(box, "rp/manifest.json", module=old["bp/manifest.json"]["header"]["uuid"])
+        code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
+        assert code == 1 and " 还是 " not in out, "拿了别的 manifest 上一版的 UUID 也算没换：" + out
+        assert "  rp/manifest.json modules[0].uuid 用了上一版 bp/manifest.json 的 %s" % old["bp/manifest.json"]["header"]["uuid"] in out, out
+        restore(box, "rp/manifest.json", module=rpFresh)
+        assert box.version("check", "--tag", "v1.0.1", env=gitEnv(box))[0] == 0
     finally:
         box.close()
 
 
-def testAManifestThePreviousReleaseDidNotHaveIsNotCompared():
-    """上一版里没有这个 manifest（路径变了）：那一个不比、提示一句；别的照比。"""
+def testAManifestThePreviousReleaseDidNotHaveCountsAsNew():
+    """上一版里还没有这个 manifest（新加的包，比如 1.0.4 之后拆出来的本体两个包；或者路径改了）：算新的，不报错、提示一句；
+    它的 UUID 照样不许是上一版用过的（新包抄了旧包的 UUID 拦得住）；上一版有的照比。上一版里一个也没有就不比。"""
     if not hasGit():
         print("跳过：没有 git")
         return
@@ -543,10 +611,28 @@ def testAManifestThePreviousReleaseDidNotHaveIsNotCompared():
         assert box.version("set", "1.0.1", "--new-uuid")[0] == 0
         code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
         assert code == 0, out
-        assert "和上一版 v1.0.0 比，2 个 UUID 都换了" in out and "rp/manifest.json 在上一版 v1.0.0 里没有（路径改了？）：这一个不比 UUID" in out, out
+        assert "和上一版 v1.0.0 比，%d 个 UUID 都换了" % (2 * len(box.manifests)) in out, out
+        newOnes = [rel for rel in box.manifests if rel != "bp/manifest.json"]
+        assert newOnes, box.manifests
+        for rel in newOnes:
+            assert "%s 在上一版 v1.0.0 里还没有（新加的包，或者路径改了）：算新的，只核对它没用上一版的 UUID" % rel in out, (rel, out)
+        assert "bp/manifest.json 在上一版" not in out, out
         restore(box, "bp/manifest.json", module=old["modules"][0]["uuid"])
         code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
         assert code == 1 and out.count(" 还是 ") == 1 and "  bp/manifest.json modules[0].uuid 还是 %s" % old["modules"][0]["uuid"] in out, out
+        assert box.version("set", "1.0.1", "--new-uuid")[0] == 0
+        restore(box, newOnes[-1], header=old["header"]["uuid"])
+        code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
+        assert code == 1 and "  %s header.uuid 用了上一版 bp/manifest.json 的 %s" % (newOnes[-1], old["header"]["uuid"]) in out, out
+    finally:
+        box.close()
+    box = Sandbox()
+    try:
+        box.write("README.md", "nothing configured")
+        released(box, ["README.md"])
+        assert box.version("set", "1.0.1")[0] == 0
+        code, out = box.version("check", "--tag", "v1.0.1", env=gitEnv(box))
+        assert code == 0 and "上一版 v1.0.0 里这几个 manifest 一个也没有（路径都改了？）：不比 UUID" in out, out
     finally:
         box.close()
 
