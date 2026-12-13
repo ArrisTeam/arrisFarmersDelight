@@ -5,9 +5,10 @@
 工具在临时目录的副本上跑，不碰本仓库的文件：version 的 show / check / set / bump（同一套包之间的依赖跟着变、别的依赖不动、
 排版不动、不一致时报错、header / module 的 UUID 两两不同）、tag 的核对（UUID 不许是上一版任何一个 manifest 用过的，上一版还没有的
 manifest 算新的）、更新说明（没有上一个 tag / 有上一个 tag、标题按字符截短、条数上限、不含合并）；
-真打一个本仓库的 zip 看根目录、排除项、许可文件、注释、版本核对，结构检查和导入检查各种写法的报错；进包的模块不导入
+真出一次本仓库的两个 zip（本体「棱花Arris-农夫乐事」是空包，前置「棱花Arris-农夫乐事 前置」是全部内容）看根目录、排除项、许可文件、注释、
+版本核对，配置本身写错、空包里多了文件、占位的 .gitkeep 按包的种类留，结构检查和导入检查各种写法的报错；进包的模块不导入
 不进包的游戏内自检；工作流的触发条件、job 之间的依赖、权限、钉住的 action、它调到的脚本和参数、Windows 上装的第三方库。
-没有 PyYAML 时工作流只做文本断言（CI 上没装它）。前置包有它自己的一套（独立工程 arrisDiegesis 的 tools/dg_*.py，测试是它的 tests/test_diegesis_release.py）。
+没有 PyYAML 时工作流只做文本断言（CI 上没装它）。沉浸式交互前置有它自己的一套（独立工程 arrisDiegesis 的 tools/dg_*.py，测试是它的 tests/test_diegesis_release.py）。
 """
 from __future__ import print_function
 
@@ -36,6 +37,9 @@ CONFIG = os.path.join(ROOT, "release.json")
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "release.yml")
 DEBUG = ("bp/arrisFarmersDelightScripts/Server/Debug", "bp/arrisFarmersDelightScripts/Client/Debug")
 EXTRAS = {"bp/LICENSE": "LICENSE", "bp/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"}
+MAIN_WORK, CONTENT_WORK = "arrisFarmersDelight", "arrisFarmersDelightContent"   # 两个作品（zip 名字的前缀）：本体是空包，前置是全部内容
+MAIN_BP, MAIN_RP = "arrisFarmersDelightBp", "arrisFarmersDelightRp"
+MAIN_FILES = [MAIN_BP + "/entities/.gitkeep", MAIN_BP + "/manifest.json", MAIN_RP + "/manifest.json", MAIN_RP + "/textures/.gitkeep"]
 THIRD_PARTY = {"PIL": "Pillow"}         # tools/ 里 import 的第三方库 -> pip 的包名：工作流的 Windows job 要装它，版本钉住
 NOTE_LIMIT = 125000                     # GitHub Release 正文的字符上限
 OUTSIDE = "00000000-0000-4000-8000-000000000000"
@@ -673,32 +677,42 @@ def trackedFiles(folders):
     return [name for name in out.decode("utf-8").split("\0") if name and os.path.isfile(os.path.join(ROOT, name))]
 
 
-def testTheConfigKeepsTheSelfTestsOutAndTheLicensesIn():
+def testTheConfigShipsTheEmptyMainWorkAndTheWholeContentWork():
+    """release.json 列两个作品：本体是空包（不排除、不加东西），前置不带游戏内自检、带许可文本。zip 的名字就是作品名（没有 --name、zipName）。"""
     with io.open(CONFIG, encoding="utf-8") as handle:
         cfg = json.load(handle)
-    assert cfg["packs"] == ["bp", "rp"] and cfg["manifests"] == ["bp/manifest.json", "rp/manifest.json"]
-    assert sorted(cfg["exclude"]) == sorted(DEBUG), "只给 MCDK 调试时手动调的游戏内自检不进包"
-    assert dict((item["to"], item["from"]) for item in cfg["extraFiles"]) == EXTRAS
-    assert "zipName" not in cfg, "zip 的名字取仓库名（工作流给 --name）"
+    assert sorted(cfg) == ["manifests", "packages"], sorted(cfg)
+    main, content = cfg["packages"]
+    assert main == {"name": MAIN_WORK, "packs": [MAIN_BP, MAIN_RP], "empty": True}, main
+    assert content["name"] == CONTENT_WORK and content["packs"] == ["bp", "rp"] and not content.get("empty"), content
+    assert sorted(content["exclude"]) == sorted(DEBUG), "只给 MCDK 调试时手动调的游戏内自检不进包"
+    assert dict((item["to"], item["from"]) for item in content["extraFiles"]) == EXTRAS
 
 
 def testTheCheckPassesOnThisRepoAndNothingShippedImportsTheSelfTests():
     code, out = run(ZIP_TOOL, "--check", "--version", currentVersion())
-    assert code == 0 and "检查通过" in out, out
-    assert "exclude 里的" in out, out
-    spec = importlib.util.spec_from_file_location("fd_release_zips_probe", ZIP_TOOL)
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
+    assert code == 0 and "检查通过（2 个作品）" in out, out
+    assert "  %s：%s 2 个、%s 2 个，共 4 个文件（空包）" % (MAIN_WORK, MAIN_BP, MAIN_RP) in out, out
+    assert "  %s：bp " % CONTENT_WORK in out and "exclude 里的" in out, out
+    tool = loadTool(ZIP_TOOL, "fd_release_zips_probe")
     cfg = tool.loadConfig()
-    files, problems = tool.plan(cfg)
+    works = dict((package["name"], package) for package in cfg["packages"])
+    content = works[CONTENT_WORK]
+    files, problems = tool.plan(content)
     assert not problems, problems
-    assert tool.excludedModules(cfg) == (["arrisFarmersDelightScripts.Server.Debug", "arrisFarmersDelightScripts.Client.Debug"],
-                                         ["Server.Debug", "Client.Debug"])
-    assert tool.codeProblems(files, cfg) == [], "进包的模块导入了不进包的游戏内自检"
+    assert tool.excludedModules(content) == (["arrisFarmersDelightScripts.Server.Debug", "arrisFarmersDelightScripts.Client.Debug"],
+                                             ["Server.Debug", "Client.Debug"])
+    assert tool.codeProblems(files, content) == [], "进包的模块导入了不进包的游戏内自检"
     assert any(rel.endswith("/modMain.py") for rel, _path in files)
+    main = works[MAIN_WORK]
+    files, problems = tool.plan(main)
+    assert not problems and [rel for rel, _path in files] == MAIN_FILES, (problems, files)
+    assert tool.layoutProblems(files, main) == [] and tool.emptyProblems(main, cfg) == []
 
 
-def testTheZipOfThisRepoHoldsThePacksTheLicensesAndNoSelfTests():
+def testTheZipsOfThisRepoAreTheEmptyMainWorkAndTheWholeContent():
+    """真出一次包：两个 zip，按 release.json 的先后出；本体的 zip 只有两个 manifest 和两个占位文件，前置的 zip 是全部内容
+    （不带自检、带许可文本，入了库的一个不少、没入库的一个不多）；每个 zip 的根目录只有自己的包文件夹，注释里是自己的作品名。"""
     version = currentVersion()
     out = tempfile.mkdtemp(prefix="fdzip")
     try:
@@ -707,14 +721,27 @@ def testTheZipOfThisRepoHoldsThePacksTheLicensesAndNoSelfTests():
         infoPath = os.path.join(out, "build_info.json")
         with io.open(infoPath, "w", encoding="utf-8") as handle:
             json.dump(info, handle)
-        code, text = run(ZIP_TOOL, "--name", "arrisFarmersDelight", "--version", "99.0.0", "--out", out)
+        code, text = run(ZIP_TOOL, "--version", "99.0.0", "--out", out)
         assert code == 1 and "不是 --version 99.0.0" in text, text
-        assert not os.path.exists(os.path.join(out, "arrisFarmersDelight_v99.0.0.zip")), "版本号对不上不出包"
-        code, text = run(ZIP_TOOL, "--version", version, "--out", out)
-        assert code == 1 and "--name" in text, text
-        code, text = run(ZIP_TOOL, "--name", "arrisFarmersDelight", "--version", version, "--comment", infoPath, "--out", out)
+        assert sorted(os.listdir(out)) == ["build_info.json"], "版本号对不上一个 zip 也不出"
+        code, text = run(ZIP_TOOL, "--name", MAIN_WORK, "--version", version, "--out", out)
+        assert code == 2 and "--name" in text and sorted(os.listdir(out)) == ["build_info.json"], "没有 --name 了：zip 的名字只从 release.json 来"
+        code, text = run(ZIP_TOOL, "--version", version, "--comment", infoPath, "--out", out)
         assert code == 0, text
-        with zipfile.ZipFile(os.path.join(out, "arrisFarmersDelight_v%s.zip" % version)) as archive:
+        mainZip, contentZip = ["%s_v%s.zip" % (name, version) for name in (MAIN_WORK, CONTENT_WORK)]
+        assert sorted(os.listdir(out)) == sorted(["build_info.json", mainZip, contentZip]), os.listdir(out)
+        assert text.index(mainZip) < text.index(contentZip), "照 release.json 的先后出：先本体、后前置"
+        with zipfile.ZipFile(os.path.join(out, mainZip)) as archive:
+            names = archive.namelist()
+            comment = archive.comment
+            stored = dict((name, archive.read(name)) for name in names if not name.endswith("/"))
+        assert names == [MAIN_BP + "/", MAIN_BP + "/entities/", MAIN_BP + "/entities/.gitkeep", MAIN_BP + "/manifest.json",
+                         MAIN_RP + "/", MAIN_RP + "/manifest.json", MAIN_RP + "/textures/", MAIN_RP + "/textures/.gitkeep"], names
+        for name, data in stored.items():
+            with io.open(os.path.join(ROOT, *name.split("/")), "rb") as handle:
+                assert data == handle.read(), name
+        assert json.loads(comment.decode("utf-8")) == dict(info, package=MAIN_WORK), comment
+        with zipfile.ZipFile(os.path.join(out, contentZip)) as archive:
             names = archive.namelist()
             comment = archive.comment
             extras = dict((target, archive.read(target)) for target in EXTRAS)
@@ -722,7 +749,7 @@ def testTheZipOfThisRepoHoldsThePacksTheLicensesAndNoSelfTests():
             dirs = [entry.filename for entry in archive.infolist() if entry.is_dir()]
         files = [name for name in names if not name.endswith("/")]
         assert names == sorted(names), "按路径排序写入"
-        assert set(name.split("/")[0] for name in names) == {"bp", "rp"}, "根目录只有包文件夹"
+        assert set(name.split("/")[0] for name in names) == {"bp", "rp"}, "根目录只有这个作品的包文件夹"
         assert set(dirs) >= {"bp/", "rp/", "bp/entities/", "rp/textures/"}, dirs[:10]
         assert not [name for name in files if name.startswith(tuple(path + "/" for path in DEBUG))], "游戏内自检不进包"
         assert not [name for name in files if "__pycache__" in name or name.endswith(".pyc") or "/." in name]
@@ -732,12 +759,15 @@ def testTheZipOfThisRepoHoldsThePacksTheLicensesAndNoSelfTests():
                 assert extras[target] == handle.read(), target
         with io.open(os.path.join(ROOT, "bp", "manifest.json"), "rb") as handle:
             assert manifest == handle.read()
-        assert json.loads(comment.decode("utf-8")) == dict(info, package="arrisFarmersDelight"), comment
+        assert json.loads(comment.decode("utf-8")) == dict(info, package=CONTENT_WORK), comment
         tracked = trackedFiles(["bp", "rp"])
         if tracked is not None:
             want = set(name for name in tracked if not name.startswith(tuple(path + "/" for path in DEBUG))) | set(EXTRAS)
             assert not sorted(want - set(files)), "入了库的文件没进包：%s" % sorted(want - set(files))[:10]
             assert not sorted(set(files) - want), "包里多了没入库的文件（本机工作区里的东西会打进本机出的包）：%s" % sorted(set(files) - want)[:10]
+        tracked = trackedFiles([MAIN_BP, MAIN_RP])
+        if tracked is not None:
+            assert sorted(tracked) == MAIN_FILES, "本体两个包入了库的就是 manifest 和占位文件：%s" % tracked
     finally:
         shutil.rmtree(out, ignore_errors=True)
 
@@ -756,6 +786,11 @@ def writeFixture(root, files, cfg):
 def manifest(kind, version=(1, 0, 0)):
     return json.dumps({"format_version": 2, "header": {"uuid": "u-" + kind, "version": list(version)},
                        "modules": [{"type": kind, "uuid": "m-" + kind, "version": list(version)}]}, indent=2)
+
+
+def oneWork(**extra):
+    """只有一个作品 demo（包文件夹 bp、rp）的配置；extra 写进那个作品（exclude、extraFiles……）。"""
+    return {"manifests": ["bp/manifest.json", "rp/manifest.json"], "packages": [dict({"name": "demo", "packs": ["bp", "rp"]}, **extra)]}
 
 
 def testTheCheckReportsEveryBrokenRule():
@@ -780,13 +815,12 @@ def testTheCheckReportsEveryBrokenRule():
             "bp/pkg/Server/Debug/T.py": "def run():\n    pass\n",
             "rp/manifest.json": manifest("resources"),
             "rp/entities/x.json": "{}",
-        }, {"manifests": ["bp/manifest.json", "rp/manifest.json"], "packs": ["bp", "rp"],
-            "exclude": ["bp/pkg/Server/Debug", "bp/nowhere"],
-            "extraFiles": [{"from": "MISSING", "to": "bp/MISSING"}, {"from": "LICENSE", "to": "LICENSE"}]})
+        }, oneWork(exclude=["bp/pkg/Server/Debug", "bp/nowhere"],
+                   extraFiles=[{"from": "MISSING", "to": "bp/MISSING"}, {"from": "LICENSE", "to": "LICENSE"}]))
         code, out = run(os.path.join(root, "tools", "release_zips.py"), "--check", cwd=root)
         assert code == 1, out
-        for expected in ("bp 是行为包，包里却没有 entities/", "rp 是资源包，包里却没有 textures/ 也没有 shaders/", "rp 是资源包，不能有 entities/",
-                         "exclude 里的 bp/nowhere 不存在", "extraFiles 的 MISSING 不存在", "extraFiles 的 LICENSE 要放进某个包文件夹里",
+        for expected in ("bp 是行为包，包里却没有 entities/", "rp 是资源包，包里却没有 textures/ 或它是空的", "rp 是资源包，不能有 entities/",
+                         "exclude 里的 bp/nowhere 不存在", "extraFiles 的 MISSING 不存在", "extraFiles 的 LICENSE 要放进作品 demo 的某个包文件夹里",
                          "bp/pkg/Server/F.py:1 Python 3 解析不了",
                          "bp/pkg/modMain.py:1 导入了不进包的 Server.Debug", "bp/pkg/modMain.py:2 导入了不进包的 Server.Debug",
                          "bp/pkg/Server/__init__.py:1 导入了不进包的 pkg.Server.Debug", "bp/pkg/Server/A.py:1 导入了不进包的 pkg.Server.Debug",
@@ -802,22 +836,26 @@ def testTheCheckReportsEveryBrokenRule():
 
 
 def testJunkStaysOutThePlaceholderStaysInAndTheZipIsWhole():
+    """占位的 .gitkeep 只留行为包 entities/ 里的、资源包 textures/ 里的那一个（放错种类的照点开头的文件不进包），别的杂物都不进包；zip 的名字是作品名。"""
     root = tempfile.mkdtemp(prefix="fdzipok")
     try:
         files = {
             "LICENSE": "license text", "docs/NOTICE.md": "notice",
             "bp/manifest.json": manifest("data", (1, 2, 3)), "bp/entities/.gitkeep": "", "bp/.hidden.json": "{}", "bp/.cache/a.json": "{}",
+            "bp/textures/.gitkeep": "", "bp/pkg/.gitkeep": "",
             "bp/pkg/__init__.py": "", "bp/pkg/A.py": "from . import B\n", "bp/pkg/B.py": "x = 1\n", "bp/pkg/B.pyc": b"\0",
             "bp/pkg/__pycache__/A.cpython-313.pyc": b"\0", "bp/pkg/README.md": "dev", "bp/pkg/LICENSE.md": "license",
             "bp/pkg/Debug/T.py": "x = 1\n", "bp/pkg/Debug/data.json": "{}",
             "rp/manifest.json": manifest("resources", (1, 2, 3)), "rp/textures/a.png": b"png", "rp/textures/.gitkeep": "", "rp/.DS_Store": b"\0",
+            "rp/entities/.gitkeep": "",
         }
-        cfg = {"manifests": ["bp/manifest.json", "rp/manifest.json"], "packs": ["bp", "rp"], "exclude": ["bp/pkg/Debug"],
-               "extraFiles": [{"from": "LICENSE", "to": "bp/LICENSE"}, {"from": "docs/NOTICE.md", "to": "bp/legal/NOTICE.md"}]}
+        cfg = oneWork(exclude=["bp/pkg/Debug"],
+                      extraFiles=[{"from": "LICENSE", "to": "bp/LICENSE"}, {"from": "docs/NOTICE.md", "to": "bp/legal/NOTICE.md"}])
         writeFixture(root, files, cfg)
         tool = os.path.join(root, "tools", "release_zips.py")
-        code, out = run(tool, "--name", "demo", "--version", "1.2.3", "--out", "dist", cwd=root)
+        code, out = run(tool, "--version", "1.2.3", "--out", "dist", cwd=root)
         assert code == 0, out
+        assert os.listdir(os.path.join(root, "dist")) == ["demo_v1.2.3.zip"], "zip 的名字是作品名"
         with zipfile.ZipFile(os.path.join(root, "dist", "demo_v1.2.3.zip")) as archive:
             names = archive.namelist()
             infos = archive.infolist()
@@ -825,16 +863,101 @@ def testJunkStaysOutThePlaceholderStaysInAndTheZipIsWhole():
             assert archive.read("bp/legal/NOTICE.md") == b"notice"
         assert [name for name in names if not name.endswith("/")] == [
             "bp/LICENSE", "bp/entities/.gitkeep", "bp/legal/NOTICE.md", "bp/manifest.json", "bp/pkg/A.py", "bp/pkg/B.py", "bp/pkg/LICENSE.md",
-            "bp/pkg/__init__.py", "rp/manifest.json", "rp/textures/a.png"], names
+            "bp/pkg/__init__.py", "rp/manifest.json", "rp/textures/.gitkeep", "rp/textures/a.png"], names
         assert [info.filename for info in infos if info.is_dir()] == ["bp/", "bp/entities/", "bp/legal/", "bp/pkg/", "rp/", "rp/textures/"], names
         assert names == sorted(names)
         assert json.loads(comment.decode("utf-8")) == {"package": "demo"}
         assert "exclude 里的 2 个文件不进包" in out, out
-        cfg["zipName"] = "Other"
-        with io.open(os.path.join(root, "release.json"), "w", encoding="utf-8") as handle:
-            json.dump(cfg, handle)
-        code, out = run(tool, "--name", "demo", "--version", "1.2.3", "--out", "dist", cwd=root)
-        assert code == 0 and os.path.isfile(os.path.join(root, "dist", "Other_v1.2.3.zip")), "配置里写了 zipName 就用它"
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def testEveryWorkGetsItsOwnZipAndAnEmptyWorkStaysEmpty():
+    """两个作品出两个 zip：各自的根目录只有自己的包文件夹，注释写自己的作品名；资源包里只有占位的 textures/.gitkeep 也算有 textures/。
+    标成空包的作品，本仓库里它的包文件夹只许有 manifest.json 和占位的 .gitkeep（行为包 entities/、资源包 textures/）：
+    多了文件（脚本、点开头的、本来就不进包的 .md、放错地方的占位、贴图）就报，逐个写出来、说新内容放进哪里。"""
+    root = tempfile.mkdtemp(prefix="fdzipsplit")
+    try:
+        files = {
+            "LICENSE": "license text",
+            "mainBp/manifest.json": manifest("data"), "mainBp/entities/.gitkeep": "",
+            "mainRp/manifest.json": manifest("resources"), "mainRp/textures/.gitkeep": "",
+            "bp/manifest.json": manifest("data"), "bp/entities/a.json": "{}", "bp/pkg/__init__.py": "",
+            "rp/manifest.json": manifest("resources"), "rp/textures/a.png": b"png",
+        }
+        cfg = {"manifests": ["bp/manifest.json", "rp/manifest.json", "mainBp/manifest.json", "mainRp/manifest.json"],
+               "packages": [{"name": "Main", "packs": ["mainBp", "mainRp"], "empty": True},
+                            {"name": "MainContent", "packs": ["bp", "rp"], "extraFiles": [{"from": "LICENSE", "to": "bp/LICENSE"}]}]}
+        writeFixture(root, files, cfg)
+        tool = os.path.join(root, "tools", "release_zips.py")
+        code, out = run(tool, "--check", "--version", "1.0.0", cwd=root)
+        assert code == 0 and "检查通过（2 个作品）" in out, out
+        assert "  Main：mainBp 2 个、mainRp 2 个，共 4 个文件（空包）" in out and "  MainContent：bp 4 个、rp 2 个，共 6 个文件（含 extraFiles 的 1 个）" in out, out
+        with io.open(os.path.join(root, "info.json"), "w", encoding="utf-8") as handle:
+            json.dump({"repository": "owner/demo"}, handle)
+        code, out = run(tool, "--version", "1.0.0", "--comment", "info.json", "--out", "dist", cwd=root)
+        assert code == 0, out
+        assert sorted(os.listdir(os.path.join(root, "dist"))) == ["MainContent_v1.0.0.zip", "Main_v1.0.0.zip"]
+        with zipfile.ZipFile(os.path.join(root, "dist", "Main_v1.0.0.zip")) as archive:
+            assert archive.namelist() == ["mainBp/", "mainBp/entities/", "mainBp/entities/.gitkeep", "mainBp/manifest.json",
+                                          "mainRp/", "mainRp/manifest.json", "mainRp/textures/", "mainRp/textures/.gitkeep"], archive.namelist()
+            assert json.loads(archive.comment.decode("utf-8")) == {"repository": "owner/demo", "package": "Main"}
+        with zipfile.ZipFile(os.path.join(root, "dist", "MainContent_v1.0.0.zip")) as archive:
+            names = [name for name in archive.namelist() if not name.endswith("/")]
+            assert names == ["bp/LICENSE", "bp/entities/a.json", "bp/manifest.json", "bp/pkg/__init__.py", "rp/manifest.json", "rp/textures/a.png"], names
+            assert json.loads(archive.comment.decode("utf-8")) == {"repository": "owner/demo", "package": "MainContent"}
+        for rel, content in (("mainBp/scripts/modMain.py", "x = 1\n"), ("mainBp/README.md", "dev"), ("mainBp/.hidden", ""),
+                             ("mainRp/entities/.gitkeep", ""), ("mainRp/textures/a.png", b"png")):
+            path = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with io.open(path, "wb") as handle:
+                handle.write(content.encode("utf-8") if isinstance(content, str) else content)
+        code, out = run(tool, "--check", cwd=root)
+        assert code == 1 and "包的检查没过，2 个问题" in out, out
+        assert ("mainBp 是空包（作品 Main 的 empty: true），只能有 manifest.json 和 entities/.gitkeep，"
+                "多了 mainBp/.hidden、mainBp/README.md、mainBp/scripts/modMain.py：新内容一律放进 bp/、rp/") in out, out
+        assert ("mainRp 是空包（作品 Main 的 empty: true），只能有 manifest.json 和 textures/.gitkeep，"
+                "多了 mainRp/entities/.gitkeep、mainRp/textures/a.png：新内容一律放进 bp/、rp/") in out, out
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def testAConfigWrittenWrongIsRefusedBeforeAnyPackIsChecked():
+    """release.json 本身写错了直接报、不往下查包：旧写法（顶层的 packs、zipName）、不认识的键、没有作品、作品名不合规或者重了、
+    一个包文件夹写进两个作品或者写两次、empty 不是布尔、空包写了 exclude / extraFiles、包文件夹的 manifest 没列进 manifests、包文件夹不在仓库根下一层。"""
+    root = tempfile.mkdtemp(prefix="fdzipcfg")
+    try:
+        files = {"bp/manifest.json": manifest("data"), "bp/entities/a.json": "{}", "rp/manifest.json": manifest("resources"), "rp/textures/a.png": b"png"}
+        writeFixture(root, files, oneWork())
+        tool = os.path.join(root, "tools", "release_zips.py")
+        code, out = run(tool, "--check", cwd=root)
+        assert code == 0, out
+        manifests = ["bp/manifest.json", "rp/manifest.json"]
+        cases = [
+            ({"manifests": manifests, "packs": ["bp", "rp"], "zipName": "demo"}, "release.json 里有不认识的键 packs、zipName（只认 manifests、packages；"),
+            ({"manifests": manifests}, "release.json 的 packages 要是至少有一项的列表"),
+            ({"manifests": manifests, "packages": []}, "release.json 的 packages 要是至少有一项的列表"),
+            ({"manifests": manifests, "packages": [{"name": "a b", "packs": ["bp", "rp"]}]},
+             "release.json 的 packages[0] 的 name（zip 名字的前缀）只能用字母、数字、_ . -"),
+            (oneWork(exlude=["bp/x"]), "release.json 的作品 demo 里有不认识的键 exlude（只认 name、packs、empty、exclude、extraFiles）"),
+            ({"manifests": manifests, "packages": [{"name": "demo", "packs": ["bp"]}, {"name": "demo", "packs": ["rp"]}]},
+             "release.json 的 packages 里作品名重了：demo"),
+            ({"manifests": manifests, "packages": [{"name": "a", "packs": ["bp", "rp"]}, {"name": "b", "packs": ["rp"]}]},
+             "release.json 的作品 b 的包文件夹 rp 已经写在作品 a 里：一个包文件夹只属于一个作品"),
+            ({"manifests": manifests, "packages": [{"name": "demo", "packs": ["bp", "bp"]}]}, "release.json 的作品 demo 的 packs 里 bp 写了两次"),
+            (oneWork(empty="yes"), "release.json 的作品 demo 的 empty 要是 true 或 false"),
+            (oneWork(empty=True, extraFiles=[{"from": "LICENSE", "to": "bp/LICENSE"}]), "release.json 的作品 demo 是空包（empty: true），不写 exclude、extraFiles"),
+            (oneWork(empty=True, exclude=["bp/entities"]), "release.json 的作品 demo 是空包（empty: true），不写 exclude、extraFiles"),
+            ({"manifests": ["bp/manifest.json"], "packages": [{"name": "demo", "packs": ["bp", "rp"]}]},
+             "release.json 的 manifests 里没有 rp/manifest.json：出包前核对不到这几个包的版本号"),
+            ({"manifests": manifests, "packages": [{"name": "demo", "packs": ["bp", "rp/sub"]}]}, "release.json 的作品 demo 的 packs 要是仓库根下一层的文件夹：rp/sub"),
+        ]
+        for cfg, expected in cases:
+            with io.open(os.path.join(root, "release.json"), "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(cfg, ensure_ascii=False))
+            code, out = run(tool, "--check", cwd=root)
+            assert code == 1 and expected in out, (cfg, out)
+            assert "包的检查没过" not in out, "配置写错了不往下查包：" + out
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -897,7 +1020,8 @@ def testTheWorkflowRunsOnVersionTagsPinsEveryActionAndCallsTheToolsAsTheyAre():
     for command in (["check", "--tag", "X"], ["check"], ["show"], ["notes", "--tag", "X", "--out", "changelog.txt"], ["notes", "--out", "changelog.txt"]):
         assert ("tools/version.py", command) in calls, command
     assert ("tools/release_zips.py", ["--check", "--version", "X"]) in calls
-    assert ("tools/release_zips.py", ["--name", "X", "--version", "X", "--comment", "build_info.json", "--out", "dist"]) in calls
+    assert ("tools/release_zips.py", ["--version", "X", "--comment", "build_info.json", "--out", "dist"]) in calls, "zip 的名字从 release.json 来，不给 --name"
+    assert not [args for tool, args in calls if tool == "tools/release_zips.py" and "--name" in args]
     assert 'gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --title "$GITHUB_REF_NAME" --notes-file changelog.txt' in text
 
 

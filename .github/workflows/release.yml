@@ -3,20 +3,25 @@ name: 发版
 # 打 tag vX.Y.Z 发版：照机械动力那套发版工作流的流程走，工具是本仓库自带的 tools/version.py、tools/release_zips.py（配置 release.json）。
 # 怎么发一版（仓库根目录下）。每次发版都要换 UUID、提升版本号，工作流会核对：
 #   1. py -3 tools/version.py bump --new-uuid（或 set X.Y.Z --new-uuid）
-#                                            改 bp / rp 两个 manifest 的版本号，header / module 的 UUID 都换新的
+#                                            改四个 manifest（前置的 bp / rp，本体的 arrisFarmersDelightBp / arrisFarmersDelightRp）
+#                                            和 Api/ExtensionApi/Version.py 的版本号，header / module 的 UUID 都换新的
 #                                            （同一套包之间的依赖跟着改；bp 对别的作品的依赖 3ca4eaf4-… 不动）
-#   2. 提交这两个 manifest
+#   2. 提交改过的这几个文件
 #   3. git tag vX.Y.Z
 #   4. git push origin main，再 git push origin vX.Y.Z
 # 三个 job，哪一步不过都不出包：
-#   check    tag 形如 vX.Y.Z 且等于仓库的版本号、各处版本号一致、和上一个发版 tag 比 header / module 的 UUID 都换了
-#            （tools/version.py check --tag）、包的结构检查（tools/release_zips.py --check）
+#   check    tag 形如 vX.Y.Z 且等于仓库的版本号、各处版本号一致、header / module 的 UUID 两两不同且都不是上一个发版 tag 用过的
+#            （tools/version.py check --tag）、两个作品的包都过结构检查（tools/release_zips.py --check）
 #   test     Windows 上跑全量离线测试（Python 2.7.18 + 3.13；这套测试只在 Windows 上跑过）
 #   release  写更新说明和来源信息、出包、建 Release
-# 产物 arrisFarmersDelight_v<版本>.zip，上架网易用：根目录只有 bp/、rp/（网易要求上传包的根目录只有包文件夹，打包错误代码 24）；
-#   源码原样（不去注释、不去 print）；不带游戏内自检（Server/Debug、Client/Debug）、开发文档、__pycache__ / *.pyc、点开头的文件；
-#   bp/ 下多一份 LICENSE 和 THIRD_PARTY_NOTICES.md（只在打包时放）。打进去什么、不打什么写在 release.json。
-# 来源信息（仓库、commit、版本、这次运行的地址、包名）在 zip 注释里：7-Zip 打开压缩包能看到，或者 unzip -z <zip>。
+# 上架网易分两个作品，一次出两个 zip（名字和包文件夹写在 release.json 的 packages）：
+#   arrisFarmersDelightContent_v<版本>.zip  前置「棱花Arris-农夫乐事 前置」，全部内容：根目录只有 bp/、rp/；
+#                                           源码原样（不去注释、不去 print）；不带游戏内自检（Server/Debug、Client/Debug）、开发文档、__pycache__ / *.pyc、
+#                                           点开头的文件；bp/ 下多一份 LICENSE 和 THIRD_PARTY_NOTICES.md（只在打包时放）
+#   arrisFarmersDelight_v<版本>.zip         本体「棱花Arris-农夫乐事」，空包：根目录只有 arrisFarmersDelightBp/、arrisFarmersDelightRp/，
+#                                           里面只有两个 manifest 和占位的 entities/.gitkeep、textures/.gitkeep
+#   每个 zip 的根目录只有它自己的包文件夹（网易要求上传包的根目录只有包文件夹，打包错误代码 24）。前置先上架，在开发者平台上设为本体的前置模组。
+# 来源信息（仓库、commit、版本、这次运行的地址、作品名）在每个 zip 的注释里：7-Zip 打开压缩包能看到，或者 unzip -z <zip>。
 #   上传网易前核对来源：只上传这里出的包。
 # 手动运行（Actions 页面的 Run workflow）：照样检查、测试、出包，打印 zip 里有什么，不建 Release；版本号取 manifest 的。
 
@@ -210,9 +215,10 @@ jobs:
           EOF
           cat build_info.json
 
+      # 一个作品一个 zip，名字取 release.json 里每个作品的 name：本体 arrisFarmersDelight_v<版本>.zip、前置 arrisFarmersDelightContent_v<版本>.zip
       - name: 出包
         shell: bash
-        run: python3 tools/release_zips.py --name "${GITHUB_REPOSITORY#*/}" --version "$VERSION" --comment build_info.json --out dist
+        run: python3 tools/release_zips.py --version "$VERSION" --comment build_info.json --out dist
 
       # unzip -l 先打印 zip 注释（来源信息），再列出每个文件
       - name: 列出 zip 里有什么
