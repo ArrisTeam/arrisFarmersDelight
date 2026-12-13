@@ -6,6 +6,8 @@
 >
 > - 基于 **QuModLibs** 框架开发（原先使用 QyMod，已于 2026-04 迁移至 QuMod）
 > - 直接导入 **MC Studio**（网易我的世界开发者工具）即可使用
+> - 上架分成两个作品：「棱花Arris-农夫乐事 前置」放全部内容（`bp/`、`rp/`），「棱花Arris-农夫乐事」是本体（两个空包）。玩家用到的东西都在前置里
+> - [GitHub Releases](https://github.com/ArrisTeam/arrisFarmersDelight/releases) 每一版有两个 zip：`arrisFarmersDelightContent_v<版本>.zip` 是前置，`arrisFarmersDelight_v<版本>.zip` 是本体
 > - 代码已开源供开发者学习参考
 
 ## 许可 / 联系
@@ -39,7 +41,7 @@
 | **旧联动接口** | `compFactory.CreateModAttr("arris")` 交出的 3 个函数照常可用，供别的模组往配方、刀、热源等表里追加；新功能只加在新接口里。见 [linkage.md](linkage.md) |
 | **JEI 联动** | 可选 — 若安装外部 Arris JEI 子 MOD，则自动注册厨锅 / 砧板 / 煎锅 / 炉灶 4 类配方视图；联动着沉浸式交互前置、砧板站点开着时另有第 5 类「砧板摆盘」 |
 | **机械动力联动** | 可选 — 若一并安装机械动力（arrisCreate），农夫乐事的作物和食材能进它的石磨、搅拌、灌注配方；土豆加农炮认农夫乐事的七种弹药（卷心菜、番茄、洋葱、烂番茄、南瓜片、整个的派、派和蛋糕的切片） |
-| **亲手做菜（沉浸式交互前置联动）** | 可选 — 若一并安装「沉浸式交互前置」（单独的作品，独立工程 arrisDiegesis / `ArrisTeam/netease-diegesis`，不在本仓库），厨锅 / 砧板 / 煎锅 / 炉灶右键进入贴近的操作视角：亲手下料、搅拌、切菜、颠锅、翻面（移植自 Hands-On Delight）；没装前置时这部分不运行，四个方块照农夫乐事原样使用 |
+| **亲手做菜（沉浸式交互前置联动）** | 可选 — 若一并安装「沉浸式交互前置」（单独的作品，独立工程 arrisDiegesis / `ArrisTeam/netease-diegesis`，不在本仓库），厨锅 / 砧板 / 煎锅 / 炉灶右键进入贴近的操作视角：亲手下料、搅拌、切菜、颠锅、翻面（移植自 Hands-On Delight）；没装沉浸式交互前置时这部分不运行，四个方块照农夫乐事原样使用 |
 | **生物 AI 扩展** | 自定义马饲料 `arris:horse_feed`（加速 + 跳跃增益）、狗粮 `arris:dog_food`（加速 + 力量 + 抗性）；鸡、猪、兔子认农夫乐事的作物，拿着能引过来、能繁殖、能喂小崽（鸡：卷心菜种子、番茄种子、稻米；猪：卷心菜、番茄；兔子：卷心菜、卷心菜叶）；驯服的狼吃农夫乐事的肉（回血、繁殖），鹦鹉能用卷心菜种子、番茄种子、稻米驯服 |
 | **工具类** | 燧石刀、金刀、铁刀、钻石刀、下界合金刀 |
 
@@ -49,7 +51,7 @@
 
 ```
 arrisFarmersDelight/
-├── bp/                                      # 行为包
+├── bp/                                      # 前置作品的行为包（全部内容）
 │   ├── arrisFarmersDelightScripts/          # Python 2.7 脚本根目录（结构说明见 docs/ARCHITECTURE.md）
 │   │   ├── modMain.py                       # 入口：登记服务端、客户端与联动入口
 │   │   ├── Shared/                          # 双端共用、不依赖引擎：Data/ 数据表、Rules/ 纯规则、Menus/ dolor 界面模型
@@ -68,18 +70,20 @@ arrisFarmersDelight/
 │   ├── netease_features/ netease_feature_rules/  # 世界生成（野生作物、蘑菇群落等）
 │   ├── loot_tables/ entities/ netease_effects/    # 掉落表、实体定义、自定义药水效果
 │   └── manifest.json
-├── rp/                                      # 资源包
+├── rp/                                      # 前置作品的资源包（全部内容）
 │   ├── models/ textures/ animations/        # 模型、贴图、动画
 │   ├── entity/ render_controllers/ animation_controllers/  # 实体客户端定义
 │   ├── ui/                                  # 自定义 UI：引导书、JEI 视图、旧厨锅界面；dolor_*.json 是 dolorContainer 与厨锅布局的拷入 / 编译产物
 │   ├── particles/ sounds/ fonts/            # 特效 / 音效 / 字体
 │   └── manifest.json
+├── arrisFarmersDelightBp/                   # 本体作品的行为包：只有 manifest.json 和 entities/.gitkeep（空包，新内容放进 bp/）
+├── arrisFarmersDelightRp/                   # 本体作品的资源包：只有 manifest.json 和 textures/.gitkeep（空包，新内容放进 rp/）
 ├── docs/                                    # ARCHITECTURE.md（内部结构）；给别的模组作者看的 EXTENSION-API.md、RECIPE-JSON.md、TAGS.md、
 │                                            # COMPATIBILITY.md（兼容承诺）、API-CHANGELOG.md（接口变更记录）
 ├── linkage.md                               # 旧联动接口（CreateModAttr("arris") 的 3 个函数）
 ├── layouts/ dolor.json dolor.lock           # dolorContainer 的布局源文件、配置与拷入记录（docs/ARCHITECTURE.md「厨锅界面」）
 ├── img/                                     # README 配图
-├── tools/                                   # 开发工具：生成数据表 / 标签 / 覆盖原版文件的脚本、发版工具，跑测试的 run_tests.py
+├── tools/                                   # 开发工具：生成数据表 / 标签 / 覆盖原版文件的脚本、发版工具（配置 release.json：两个作品各出一个 zip），跑测试的 run_tests.py
 ├── tests/                                   # 离线测试，不用开游戏（py -3 tools/run_tests.py）
 └── README.md
 ```

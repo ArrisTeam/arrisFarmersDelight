@@ -7,6 +7,17 @@
 
 ---
 
+## 未发版（apiVersion 1）
+
+变更：
+
+- **上架拆成前置和本体两个作品**（照创想附加）：前置「棱花Arris-农夫乐事 前置」是全部内容（`bp/`、`rp/`），本体「棱花Arris-农夫乐事」是两个空包。
+  发版一次出两个 zip：`arrisFarmersDelightContent_v<版本>.zip`（前置）和 `arrisFarmersDelight_v<版本>.zip`（本体）。
+  公共接口没有变：脚本根、物品方块的标识符、标签、兼容入口和新联动接口都在前置里，写法和以前一样。
+  下游模组上架时，建议把「棱花Arris-农夫乐事 前置」设为前置模组（[COMPATIBILITY.md](COMPATIBILITY.md) §6）。
+
+---
+
 ## hostVersion 1.0.4（2026-12-11，apiVersion 1）
 
 新增：

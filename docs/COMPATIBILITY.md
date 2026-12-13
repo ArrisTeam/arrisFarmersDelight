@@ -67,3 +67,20 @@
 
 公共接口里没有你要的能力时，提 issue 写清使用场景和你希望的调用方式（仓库：`ArrisTeam/arrisFarmersDelight`）。
 新接口加进来之后按第 3 节保持兼容。在那之前请不要依赖内部模块：它们随时会变，农夫乐事升级一次你的联动就可能坏掉。
+
+---
+
+## 6. 前置和本体两个作品
+
+农夫乐事上架分成两个作品（照创想附加的做法）：
+
+| 作品 | 包 | 里面有什么 |
+| --- | --- | --- |
+| 「棱花Arris-农夫乐事 前置」 | 行为包 `bp/`、资源包 `rp/` | 全部内容：脚本、物品、方块、配方、标签、界面…… |
+| 「棱花Arris-农夫乐事」（本体） | `arrisFarmersDelightBp/`、`arrisFarmersDelightRp/` | 两个空包，只有 manifest |
+
+- 第 2 节列的公共接口都在前置里，拆分前后写法一样：脚本根还是 `arrisFarmersDelightScripts`（`ImportModule("arrisFarmersDelightScripts.Api.ExtensionApi")` 照旧），
+  物品和方块的标识符、标签名不变，兼容入口 `CreateModAttr("arris")` 的三个函数、新接口的 ready 事件（命名空间 `arrisFarmersDelight`）和 `ext` 都不变。
+- 本体没有脚本，也没有内容，联动代码不用管它。
+- 你的模组上架时，建议在开发者平台上把「棱花Arris-农夫乐事 前置」设为前置模组：你的联动用到的东西都在它里面。
+  manifest 里照旧不用写对农夫乐事的依赖（[EXTENSION-API.md](EXTENSION-API.md) §8），装没装农夫乐事看 ready 事件来不来。

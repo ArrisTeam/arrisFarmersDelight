@@ -2353,7 +2353,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 3. `rp/` 的贴图、模型、`netease_items_res`、`blocks.json`。
    JE 的方块模型（盛宴一类）用 `tools/je_model_to_netease.py` 转，不手抄坐标（见"闪亮沙拉"一节）。
 
-Python 只管运行时行为，物品 / 方块是否存在由 JSON 决定。
+Python 只管运行时行为，物品 / 方块是否存在由 JSON 决定。新东西都放进前置的 `bp/`、`rp/`；本体的 `arrisFarmersDelightBp/`、`arrisFarmersDelightRp/` 是空包，
+什么都不往里放（见「发版」）。
 
 ## 测试
 
@@ -2434,30 +2435,39 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   `test_fry_tints.py`（接在 `PanScene` / `StoveScene` 上的 `FryTints`，`panclient.py` 的假引擎记粒子的 `Create` / `SetPos` / `SetRot` / `SetVariable` / `Remove` 和
   `GetIconInfo`：躺稳才亮、和掉落物朝上那面严丝合缝、颠 / 翻时收着、熟了 / 拿走 / 场景没了就删、蛋 / 没颜色 / 方块物品不叠、图集和粒子系统没好时再试、
   老引擎不染、歇着不碰引擎；要前置包）。
-- 发版的工具和工作流：`test_release_tools.py`（在临时副本上跑 version 的各个命令（含 `--new-uuid`：四个 UUID 都换、依赖 rp 的跟着换、`3ca4eaf4-…` 不动）、
-  tag 的核对（临时 git 仓库里和上一个发版 tag 比 UUID：没有上一个 tag、换了、漏换 header / module、上一版没有这个 manifest、两个仓库叠在一个目录里的老样子）、更新说明的截短和条数上限；真打一个 zip 查根目录、排除项、
-  许可文件、注释；结构检查和导入检查各种写法的报错；工作流的触发、job、权限、钉住的 action、调到的参数和 Windows 上装的第三方库，没有 PyYAML 时只做文本断言）。
+- 发版的工具和工作流：`test_release_tools.py`（在临时副本上跑 version 的各个命令（含 `--new-uuid`：配置里每个 manifest 的 UUID 都换、依赖 rp 的跟着换、`3ca4eaf4-…` 不动；
+  header / module 的 UUID 两两不同）、tag 的核对（临时 git 仓库里和上一个发版 tag 比 UUID：没有上一个 tag、换了、漏换 header / module、拿了别的 manifest 上一版的 UUID、
+  上一版还没有的 manifest 算新的、两个仓库叠在一个目录里的老样子）、更新说明的截短和条数上限；真出一次两个 zip 查根目录、排除项、
+  许可文件、注释；配置写错、空包里多了文件、占位文件按包的种类留，结构检查和导入检查各种写法的报错；工作流的触发、job、权限、钉住的 action、调到的参数和 Windows 上装的第三方库，没有 PyYAML 时只做文本断言）、
+  `test_split_packs.py`（本体两个包在 git 里只有 manifest 和占位文件，四个 manifest 同一个版本号、八个 UUID 两两不同、名字和说明、谁写依赖，`release.json` 的两个作品正好分了这四个包文件夹）。
 - 网易打包机审的代码检查：`test_review_lint.py`（跑法在 `tests/reviewlint.py`）。机审就是 Python 2 的 pylint 1.9.5（astroid 1.6.6），同一套版本在本机跑出来的错和机审报的一样（2026-11-22 两个包被打回的 43 处一处不差，arrisCreate 的 `tools/check_pack_audit.py` 也这么做）；查进 zip 的整个脚本根（自检目录不查），开全部 E 类，只去掉本机没有引擎的 `mod` 包才报的（E0401 / E0611 / E1101 / E1102 / E1103）和机审不查的（python3 检查器的 E16xx、E1111）。pylint 装在引擎同款的 Python 2.7 里：`python2 -m pip install --user -r tools/requirements-pylint-py2.txt`；没装时这一项跳过（环境变量 `FD_REVIEW_LINT=required` 时算失败）。常见的错和改法：模块级字典里初值写 None、之后对它取下标 / 写下标 / `in`（初值写空字典，读没读过另记）；对先是 None 的量取下标、迭代（`x or ()` / `x or {}`，或者分开几个变量记）；混入类里先读后赋、初值在别的类的 `__init__` 里的属性（混入类上写同样的类属性）；`lambda node=node:` 这种同名默认参数（pylint 1.9 的毛病：换个名字）。
 - 直接用 `python` 跑单个测试文件会在包目录里留下 `.pyc`；用 `tools/run_tests.py`（它设了 `PYTHONDONTWRITEBYTECODE`）。
 
 ## 发版
 
 ```
-release.json                    这一套的配置：版本号所在的 manifest（第一个是权威来源）、进 zip 的包文件夹、不进包的路径、额外放进包里的文件
+release.json                    这一套的配置：版本号所在的 manifest（第一个是权威来源）、两个作品（packages：zip 的名字、包文件夹、是不是空包、不进包的路径、额外放进包里的文件）
 py -3 tools/version.py show     第一行是版本号，下面逐处列出版本号和 UUID；另有 check [--tag vX.Y.Z]、notes（Release 的正文）
 py -3 tools/version.py bump --new-uuid       发版的第一步：末位加一、header / module 的 UUID 都换新的（或 set X.Y.Z --new-uuid）
-py -3 tools/release_zips.py --check [--version X.Y.Z]                         出包前的检查（工作流的 check job 跑它）
-py -3 tools/release_zips.py --name arrisFarmersDelight --version X.Y.Z --out dist   本机出一个包看看（上传的只用工作流出的）
+py -3 tools/release_zips.py --check [--version X.Y.Z]            出包前的检查，两个作品都查（工作流的 check job 跑它）
+py -3 tools/release_zips.py --version X.Y.Z --out dist           本机出一次包看看：每个作品一个 zip（上传的只用工作流出的）
 ```
 
+上架分两个作品（照创想附加）：前置「棱花Arris-农夫乐事 前置」是 `bp/`、`rp/`，全部内容；本体「棱花Arris-农夫乐事」是 `arrisFarmersDelightBp/`、`arrisFarmersDelightRp/`，
+只有 manifest 和占位的 `entities/.gitkeep`、`textures/.gitkeep`（网易按这两个文件夹认子包；农夫乐事没有网易通用设置要替前置注册，所以本体是空包）。
+四个 manifest 同一个版本号，header / module 的 UUID 两两不同；前置和本体之间不写 manifest 依赖，前置先上架，在开发者平台上设为本体的前置模组。
+`release.json` 把本体标成空包（`"empty": true`）：仓库里那两个文件夹多一个文件 `--check` 就报错，新内容一律放进前置。
+
 每次发版都要换 UUID、提升版本号（这个仓库一直的做法），工作流会核对。发一版：`py -3 tools/version.py bump --new-uuid`（或 `set X.Y.Z --new-uuid`；
-同一套包之间的依赖跟着换，bp 对别的作品的那条依赖 `3ca4eaf4-…` 永远不动）→ 提交两个 manifest → `git tag vX.Y.Z` → 推送分支和 tag。推上去的 tag 形如 `vX.Y.Z` 就触发
-`.github/workflows/release.yml`：`check`（ubuntu-22.04 自带的 Python 3.10：tag 等于版本号、各处一致；有上一个发版 tag 时取那一版的同名 manifest，
-每个 header / module 的 UUID 都要和它的不一样，有一个没换就报错、写明该敲的命令；`release_zips.py --check`）→
+四个 manifest 和 `Api/ExtensionApi/Version.py` 一起改，同一套包之间的依赖跟着换，bp 对别的作品的那条依赖 `3ca4eaf4-…` 永远不动）→ 提交改过的文件 → `git tag vX.Y.Z` → 推送分支和 tag。推上去的 tag 形如 `vX.Y.Z` 就触发
+`.github/workflows/release.yml`：`check`（ubuntu-22.04 自带的 Python 3.10：tag 等于版本号、各处一致、UUID 两两不同；有上一个发版 tag 时取那一版的这几个 manifest，
+每个 header / module 的 UUID 都不能是那一版用过的（上一版还没有的 manifest 算新的，不报错），有一个没换就报错、写明该敲的命令；`release_zips.py --check`）→
 `test`（windows-2022：python.org 的 Python 2.7.18 安装包核对 SHA256 后静默装上，加 3.13 和钉了版本的 Pillow，再往 2.7 里装机审复现用的 pylint（装不上不挡发版，那一项测试跳过），以 `tools/run_tests.py` 的退出码和最后一行为准）→
 `release`（更新说明、来源信息、出包、`gh release create`）；在 Actions 页面手动运行照样检查、测试、出包，只列出 zip 里有什么，不建 Release。
-zip 是 `arrisFarmersDelight_v<版本>.zip`：根目录只有 `bp/`、`rp/`（网易的要求）；源码原样（不去注释、不去 print）；不进包的是 `Server/Debug`、`Client/Debug`
+一次出两个 zip，每个 zip 的根目录只有它自己的包文件夹（网易的要求）：
+`arrisFarmersDelightContent_v<版本>.zip`（前置）根目录是 `bp/`、`rp/`；源码原样（不去注释、不去 print）；不进包的是 `Server/Debug`、`Client/Debug`
 （只给 MCDK 调试时手动调的游戏内自检：进包的模块一个也不导入它们，`--check` 守着）、`__pycache__` / `*.pyc`、点开头的文件、`.md` 开发文档；
-`bp/` 下多一份 `LICENSE` 和 `THIRD_PARTY_NOTICES.md`。来源信息（仓库、commit、版本、这次运行的地址、包名）在 zip 注释里（7-Zip 或 `unzip -z`）。
-前置包工程（arrisDiegesis）有它自己的一套：`tools/dg_version.py`、`tools/dg_release_zips.py`、`tools/dg_release.json`，当初照这里的两个工具写的、只差配置文件那一行；
+`bp/` 下多一份 `LICENSE` 和 `THIRD_PARTY_NOTICES.md`。`arrisFarmersDelight_v<版本>.zip`（本体）根目录是 `arrisFarmersDelightBp/`、`arrisFarmersDelightRp/`，
+一共四个文件。来源信息（仓库、commit、版本、这次运行的地址、作品名）在每个 zip 的注释里（7-Zip 或 `unzip -z`）。
+沉浸式交互前置（独立工程 arrisDiegesis）有它自己的一套：`tools/dg_version.py`、`tools/dg_release_zips.py`、`tools/dg_release.json`，当初照这里的两个工具写的、只差配置文件那一行；
 搬成独立工程以后两边各管各的（它的 `docs/diegesis/DESIGN.md` §3）。

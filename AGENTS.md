@@ -5,15 +5,16 @@
 ## 1. 这是什么
 
 - 把 Java 版模组 **Farmer's Delight**（1.3.4 / MC 1.20.1）移植到**网易版我的世界基岩版**的 AddOn：行为包 `bp/` + 资源包 `rp/`，用 MC Studio 或 MCDK 导入、启动。
+- 上架分成两个作品（照创想附加）：前置「棱花Arris-农夫乐事 前置」是全部内容（`bp/`、`rp/`），本体「棱花Arris-农夫乐事」是两个空包（见第 3 节的表）。
 - 脚本跑在网易引擎内嵌的 **Python 2.7** 上（不是基岩版的 Script API）。服务端和客户端是两套系统，经 QuModLibs 的 RPC（`@AllowCall` / `Call`）通信。
 - 内容命名空间是 `arris:`。移植的基准是 JE 的行为：改玩法前先对 JE 源码，哪里有意不一样、哪里做不到，逐条记在 `docs/ARCHITECTURE.md`「和 JE 的出入」。JE 没有的内容不往里加。
-- 可选的联动（都是没装就不生效、不报错）：沉浸式交互前置（arrisDiegesis，亲手做菜的站点，对应 JE 的 Hands-On Delight）、arrisJei、机械动力（arrisCreate）、成就系统（arrisAdvancements）。**没装前置包时这就是原样的农夫乐事**，站点的代码一行都不跑。
+- 可选的联动（都是没装就不生效、不报错）：沉浸式交互前置（arrisDiegesis，亲手做菜的站点，对应 JE 的 Hands-On Delight）、arrisJei、机械动力（arrisCreate）、成就系统（arrisAdvancements）。**没装沉浸式交互前置时这就是原样的农夫乐事**，站点的代码一行都不跑。
 
 ## 2. 运行、测试、发版
 
 - 进游戏：MC Studio / MCDK 打包 `bp/` + `rp/` 启动。新的方块、物品、附魔、标签文件、着色器 / 材质 / 模型 / 贴图 / 粒子 / 界面 JSON 要完整重启；配方 JSON 重进世界；只改 Python 可以重载脚本。
 - 离线测试：`py -3 tools/run_tests.py`（可以带**一个**文件名过滤词，如 `py -3 tools/run_tests.py item_tags`）。每个 `tests/test_*.py` 第 2 行写 `# runner: py2|py3|both`，py2 是和引擎同版本的 Python 2.7，纯规则的测试写 `both`。不要直接运行测试文件（会在包里留下 `.pyc`）。
-  - 需要前置包源码的测试找旁边的 `../arrisDiegesis`（或环境变量 `FD_PREREQ_DIR`），找不到就跳过；对原版资源的检查找本机的游戏目录（`FD_GAME_DIR`），找不到也跳过。
+  - 需要沉浸式交互前置源码的测试找旁边的 `../arrisDiegesis`（或环境变量 `FD_PREREQ_DIR`），找不到就跳过；对原版资源的检查找本机的游戏目录（`FD_GAME_DIR`），找不到也跳过。
   - 网易机审的代码检查是 Python 2 的 pylint 1.9.5，已经在全量里（`tests/test_review_lint.py`，依赖见 `tools/requirements-pylint-py2.txt`）。
 - 离线测试全绿不等于能用：引擎的标准库是删减过的、很多接口只在自己那一端的线程里答得出。动了和引擎打交道的代码，要进游戏跑对应的自检（`Server/Debug/Mcdk*Test.py`、`Client/Debug/Mcdk*Test.py`，每个文件开头写着怎么调），并看错误日志。
 - 生成的文件别手改，改源头再跑生成器（测试会核对是不是最新的）：
@@ -26,9 +27,24 @@
   | 稻草捆、稻米捆的贴图 | `py -3 tools/gen_bales.py` |
   | 橱柜的方块 JSON、贴图（11 种，整份由工具写） | `py -3 tools/gen_cabinets.py` |
   | 游戏更新后原版交易表变了 | `py -3 tools/gen_vanilla_overrides.py` |
-- 发版：改版本号用 `py -3 tools/version.py bump --new-uuid`（每次发版都换 UUID、升版本号），提交后打 `vX.Y.Z` 的 tag，`.github/workflows/release.yml` 核对、跑测试、出包。打 tag 和推送由仓库所有者来做。
+- 发版：改版本号用 `py -3 tools/version.py bump --new-uuid`（每次发版都换 UUID、升版本号；四个 manifest 一起改），提交后打 `vX.Y.Z` 的 tag，`.github/workflows/release.yml` 核对、跑测试、出包。打 tag 和推送由仓库所有者来做。
+  - 一次出两个 zip（`release.json` 的 `packages`）：`arrisFarmersDelight_v<版本>.zip` 是本体，`arrisFarmersDelightContent_v<版本>.zip` 是前置。
+  - 前置先上架，再在开发者平台上把它设为本体的前置模组。
 
 ## 3. 目录
+
+仓库根下一层有四个包文件夹，分属两个作品：
+
+| 目录 | 是什么 |
+| --- | --- |
+| `bp/` | 前置作品「棱花Arris-农夫乐事 前置」的行为包：全部内容，脚本根 `arrisFarmersDelightScripts/`、方块、物品、配方、标签…… |
+| `rp/` | 前置作品的资源包：全部内容，模型、贴图、音效、界面、语言文件…… |
+| `arrisFarmersDelightBp/` | 本体作品「棱花Arris-农夫乐事」的行为包：只有 manifest 和 `entities/.gitkeep`（空包） |
+| `arrisFarmersDelightRp/` | 本体作品的资源包：只有 manifest 和 `textures/.gitkeep`（空包；网易按 `entities/`、`textures/` 这两个文件夹认子包） |
+
+- **新内容一律放进前置（`bp/`、`rp/`），本体两个包保持空包。** 农夫乐事没有网易通用设置要替前置注册，所以本体没有脚本。
+  `release.json` 把本体标成空包：`tools/release_zips.py --check` 在这两个文件夹里多看到一个文件就报错，`tests/test_split_packs.py` 守着入了库的那份。
+- 四个 manifest 同一个版本号，由 `tools/version.py` 一起改。前置和本体之间不写 manifest 依赖，前置关系在开发者平台上设。
 
 脚本根是 `bp/arrisFarmersDelightScripts/`（下面写作 `S/`）：
 
@@ -40,7 +56,7 @@
 | `S/Server/` | 服务端。`ModServer.py` 是唯一挂引擎事件监听的地方，分发到 `EventRegistry`；功能模块用 `@registerHandler(事件, match=…, priority=…)` |
 | `S/Client/` | 客户端：服务端调的端点、方块实体的显示、输入、界面 |
 | `S/Api/` | 对外接口：`LegacyModAttr.py`（旧联动契约）、`ExtensionApi/`（新联动接口） |
-| `S/Compat/` | 联动：`Diegesis/`（前置包的站点）、`Jei/`、`Create/`、`Advancements/` |
+| `S/Compat/` | 联动：`Diegesis/`（沉浸式交互前置的站点）、`Jei/`、`Create/`、`Advancements/` |
 | `S/QuModLibs/`、`S/dolorContainer/`、`S/dolorLayouts.py` | 拷进来的第三方库，**只读**；要更新就整份重新拷 |
 | `bp/recipes/`、`bp/netease_tags/`、`bp/netease_blocks/`、`bp/netease_items_beh/`、`bp/loot_tables/`、`bp/trading/` | 数据驱动的内容 |
 | `S/Server/Debug/`、`S/Client/Debug/` | 游戏内自检（`Mcdk*Test.py`），不进发布包，正式模块不许导入它们 |
