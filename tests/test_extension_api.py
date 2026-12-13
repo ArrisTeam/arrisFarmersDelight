@@ -158,14 +158,18 @@ def testThePackageOffersCreatesFallbackWithoutImportingTheFacade():
     assert not [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))], "顶层不导入：门面到调用时才导入"
 
 
-def testTheHostVersionIsTheVersionOfBothManifests():
+def testTheHostVersionIsTheVersionOfEveryManifest():
+    """HOST_VERSION 等于 release.json 列的每个 manifest（前置的 bp、rp，本体的 arrisFarmersDelightBp、arrisFarmersDelightRp）的 header.version。"""
     assert isinstance(Version.HOST_VERSION, tuple) and len(Version.HOST_VERSION) == 3
     assert all(type(part) is int and part >= 0 for part in Version.HOST_VERSION), Version.HOST_VERSION
-    for pack in ("bp", "rp"):
-        with io.open(os.path.join(fdtest.ROOT, pack, "manifest.json"), encoding="utf-8-sig") as handle:
+    with io.open(os.path.join(fdtest.ROOT, "release.json"), encoding="utf-8") as handle:
+        manifests = [str(rel) for rel in json.load(handle)["manifests"]]
+    assert "bp/manifest.json" in manifests and "arrisFarmersDelightBp/manifest.json" in manifests, manifests
+    for rel in manifests:
+        with io.open(os.path.join(fdtest.ROOT, *rel.split("/")), encoding="utf-8-sig") as handle:
             header = json.load(handle)["header"]
-        assert tuple(header["version"]) == Version.HOST_VERSION, "%s/manifest.json 是 %r，HOST_VERSION 是 %r：用 tools/version.py set 一起改" % (
-            pack, header["version"], Version.HOST_VERSION)
+        assert tuple(header["version"]) == Version.HOST_VERSION, "%s 是 %r，HOST_VERSION 是 %r：用 tools/version.py set 一起改" % (
+            rel, header["version"], Version.HOST_VERSION)
 
 
 # ---------------------------------------------------------------- ready 广播

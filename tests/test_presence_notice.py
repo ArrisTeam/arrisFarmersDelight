@@ -6,6 +6,7 @@ from __future__ import print_function
 
 import glob
 import io
+import json
 import os
 
 import fdtest
@@ -65,13 +66,20 @@ def testTheNoticeIsAStrWithTheCornerTextSayingWhatToDo():
     assert "场景交互" not in text, "前置包 2026-11-22 改名叫沉浸式交互前置（用户定的），旧名不再给玩家看"
 
 
+def manifestPaths():
+    """release.json 列的每个 manifest（前置的 bp、rp，本体的 arrisFarmersDelightBp、arrisFarmersDelightRp）：两个作品的名字和说明都是玩家看得到的。"""
+    with io.open(os.path.join(fdtest.ROOT, "release.json"), encoding="utf-8") as handle:
+        manifests = [str(rel) for rel in json.load(handle)["manifests"]]
+    assert "bp/manifest.json" in manifests and "arrisFarmersDelightBp/manifest.json" in manifests, manifests
+    return [os.path.join(fdtest.ROOT, *rel.split("/")) for rel in manifests]
+
+
 def testNoTextThePlayerReadsStillCallsThePrerequisiteByItsOldName():
-    """本包给玩家看的字（两个 manifest、语言文件）里没有前置包的旧名“场景交互”：2026-11-22 起它叫沉浸式交互前置。"""
+    """本包给玩家看的字（release.json 列的四个 manifest、语言文件）里没有前置包的旧名“场景交互”：2026-11-22 起它叫沉浸式交互前置。"""
     found = []
-    for path in [os.path.join(fdtest.ROOT, "bp", "manifest.json"), os.path.join(fdtest.ROOT, "rp", "manifest.json")] + \
-            sorted(glob.glob(os.path.join(fdtest.ROOT, "rp", "texts", "*.lang"))):
+    for path in manifestPaths() + sorted(glob.glob(os.path.join(fdtest.ROOT, "rp", "texts", "*.lang"))):
         with io.open(path, encoding="utf-8-sig") as handle:
-            found += [(os.path.basename(path), number) for number, line in enumerate(handle, 1) if u"场景交互" in line]
+            found += [(os.path.relpath(path, fdtest.ROOT), number) for number, line in enumerate(handle, 1) if u"场景交互" in line]
     assert not found, found
 
 
