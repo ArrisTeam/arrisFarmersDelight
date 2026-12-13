@@ -8,7 +8,7 @@
         0,
         4
       ],
-      "description": "棱花Arris-农夫乐事"
+      "description": "棱花Arris-农夫乐事 前置行为包（全部内容；单独装也能玩，装有沉浸式交互前置时启用联动）"
     }
   ],
   "header": {
@@ -18,8 +18,8 @@
       0,
       4
     ],
-    "description": "棱花Arris-农夫乐事",
-    "name": "棱花Arris-农夫乐事",
+    "description": "棱花Arris-农夫乐事 前置行为包（全部内容；单独装也能玩，装有沉浸式交互前置时启用联动）",
+    "name": "棱花Arris-农夫乐事 前置",
     "min_engine_version": [
       1,
       21,

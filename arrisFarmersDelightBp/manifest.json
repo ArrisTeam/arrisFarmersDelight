@@ -1,0 +1,30 @@
+{
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "937cc8c2-10b5-493a-8c20-50f2a4d2efe6",
+      "version": [
+        1,
+        0,
+        4
+      ],
+      "description": "棱花Arris-农夫乐事 本体行为包（空包，内容在前置包）"
+    }
+  ],
+  "header": {
+    "uuid": "a77cefc7-ee61-4703-b203-8308e1555ca5",
+    "version": [
+      1,
+      0,
+      4
+    ],
+    "description": "棱花Arris-农夫乐事 本体行为包（空包，内容在前置包）",
+    "name": "棱花Arris-农夫乐事",
+    "min_engine_version": [
+      1,
+      21,
+      0
+    ]
+  },
+  "format_version": 2
+}
