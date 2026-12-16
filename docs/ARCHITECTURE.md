@@ -496,7 +496,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 下游的按登记先后排在后面；`matureState` / `seedPlanting` 第一个不是 `None` 的算数，`plant` 交给第一个认这颗种子的、`harvest` 交给第一个认那一格方块的
 （读方块名用交进来的 `nameAt`）；`matureState` 写了状态名的（下游看方块状态的作物），`harvest` 交出去之前用交进来的 `statesAt` 现读那一格，
 状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）；一种方块几个成熟状态的另带 `anyOf`（2026-12-16，能力 `crop_mature_states`，
-农夫暇事的双果咖啡茎），任一条够了就交，规整和核对在 `Api/ExtensionApi/CropMaturity.py`。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
+农夫暇事的双果咖啡茎），任一条够了就交，规整和核对在 `Api/ExtensionApi/CropMaturity.py`。处理者可选的第五个方法 `boneMeal` 给沃土催熟用
+（`Crops.boost`，能力 `rich_soil_boost`，见「沃土与沃土耕地」）。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
 不能当"无条件熟了"抢走后面的处理者；`plant` / `harvest` 答的不是 `True` / `False` / `None`，只认真的 `True`）：接住、按 (处理者, 方法, 哪种错)
 只打一次、当它不认识 / 没成；门面替处理者把参数规整好、把答案规整成新字典（调用方改了不影响处理者）。名字（`_name`）去掉末尾的空格以后
 要是 `ns:name`，交出去的是原样、不 strip：农夫暇事的茶籽 ID 引擎里注册的就是 `"arris:tea_seeds "`（老存档里也是），去掉了对不上；开头、中间有空格的不认。
@@ -1126,13 +1127,18 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   怎样都不算，`forceSolidOn` 的按名字算（派、盛宴、蛋糕和插蜡烛的蛋糕、灯笼、钟、蜘蛛网、锁链、海龟蛋、潮涌核心、竹子、避雷针、滴水石锥、幽匿脉络、
   告示牌、失活的珊瑚——基岩版碰撞盒不够的那些；栅栏、墙按碰撞盒就够）。不算压住的：基岩版的 `fence_gate` / `*_fence_gate`、农夫乐事的绳栅栏门（开、关两个方块）、
   `minecraft:moving_block`、`minecraft:pumpkin`、`minecraft:melon_block`。测试 `tests/test_rich_soil_rules.py`、`test_rich_soil_glue.py`。
+- 下游模组的作物、树苗（2026-12-16，能力 `rich_soil_boost`；玉米乐事的两格高玉米、蟹农乐事的棕榈树苗）：JE 的 `boostPlant` 对任何 `BonemealableBlock`
+  都 `performBonemeal`，基岩版各模组的作物是各自的脚本，所以 `Server/BoneMeal.BoostPlant` 碰到农夫乐事的骨粉不认的方块（`BoneMealRules.handles` 为假、
+  不是空气、不在 unaffected 里）就问登记进 `ext.crops` 的处理者可选的 `boneMeal(方块名, 那一格, 维度)`（`Api/ExtensionApi/Crops.boost`：按登记先后，
+  `True` 催熟了、`False` 认它没长、`None` 问下一个；出错、答错打一次），答 `True` 才冒粒子。概率、湿度照旧在 `RichSoil._tryBoost` 掷，下游不再掷。
+  下面倒挂的那一支（`_boostHanging`）对不是洞穴藤蔓的同样问。`tests/test_extension_crops.py` 守着。
 - 下面倒挂的洞穴藤蔓（对照表 A-129、C-295）：JE 的 `tryBoostingPlantsAboveAndBelow`（沃土的随机刻、湿度 7 又有水的沃土耕地的随机刻）掷一次 0.2：上面那一格
   不在 `#farmersdelight:planted_from_below` 里、催得动就到此为止，不然下面那一格在这个标签里就催它。这边 `RichSoil._tryBoost` 照这个先后，下面那一格认
   "名单 ∪ 标签"（`Farming.PLANTED_FROM_BELOW` ∪ 方块标签 `farmersdelight:planted_from_below`，成员是基岩版洞穴藤蔓的三个方块：没结果的 `cave_vines`——
   头、身都是它——和结了果的 `cave_vines_body_with_berries` / `cave_vines_head_with_berries`）。催洞穴藤蔓就是结上发光浆果（JE `CaveVines.performBonemeal`），
   原版的藤蔓没有可调用的骨粉接口，照基岩版的 `CaveVinesBlock::onFertilized`（Strata 知识库的 3.9 反编译）直接换方块：下面一格还是洞穴藤蔓的换成结了果的身，
   不然换成结了果的头，`growing_plant_age` 带过去（`RichSoilRules.berriedVine`），只冒骨粉的粒子；已经结了果的不是合法目标。别的模组登记进这个标签的倒挂植物
-  这边没有办法催，不动。没在游戏里核过的：换成的两个方块名对不对得上头 / 身、粒子在不在那一格（`McdkRichSoilTest` 的 `vines` 一项量）。
+  问它登记进 `ext.crops` 的处理者可选的 `boneMeal`（下一条）。没在游戏里核过的：换成的两个方块名对不对得上头 / 身、粒子在不在那一格（`McdkRichSoilTest` 的 `vines` 一项量）。
 - 蘑菇放在沃土 / 有机肥上（对照表 A-125）：JE 放下的是原版蘑菇（两种地面都在 `mushroom_grow_block` 里，什么光照都放得下），沃土的下一次随机刻才把它变成
   年龄 0 的菌落，有机肥上一直是一颗蘑菇。基岩版的原版蘑菇站不住自定义方块（2026-12-07 实机，见「和 JE 的出入」），所以 `Server/Crops._putMushroom` 自己放：
   沃土上当场放年龄 0 的菌落；有机肥上放菌落"单个蘑菇"那一档（growth 0：样子是一颗蘑菇、打掉掉 1 个、不在沃土上不长，见「蘑菇菌落」），有机肥堆成沃土以后

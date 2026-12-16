@@ -63,6 +63,7 @@ SERVER_CAPABILITIES = frozenset([
     "crop_farming",              # ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获（替玩家种地的模组用）
     "crop_handlers",             # ext.crops.registerHandler：下游登记自己的作物（排在农夫乐事自己的后面）
     "crop_mature_states",        # ext.crops.matureState 能带 "anyOf"：一种方块几个成熟状态，harvest 任一条够了就交
+    "rich_soil_boost",           # 沃土催熟下游的作物、树苗：问 ext.crops 处理者可选的 boneMeal(方块名, 那一格, 维度)
     "cutting_tool_check",        # ext.recipes.toolFits（只读：这件东西能不能当这条砧板配方的工具，和砧板自己判的一样）
     "device_state_query",        # ext.devices.blocks / view（厨锅、砧板、煎锅、炉灶的状态）
     "device_intents",            # ext.devices.insert / extract / operate（替不是玩家的执行者放料、取东西、切菜）

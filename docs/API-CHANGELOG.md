@@ -11,6 +11,10 @@
 
 新增：
 
+- **沃土催熟下游的作物、树苗**（服务端，能力 `rich_soil_boost`）：`ext.crops` 的处理者可以多写一个可选的方法 `boneMeal(方块名, 那一格, 维度)`，
+  沃土 / 湿的沃土耕地的随机刻掷中了（概率、湿度照农夫乐事自己的作物），上面那一格（或下面倒挂的那一格）是它的方块时调它（JE 的
+  `RichSoilBlock.boostPlant` 对任何 `BonemealableBlock` 都 `performBonemeal`）；答 `True` 农夫乐事冒骨粉的粒子。没有这个方法的处理者照旧，登记不要求它。
+  见 [EXTENSION-API.md](EXTENSION-API.md) §12.2。
 - **一种方块报几个成熟状态**（服务端，能力 `crop_mature_states`）：`matureState` 的答案可以另带 `"anyOf": [{"state", "value"}, ...]`，`"state"` / `"value"`
   照旧是其中一条；`ext.crops.matureState` 原样带上它，`harvest` 交给处理者之前任一条够了就交（农夫暇事的双果咖啡茎第二个果位）。没带的照旧。
   见 [EXTENSION-API.md](EXTENSION-API.md) §12.1。

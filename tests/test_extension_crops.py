@@ -533,6 +533,131 @@ def testACropWithSeveralRipeStatesIsRipeWhenAnyOfThemIsReached():
     CropsApi._reported.clear()
 
 
+class _Booster(_Claims):
+    """带可选的第五个方法 boneMeal 的处理者（沃土催熟用）：names 里的方块答 answer，别的答 None（不认识）；每次被问都记下。"""
+
+    def __init__(self, names, answer=True):
+        _Claims.__init__(self, names)
+        self.answer, self.boosts = answer, []
+
+    def boneMeal(self, blockName, pos, dimensionId):
+        self.boosts.append((blockName, pos, dimensionId))
+        return self.answer if blockName in self.names else None
+
+
+class _BlockTags(object):
+    """引擎口：只答方块标签的反查（members = {标签: [方块名]}）：下游在自己的 netease_tags 里登记的。"""
+
+    def __init__(self, members):
+        self.members = members
+
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return self.members.get(tag)
+
+
+def _tagged(members):
+    ItemTags = fdtest.load("Shared.Rules.ItemTags")
+    for side in ItemTags.SIDES:
+        ItemTags.setPort(side, None)
+    if members:
+        ItemTags.setPort("server", _BlockTags(members))
+
+
+def _richTick(soil, above=None, below=None, roll=0.0, water=True):
+    """(0, 0, 0) 摆 soil、上面摆 above、下面摆 below（湿润要水：水平 3 格外一格水），随机数掷 roll，跑一次 soil 的随机刻。"""
+    level = _fresh().put((0, 0, 0), soil)
+    for pos, name in (((0, 1, 0), above), ((0, -1, 0), below)):
+        if name:
+            level.put(pos, name)
+    level.water = set([(0, 3, 0, 0)]) if water else set()
+    RichSoil.random = fdtest.load("Server.BoneMeal").random = ScriptRng(randoms=[roll], ints=[2])
+    args = {"fullName": soil, "blockName": soil, "posX": 0, "posY": 0, "posZ": 0, "dimensionId": 0, "brightness": 15, "auxValue": 0}
+    fdtest.load("Server.EventRegistry").dispatch("BlockRandomTickServerEvent", args, soil)
+    return level
+
+
+def testRichSoilBoostsADownstreamCropOrSaplingThroughItsHandlersBoneMeal():
+    """JE 的沃土 / 湿的沃土耕地每次随机刻掷一次（0.2 × 3 / 2.35），对上面那一格的 BonemealableBlock 照骨粉催熟：下游的作物、树苗问它登记进
+    ext.crops 的处理者可选的 boneMeal(方块名, 那一格, 维度)——没有这个方法的跳过、登记照旧；答 True 催熟了（农夫乐事冒骨粉的粒子，没有声音），
+    False 认这个方块、这一下没长（不往后问），None 不认识（问下一个）。掷没中、干的沃土耕地、不受沃土影响的植物、农夫乐事自己的作物都不问它。"""
+    random.seed(0)
+    plain = _Claims(("x:corn0",))                                       # 没有 boneMeal：跳过，登记也照旧收
+    corn, palm = _Booster(("x:corn0",)), _Booster(("x:palm_sapling",))
+    nope = _Booster(("x:stalk",), answer=False)
+    later = _Booster(("x:stalk",))
+    Tags = fdtest.load("Shared.Data.Tags")
+    try:
+        with _Registered(plain, corn, palm, nope, later):
+            level = _richTick(RICH_MOIST, "x:corn0")
+            assert corn.boosts == [("x:corn0", (0, 1, 0), 0)] and palm.boosts == [], "认它的那个答了 True：后面的不再问"
+            assert level.particles == [(0.5, 1.5, 0.5)] and level.sounds == [], "催熟了：只冒骨粉的粒子（JE 的 levelEvent 2005）"
+            level = _richTick("arris:rich_soil", "x:palm_sapling")
+            assert palm.boosts[-1] == ("x:palm_sapling", (0, 1, 0), 0) and level.particles == [(0.5, 1.5, 0.5)], "沃土上的树苗也催"
+            level = _richTick(RICH_MOIST, "x:stalk")
+            assert nope.boosts[-1][0] == "x:stalk" and later.boosts == [] and level.particles == [], "答 False：认它、没长，不往后问、不冒粒子"
+            del corn.boosts[:]
+            for kwargs in ({"roll": 0.9}, {"water": False}):
+                _richTick(RICH_MOIST if "roll" in kwargs else RICH, "x:corn0", **kwargs)
+            _tagged({Tags.UNAFFECTED_BY_RICH_SOIL: ["x:corn0"]})              # 下游登记进 farmersdelight:unaffected_by_rich_soil 的
+            _richTick(RICH_MOIST, "x:corn0")
+            _tagged(None)
+            level = _richTick(RICH_MOIST, "arris:cabbages_stage0")
+            assert corn.boosts == [] and level.nameAt((0, 1, 0)) == "arris:cabbages_stage2", "掷没中、干的、不受影响的不问；农夫乐事自己的作物照旧"
+            assert all(call[0] != "arris:cabbages_stage0" for booster in (corn, palm, nope, later) for call in booster.boosts)
+            level = _richTick(RICH_MOIST)
+            assert all(call[0] != "minecraft:air" for booster in (corn, palm, nope, later) for call in booster.boosts), "上面是空气：不问"
+            level = _fresh().put((0, 1, 0), "x:corn0")
+            Crops.OnServerItemUse({"itemDict": {"newItemName": "minecraft:bone_meal", "newAuxValue": 0, "count": 1}, "blockName": "x:corn0",
+                                   "x": 0, "y": 1, "z": 0, "face": 1, "dimensionId": 0, "entityId": "p1", "ret": False})
+            assert corn.boosts == [], "玩家拿骨粉点下游的作物不走这里（归下游自己的骨粉处理）"
+    finally:
+        _tagged(None)
+        RichSoil.random = fdtest.load("Server.BoneMeal").random = random
+
+
+def testRichSoilAlsoAsksAboutADownstreamPlantHangingBelowIt():
+    """JE 的 tryBoostingPlantsAboveAndBelow：上面那一格不是倒挂的、催不动，就看下面那一格在不在 planted_from_below 里：
+    下游登记进这个标签（或名单）的倒挂植物也问它的 boneMeal，催熟了在那一格冒粒子。"""
+    vine = _Booster(("x:hanging_vine",))
+    _tagged({fdtest.load("Shared.Data.Tags").PLANTED_FROM_BELOW: ["x:hanging_vine"]})
+    try:
+        with _Registered(vine):
+            level = _richTick("arris:rich_soil", below="x:hanging_vine")
+            assert vine.boosts == [("x:hanging_vine", (0, -1, 0), 0)] and level.particles == [(0.5, -0.5, 0.5)], (vine.boosts, level.particles)
+    finally:
+        _tagged(None)
+        RichSoil.random = fdtest.load("Server.BoneMeal").random = random
+
+
+def testABoneMealHandlerThatRaisesOrAnswersBadlyIsReportedOnceAndTheNextOneIsAsked():
+    CropsApi._reported.clear()
+
+    class _Raising(_Booster):
+        def boneMeal(self, blockName, pos, dimensionId):
+            raise ValueError("boost boom")
+
+    class _Odd(_Booster):
+        def boneMeal(self, blockName, pos, dimensionId):
+            return "yes"
+
+    honest = _Booster(("x:corn0",))
+    try:
+        with _Registered(_Raising(("x:corn0",)), _Odd(("x:corn0",)), honest):
+            with _Capture() as captured:
+                _richTick(RICH_MOIST, "x:corn0")
+                level = _richTick(RICH_MOIST, "x:corn0")
+            assert len(honest.boosts) == 2 and level.particles == [(0.5, 1.5, 0.5)], "出错的、答错的当不认识，问下一个"
+            text = captured.text()
+            assert text.count("ValueError: boost boom") == 1 and text.count("的 boneMeal 答的不是") == 1, text
+            assert CropsApi.boost("not a name", (0, 1, 0), 0) is False and CropsApi.boost("x:corn0", (0, 1), 0) is False
+            assert CropsApi.boost("x:corn0", (0, 1, 0), "0") is False and len(honest.boosts) == 2, "参数写法不对：不问"
+    finally:
+        RichSoil.random = fdtest.load("Server.BoneMeal").random = random
+
+
 def testOnlyARealTrueFromPlantOrHarvestCountsAsDone():
     """处理者的 plant / harvest 答真正的 True 才算成。字符串 "false" / "true"、1、0 这些写法不对：打一次、当没成（原来 bool("false") 是真，
     调用方按种下了扣种子、按收了记活）；False、None 是没成，不打。"""

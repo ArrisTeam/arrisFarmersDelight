@@ -228,6 +228,7 @@ except Exception:
 | `crop_farming` | 服务端 | `ext.crops`：作物熟没熟、种子怎么种，照玩家的规矩种下、收获（§12） |
 | `crop_handlers` | 服务端 | `ext.crops.registerHandler`：下游登记自己的作物，`ext.crops` 问完农夫乐事自己的再问它（§12.1） |
 | `crop_mature_states` | 服务端 | `matureState` 能带 `"anyOf"`：一种方块有几个成熟状态（双果的茎……），`harvest` 任一条够了就交（§12.1） |
+| `rich_soil_boost` | 服务端 | 沃土 / 湿的沃土耕地催熟下游的作物、树苗：问处理者可选的第五个方法 `boneMeal(方块名, 那一格, 维度)`（§12.2） |
 
 ---
 
@@ -1161,3 +1162,32 @@ def register(ext):
     if ext.hasCapability("crop_handlers"):
         ext.crops.registerHandler(CornCrops())
 ```
+
+### 12.2 沃土催熟你的作物、树苗（能力 `rich_soil_boost`）
+
+JE 的沃土和湿的沃土耕地每次随机刻掷一次（配置 `richSoilBoostChance`，缺省 0.2），中了就对上面那一格的植物照骨粉催一次
+（`RichSoilBlock.boostPlant`：是 `BonemealableBlock`、`isValidBonemealTarget` 为真就 `performBonemeal`，冒长大的粒子）；上面那一格是倒挂的或者催不动，
+再看下面那一格是不是 `farmersdelight:planted_from_below` 里倒挂着长的。JE 里这对什么模组的作物、树苗都起作用，基岩版的作物都是各模组自己的脚本，
+农夫乐事没法替你长：处理者多写一个**可选的**方法 `boneMeal(方块名, 那一格, 维度)`，沃土催到你的方块时调它。
+
+```python
+class CornCrops(object):
+    ...                                          # §12.1 的四个方法
+
+    def boneMeal(self, blockName, pos, dimensionId):
+        """沃土催熟：照你自己的骨粉处理长一下。长了 True，认这个方块但这一下没长（熟透了）False，不是你的方块 None。"""
+        if blockName not in CORN_STAGES:
+            return None
+        return grow_corn_like_bone_meal(pos, dimensionId)       # 两格高的玉米按你自己的整株规则长
+```
+
+- 什么时候调：沃土 / 湿的沃土耕地的随机刻掷中了（概率、湿度照农夫乐事自己的作物：JE 的 0.2 换算成基岩版的随机刻），上面那一格（或下面倒挂的那一格）
+  是农夫乐事的骨粉不认的方块、不在 `farmersdelight:unaffected_by_rich_soil`（标签或名单）里，就按登记先后问带 `boneMeal` 的处理者。
+  空气不问；农夫乐事自己的作物、原版的植物不走这里（原版植物在基岩版站不住沃土）；玩家拿骨粉点你的作物也不走这里（那一下归你自己的骨粉处理，§12.1）。
+- 答案：`True` 催熟了（农夫乐事在那一格冒骨粉的粒子，没有声音，同 JE 的 `levelEvent 2005`；你别再放），`False` 认这个方块、这一下没长（不再问后面的），
+  `None` 不认识（问下一个）。别的写法当不认识、日志里打一次；抛了异常接住、打一次调用栈、当不认识。
+- 怎么长你自己定，照你的骨粉：两格高的作物自己处理上下两格；树苗照 JE `SaplingBlock.performBonemeal`（第 0 阶到第 1 阶，第 1 阶直接长树）。
+  不用再掷概率（农夫乐事掷过了）；JE 的沃土也不看 `isBonemealSuccess`（那是骨粉物品看的，原版树苗 45%），调到就照 `performBonemeal` 长。
+  写方块没写上（引擎答 `False`）就答 `False`。
+- 没有 `boneMeal` 的处理者照旧：`registerHandler` 不要求它，不算 `invalid_handler`。
+- 倒挂着长的植物：在你的 `netease_tags` 里把它登记进方块标签 `farmersdelight:planted_from_below`，沃土上面是空的或者催不动时就问它。

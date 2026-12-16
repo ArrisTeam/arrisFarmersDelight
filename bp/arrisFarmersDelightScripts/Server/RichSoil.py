@@ -3,6 +3,7 @@
 
 概率与范围见 Shared/Rules/RichSoilRules.py（JE 的 RichSoilBlock / RichSoilFarmlandBlock）：
 附近（水平 4 格、竖直 0 到 +1）有水或正下雨就湿润；湿润的沃土耕地和沃土每次随机刻 20% 给上方植物催熟一次（同骨粉）。
+下游模组的作物、树苗（还有登记进 planted_from_below 的倒挂植物）问它登记进 ext.crops 的处理者可选的 boneMeal（Server/BoneMeal、Api/ExtensionApi/Crops.boost）。
 """
 import random
 
@@ -15,6 +16,7 @@ from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerGrowthParticle
 from .Helpers.Items import GetItemType
 from .Helpers.Player import SetCarriedDurability, SetPlayerUsedCD, SetNotCreateItem
 from .MushroomColony import PlaceColony
+from ..Api.ExtensionApi import Crops as CropsApi
 from ..Shared.Data import Tags
 from ..Shared.Data.Farming import PLANTED_FROM_BELOW, UNAFFECTED_BY_RICH_SOIL
 from ..Shared.Rules import BoardSupport, ColonyRules, CropPlanting, CropTick, FarmEdits, ItemTags, RichSoilRules
@@ -46,13 +48,15 @@ def _hanging(name):
 
 
 def _boostHanging(world, plantPos):
-    """催熟沃土下面倒挂着长的植物（JE 的 boostPlant 对 planted_from_below 的那一支）：能催的只有没结果的洞穴藤蔓，结上果（RichSoilRules.berriedVine），
-    长度（growing_plant_age）带过去，只冒骨粉的粒子。别的模组登记进标签的倒挂植物没有可调用的骨粉接口，不动。"""
+    """催熟沃土下面倒挂着长的植物（JE 的 boostPlant 对 planted_from_below 的那一支）：没结果的洞穴藤蔓结上果（RichSoilRules.berriedVine），
+    长度（growing_plant_age）带过去，只冒骨粉的粒子；别的模组登记进标签的倒挂植物问它登记进 ext.crops 的处理者可选的 boneMeal（CropsApi.boost）。"""
     name = world.nameAt(plantPos)
     if not _hanging(name) or ItemTags.blockListed(name, UNAFFECTED_BY_RICH_SOIL, Tags.UNAFFECTED_BY_RICH_SOIL):
         return
     berried = RichSoilRules.berriedVine(name, world.nameAt(FarmEdits.below(plantPos)))
     if berried is None:
+        if CropsApi.boost(name, plantPos, world.dimensionId):
+            ToAllPlayerGrowthParticle((plantPos[0] + 0.5, plantPos[1] + 0.5, plantPos[2] + 0.5))
         return
     age = world.statesAt(plantPos).get(RichSoilRules.VINE_AGE, 0)
     world.apply([FarmEdits.block(plantPos, berried), FarmEdits.states(plantPos, {RichSoilRules.VINE_AGE: age})])
