@@ -22,7 +22,7 @@
 from . import BookSources, FlatSprites, GrillHold, SchemaKit, StoveScenes, TouchFeel
 from .GrillSpace import Space
 from ...Client.Engine import compFactory, levelId, playerId
-from ...Shared.Rules import GrillStation as Rules, StoveCover, StoveFacing
+from ...Shared.Rules import GrillBlocks, GrillStation as Rules, StoveCover, StoveFacing
 from ...Shared.Rules import HandsOnOptions as Options
 from ...Shared.Rules.HandsOn import StoveLayout
 
@@ -144,11 +144,13 @@ class GrillViewMixin(object):
 
 def opensStation(pos, dimensionId):
     """这一下右键开不开站点（规则在 GrillStation.opens）：上面盖着锅、手里拿着炉灶自己用得上的东西时不开，方块原本的用法照常走。"""
-    above = compFactory.CreateBlockInfo(levelId).GetBlock((pos[0], pos[1] + 1, pos[2]))
+    blocks = compFactory.CreateBlockInfo(levelId)
+    stove, above = blocks.GetBlock(pos), blocks.GetBlock((pos[0], pos[1] + 1, pos[2]))
     held = compFactory.CreateItem(playerId).GetCarriedItem() or {}
     name = held.get("newItemName")
     info = compFactory.CreateItem(levelId).GetItemBasicInfo(name, held.get("newAuxValue") or 0) if name else None
-    return Rules.opens(name, (info or {}).get("itemType") or "", StoveCover.covers(above[0] if above else None))
+    covered = GrillBlocks.checksCover(stove[0] if stove else None) and StoveCover.covers(above[0] if above else None)   # 只对照 JE 判盖住的炉灶
+    return Rules.opens(name, (info or {}).get("itemType") or "", covered)
 
 
 def facingOf(pos, dimensionId):

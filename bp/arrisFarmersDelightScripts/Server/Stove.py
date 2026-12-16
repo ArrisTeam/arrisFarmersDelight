@@ -12,6 +12,7 @@ Helpers/Settle），再广播、响声（出错不影响结算）；数据存不
 右键放上去的照这里每件 30 秒烤好弹出。
 站在点燃的炉灶上会被烫（JE 的 stepOn，规则在 Shared/Rules/StoveBurn.py；引擎事件 OnStandOnBlockServerEvent 要方块带 netease:on_stand_on）。
 上面盖了东西（那一格的选取框碰到烤架区：锅、煎锅、砧板、地毯、下半砖……，Shared/Rules/StoveCover；上半砖、开着的活板门不算）：烤架上的东西全丢出来，生的熟的、手放的 FD 的都一样（FD 的 shouldDropItems）；
+只对照 JE 判盖住的炉灶（GrillBlocks.checksCover：农夫乐事自己的，registerStove(..., coverCheck=True) 登记的）：JE 的 isStoveTopCovered 只判 StoveBlock，下游的炉灶不判；
 丢出来和拆炉灶掉的东西都是 FD 的 ItemUtils.dropItems：每件从方块里随机一点掉出来、带随机初速；烤好的从灶面弹出去（Helpers/Drops.py）。
 烤架的世界外观（东西、冒烟等翻、烤好的汽和闪）每一步照 StoveLook 广播给附近的人，站点开不开着都一样。
 """
@@ -50,9 +51,13 @@ def OnServerStoveCreate(args):
         EnsureStoveData(blockEntityData)                      # 已经有数据的（带过来的）不覆盖；新放的是空的，补上默认值
 
 
-def covered(dimensionId, blockPos):
+def covered(dimensionId, blockPos, blockName=None):
     """炉灶上面那格盖没盖住烤架（StoveCover：JE 的 isStoveTopCovered 看那一格的形状）。名字就说不盖的（空气、液体……）不去问选取框；
-    要问的拿引擎的 GetBlockClip（选取框的包围盒，世界坐标）换成相对那一格的盒子（BoardSupport.boxOf）。"""
+    要问的拿引擎的 GetBlockClip（选取框的包围盒，世界坐标）换成相对那一格的盒子（BoardSupport.boxOf）。
+    只有照 JE 判盖住的炉灶才可能是 True（GrillBlocks.checksCover；blockName 是这座炉灶的方块名，不给就现读）：JE 的 isStoveTopCovered 开头是
+    instanceof StoveBlock，下游继承 AbstractStoveBlock 的炉灶上面放什么都照样放、照样烤。"""
+    if not GrillBlocks.checksCover(blockName or GetBlockName(blockPos, dimensionId)):
+        return False
     above = (blockPos[0], blockPos[1] + 1, blockPos[2])
     name = GetBlockName(above, dimensionId)
     if not StoveCover.covers(name):
@@ -78,7 +83,7 @@ def OnServerStoveItemUse(args):
         return                                       # 刚换过方块、带过去的东西还没写进来：现在放的会被快照盖掉
     EnsureStoveData(blockEntityData)
     DropLegacyDisplays(blockEntityData)
-    if covered(dimensionId, (x, y, z)):
+    if covered(dimensionId, (x, y, z), args.get("blockName")):
         return
     free = freeSlots(blockEntityData)
     if not free or not ItemData.storable(itemDict) or SetPlayerUsedCD(playerId) is True:
@@ -89,11 +94,11 @@ def OnServerStoveItemUse(args):
         placed(dimensionId, (x, y, z), blockEntityData, free[:1])
 
 
-def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):
+def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand, blockName):
     """上面盖了东西：烤架上的东西全丢出来（FD 的 AbstractStoveBlockEntity.serverTick：空炉灶不查，有东西才查）。丢了返回 True。"""
     if not any(HandGrill.slotItem(blockEntityData, index) for index in range(STOVE_SLOTS)):
         return False
-    if not covered(dimensionId, blockPos):
+    if not covered(dimensionId, blockPos, blockName):
         return False
     dropped = []
     for index in range(STOVE_SLOTS):                 # 先清空烤位（落盘），再丢出来：丢的时候出错不会下一步再丢一遍
@@ -139,9 +144,11 @@ def OnStoveTick(args):
     if not blockEntityData:
         return
     EnsureStoveData(blockEntityData)
-    lit = GrillBlocks.isLit(args.get("blockName") or GetBlockName(blockPos, dimensionId))
+    blockName = args.get("blockName") or GetBlockName(blockPos, dimensionId)
+    lit = GrillBlocks.isLit(blockName)
+    still = not lit and not GrillBlocks.ticksWhenUnlit(blockName)     # registerStove(..., unlitTicks=False)：熄着时整个不走（JE 那座炉灶熄着时没有 ticker）
     hand = HandGrill.peek(dimensionId, blockPos) or HandGrill.restore(dimensionId, blockPos, blockEntityData)
-    if _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):
+    if not still and _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand, blockName):
         StoveLook.tick(dimensionId, blockPos, blockEntityData, hand, now)
         return
     handled, finished = HandGrill.grill(hand, blockEntityData, TICK_STEP, lit) if hand is not None else (set(), False)
@@ -152,7 +159,8 @@ def OnStoveTick(args):
         if index in handled or not (data and data.get("itemDict")):
             continue
         if not lit:
-            _cool(blockEntityData, index, data)              # 熄着：不烤，FD 原样的件冷却（AbstractStoveBlockEntity.serverTick:107 coolItems）
+            if not still:
+                _cool(blockEntityData, index, data)          # 熄着：不烤，FD 原样的件冷却（AbstractStoveBlockEntity.serverTick:107 coolItems）
             continue
         data["cookTimer"] = (data.get("cookTimer") or COOK_TIMER) - TICK_STEP
         blockEntityData[str(index)] = data

@@ -2,8 +2,9 @@
 """Cooking - 煎锅 / 炉灶可烹饪食物、热源方块、炉灶列表（双端，纯数据）
 
 CanCookedFoodDict / CanProvideHeatBlockList / StoveList 是对外联动契约的一部分
-（下游经 ArrisFarmersDelightInterface 追加），对象身份不得改变。热源的状态条件表 HeatSourceStateDict 和它派生的 HeatSourceAuxDict
-不在契约里，但也随表同步发给客户端（Shared/Rules/SyncTables.OUTSIDE_CONTRACT），对象身份同样不能变。
+（下游经 ArrisFarmersDelightInterface 追加），对象身份不得改变。热源的状态条件表 HeatSourceStateDict 和它派生的 HeatSourceAuxDict、
+炉灶的熄灭版 StoveUnlitDict、照 JE 判"盖住了"的炉灶 StoveCoverList、火口自己画的 StoveOwnFlameList 不在契约里，但也随表同步发给客户端
+（Shared/Rules/SyncTables.OUTSIDE_CONTRACT），对象身份同样不能变；熄着时不走一步的 StoveStillList 只有服务端读。
 """
 # 基岩版有三种鸡蛋（鸡蛋、蓝色鸡蛋、棕色鸡蛋：原版物品标签 minecraft:egg 的成员），JE 1.20 只有一种。三种一视同仁：厨锅收三种
 # （配方里蛋的格子是 minecraft:egg 标签），别处也一样——能煎、只煎一面、烤架不收、是"磕开的蛋"（PotSunk.CRACKED），工作台另说（JSON 配方没改）
@@ -72,6 +73,29 @@ HeatConductorList = [
 StoveList = [
     "arris:stove"
 ]
+
+# 炉灶的熄灭版：点着的炉灶 -> 熄着的那个方块。JE 的炉灶是一个方块、点没点着是 LIT 状态；基岩版的方块状态改不了名字，熄着的是另一个方块，
+# 点火 / 灭火就是换方块（Server/StoveFire.py、StoveSwap.py：烤位上的东西、烤到哪、朝向都带过去；规则 Shared/Rules/GrillBlocks.py）。
+# 农夫乐事自己的一对，加上新接口 ext.registerStove(点着的, unlit=熄着的) 登记的。不在联动契约里（StoveList 照旧只放点着的），
+# 随表同步给客户端（熄着的也摆烤位、开站点、画烤架）
+StoveUnlitDict = {
+    "arris:stove": "arris:stove_extinguish",
+}
+
+# 上面盖住了要照 JE 处理的炉灶（点着的名字，熄着的跟着它）：盖住了放不上去、烤架上的东西掉出来、站点不开。JE 的 AbstractStoveBlock.isStoveTopCovered
+# 开头就是 instanceof StoveBlock：只有农夫乐事自己的炉灶判，继承 AbstractStoveBlock 的下游炉灶（末地乐事 2.6.1 的末地炉灶）不判；
+# ext.registerStove(..., coverCheck=True) 登记的也判（末影乐事 1.1.4 的末地石炉灶照它自己的 isStoveBlockedAbove 判）。不在联动契约里，随表同步
+StoveCoverList = [
+    "arris:stove",
+]
+
+# 火口自己画的下游炉灶（点着的名字，ext.registerStove(..., flame=False)）：农夫乐事不在它的火口放烟、火、噼啪声（Client/StoveFlame 的动画刻那一支），
+# 灶上东西的烟照旧放。末影乐事 1.1.4 的末地石炉灶火口是它自己的 END_FLAME。不在联动契约里，随表同步（客户端放火的时候读）
+StoveOwnFlameList = []
+
+# 熄着时整个不走一步的下游炉灶（点着的名字，ext.registerStove(..., unlitTicks=False)）：熄着时照原样烤的那件进度停住、不往回凉，盖住了也不掉东西
+# （JE 末影乐事 1.1.4 的 EndstoneStoveBlock.getTicker 熄着时是 null）。只有服务端读，不同步、不在联动契约里
+StoveStillList = []
 
 # 煎锅站点（沉浸式交互前置在场时）上只煎一面、不用翻的东西（HoD 的 KitchenTags.ONE_SIDED，JE 的物品标签，默认只有蛋：这边是三种蛋）。下游模组经联动契约往里追加名字
 OneSidedList = list(_EGGS)

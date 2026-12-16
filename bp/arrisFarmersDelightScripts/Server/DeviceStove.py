@@ -52,7 +52,7 @@ def view(dimensionId, blockPos, blockName, blockEntityData):
     grill = _grillOf(dimensionId, blockPos, blockEntityData)
     slots = [_slot(blockEntityData, place, grill) for place in range(Stove.STOVE_SLOTS)]
     free = len([slot for slot in slots if slot["item"] is None])
-    return {"lit": GrillBlocks.isLit(blockName), "covered": Stove.covered(dimensionId, blockPos), "slots": slots, "free": free,
+    return {"lit": GrillBlocks.isLit(blockName), "covered": Stove.covered(dimensionId, blockPos, blockName), "slots": slots, "free": free,
             "idle": free == Stove.STOVE_SLOTS}
 
 

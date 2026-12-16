@@ -20,7 +20,8 @@ TICKS_PER_SECOND = 20
 
 
 def testTheStoveIsTwoBlocksAndEveryoneAgreesWhichIsWhich():
-    assert Blocks.UNLIT_OF == {LIT: UNLIT} and Blocks.LIT_OF == {UNLIT: LIT}
+    assert Blocks.UNLIT_OF == {LIT: UNLIT} and Blocks.litOf(UNLIT) == LIT and Blocks.litOf(LIT) is None and Blocks.litOf(None) is None
+    assert Blocks.UNLIT_OF is Cooking.StoveUnlitDict, "就是那张表（新接口 registerStove 的 unlit 写它、随表同步）"
     assert Blocks.isLit(LIT) and not Blocks.isLit(UNLIT)
     assert Blocks.isUnlit(UNLIT) and not Blocks.isUnlit(LIT)
     assert Blocks.isGrill(LIT) and Blocks.isGrill(UNLIT), "点着的、熄着的都能摆烤位"

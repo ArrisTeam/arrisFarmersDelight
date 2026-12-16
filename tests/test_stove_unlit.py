@@ -138,6 +138,36 @@ def testOnlyWhatWasCookedCoolsAndNothingIsWrittenForTheRest():
     assert dict((key, data[key]) for key in before) == before, "空位、没烤过的原封不动"
 
 
+def testAStoveRegisteredWithUnlitTicksOffStandsStillWhileOut():
+    """registerStove(..., unlitTicks=False)（JE 末影乐事的 EndstoneStoveBlock.getTicker 熄着时是 null）：熄着时进度停住、不往回凉，盖住了也不掉东西；
+    点着以后照常烤（coverCheck 登记了的，点着时盖住照样掉）。农夫乐事自己的熄着的照旧冷却（上面几个用例）。"""
+    Cooking = K.fdtest.load("Shared.Data.Cooking")
+    ext = K.fdtest.load("Api.ExtensionApi.Facade").getExtensionApi("server")
+    lit, unlit = "addon:end_stove", "addon:end_stove_extinguish"
+    saved = (list(Cooking.StoveList), dict(Cooking.StoveUnlitDict), list(Cooking.StoveCoverList), list(Cooking.StoveStillList))
+    try:
+        assert ext.registerStove(lit, unlit=unlit, coverCheck=True, unlitTicks=False)["ok"]
+        manager, data = F.setup(look=False)
+        F.lay(data, 0, timer=30)
+        F.setBlock(lit)
+        K.step(10.0)
+        started = data["0"]["cookTimer"]
+        assert abs(started - 20.0) < 0.3, "点着时照常烤"
+        F.setBlock(unlit)
+        K.step(5.0)
+        assert data["0"]["cookTimer"] == started, "熄着：进度停住，不往回凉"
+        fake.world.blocks[(0, (K.STOVE[0], K.STOVE[1] + 1, K.STOVE[2]))] = "arris:cooking_pot"
+        K.step(1.0)
+        assert K.names(data)[0] == BEEF and F.groundItems() == [], "熄着：盖住了也不掉东西"
+        F.setBlock(lit)
+        K.step(0.5)
+        assert F.groundItems() == [BEEF] and K.names(data) == [None] * 6, "点着了：coverCheck 登记过的盖住照样掉"
+    finally:
+        Cooking.StoveList[:], Cooking.StoveCoverList[:], Cooking.StoveStillList[:] = saved[0], saved[2], saved[3]
+        Cooking.StoveUnlitDict.clear()
+        Cooking.StoveUnlitDict.update(saved[1])
+
+
 def testBreakingAnUnlitStoveDropsTheFoodAndForgetsTheStove():
     for blockName in (LIT, UNLIT):
         manager, data = F.setup()

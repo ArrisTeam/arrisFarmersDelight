@@ -127,7 +127,8 @@ Server/                 服务端
   PotServe              盛菜：取一份、记"做过几份"、给经验；主手拿着容器右键直接盛
   HandFrying            煎锅手放的一批（HoD Frying）：先煎贴锅面、等颠锅翻面、两面熟了留在锅里；右键放的照 FD 原样
   HandGrill             炉灶手放的每一件（HoD Grill）：逐件两面分开烤、等翻面、烤好留在灶台上；右键放的照 FD 原样
-  StoveSwap StoveFire   炉灶点火 / 灭火：点着的是 `arris:stove`、熄着的是 `arris:stove_extinguish`，换方块名等于换方块实体，StoveSwap 换之前拍炉灶自己的键（六个烤位、
+  StoveSwap StoveFire   炉灶点火 / 灭火：点着的是 `arris:stove`、熄着的是 `arris:stove_extinguish`（下游经 `registerStove(…, unlit=…)` 登记的一对同样，
+                        `Shared/Data/Cooking.StoveUnlitDict`），换方块名等于换方块实体，StoveSwap 换之前拍炉灶自己的键（六个烤位、
                         handGrill）和朝向的快照、换完写回（事件先后两种都兜；5 秒还写不上把东西丢在地上；旧方块的移除事件用 claims 挡住；换完一秒里重发世界外观），
                         StoveFire 是 `ServerItemUseOnEvent` 优先级 11 的处理：打火石、火焰弹点着，铲子、水桶熄灭（JE 的 AbstractStoveBlock.use），用上了就认领，不再放食物
   PanLook StoveLook     煎锅 / 炉灶的世界外观广播：东西、两面烤到哪、翻面 / 取走 / 放不进 / 烤好的一次性事件，发给 32 格内的人（站点开不开着都一样），
@@ -2260,6 +2261,13 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 作物暗了掉不掉（对照表 A-005 等，2026-12-07 主会话定的做法）：JE 在种下时和邻居更新时判 `canSurvive`（变暗以后要等旁边有方块变了才掉，
   没有邻居更新就一直留着、只是不长），这边在种下时和随机刻里判（见「作物生长与耕地」）：暗处的作物迟早会掉，熟了不再开随机刻的（卷心菜第 7 级）不会；
   下游往 `cropsDict` 里登记的作物照旧不判光（不知道它们在 JE 里看不看光）。
+- 下游炉灶的盖住判定（2026-12-16，能力 `stove_twins`）：照 JE，只有农夫乐事自己的炉灶（`Shared/Data/Cooking.StoveCoverList`）上面盖住了放不上、东西掉出来、
+  站点不开；JE 的 `AbstractStoveBlock.isStoveTopCovered` 开头是 `instanceof StoveBlock`，继承 `AbstractStoveBlock` 的下游炉灶（末地乐事 2.6.1 的末地炉灶）不判。
+  下游自己判的（末影乐事 1.1.4 的末地石炉灶是另写的一份，有自己的 `isStoveBlockedAbove`）登记时写 `coverCheck=True`。判不判只看这座炉灶是谁
+  （`GrillBlocks.checksCover`，熄着的跟着点着的）：经典的 `Server/Stove.covered`、设备接口、站点的 `GrillOpen` / `GrillView` 都先问它。
+  火口的火、烟和噼啪声（`Client/StoveFlame`）对 `StoveList` 里点着的炉灶都放（`StoveFlame.fireMouth`；`flame=False` 登记的火口自己画，`StoveOwnFlameList`），
+  灶上东西的烟对点着的都放（`StoveFlame.flames`）；方块 JSON 没写对应组件的引擎不发事件、也就没有。`unlitTicks=False` 登记的熄着时不冷却、不掉东西
+  （`StoveStillList`，`GrillBlocks.ticksWhenUnlit`；JE 末影乐事的末地石炉灶熄着时没有 ticker）。
 - 同一样原料几条砧板配方的先后（2026-12-16，能力 `cutting_by_tool`）：JE 的 `getMatchingRecipe` 把原料对得上的配方按成品的描述 ID 排、取第一条工具也对得上的，
   还记着上一次用的那条（`lastRecipeID`）。这边按登记的先后（精确的原料在前、标签的在后），不记上一次；新接口不收同一样原料工具重了的两条（`input_taken`），
   所以只有"一条要求某种物品类型、另一条列着这种类型的某件工具"时两种先后才会挑出不同的配方。站点里刀口计划和动作的样子按第一条（HoD 的 `plan` 也取第一条），

@@ -6,12 +6,13 @@ JE 的炉灶只有一个方块，点没点着是方块状态 LIT（AbstractStove
 点着的是 arris:stove，熄着的是另一个方块 arris:stove_extinguish（bp/netease_blocks/arris_stove_extinguish.json），点火 / 灭火就是换方块（Server/StoveSwap.py）。
 对外的两张名单不动（下游按引用读，linkage.md）：StoveList = 会烤东西的（点着的）炉灶，CanProvideHeatBlockList = 给上面的锅和煎锅热的方块，
 熄着的方块不在里面：熄着的灶上不烤、不烫脚、不给锅热。"能摆东西 / 开站点 / 要画"是另一个说法：灶方块 = 点着的 + 熄着的（GRILL_BLOCKS，活的）。
-下游往 StoveList 追加的炉灶没有熄着的孪生方块：照旧只有点着的，点不灭也灭不了（UNLIT_OF 里没有它，twinOf 回 None）。
+点着的 -> 熄着的是 Shared/Data/Cooking.StoveUnlitDict（UNLIT_OF 就是它）：农夫乐事自己的一对，加上新接口 ext.registerStove(点着的, unlit=熄着的)
+登记的下游炉灶（农夫乐事替它点火 / 灭火、换方块带东西）。只往 StoveList 追加、没登记熄灭版的炉灶照旧只有点着的，点不灭也灭不了（twinOf 回 None）。
+上面盖住了照 JE 处理（放不上、东西掉出来、站点不开）只对 Cooking.StoveCoverList 里的炉灶（checksCover）：JE 的 isStoveTopCovered 只判农夫乐事自己的 StoveBlock。
 """
-from ..Data.Cooking import StoveList
+from ..Data.Cooking import StoveCoverList, StoveList, StoveStillList, StoveUnlitDict
 
-UNLIT_OF = {"arris:stove": "arris:stove_extinguish"}      # 点着的炉灶 -> 熄着的孪生方块（我们自己的，不是对外契约）
-LIT_OF = dict((unlit, lit) for lit, unlit in UNLIT_OF.items())
+UNLIT_OF = StoveUnlitDict      # 点着的炉灶 -> 熄着的孪生方块（就是那张表：新接口登记的、客户端表同步并进来的都在里面；不是对外契约）
 
 COOL_PER_SECOND = 2.0      # 熄着时 FD 的件每刻进度 -2（AbstractStoveBlockEntity.java:147），烤的时候每刻 +1（:120）：凉得比烤得快一倍；都按真实时间
 
@@ -28,8 +29,15 @@ def isLit(blockName):
     return blockName in StoveList
 
 
+def litOf(blockName):
+    """熄着的方块 -> 它点着时是哪个方块；不是熄着的炉灶是 None（表是活的，每次现查：几座炉灶，几条）。"""
+    if not blockName:
+        return None
+    return next((lit for lit, unlit in UNLIT_OF.items() if unlit == blockName), None)
+
+
 def isUnlit(blockName):
-    return blockName in LIT_OF
+    return litOf(blockName) is not None
 
 
 def isGrill(blockName):
@@ -38,8 +46,36 @@ def isGrill(blockName):
 
 
 def twinOf(blockName):
-    """点火 / 灭火要换成的方块：点着的 -> 熄着的，熄着的 -> 点着的；没有孪生方块的炉灶（下游追加的）是 None。"""
-    return UNLIT_OF.get(blockName) or LIT_OF.get(blockName)
+    """点火 / 灭火要换成的方块：点着的 -> 熄着的，熄着的 -> 点着的；没有孪生方块的炉灶（只往 StoveList 追加、没登记熄灭版的）是 None。"""
+    return UNLIT_OF.get(blockName) or litOf(blockName) if blockName else None
+
+
+def checksCover(blockName):
+    """这座炉灶上面盖住了要不要照 JE 处理（放不上去、烤架上的东西掉出来、站点不开）：点着的在 StoveCoverList 里，或者熄着的、点着时在里面。
+    JE 的 AbstractStoveBlock.isStoveTopCovered 开头就是 instanceof StoveBlock，下游继承 AbstractStoveBlock 的炉灶不判（Cooking.StoveCoverList）。"""
+    return bool(blockName) and (blockName in StoveCoverList or litOf(blockName) in StoveCoverList)
+
+
+def ticksWhenUnlit(blockName):
+    """熄着的这座炉灶还走不走一步（照原样烤的那件往回凉、盖住了掉东西，JE 的 AbstractStoveBlockEntity.serverTick 熄着也跑）：
+    点着的、农夫乐事自己的熄着的都走；ext.registerStove(..., unlitTicks=False) 登记的熄着时不走（StoveStillList：JE 里熄着时没有 ticker）。"""
+    return litOf(blockName) not in StoveStillList
+
+
+def twinProblem(lit, unlit):
+    """ext.registerStove(lit, unlit=unlit) 登记熄灭版之前查：两个是同一个方块、熄灭版本身是点着的炉灶、熄灭版已经是别的炉灶的、
+    这座炉灶已经有别的熄灭版、点着的这个是别的炉灶的熄灭版，都不行（一个方块只能在一对里当一个角色）。返回哪里不对（文字）；没问题是 None。"""
+    if unlit == lit:
+        return "熄灭版和点着的是同一个方块"
+    if unlit in StoveList:
+        return "熄灭版 %s 是一座点着的炉灶（在 StoveList 里）" % unlit
+    if litOf(unlit) not in (None, lit):
+        return "%s 已经是 %s 的熄灭版" % (unlit, litOf(unlit))
+    if UNLIT_OF.get(lit) not in (None, unlit):
+        return "%s 已经有熄灭版 %s" % (lit, UNLIT_OF[lit])
+    if litOf(lit) is not None:
+        return "%s 是 %s 的熄灭版" % (lit, litOf(lit))
+    return None
 
 
 class GrillBlocks(object):
@@ -51,14 +87,18 @@ class GrillBlocks(object):
         return isGrill(blockName)
 
     def __iter__(self):
-        return iter(list(StoveList) + sorted(LIT_OF))
+        return iter(self._all())
 
     def __len__(self):
-        return len(StoveList) + len(LIT_OF)
+        return len(self._all())
 
     def __getitem__(self, index):
         """原来 STOVE_BLOCKS 就是 StoveList 这个列表：按下标取（第 0 个还是 arris:stove）、切片的写法照旧能用。"""
-        return (list(StoveList) + sorted(LIT_OF))[index]
+        return self._all()[index]
+
+    @staticmethod
+    def _all():
+        return list(StoveList) + sorted(set(UNLIT_OF.values()))
 
     def __repr__(self):
         return "GrillBlocks(%r)" % (list(self),)

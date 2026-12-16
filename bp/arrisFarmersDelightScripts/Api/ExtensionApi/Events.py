@@ -52,6 +52,7 @@ SERVER_CAPABILITIES = frozenset([
     "heat_sources",              # ext.registerHeatSource
     "heat_source_states",        # ext.registerHeatSource 的 states：带状态条件的热源（盛着熔岩的炼药锅那样，"方块 + 状态"）
     "stoves",                    # ext.registerStove（点着的炉灶方块）
+    "stove_twins",               # ext.registerStove 的 unlit / coverCheck / flame / unlitTicks：熄灭版（替它点火灭火、换方块带东西）、照 JE 判盖住、火口、熄着时走不走
     "compostables",              # ext.registerCompostable
     "item_tags",                 # ext.tags（标签的只读查询、词表的名字常量）
     "crop_farming",              # ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获（替玩家种地的模组用）

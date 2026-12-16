@@ -5,14 +5,16 @@
 这几个登记口是给没法用标签的情况。登记就是往旧接口的那几张表里追加（knifeList、CanProvideHeatBlockList、StoveList、ComposterItemDict），
 表同步照旧发给客户端（堆肥表只有服务端读，不同步）；已经在表里的不重复加，照样返回 ok。只在服务端（客户端返回 server_only，不抛）。
 热源带状态条件（registerHeatSource 的 states）时写的是状态条件表 HeatSourceStateDict，不进名单（见那个方法）。
-炉灶只登记点着的那个方块（会烤东西、给热）：熄灭的孪生方块和点火 / 灭火的换方块是另一回事，以后再开。
+炉灶登记点着的那个方块（进 StoveList）；给了熄灭版（unlit）农夫乐事替它点火 / 灭火、换方块带东西（StoveUnlitDict），coverCheck 照 JE 判盖住（StoveCoverList），
+flame=False 火口自己画（StoveOwnFlameList），unlitTicks=False 熄着时不走一步（StoveStillList）。
 返回 {"ok", "error", "id"}（"id" 是登记的名字；states 写错时另带 "message"）。
 """
 from ...Shared.Data import Tags as Vocabulary
-from ...Shared.Data.Cooking import CanProvideHeatBlockList, HeatSourceStateDict, StoveList
+from ...Shared.Data.Cooking import (CanProvideHeatBlockList, HeatSourceStateDict, StoveCoverList, StoveList, StoveOwnFlameList,
+                                    StoveStillList, StoveUnlitDict)
 from ...Shared.Data.Cutting import knifeList
 from ...Shared.Data.Farming import ComposterItemDict
-from ...Shared.Rules import BoardStation, HeatStates, ItemTags
+from ...Shared.Rules import BoardStation, GrillBlocks, HeatStates, ItemTags
 from ...Shared.Rules.TableWire import INT_TYPES, isInt
 
 try:
@@ -79,9 +81,35 @@ class Registries(object):
         HeatSourceStateDict[found] = conditions
         return _answer(True, None, found)
 
-    def registerStove(self, blockName):
-        """这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它）：追加进 StoveList。方块要像农夫乐事的炉灶一样带方块实体（六个烤位存在里面）。"""
-        return self._append(blockName, StoveList)
+    def registerStove(self, blockName, unlit=None, coverCheck=False, flame=True, unlitTicks=True):
+        """这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它）：追加进 StoveList。方块要像农夫乐事的炉灶一样带方块实体（六个烤位存在里面）。
+        unlit（熄着的那个方块，可以不给）：写进 StoveUnlitDict，农夫乐事替它点火 / 灭火（打火石、火焰弹点着熄着的，铲子、水桶熄灭点着的，Server/StoveFire），
+        换方块时六个烤位、烤到哪、手放的进度和朝向原样带过去（Server/StoveSwap）；熄着的也收食物、开站点、拆了掉东西，只是不烤、不烫脚、不给热。
+        写法不对是 invalid_name；和已有的炉灶对不上（同一个方块、熄灭版是点着的炉灶、已经是别的炉灶的熄灭版、这座炉灶已经有别的熄灭版）是 invalid_twin，
+        带 message。coverCheck 为真：上面盖住了照农夫乐事自己的炉灶处理（放不上、烤架上的东西掉出来、站点不开，StoveCoverList）；JE 里只有农夫乐事
+        自己的 StoveBlock 判，继承 AbstractStoveBlock 的下游炉灶不判，所以缺省不判；只能打开、不能关掉（再登记一次不带它不会把已经打开的关掉）。
+        flame=False：农夫乐事不在它的火口放烟、火、噼啪声（火口自己画：末影乐事的末地石炉灶是 END_FLAME），灶上东西的烟照旧（StoveOwnFlameList）。
+        unlitTicks=False：熄着时整个不走一步，照原样烤的那件进度停住、盖住了也不掉东西（StoveStillList；JE 里熄着时没有 ticker 的炉灶）。
+        这两个也只能关、不能再开。"""
+        if self._side != "server":
+            return _answer(False, "server_only", blockName)
+        found = _name(blockName)
+        twin = _name(unlit) if unlit is not None else None
+        if found is None or (unlit is not None and twin is None):
+            return _answer(False, "invalid_name", blockName if found is None else found)
+        problem = GrillBlocks.twinProblem(found, twin) if twin is not None else None
+        if problem is not None:
+            answer = _answer(False, "invalid_twin", found)
+            answer["message"] = problem
+            return answer
+        if found not in StoveList:
+            StoveList.append(found)
+        if twin is not None:
+            StoveUnlitDict[found] = twin
+        for wanted, names in ((coverCheck, StoveCoverList), (not flame, StoveOwnFlameList), (not unlitTicks, StoveStillList)):
+            if wanted and found not in names:
+                names.append(found)
+        return _answer(True, None, found)
 
     def registerCompostable(self, itemName, chance, aux=0):
         """这件物品能放进原版堆肥桶，chance 是让桶升一层的概率（百分数，大于 0、不超过 100）：写进 ComposterItemDict。"""

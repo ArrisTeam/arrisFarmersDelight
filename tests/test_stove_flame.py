@@ -192,6 +192,23 @@ def testOnlyTheLitStoveIsOursTheUnlitOneAndOtherBlocksGetNothing():
         assert world.sounds == [] and StoveFlame.random.values == [0.0, 0.5, 0.5], "不认的方块连骰子都不掷"
 
 
+def testADownstreamLitStoveHasTheSameFlameAndSmoke():
+    """StoveList 里点着的下游炉灶（ext.registerStove 登记的、旧接口追加的）也有火口的火、烟和灶上东西的烟（JE 末地乐事的末地炉灶 animateTick 和 FD 的一样）；
+    引擎发不发这两个事件看它的方块 JSON 写没写那两个组件。熄着的照旧没有。"""
+    Cooking = fdtest.load("Shared.Data.Cooking")
+    Cooking.StoveList.append("othermod:stove")
+    try:
+        _reset(dice=(0.5, 0.25, 0.75))
+        made = _animate(blockName="othermod:stove")
+        assert [identifier for identifier, _ in made] == [Flame.SMOKE, Flame.FLAME]
+        _reset(dice=(0.0,))
+        world.blocks[POS] = ("othermod:stove", 2)
+        _lay([0])
+        assert len(_clientTick(blockName="othermod:stove")) == Flame.ITEM_SMOKE_PUFFS
+    finally:
+        Cooking.StoveList.remove("othermod:stove")
+
+
 # ---------------------------------------------------------------- 灶上东西的烟（ModBlockEntityTickClientEvent）
 
 def testAPieceMakesThreeSmokesWithAFifthOfTheChancePerTickAtThePlaceJavaPutsThem():

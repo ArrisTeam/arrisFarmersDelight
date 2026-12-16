@@ -10,7 +10,7 @@ JE 的 StationManager 在服务端又测一遍站点的 openCondition（HoD 的 
 from ...Server.Helpers.Engine import GetBlockAux, GetBlockName, GetCarriedItem
 from ...Server.Helpers.Items import GetItemType
 from ...Shared.Rules import GrillStation as Rules
-from ...Shared.Rules import StoveCover, StoveFacing
+from ...Shared.Rules import GrillBlocks, StoveCover, StoveFacing
 
 
 def facingOf(dimensionId, pos):
@@ -20,8 +20,9 @@ def facingOf(dimensionId, pos):
 
 
 def isCovered(dimensionId, pos):
-    """炉灶上面盖着东西（锅、煎锅、别的方块；空气和液体不算，Shared/Rules/StoveCover）：烤架是它们的，什么也不收、也不开站点。"""
-    return StoveCover.covers(GetBlockName((pos[0], pos[1] + 1, pos[2]), dimensionId))
+    """炉灶上面盖着东西（锅、煎锅、别的方块；空气和液体不算，Shared/Rules/StoveCover）：烤架是它们的，什么也不收、也不开站点。
+    只对照 JE 判盖住的炉灶（GrillBlocks.checksCover：HoD 的 StoveCooking.isCovered 问的就是 FD 只判 StoveBlock 的 isStoveTopCovered）。"""
+    return GrillBlocks.checksCover(GetBlockName(pos, dimensionId)) and StoveCover.covers(GetBlockName((pos[0], pos[1] + 1, pos[2]), dimensionId))
 
 
 def opensStation(playerId, dimensionId, pos):

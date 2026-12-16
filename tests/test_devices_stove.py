@@ -81,6 +81,34 @@ def testOnlyGrillableThingsAndOnlyAnUncoveredStove():
     assert _insert(item(BEEF, 1))["ok"], "上半砖不盖住烤架"
 
 
+def testOnlyAStoveThatChecksForACoverIsCoveredLikeJava():
+    """JE 的 isStoveTopCovered 开头是 instanceof StoveBlock：下游的炉灶上面放着砧板也照样收东西，view 的 covered 一直是 False；
+    registerStove(..., coverCheck=True) 登记过的照农夫乐事自己的判（熄着的跟着点着的）。"""
+    Cooking = K.fdtest.load("Shared.Data.Cooking")
+    ext = K.Facade.getExtensionApi("server")
+    lit, unlit = "addon:end_stove", "addon:end_stove_extinguish"
+    saved = (list(Cooking.StoveList), dict(Cooking.StoveUnlitDict), list(Cooking.StoveCoverList))
+    try:
+        assert ext.registerStove(lit, unlit=unlit)["ok"]
+        for name in (lit, unlit):
+            K.reset()
+            K.placeStove(name=name)
+            world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "arris:cutting_board")
+            view = devices.view(POS, 0)
+            assert view["covered"] is False and view["lit"] is (name == lit), name
+            assert _insert(item(BEEF, 1))["ok"], name
+        assert sorted(devices.blocks()["stove"]) == sorted(["arris:stove", lit, "arris:stove_extinguish", unlit]), "熄灭版也是炉灶"
+        assert ext.registerStove(lit, coverCheck=True)["ok"]
+        K.reset()
+        K.placeStove(name=unlit)
+        world.setBlock(ABOVE[0], ABOVE[1], ABOVE[2], "arris:cutting_board")
+        assert devices.view(POS, 0)["covered"] is True and _insert(item(BEEF, 1))["error"] == "covered"
+    finally:
+        Cooking.StoveList[:], Cooking.StoveCoverList[:] = saved[0], saved[2]
+        Cooking.StoveUnlitDict.clear()
+        Cooking.StoveUnlitDict.update(saved[1])
+
+
 def testAnUnlitStoveStillTakesFood():
     K.reset()
     K.placeStove(name="arris:stove_extinguish")

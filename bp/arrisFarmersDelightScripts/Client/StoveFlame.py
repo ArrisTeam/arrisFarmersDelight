@@ -38,8 +38,9 @@ def _emit(identifier, spot, count=1):
 
 @Listen("BlockAnimateRandomTickEvent")
 def OnStoveAnimateTick(args):
-    # 这个事件对所有带该组件的自定义方块都来（闪亮沙拉也在听），别的方块不归这里
-    if args["blockName"] != Flame.BLOCK:
+    # 这个事件对所有带该组件的自定义方块都来（闪亮沙拉也在听），别的方块不归这里；点着的炉灶都有（下游的也是），
+    # ext.registerStove(..., flame=False) 登记的火口自己画（Flame.fireMouth）
+    if not Flame.fireMouth(args["blockName"]):
         return
     pos = args["blockPos"]
     if random.random() < Flame.CRACKLE_CHANCE:
@@ -51,7 +52,7 @@ def OnStoveAnimateTick(args):
 
 @Listen("ModBlockEntityTickClientEvent")
 def OnStoveClientTick(args):
-    if _state["muted"] or args["blockName"] != Flame.BLOCK:
+    if _state["muted"] or not Flame.flames(args["blockName"]):
         return
     pos = (args["posX"], args["posY"], args["posZ"])
     slots = [index for index in Flame.occupiedSlots(BlockItems.itemsAt(args["dimensionId"], pos)) if random.random() < Flame.ITEM_SMOKE_CHANCE]

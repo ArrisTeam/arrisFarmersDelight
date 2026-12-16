@@ -11,7 +11,9 @@
 以后门面上加的接口各自登记能力名（Events 的两张表），别的模组先 hasCapability 再调。
 接口：
     ext.recipes              配方：厨锅、砧板、营火烹饪的登记 / 查询 / 删除（Recipes.py）
-    ext.registerKnife(物品名) / registerHeatSource(方块名, states=None) / registerStove(方块名) / registerCompostable(物品名, 概率, aux=0)
+    ext.registerKnife(物品名) / registerHeatSource(方块名, states=None) / registerCompostable(物品名, 概率, aux=0)
+    ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)
+                             炉灶（Registries.py）：熄灭版、盖住判定、火口自己画、熄着时走不走一步（能力 stove_twins）
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）
     ext.isKnife(物品)        这件东西算不算刀（两端，能力 knife_query）：和砧板、刀切蛋糕、刀收稻草……问的同一条规则（Shared/Rules/Knives.isKnife）
     ext.tags                 标签的只读查询和词表的名字（Registries.TagView）
@@ -85,8 +87,8 @@ class ExtensionApiFacade(object):
     def registerHeatSource(self, blockName, states=None):
         return self._registries.registerHeatSource(blockName, states)
 
-    def registerStove(self, blockName):
-        return self._registries.registerStove(blockName)
+    def registerStove(self, blockName, unlit=None, coverCheck=False, flame=True, unlitTicks=True):
+        return self._registries.registerStove(blockName, unlit, coverCheck, flame, unlitTicks)
 
     def registerCompostable(self, itemName, chance, aux=0):
         return self._registries.registerCompostable(itemName, chance, aux)

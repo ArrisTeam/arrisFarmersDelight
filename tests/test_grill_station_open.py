@@ -54,6 +54,25 @@ def testAPotOrASkilletOnTopRefusesTheOpenOnTheServer():
         assert not manager.stations and not manager.sessions, "被拒的开站不留站点实例"
 
 
+def testADownstreamStoveIsNotCoveredLikeJava():
+    """JE 的 isStoveTopCovered（HoD 的 StoveCooking.isCovered 问的就是它）只判农夫乐事自己的 StoveBlock：下游的炉灶上面放着锅也开站；
+    registerStove(..., coverCheck=True) 登记过的照农夫乐事自己的判。"""
+    Cooking = K.fdtest.load("Shared.Data.Cooking")
+    Cooking.StoveList.append("addon:big_stove")
+    try:
+        manager, data = K.setup(covered="arris:cooking_pot")
+        fake.world.blocks[(0, K.STOVE)] = "addon:big_stove"
+        assert GrillOpen.isCovered(0, K.STOVE) is False and manager.open("a", list(K.STOVE)), "下游的炉灶不判盖住"
+        Cooking.StoveCoverList.append("addon:big_stove")
+        manager, data = K.setup(covered="arris:cooking_pot")
+        fake.world.blocks[(0, K.STOVE)] = "addon:big_stove"
+        assert GrillOpen.isCovered(0, K.STOVE) is True and not manager.open("a", list(K.STOVE)), "coverCheck 登记过的照农夫乐事自己的判"
+    finally:
+        Cooking.StoveList.remove("addon:big_stove")
+        if "addon:big_stove" in Cooking.StoveCoverList:
+            Cooking.StoveCoverList.remove("addon:big_stove")
+
+
 def testWhatTheClientRuleRefusesInTheHandIsRefusedOnTheServerToo():
     for held in ("minecraft:flint_and_steel", "minecraft:iron_shovel", "minecraft:water_bucket", "minecraft:oak_planks",
                  "minecraft:stick"):

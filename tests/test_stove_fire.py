@@ -205,6 +205,35 @@ def testADownstreamStoveHasNoTwinSoItNeitherGoesOutNorGetsTouched():
         Cooking.StoveList.remove("addon:big_stove")
 
 
+def testARegisteredTwinIsPutOutAndLitLikeFarmersDelightsOwnStove():
+    """ext.registerStove(点着的, unlit=熄着的) 登记的下游炉灶（能力 stove_twins）：农夫乐事替它灭火、点火，烤位上的东西、手放的进度、朝向原样带过去，
+    换方块那一下旧方块的移除不当拆炉灶。"""
+    Cooking = K.fdtest.load("Shared.Data.Cooking")
+    ext = K.fdtest.load("Api.ExtensionApi.Facade").getExtensionApi("server")
+    lit, unlit = "addon:end_stove", "addon:end_stove_extinguish"
+    saved = (list(Cooking.StoveList), dict(Cooking.StoveUnlitDict))
+    try:
+        assert ext.registerStove(lit, unlit=unlit) == {"ok": True, "error": None, "id": lit}
+        manager, data = F.setup(look=False)
+        F.setBlock(lit)
+        F.facing(2)
+        before = _seed(data)
+        F.give("a", F.SHOVEL, 1, durability=200)
+        args, handled = F.use()
+        assert F.blockName() == unlit and handled is True and args["ret"] is True, "灭了"
+        assert F.kept(F.data()) == before and fake.states[F.KEY]["direction"] == 2 and F.groundItems() == [], "东西、朝向带过去，没掉东西"
+        assert F.held()["durability"] == 199 and F.sounds() == ["random.fizz"]
+        F.give("a", F.FLINT, 1, durability=65)
+        args, handled = F.use()
+        assert F.blockName() == lit and handled is True and F.held()["durability"] == 64, "点着了"
+        _sameFood(F.data(), before)
+        assert F.groundItems() == []
+    finally:
+        Cooking.StoveList[:] = saved[0]
+        Cooking.StoveUnlitDict.clear()
+        Cooking.StoveUnlitDict.update(saved[1])
+
+
 def testHoldingTheButtonDoesNotToggleItAgain():
     """按住右键引擎每刻重发：冷却里的重发也要取消引擎自己那一下，但不会再点、再灭。"""
     manager, data = F.setup(look=False)

@@ -11,10 +11,11 @@ JE（FD 1.20）：
 netease:block_entity 的 client_tick（ModBlockEntityTickClientEvent，每秒 20 次）给出每刻；这里只管概率和位置，放粒子放声音在 Client/StoveFlame.py。
 炉灶的正面朝哪、六个烤位在哪都是已有的规则（StoveFacing、BlockDisplay.STOVE_SLOTS），aux 怎么读成朝向只有 Placement.directionOfAux 一处。
 """
-from . import StoveFacing
+from ..Data.Cooking import StoveOwnFlameList
+from . import GrillBlocks, StoveFacing
 from .BlockDisplay import STOVE_SLOTS, isItem
 
-BLOCK = "arris:stove"                     # 点着的炉灶；熄着的孪生方块不放（animateTick / particleTick 都只在 LIT 时）。下游的炉灶是别的模组的方块，写它们自己的 JSON
+BLOCK = "arris:stove"                     # 农夫乐事自己点着的炉灶；熄着的孪生方块不放（animateTick / particleTick 都只在 LIT 时）
 CRACKLE = "block.campfire.crackle"        # FD 的 block.stove.crackle 在 sounds.json 里就是原版营火噼啪声
 FLAME = "arris:stove_flame"               # JE 的 ParticleTypes.FLAME：rp/particles/arris_stove_flame.json（原版的 basic_flame_particle 要手动发射，只 Create 不出粒子）
 SMOKE = "arris:stove_smoke"               # JE 的 ParticleTypes.SMOKE：rp/particles/arris_stove_smoke.json（同上）
@@ -26,6 +27,19 @@ ITEM_SMOKE_CHANCE = 0.2                   # StoveBlockEntity.java:30 nextFloat()
 ITEM_SMOKE_PUFFS = 3                      # :42 每次 3 颗
 ITEM_SMOKE_HEIGHT = 1.0                   # :39 worldPosition.getY() + 1.0
 PARTICLE_RANGE = 32.0                     # 离镜头超过这么远（格）不放粒子
+
+
+def flames(blockName):
+    """这个方块有没有炉灶自己的火：灶上东西的烟（ModBlockEntityTickClientEvent）给点着的炉灶（StoveList：农夫乐事自己的、ext.registerStove 登记的、
+    旧接口追加的），熄着的没有；火口的烟、火、噼啪声另看 fireMouth。两样各跟各的事件：下游的炉灶在方块 JSON 里写了
+    netease:block_animate_random_tick（trigger_rate 1）引擎才发火口那一个、写了 netease:block_entity 的 client_tick 才发东西冒烟那一个（照 arris:stove 的写法）。"""
+    return GrillBlocks.isLit(blockName)
+
+
+def fireMouth(blockName):
+    """火口的烟、火、噼啪声（BlockAnimateRandomTickEvent）农夫乐事放不放：点着的炉灶都放（JE 末地乐事的末地炉灶 animateTick 和农夫乐事的一模一样），
+    ext.registerStove(..., flame=False) 登记的不放（Cooking.StoveOwnFlameList：火口自己画，末影乐事的末地石炉灶是 END_FLAME）。"""
+    return flames(blockName) and blockName not in StoveOwnFlameList
 
 
 def frontOf(aux):

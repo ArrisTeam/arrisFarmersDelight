@@ -212,6 +212,7 @@ except Exception:
 | `heat_sources` | 服务端 | `ext.registerHeatSource`（§6） |
 | `heat_source_states` | 服务端 | `ext.registerHeatSource(方块名, states=...)`：带状态条件的热源（§6.1） |
 | `stoves` | 服务端 | `ext.registerStove`（§6） |
+| `stove_twins` | 服务端 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)`：农夫乐事替下游炉灶点火 / 灭火、换方块时带着烤位上的东西；盖住判定照 JE 只对要判的炉灶；火口的火、烟和噼啪声谁画；熄着时走不走一步（§6.3） |
 | `compostables` | 服务端 | `ext.registerCompostable`（§6） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
@@ -245,6 +246,7 @@ except Exception:
 | `invalid_name` | §6 的登记口：名字不是 `命名空间:名字`（或 aux 不对） | |
 | `invalid_chance` | `registerCompostable` 的概率不在 (0, 100] 里 | |
 | `invalid_states` | `registerHeatSource` 的 `states` 写法不对（§6.1） | `message`：哪里不对 |
+| `invalid_twin` | `registerStove` 的 `unlit` 和已有的炉灶对不上：和点着的是同一个方块、它本身是点着的炉灶、已经是别的炉灶的熄灭版、这座炉灶已经有别的熄灭版（§6.3） | `message`：哪里不对 |
 
 客户端调登记类方法一律返回 `server_only`、不抛异常：两端可以共用同一份登记代码。
 
@@ -466,13 +468,13 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 | --- | --- |
 | `ext.registerKnife(物品名)` | 这件物品算刀（砧板上切东西、刀杀生物多掉东西、切蛋糕……），追加进 `knifeList` |
 | `ext.registerHeatSource(方块名, states=None)` | 这个方块给厨锅、煎锅加热。不给 `states`：不看方块状态，追加进 `CanProvideHeatBlockList`；给了 `states`：只在满足状态条件时热（§6.1） |
-| `ext.registerStove(方块名)` | 这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它），追加进 `StoveList`；方块要像农夫乐事的炉灶一样带方块实体 |
+| `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)` | 这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它），追加进 `StoveList`；方块要像农夫乐事的炉灶一样带方块实体。后面四个可选参数见 §6.3（能力 `stove_twins`） |
 | `ext.registerCompostable(物品名, 概率, aux=0)` | 这件物品能放进原版堆肥桶，概率是让桶升一层的百分数（大于 0、不超过 100），写进 `ComposterItemDict` |
 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
 - 名字写 `命名空间:名字`；已经在表里的不重复加，照样返回 `ok`。返回 §4 的字典，`"id"` 是登记的名字。
-- 炉灶只登记点着的那个方块。熄灭的孪生方块、点火 / 灭火换方块这一套这一版不开。
+- 炉灶不给 `unlit` 时只登记点着的那个方块（和以前一样）：没有熄灭版，农夫乐事不替它点火、灭火。给了见 §6.3。
 
 ### 6.1 带状态条件的热源（能力 `heat_source_states`）
 
@@ -511,6 +513,48 @@ ext.isKnife("mymod:jade_knife")            # True / False；也收物品字典�
 给的不是一件物品（物品字典照 §11.5 的 `item` 查：`count` 是 0、`newAuxValue` 不是整数……）是 `False`，不抛。客户端也能问：刀表是表同步过来的
 （玩家进服之后才有别的模组经 `registerKnife` 加的刀），标签问本端的引擎。别再自己读兼容入口的 `knifeList`、自己拼标签判断：农夫乐事以后认刀的规矩变了，
 问这里的跟着变。
+
+### 6.3 下游炉灶：熄灭版、盖住判定、火、熄着时（能力 `stove_twins`）
+
+```python
+if ext.hasCapability("stove_twins"):
+    ext.registerStove("ends_delight:end_stove", unlit="ends_delight:end_stove_extinguish")
+```
+
+JE 的炉灶是一个方块，点没点着是方块状态 `LIT`；基岩版的方块状态改不了名字，熄着的是另一个方块（农夫乐事自己的是 `arris:stove` 和 `arris:stove_extinguish`）。
+给了 `unlit`，农夫乐事对你的炉灶做的和对自己的一样：
+
+- **点火 / 灭火**（JE 的 `AbstractStoveBlock.use`）：熄着的拿打火石（磨 1 点耐久）、火焰弹（少一个）点着，点着的拿铲子（磨 1 点）、水桶（换成空桶）熄灭，
+  照 JE 的声音；创造模式不扣；潜行拿着东西右键是物品自己的用法，不点不灭。用上了就不再往烤架上放东西，引擎自己那一下（放火、倒水）也不要。
+- **换方块时东西跟着走**：六个烤位上的东西、烤到哪、沉浸式交互前置的手放进度、朝向（`direction` 状态）原样带到另一个方块上；换的那一下旧方块的移除事件不当拆炉灶，
+  东西不掉出来。新方块的方块实体一直建不出来（5 秒）就把东西丢在炉灶的位置，不让它凭空没了。
+- **熄着的也算炉灶**：收食物（右键、`ext.devices` 的 `stove.item`）、开炉灶站点、画烤架上的东西、拆了掉东西、活塞推不动；只是不烤（照原样烤的那件每秒往回凉 2 秒，
+  JE 的 `coolItems`）、不烫脚、不给上面的锅热。`ext.devices.blocks()["stove"]` 里有它，`view` 的 `lit` 是 `False`。
+- 熄着的方块 JSON 要有：`netease:block_entity`（`tick: true`，每步冷却）、`netease:face_directional`（`type: direction`，朝向跟着带）、
+  `netease:listen_block_remove`（拆了掉东西）；不写 `netease:on_stand_on`（熄着的不烫脚）。点着的那个照 `arris:stove` 的写法（还要 `netease:on_stand_on`）。
+  照农夫乐事自己的写法，熄着的掉落表掉点着的那个炉灶物品、不进创造栏。
+- 写法不对是 `invalid_name`；`unlit` 和已有的炉灶对不上（和点着的是同一个方块、它本身在 `StoveList` 里、已经是别的炉灶的熄灭版、这座炉灶已经有别的熄灭版）
+  是 `invalid_twin`，带 `message`，什么都不改。同一对再登记一次照样 `ok`。熄灭版随表同步给客户端（站点、画烤架要认它），最晚约 5 秒到。
+
+**盖住判定**（`coverCheck`）：上面那格盖住了烤架（锅、煎锅、砧板、地毯、下半砖……；上半砖、开着的活板门不算）时，农夫乐事自己的炉灶放不上东西、
+烤架上的东西掉出来、炉灶站点不开、`ext.devices.view` 的 `covered` 是 `True`。JE 的 `isStoveTopCovered` 开头就是 `instanceof StoveBlock`：
+**只判农夫乐事自己的炉灶**，继承 `AbstractStoveBlock` 的下游炉灶（末地乐事 2.6.1 的末地炉灶）上面放什么都照样放、照样烤——所以 `coverCheck` 缺省是 `False`，
+没登记 `coverCheck=True` 的炉灶（不管给没给 `unlit`、是不是旧接口追加的）`covered` 一直是 `False`。你的炉灶在 JE 里自己判盖住（末影乐事 1.1.4 的末地石炉灶照它自己的
+`isStoveBlockedAbove` 判）就写 `coverCheck=True`。只能打开、不能关掉：之后再登记一次不带它，不会把已经打开的关掉。
+
+**火口的火、烟和噼啪声**（JE 的 `StoveBlock.animateTick`、`StoveBlockEntity.particleTick`）：`StoveList` 里点着的炉灶都有，下游的也是，熄着的没有。两样**各跟各的事件**：
+- 火口：正面（`direction` 那一面）随机高度放一颗烟一颗火，1/10 的概率响营火的噼啪声。跟着 `BlockAnimateRandomTickEvent`：点着的方块 JSON 写了
+  `netease:block_animate_random_tick`（`send_event: true`、`trigger_rate: 1.0`）引擎才发。火是原版的火焰粒子（`arris:stove_flame`），末地乐事的末地炉灶在 JE 里也是。
+  **`flame=False`**：农夫乐事不放这座炉灶火口的烟、火、噼啪声，你自己画（末影乐事的末地石炉灶是 `END_FLAME`：照样写这个组件，自己收这个事件放）。
+- 灶上每件东西每刻 20% 冒 3 颗烟（沉浸式交互前置的炉灶站点在场时这一圈烟交给站点）：跟着 `ModBlockEntityTickClientEvent`，`netease:block_entity` 写了
+  `client_tick: true` 引擎才发。`flame=False` 不管这一样。
+- 两个组件都不写就都没有（以前就是这样）。
+
+**熄着时**（`unlitTicks`）：农夫乐事自己的炉灶熄着时照 JE 的 `serverTick` 还走：照原样烤的那件每秒往回凉 2 秒（`coolItems`），盖住了照样掉东西。
+**`unlitTicks=False`**：熄着时这座炉灶整个不走一步，进度停住不往回凉，盖住了也不掉东西（末影乐事 1.1.4 的 `EndstoneStoveBlock.getTicker` 熄着时是 `null`）。
+点着以后照常。`ext.devices.view` 里它的 `remaining` 也停住。
+
+`coverCheck`、`flame`、`unlitTicks` 都**只能从缺省改过去、不能改回来**：之后再登记一次不带它们，不会把已经改过的改回去（农夫乐事自己的炉灶也不会被谁关掉盖住判定）。
 
 ---
 
@@ -642,7 +686,7 @@ ext.devices.blocks()
 ```
 
 设备代码认的全部方块，每次给新字典。煎锅是放在地上的那个方块；炉灶是农夫乐事认的全部灶方块：点着的（`StoveList`，`ext.registerStove` 登记的也在）
-和熄着的 `arris:stove_extinguish`。拿它按调色板扫附近的方块，再逐个 `view`。
+和熄着的（`arris:stove_extinguish`，`registerStove(..., unlit=...)` 登记的熄灭版也在，§6.3）。拿它按调色板扫附近的方块，再逐个 `view`。
 
 ### 11.3 view(blockPos, dimensionId)
 
@@ -696,7 +740,7 @@ ext.devices.blocks()
 | 键 | 含义 |
 | --- | --- |
 | `lit` | 点着没有（熄着的是 `arris:stove_extinguish`） |
-| `covered` | 上面那格盖住了烤架（锅、煎锅、砧板、地毯、下半砖……；上半砖、开着的活板门不算），盖住了放不上去，烤架上原有的东西也会掉出来 |
+| `covered` | 上面那格盖住了烤架（锅、煎锅、砧板、地毯、下半砖……；上半砖、开着的活板门不算），盖住了放不上去，烤架上原有的东西也会掉出来。只有照 JE 判盖住的炉灶才会是 `True`（农夫乐事自己的、`registerStove(..., coverCheck=True)` 登记的，§6.3），别的炉灶一直是 `False` |
 | `slots` | 6 个烤位，列表长度恒为 6；每个是 `{"item": 物品字典或 None, "result": 烤成什么或 None, "remaining": 秒或 None, "total": 秒或 None, "done": 烤好了还留在烤位上}`。`remaining` / `total` 只对照原样烤的那件有数（一件 30 秒，熄着时往回凉）；`done` 只在沉浸式交互前置的手动翻面模式里出现（那种烤位 `remaining` / `total` 是 `None`） |
 | `free` | 空烤位个数 |
 | `idle` | 6 个烤位都空 |

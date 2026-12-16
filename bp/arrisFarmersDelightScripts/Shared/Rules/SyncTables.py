@@ -34,6 +34,9 @@ TABLES = (
     ("HeatSourceStateDict", MAP, Cooking.HeatSourceStateDict),              # 热源的状态条件：客户端据此知道哪些方块要按 aux 判（HeatSources.heatsByAux）
     ("HeatSourceAuxDict", MAP, Cooking.HeatSourceAuxDict),                  # 上一张派生的满足条件的 aux（服务端 Server/HeatAux 算）：手持煎锅"身边有没有热源"
     ("CuttingVariantDict", MAP, Cutting.CuttingVariantDict),                # 砧板：同一样原料按工具分的第二条起的配方，读法同 CuttingBoardDict
+    ("StoveUnlitDict", MAP, Cooking.StoveUnlitDict),                        # 炉灶的熄灭版：哪些方块是熄着的炉灶（摆烤位、开站点、画烤架）
+    ("StoveCoverList", ITEMS, Cooking.StoveCoverList),                      # 照 JE 判盖住的炉灶：站点开不开（GrillView.opensStation）
+    ("StoveOwnFlameList", ITEMS, Cooking.StoveOwnFlameList),                # 火口自己画的炉灶：客户端不放它火口的烟、火、噼啪声
 )
 BY_NAME = dict((name, (kind, container)) for name, kind, container in TABLES)
 
@@ -43,6 +46,9 @@ OUTSIDE_CONTRACT = {
     "HeatSourceStateDict": "热源的状态条件：服务端登记的条件（别的模组经新接口写在服务端）客户端也要知道，那几个方块才按 aux 判",
     "HeatSourceAuxDict": "上一张派生的满足条件的 aux：只有服务端问得出方块状态（Server/HeatAux 照引擎算），客户端只读得到 aux",
     "CuttingVariantDict": "砧板同一样原料第二条起的配方：契约的 CuttingBoardDict / CuttingTagDict 一样原料只放一条，多出来的放这里（新接口登记）",
+    "StoveUnlitDict": "炉灶的熄灭版（新接口 registerStove 的 unlit）：客户端也要认熄着的那个方块是炉灶",
+    "StoveCoverList": "照 JE 判盖住的炉灶（新接口 registerStove 的 coverCheck）：客户端的站点开不开也看它",
+    "StoveOwnFlameList": "火口自己画的炉灶（新接口 registerStove 的 flame=False）：放火口粒子的是客户端",
 }
 
 # 砧板配方的 tool 引用的就是这几个列表本身（Shared/Data/Cutting.py；下游按 obtain("knifeList") 拿到的也是它）：

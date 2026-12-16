@@ -11,6 +11,12 @@
 
 新增：
 
+- **下游炉灶的熄灭版**：`ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)`（末尾加的四个可选参数，不给照旧）。给了 `unlit`，农夫乐事替这座炉灶点火 / 灭火
+  （打火石、火焰弹、铲子、水桶，照 JE），换方块时六个烤位、烤到哪、手放进度、朝向原样带过去；熄着的也收食物、开站点、拆了掉东西，只是不烤、不烫脚、不给热。
+  `coverCheck=True`：上面盖住了照农夫乐事自己的炉灶处理。`unlit` 和已有的炉灶对不上是新的错误码 `invalid_twin`（带 `message`）。
+  `flame=False`：火口的烟、火、噼啪声自己画；`unlitTicks=False`：熄着时整个不走一步（进度停住、盖住不掉东西）。`StoveList` 里点着的炉灶（下游的也是）
+  方块 JSON 写了动画刻组件的有火口的火、烟和噼啪声，写了客户端 tick 的有灶上东西的烟（两样各跟各的）。能力名 `stove_twins`（服务端）。
+  见 [EXTENSION-API.md](EXTENSION-API.md) §6.3。
 - **`ext.isKnife(物品)`（两端）**：这件东西算不算刀，和农夫乐事自己问的同一条规则（`knifeList`，或带 `arris:knife` / `common:knife` 标签；物品字典照 `ext.devices` 的 `item` 查，不是一件物品是 `False`）。能力名 `knife_query`（两端）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.2。
 - **同一样原料按工具分几条砧板配方**（JE 的砧板按"原料 + 工具"认配方；末地乐事拿刀切末影珍珠、末影乐事拿圆石砸它，两条都要）：能力 `cutting_by_tool`（两端）。
   - 登记砧板配方时，这样原料已经有配方、工具和其中哪一条都不重，就收下当第二条起的（以前一律 `input_taken`）；工具重了照旧 `input_taken`（`by` 是重了的那条）。
@@ -53,6 +59,13 @@
   状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）；`plant` / `harvest` 只认 `True`，字符串 `"false"`、`1` 这些当没成、只打一次。
   名字末尾的空格原样留着、照样交给处理者（农夫暇事的茶籽 `"arris:tea_seeds "` 引擎里就是这么注册的，去掉了对不上），开头、中间有空格的照旧当写法不对。
   能力 `crop_handlers`（服务端）。见 EXTENSION-API.md §12.1。
+
+变更：
+
+- **炉灶的盖住判定照 JE 只对农夫乐事自己的炉灶**（核对过 JE 源码：`AbstractStoveBlock.isStoveTopCovered` 开头是 `instanceof StoveBlock`，HoD 的
+  `StoveCooking.isCovered` 问的也是它；末地乐事 2.6.1 的 `EndStoveBlock` 继承 `AbstractStoveBlock`）：下游往 `StoveList` 追加 / `registerStove` 登记的炉灶，
+  上面放了锅、砧板、地毯也照样收食物、照样烤、站点照样开，`ext.devices.view` 的 `covered` 一直是 `False`；要判的写 `registerStove(..., coverCheck=True)`。
+  以前所有炉灶都判。
 
 ---
 
