@@ -10,6 +10,7 @@
 动作的回答是九个键的字典（DeviceCalls.KEYS），只看 ok 判成败，原因码见 DeviceCalls；对外文档 docs/EXTENSION-API.md §11。
 这里只做三件事：查入参（第一道门 bad_args，DeviceCalls.request）、把进出的东西拷一份（调用方那件物品谁也不改，拿到的都是新的）、
 接住异常（打一条带调用栈的日志，动作回 internal，view / blocks 回 None，isHeated 回 False，异常不抛给调用方）。
+查入参、拷贝也在异常边界里面：调用方给的东西再怪（嵌套太深的 userData、拷不了的对象），也只是 bad_args / internal，不往外抛。
 别的门（not_a_device、bad_action、denied、wrong_dimension、too_far）和动作本身在服务端：Server/DeviceApi.py 被 ModServer 导入时就经 provide 交进来
 （不等 LoadServerAddonScriptsAfter：别的模组的那一刻和农夫乐事的谁先谁后没有保证）。还没交进来（离线、只导入了 Api 包）时 view / blocks 是 None、
 isHeated 是 False、动作回 unavailable；客户端的门面也是这样，只是动作回 server_only，都不抛。
@@ -59,19 +60,17 @@ class Devices(object):
     def view(self, blockPos, dimensionId):
         """这一格设备现在的状态（docs/EXTENSION-API.md §11.3）；不是设备、没加载、入参不对、方块实体数据读不到是 None。"""
         found = self._service("view")
-        pos, dim = Calls.position(blockPos), Calls.dimension(dimensionId)
-        if found is None or pos is None or dim is None:
+        if found is None:
             return None
-        return _guarded("view", lambda: copy.deepcopy(found(pos, dim)), None)
+        return _guarded("view", lambda: _at(found, blockPos, dimensionId, copy.deepcopy, None), None)
 
     def isHeated(self, blockPos, dimensionId):
         """这一格下面热不热（docs/EXTENSION-API.md §11.4，能力 heat_query）：正下方是热源，或者正下方是导热方块（漏斗……）、再往下是热源；
         这一格本身是什么方块都行。区块没加载、入参不对、客户端、还没交进来都是 False。"""
         found = self._service("heated")
-        pos, dim = Calls.position(blockPos), Calls.dimension(dimensionId)
-        if found is None or pos is None or dim is None:
+        if found is None:
             return False
-        return _guarded("isHeated", lambda: bool(found(pos, dim)), False)
+        return _guarded("isHeated", lambda: _at(found, blockPos, dimensionId, bool, False), False)
 
     def insert(self, actorId, blockPos, dimensionId, action, item=None, count=1, simulate=False, slot=None):
         """把 item 最多 count 个放进去（pot.ingredient / pot.container / board.item / skillet.item / stove.item）。"""
@@ -91,7 +90,18 @@ class Devices(object):
         act = _services.get("act")
         if act is None:
             return Calls.refused(Calls.UNAVAILABLE)
-        found = Calls.request(verb, *args)
-        if found is None:
-            return Calls.refused(Calls.BAD_ARGS)
-        return _guarded(verb, lambda: copy.deepcopy(act(found)), Calls.refused(Calls.INTERNAL))
+        return _guarded(verb, lambda: _run(act, verb, args), Calls.refused(Calls.INTERNAL))
+
+
+def _at(found, blockPos, dimensionId, shape, fallback):
+    """查过坐标、维度再问服务端（view / isHeated），答案经 shape 拷一份 / 变成 bool；入参不对是 fallback。"""
+    pos, dim = Calls.position(blockPos), Calls.dimension(dimensionId)
+    return fallback if pos is None or dim is None else shape(found(pos, dim))
+
+
+def _run(act, verb, args):
+    """查入参（第一道门 bad_args）、交给服务端、回答拷一份。"""
+    found = Calls.request(verb, *args)
+    if found is None:
+        return Calls.refused(Calls.BAD_ARGS)
+    return copy.deepcopy(act(found))

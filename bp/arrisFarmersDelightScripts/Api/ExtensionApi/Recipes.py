@@ -16,7 +16,7 @@
 import json
 import traceback
 
-from . import RecipeIds, RecipeTables, RecipeViews
+from . import DeviceCalls, RecipeIds, RecipeTables, RecipeViews
 from .RecipeBuilder import RecipeBuilder
 from ...Shared.Data.Cooking import CanCookedFoodDict
 from ...Shared.Data.CookingPotRecipes import CookingPotRecipeList
@@ -68,6 +68,16 @@ def _asItem(item):
     if isinstance(item, (tuple, list)) and len(item) == 2:
         return {"newItemName": item[0], "newAuxValue": item[1], "count": 1}
     return {"newItemName": item, "newAuxValue": 0, "count": 1} if item else None
+
+
+def _asTool(item):
+    """toolFits 的那件东西 -> (物品名 str, aux int)；不是一件物品是 None。物品字典和 ext.devices 的 item 用同一个标准查
+    （DeviceCalls.validItem：count 是 0、aux 不是整数、耐久 / 附魔写错的都不算，board.cut 拿它会回 bad_args）；(物品名, aux)、物品名照旧。"""
+    if isinstance(item, dict):
+        return (DeviceCalls.text(item["newItemName"]), int(item.get("newAuxValue") or 0)) if DeviceCalls.validItem(item) else None
+    name, aux = item if isinstance(item, (tuple, list)) and len(item) == 2 else (item, 0)
+    name = RecipeJson.text(name)
+    return (name, int(aux)) if isinstance(name, str) and name and isInt(aux) else None
 
 
 class Recipes(object):
@@ -137,14 +147,13 @@ class Recipes(object):
     def toolFits(self, recipeId, item):
         """砧板：item（物品字典、(物品名, aux) 或物品名）能不能当 recipeId 这条砧板配方的工具，和砧板自己判的同一条规则（CuttingStation.fitsTool：
         配方列出的工具、要求的物品类型（引擎的 itemType，经 ItemTags.typeOf 问）、刀切的配方另认任何刀（Knives.isKnife：knifeList、arris:knife /
-        common:knife 标签））。配方不是砧板配方、没有这条（删了也算）、item 不是一件物品，都是 False，不抛。"""
-        recipeId, tool = RecipeJson.text(recipeId), _asItem(item)
+        common:knife 标签））。配方不是砧板配方、没有这条（删了也算）、item 不是一件物品（物品字典照 ext.devices 的 item 查：count 0、aux 不是整数
+        都不算），都是 False，不抛。"""
+        recipeId, tool = RecipeJson.text(recipeId), _asTool(item)
         found = RecipeTables.find(recipeId) if isinstance(recipeId, str) and recipeId else None
-        if found is None or found[0] != "cutting" or not tool:
+        if found is None or found[0] != "cutting" or tool is None:
             return False
-        name, aux = RecipeJson.text(tool.get("newItemName")), tool.get("newAuxValue") or 0
-        if not isinstance(name, str) or not name or not isInt(aux):
-            return False
+        name, aux = tool
         return bool(CuttingStation.fitsTool(name, ItemTags.typeOf(name, aux), RecipeTables.entryOf(found), Knives.isKnife))
 
     def removeRecipe(self, recipeId):

@@ -4,9 +4,12 @@
 门面（Devices.py）用它查入参、答 server_only / unavailable / bad_args / internal；服务端（Server/DeviceApi.py 和四个 Device*.py）用它答别的。
 对外文档 docs/EXTENSION-API.md §11（原因码一张表，tests/test_extension_devices.py 核对文档和 ERRORS 一样）。
 入参的规矩（契约 §0、§4）：坐标是三个整数（列表也收），维度是整数，执行者是实体 ID（字），action 是字；item 是物品字典
-（newItemName 是字，newAuxValue 是整数、可以不写，count 是正整数、不写算 1），拷一份交下去，调用方的那一份谁也不改；
-insert 的 count 是正整数，extract 的 count 是正整数或 None（全部）；slot 只有 pot.ingredient 收（0–5），别的认得出的动作给了 slot 也是 bad_args。
+（validItem：newItemName 是字，newAuxValue 是整数、可以不写，count 是正整数、不写算 1，durability 是整数、可以不写，
+enchantData / modEnchantData 是 [(附魔编号 / 名字, 等级), ...]、可以不写，整个字典嵌套不过 MAX_DEPTH 层、不过 MAX_NODES 个值），
+拷一份交下去，调用方的那一份谁也不改；insert 的 count 是正整数，extract 的 count 是正整数或 None（全部）；
+slot 只有 pot.ingredient 收（0–5），别的认得出的动作给了 slot 也是 bad_args。
 bool 不算整数。action 是字、但认不出的不在这里拦：那是 bad_action，排在 not_a_device 后面（由服务端判）。
+ext.recipes.toolFits 的物品字典也用 validItem 查（不合格的答 False），和这里同一个标准。
 """
 import copy
 
@@ -53,6 +56,8 @@ ACTIONS = {
 KNOWN = frozenset(name for table in ACTIONS.values() for name in table)
 SLOTS = {"pot.ingredient": 6}        # 收 slot 的动作：有几格
 REACH = 7.0                          # 执行者脚下到方块中心最远几格
+MAX_DEPTH = 32                       # 物品字典最多嵌套几层（userData……）：再深的不收（bad_args），拷贝时不会把调用栈撑爆
+MAX_NODES = 4096                     # 物品字典里最多这么多个值
 
 
 class Request(object):
@@ -91,16 +96,50 @@ def dimension(value):
     return int(value) if isInt(value) else None
 
 
+def _shallow(value):
+    """value 里字典 / 列表 / 元组嵌套不过 MAX_DEPTH 层、总共不过 MAX_NODES 个值（不递归地数：太深的结构递归会撑爆调用栈，自己套自己的也数得完）。"""
+    stack, nodes = [(value, 0)], 0
+    while stack:
+        current, depth = stack.pop()
+        nodes += 1
+        if nodes > MAX_NODES or depth > MAX_DEPTH:
+            return False
+        if isinstance(current, dict):
+            stack.extend((item, depth + 1) for item in current.values())
+        elif isinstance(current, (list, tuple)):
+            stack.extend((item, depth + 1) for item in current)
+    return True
+
+
+def _pairs(entries, keyFits):
+    """附魔的写法：None（没有），或者 [(键, 等级), ...]（元组、列表都收），等级是整数。"""
+    if entries is None:
+        return True
+    if not isinstance(entries, (list, tuple)):
+        return False
+    return all(isinstance(entry, (list, tuple)) and len(entry) == 2 and keyFits(entry[0]) and isInt(entry[1]) for entry in entries)
+
+
+def validItem(value):
+    """调用方给的物品字典写得对不对（见模块说明）：砧板切菜要拿耐久、附魔算这一刀的磨损和时运，写错的在这里挡掉（bad_args），
+    不能等改了砧板才算出错。ext.recipes.toolFits 的物品字典也用它。"""
+    if not isinstance(value, dict) or not _shallow(value):
+        return False
+    aux, count, durability = value.get("newAuxValue", 0), value.get("count", 1), value.get("durability")
+    if text(value.get("newItemName")) is None or not (aux is None or isInt(aux)) or not isInt(count) or count < 1:
+        return False
+    if durability is not None and not isInt(durability):
+        return False
+    return _pairs(value.get("enchantData"), isInt) and _pairs(value.get("modEnchantData"), lambda key: text(key) is not None)
+
+
 def itemOf(value):
-    """调用方给的物品字典 -> 一份拷贝（名字换成 str、aux 和数量是 int）；不是物品字典是 None。"""
-    if not isinstance(value, dict):
-        return None
-    name, aux, count = text(value.get("newItemName")), value.get("newAuxValue", 0), value.get("count", 1)
-    aux = 0 if aux is None else aux
-    if name is None or not isInt(aux) or not isInt(count) or count < 1:
+    """调用方给的物品字典 -> 一份拷贝（名字换成 str、aux 和数量是 int）；写得不对（validItem）是 None。"""
+    if not validItem(value):
         return None
     item = copy.deepcopy(value)
-    item.update({"newItemName": name, "newAuxValue": int(aux), "count": int(count)})
+    item.update({"newItemName": text(value["newItemName"]), "newAuxValue": int(value.get("newAuxValue") or 0),
+                 "count": int(value.get("count", 1))})
     return item
 
 

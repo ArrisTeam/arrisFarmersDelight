@@ -3,7 +3,8 @@
 """设备接口的门面 ext.devices（Api/ExtensionApi/Devices.py、DeviceCalls.py；不碰引擎、不导入服务端）：
 
 - 客户端：view / blocks 是 None、isHeated 是 False、动作回 server_only；服务端还没交进实现：view / blocks 是 None、isHeated 是 False、动作回 unavailable；都不抛；
-- 第一道门 bad_args：坐标、维度、执行者、action、item、count、slot 不对；没过门的不交给实现；
+- 第一道门 bad_args：坐标、维度、执行者、action、item（连耐久、附魔的写法、嵌套深度）、count、slot 不对；没过门的不交给实现；
+- 查入参、拷贝也在异常边界里：嵌套很深 / 自己套自己的 userData 回 bad_args，拷不了的对象回 internal，都不抛；
 - 交给实现的请求是规整过的（坐标元组、字换成 str、item 是拷贝），调用方的那件物品谁也不改；回答也是拷贝；
 - 实现抛了异常：打一条带调用栈的日志（前缀 [arrisFarmersDelight]），动作回 internal，view / blocks 回 None，isHeated 回 False；
 - 回答的九个键总是都在，原因码都在 ERRORS 里。
@@ -139,6 +140,56 @@ def testBadArgumentsNeverReachTheImplementation():
     assert server.insert("maid", POS, 0, "board.item", item=TOMATO, slot=0)["error"] == "bad_args"
     assert server.operate("maid", POS, 0, "board.cut", item="arris:iron_knife")["error"] == "bad_args"
     assert impl.requests == [], "没过第一道门的不交给实现"
+
+
+def testTheDataACutWorksWithIsCheckedAtTheDoor():
+    """审计 2026-12-16 第 6 条：耐久、附魔写错的工具在第一道门就是 bad_args（原来进得去，切完算耐久时 int() 抛错，板上少一件、回 internal）。"""
+    impl = _Impl().provide()
+    server = _server()
+    bad = [dict(TOMATO, durability="?"), dict(TOMATO, durability=1.5), dict(TOMATO, durability=True), dict(TOMATO, enchantData=[(17, "3")]),
+           dict(TOMATO, enchantData=[17, 3]), dict(TOMATO, enchantData=[(17,)]), dict(TOMATO, enchantData="x"),
+           dict(TOMATO, modEnchantData=[(5, 1)]), dict(TOMATO, modEnchantData=[("mod:x", "1")])]
+    for item in bad:
+        assert server.operate("maid", POS, 0, "board.cut", item=item)["error"] == "bad_args", item
+        assert server.insert("maid", POS, 0, "pot.ingredient", item=item)["error"] == "bad_args", item
+    good = [dict(TOMATO, durability=0), dict(TOMATO, durability=None), dict(TOMATO, enchantData=[(17, 3), [18, 1]]), dict(TOMATO, enchantData=None),
+            dict(TOMATO, modEnchantData=[("mod:x", 1)]), dict(TOMATO, newAuxValue=None)]
+    for item in good:
+        assert server.insert("maid", POS, 0, "pot.ingredient", item=item)["ok"], item
+    assert len(impl.requests) == len(good)
+
+
+class _BadPos(list):
+    def __len__(self):
+        raise RuntimeError("坐标量不出长度")
+
+
+class _Uncopyable(object):
+    def __deepcopy__(self, memo):
+        raise RuntimeError("拷不了")
+
+
+def testWhatTheCallerHandsInCannotThrowOutOfTheFacade():
+    """审计 2026-12-16 第 13 条：嵌套很深的 userData 原来在门外 deepcopy 时递归出错、异常逃出接口。现在先数嵌套（DeviceCalls.MAX_DEPTH、
+    MAX_NODES，不递归地数）回 bad_args；查入参、拷贝也在异常边界里，真出了错回 internal（view 回 None），不抛。"""
+    _Impl().provide()
+    server = _server()
+    deep, looped = 0, {}
+    for _ in range(800):
+        deep = [deep]
+    looped["self"] = looped
+    for data in (deep, looped, {"k": dict(("n%d" % index, index) for index in range(Calls.MAX_NODES + 1))}):
+        answer = server.insert("maid", POS, 0, "pot.ingredient", item=dict(TOMATO, userData=data))
+        assert answer["error"] == "bad_args" and answer["ok"] is False, answer
+    nested = 0
+    for _ in range(Calls.MAX_DEPTH - 2):
+        nested = [nested]
+    assert server.insert("maid", POS, 0, "pot.ingredient", item=dict(TOMATO, userData={"x": nested}))["ok"], "不过 MAX_DEPTH 层的照收"
+    with _Capture() as out:
+        answer = server.insert("maid", POS, 0, "pot.ingredient", item=dict(TOMATO, userData={"x": _Uncopyable()}))
+        view, heated = server.view(_BadPos([1, 2, 3]), 0), server.isHeated(_BadPos([1, 2, 3]), 0)
+    assert answer["error"] == "internal" and (view, heated) == (None, False)
+    assert out.text().count("Traceback") == 3 and "[arrisFarmersDelight] ext.devices.insert" in out.text(), out.text()
 
 
 def testAnUnknownActionIsLeftToTheServerAndASlotWithItToo():

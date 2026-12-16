@@ -82,6 +82,18 @@ def testTheItemCanBeADictAPairOrAName():
         assert SERVER.toolFits(u"farmersdelight:cutting/arris/cabbage", item) is True
 
 
+def testADictIsCheckedTheWayTheDevicesCheckTheirItem():
+    """审计 2026-12-16 第 14 条：物品字典和 ext.devices 的 item 用同一套查法（DeviceCalls.validItem）：count 0、aux 不是整数（[] 也不当 0）、
+    耐久 / 附魔写错的不算一件物品（board.cut 拿它会回 bad_args），答 False；原来对 count 0、newAuxValue=[] 的刀答 True。"""
+    knife = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
+    for bad in (dict(knife, count=0), dict(knife, newAuxValue=[]), dict(knife, newAuxValue="0"), dict(knife, durability="?"),
+                dict(knife, enchantData=[(17, "3")]), dict(knife, count=True)):
+        for recipes in (SERVER, CLIENT):
+            assert recipes.toolFits(CABBAGE, bad) is False, bad
+    for good in (dict(knife, newAuxValue=None), {"newItemName": "arris:iron_knife"}, dict(knife, durability=0)):
+        assert SERVER.toolFits(CABBAGE, good) is True, good
+
+
 def testAnythingElseIsFalseNotAnException():
     for recipeId in ("farmersdelight:cooking/tomato_sauce", "farmersdelight:campfire_cooking/minecraft/beef", "mymod:cutting/nothing", "",
                      None, 3, ["x"], {"a": 1}):
