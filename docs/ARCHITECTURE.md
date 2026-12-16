@@ -495,9 +495,12 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 响声，玩家那边摘成了才记 `Deeds.HARVESTED`（成就）；打掉的走 `FarmEdits.destroy`（照战利品表掉）再放第 0 阶；
 熟稻穗打掉以后当场把下半 `rice_supporting` 换回 `rice_stage3`（不等邻居事件）；收的实体主手拿着刀时照 `Server/Straw`
 换成稻米、掉稻草。种下不扣种子、收获不发成就、都不查领地（调用方的事）；种下要看光的作物照 `CropTick.tooDark`（稻苗不看光、不读亮度）。
-菌落、野生作物不收（JE 的车万女仆也不收）。
+菌落、野生作物不收（JE 的车万女仆也不收）。改世界的那一下写上了才结算：`FarmWorld.apply` 看引擎的回答（`SetBlockNew` / `SetBlockStates`
+在区块没加载、离玩家太远时答 False），有一条没写上就停下、答 False、后面的不写不掉；种下没写上答 False、不响声，打掉 / 摘没写上答 False、
+不掉稻米 / 稻草 / 番茄、不补种；补种、稻穗下半回到稻苗是打掉以后的事，没写上不改答案。
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
-接口摘过以后才处理到的玩家点击、退阶没写上的番茄、下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；
+接口摘过以后才处理到的玩家点击、写方块没成（注入 SetBlockNew 答 False）的种、收、摘和 `FarmWorld.apply` 停在哪、
+下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；
 游戏内自检 `Server/Debug/McdkCropsTest.py`（`tests/test_crops_selftest.py` 离线跑一遍）。
 
 

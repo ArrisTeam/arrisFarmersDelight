@@ -68,18 +68,27 @@ class FarmWorld(object):
     # ---- 写 ----
 
     def apply(self, edits):
-        """把 FarmEdits 的修改依次写进世界（换方块不通知邻居，和作物生长一贯的写法一致；打掉的通知邻居）。"""
+        """把 FarmEdits 的修改依次写进世界（换方块不通知邻居，和作物生长一贯的写法一致；打掉的通知邻居）。都写上了返回 True。
+        换方块、改状态、打掉看引擎的回答：有一条没写上（答 False：区块没加载、离玩家太远……）就停下、返回 False，后面的不再写、不再掉——
+        后面的多半跟着前面的（先打掉再种回、先换方块再改它的状态、改了状态再掉东西），前面没成接着做就是白掉东西、白补种。掉落不看回答。"""
         for edit in edits:
-            kind, pos = edit[0], edit[1]
-            if kind == FarmEdits.BLOCK:
-                compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": edit[2]}, 0, self.dimensionId, False, False)
-            elif kind == FarmEdits.STATES:
-                states = self.statesAt(pos)
-                states.update(edit[2])
-                compFactory.CreateBlockState(levelId).SetBlockStates(pos, states, self.dimensionId)
-            elif kind == FarmEdits.DROP:
-                dropPos = (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5)
-                System.CreateEngineItemEntity({"itemName": edit[2], "count": edit[3], "auxValue": 0}, self.dimensionId, dropPos)
-            elif kind == FarmEdits.DESTROY:
-                # 旧方块处理 1 = 销毁：照战利品表掉东西；通知邻居（上面挂着的藤、下面撑着的稻苗跟着变）
-                compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": FarmEdits.AIR}, 1, self.dimensionId)
+            if not self._write(edit):
+                return False
+        return True
+
+    def _write(self, edit):
+        """写一条修改；引擎答没写上是 False。"""
+        kind, pos = edit[0], edit[1]
+        if kind == FarmEdits.BLOCK:
+            return bool(compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": edit[2]}, 0, self.dimensionId, False, False))
+        if kind == FarmEdits.STATES:
+            states = self.statesAt(pos)
+            states.update(edit[2])
+            return bool(compFactory.CreateBlockState(levelId).SetBlockStates(pos, states, self.dimensionId))
+        if kind == FarmEdits.DESTROY:
+            # 旧方块处理 1 = 销毁：照战利品表掉东西；通知邻居（上面挂着的藤、下面撑着的稻苗跟着变）
+            return bool(compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": FarmEdits.AIR}, 1, self.dimensionId))
+        if kind == FarmEdits.DROP:
+            dropPos = (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5)
+            System.CreateEngineItemEntity({"itemName": edit[2], "count": edit[3], "auxValue": 0}, self.dimensionId, dropPos)
+        return True

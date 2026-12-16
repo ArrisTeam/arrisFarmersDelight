@@ -841,8 +841,8 @@ if ext.hasCapability("crop_farming"):
 | --- | --- |
 | `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
 | `seedPlanting(种子名)` | 这颗种子怎么种：`{"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}`；没人种的是 `None`。每次给新的字典、列表 |
-| `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`。**不扣种子**、不发成就 |
-| `harvest(作物那一格, 维度, actorId=None, replant=True)` | 照玩家收的规矩收那一株熟作物，掉落物掉在世界里、声音照常；收了是 `True`，没熟、没人认的是 `False`、什么都不动 |
+| `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`；种不下，或者放作物那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……），是 `False`、不响声。**不扣种子**、不发成就 |
+| `harvest(作物那一格, 维度, actorId=None, replant=True)` | 照玩家收的规矩收那一株熟作物，掉落物掉在世界里、声音照常；收了是 `True`。没熟、没人认的，打掉 / 摘的那一下没写进世界（引擎写方块答 `False`）的，是 `False`、什么都不动：不掉东西、不补种、不出稻草 |
 
 四个方法是一条分发：农夫乐事自己的作物是第一个处理者，登记进来的按登记先后排在后面。`matureState` / `seedPlanting` 按这个顺序问，第一个不是 `None` 的算数；
 `plant` 交给第一个认这颗种子的处理者（它的 `seedPlanting` 不是 `None`），`harvest` 交给第一个认那一格方块的（它的 `matureState` 不是 `None`），
@@ -869,7 +869,8 @@ if ext.hasCapability("crop_farming"):
 
 - 原版种子种在原版耕地上是原版作物，不归农夫乐事：`seedPlanting` 只答沃土耕地上的种法。同一颗种子你自己也会种的，按脚下的土壤选谁来种：土壤在 `soils` 里就交给 `plant`。
 - `plant` 只管世界：放下作物（同玩家种的不通知邻居；稻苗是含水的方块，种进水里水还在），在作物那一格底下响 `dig.grass`。扣种子是你的事：
-  先 `simulate=True` 问一次，种得下再扣种子、真种，真种没成把种子退回去。
+  先 `simulate=True` 问一次，种得下再扣种子、真种，真种没成（`False`：比如那一格写不上）把种子退回去。
+- 打掉写进世界了就算收了：补种、熟稻穗下半回到稻苗是打掉以后的事，它们没写上也答 `True`（那一格是空气，东西已经掉了）。
 
 约定：
 
@@ -891,6 +892,8 @@ if ext.hasCapability("crop_farming"):
 - `harvest` 只在那一格的方块你的 `matureState` 答了熟时才调到你；`plant` 只在你的 `seedPlanting` 认这颗种子时才调到你。两格高的作物在 `plant` / `harvest` 里
   自己处理上下两格，调用方只知道"那一格"。
 - 规矩照玩家在你的模组里种、收的样子（亮度、土壤、介质、掉落、声音、收完退回哪一阶）；不扣种子（调用方扣）、不发成就、不查领地。
+- 改世界看引擎的回答：`SetBlockNew` 在区块没加载、离玩家太远时答 `False`、世界不动。种下 / 打掉那一下没写上就答 `False`，别接着掉东西、
+  补种、响声（调用方见了 `False` 会把种子退回去；答了 `True` 世界却没变，就是白扣种子、白掉东西）。
 
 ```python
 # 服务端：在 ready 事件里登记（例子是两格高的玉米，熟了的是上半那一格）
@@ -919,16 +922,17 @@ class CornCrops(object):
         if seedName != "mymod:corn_seeds" or _name((pos[0], pos[1] - 1, pos[2]), dimensionId) != "minecraft:farmland" \
                 or _name(pos, dimensionId) != "minecraft:air" or _name(above, dimensionId) != "minecraft:air":
             return False
-        if not simulate:
-            _blocks.SetBlockNew(pos, {"name": "mymod:corn_lower0", "aux": 0}, 0, dimensionId)
-        return True
+        if simulate:
+            return True
+        return _blocks.SetBlockNew(pos, {"name": "mymod:corn_lower0", "aux": 0}, 0, dimensionId) is True    # 没写上：没种下
 
     def harvest(self, pos, dimensionId, actorId=None, replant=True):
         """pos 是熟了的上半：打掉它（照战利品表掉玉米），下半退回还在长的那一阶；replant 为假时下半也拆掉。"""
         if _name(pos, dimensionId) != "mymod:corn_upper_ripe":
             return False
+        if _blocks.SetBlockNew(pos, {"name": "minecraft:air", "aux": 0}, 1, dimensionId) is not True:
+            return False                     # 没打掉：什么都没掉，下半也别动
         below = (pos[0], pos[1] - 1, pos[2])
-        _blocks.SetBlockNew(pos, {"name": "minecraft:air", "aux": 0}, 1, dimensionId)
         _blocks.SetBlockNew(below, {"name": "mymod:corn_lower3" if replant else "minecraft:air", "aux": 0}, 0, dimensionId)
         return True
 

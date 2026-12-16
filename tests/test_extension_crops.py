@@ -8,7 +8,7 @@
   实现出错接住、只打一次调用栈；
 - 假引擎（tests/farmengine.py）里真跑一遍：照玩家的规矩种（土壤、介质、亮度、模拟不动世界）、收（打掉 + 种回、右键摘番茄连同头顶的藤、
   熟稻穗打掉以后下半回到成熟的稻苗、拿刀收的稻米和稻草、没熟的不动）；摘番茄（和玩家右键共用一步）现读那一格核对：玩家的点击事件
-  在接口摘过以后才处理到不再掉一次；写方块没成（注入 SetBlockNew 答 False）的不结算；
+  在接口摘过以后才处理到不再掉一次；写方块没成（注入 SetBlockNew 答 False）的种、收、摘都不结算（FarmWorld.apply 停在没写上的那一条）；
 - 接线：ModServer 导入 ExtensionCrops，它导入时就把实现交给门面（不等 LoadServerAddonScriptsAfter）。
 """
 from __future__ import print_function
@@ -448,6 +448,18 @@ def testWrongGroundWrongMediumAndDarknessAreRefused():
     assert CROPS.plant("arris:rice", (0, 1, 0), 0) is True, "稻苗不看光（RiceBlock.canSurvive）"
 
 
+def testAPlantingThatIsNotWrittenIsNotPlanted():
+    """种下那一下没写进世界（注入 SetBlockNew 答 False：区块没加载、离玩家太远……）：答 False、不响声（原来答 True，地上还是空气，
+    调用方先扣的种子白扣了）；simulate 不写世界，照样答种得下。"""
+    level = _fresh().put((0, 0, 0), FARMLAND).put((2, 0, 0), "minecraft:dirt").put((2, 1, 0), "minecraft:water")
+    with _Refused(_cells((0, 1, 0), (2, 1, 0))) as refused:
+        assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0, simulate=True) is True
+        assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0) is False and CROPS.plant("arris:rice", (2, 1, 0), 0) is False
+    assert refused.tries == [((0, 1, 0), "arris:cabbages_stage0", 0), ((2, 1, 0), "arris:rice_stage0", 0)], refused.tries
+    assert level.nameAt((0, 1, 0)) == "minecraft:air" and level.nameAt((2, 1, 0)) == "minecraft:water" and level.sounds == []
+    assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0) is True and level.sounds == [(0, (0.5, 1, 0.5), "dig.grass")], "写得上就照常"
+
+
 # ---------------- 收 ----------------
 
 def testBrokenCropsDropTheirLootAndAreReplanted():
@@ -552,6 +564,55 @@ def testAKnifeInTheHarvestersHandGivesRiceAndStrawLikeAPlayersKnife():
     level.hands["maid"] = {"newItemName": "minecraft:iron_hoe", "newAuxValue": 0, "count": 1}
     level.put((0, 1, 0), "arris:rice_supporting").put((0, 2, 0), "arris:rice_upper_crop_stage3")
     assert CROPS.harvest((0, 2, 0), 0, "maid") is True and level.entities == [], "拿锄头：照战利品表掉稻穗"
+
+
+def testACropThatIsNotBrokenIsNotReplantedAndGivesNothing():
+    """打掉那一下没写上（注入 SetBlockNew 答 False）：答 False、什么都不动。原来接着补种（熟卷心菜没掉东西就换成了苗：吞了收成），
+    拿刀照掉稻草、稻穗照掉稻米（株子还在：能一直收）。"""
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7").put((2, 0, 0), RICH).put((2, 1, 0), "arris:rich_soil_wheat7")
+    level.put((4, 0, 0), "minecraft:dirt").put((4, 1, 0), "arris:rice_supporting").put((4, 2, 0), "arris:rice_upper_crop_stage3")
+    level.hands["maid"] = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
+    with _Refused(_cells((0, 1, 0), (2, 1, 0), (4, 2, 0))) as refused:
+        assert CROPS.harvest((0, 1, 0), 0) is False and CROPS.harvest((2, 1, 0), 0, "maid") is False
+        assert CROPS.harvest((4, 2, 0), 0, "maid") is False, "拿刀：稻穗换空气没写上"
+        assert CROPS.harvest((4, 2, 0), 0) is False, "不拿刀：照战利品表打掉没写上"
+    assert refused.tries == [((0, 1, 0), "minecraft:air", 1), ((2, 1, 0), "minecraft:air", 1), ((4, 2, 0), "minecraft:air", 0),
+                             ((4, 2, 0), "minecraft:air", 1)], "每一下都只试了打掉：没有接着补种、下半没动"
+    assert level.setCalls == [] and level.entities == [], "不出稻草、稻米"
+    assert [level.nameAt(pos) for pos in ((0, 1, 0), (2, 1, 0), (4, 1, 0), (4, 2, 0))] == \
+        ["arris:cabbages_stage7", "arris:rich_soil_wheat7", "arris:rice_supporting", "arris:rice_upper_crop_stage3"]
+
+
+def testWhatComesAfterTheBreakDoesNotChangeTheAnswer():
+    """打掉写上了就是收了：补种、稻穗下半回到稻苗没写上，答案照样是 True，刀收的稻米、稻草照掉（东西已经从株子上收下来了）。"""
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7")
+    level.put((2, 0, 0), "minecraft:dirt").put((2, 1, 0), "arris:rice_supporting").put((2, 2, 0), "arris:rice_upper_crop_stage3")
+    level.hands["maid"] = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
+    with _Refused(lambda pos, name, handling: name in ("arris:cabbages_stage0", "arris:rice_stage3")) as refused:
+        assert CROPS.harvest((0, 1, 0), 0) is True and level.nameAt((0, 1, 0)) == "minecraft:air"
+        assert CROPS.harvest((2, 2, 0), 0, "maid") is True and level.nameAt((2, 2, 0)) == "minecraft:air"
+    assert [name for _pos, name, _handling in refused.tries] == ["arris:cabbages_stage0", "arris:rice_stage3"]
+    assert [item["itemName"] for item, _dim, _pos in level.entities] == ["arris:rice", "arris:straw"]
+
+
+def testFarmWorldStopsAtTheFirstWriteThatIsNotWritten():
+    """FarmWorld.apply：都写上了答 True；换方块、改状态、打掉有一条没写上就停下、答 False，后面的不写、不掉（掉落不看回答）。"""
+    FarmEdits = fdtest.load("Shared.Rules.FarmEdits")
+    world = fdtest.load("Server.FarmWorld").FarmWorld(0)
+    level = _fresh()
+    assert world.apply([]) is True
+    assert world.apply([FarmEdits.block((0, 1, 0), "x:a"), FarmEdits.drop((0, 1, 0), "x:item")]) is True and len(level.entities) == 1
+    with _Refused(_cells((1, 1, 0))):
+        assert world.apply([FarmEdits.block((0, 1, 0), "x:b"), FarmEdits.destroy((1, 1, 0)), FarmEdits.block((2, 1, 0), "x:c"),
+                            FarmEdits.drop((2, 1, 0), "x:item")]) is False
+    assert (level.nameAt((0, 1, 0)), level.nameAt((2, 1, 0)), len(level.entities)) == ("x:b", "minecraft:air", 1), "停在没写上的那一条"
+    states = vars(farmengine._BlockState)["SetBlockStates"]
+    farmengine._BlockState.SetBlockStates = lambda self, pos, value, dim: False
+    try:
+        assert world.apply([FarmEdits.states((0, 1, 0), {"arris:growth": 3}), FarmEdits.drop((0, 1, 0), "x:item")]) is False
+    finally:
+        farmengine._BlockState.SetBlockStates = states
+    assert level.statesAt((0, 1, 0)) is None and len(level.entities) == 1, "改状态没写上：不掉东西（剪菌落那种先改状态再掉的）"
 
 
 # ---------------- 接线 ----------------

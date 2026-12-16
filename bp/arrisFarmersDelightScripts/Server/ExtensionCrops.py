@@ -11,6 +11,8 @@
   熟稻穗打掉以后下半（rice_supporting）当场回到成熟的稻苗（同 Crops.OnRiceSupportingNeighborChanged，不等邻居事件）。
   actorId 主手拿着刀时照玩家拿刀收（Server/Straw）：熟稻穗掉稻米不掉稻穗；熟稻穗、沃土上的熟小麦另按 STRAW_SOURCES 的概率掉稻草。
   不查领地、冒险模式这些（调用的模组自己判），不发成就。
+- 改世界的那一下写上了才结算（FarmWorld.apply 答 True；引擎的 SetBlockNew 在区块没加载、离玩家太远时答 False）：种下没写上答 False、不响声；
+  打掉 / 摘没写上答 False，不掉稻米、稻草、番茄，不补种。补种、稻穗下半回到稻苗是打掉以后的事，它们没写上不改答案（已经收了）。
 """
 from .Crops import PickTomato
 from .FarmWorld import FarmWorld
@@ -45,13 +47,26 @@ def _holdsKnife(actorId):
 
 
 def _cutPanicle(world, pos, knife):
-    """打掉熟稻穗：不拿刀照战利品表掉稻穗；拿刀掉稻米（JE rice_panicles 战利品表 match_tool 刀的那一支）。下半回到成熟的稻苗。"""
-    edits = [FarmEdits.block(pos, FarmEdits.AIR), FarmEdits.drop(pos, RICE)] if knife else [FarmEdits.destroy(pos)]
+    """打掉熟稻穗：不拿刀照战利品表掉稻穗；拿刀掉稻米（JE rice_panicles 战利品表 match_tool 刀的那一支）。下半回到成熟的稻苗。
+    稻穗没打掉（没写上）什么都不掉、下半不动，返回 False。"""
+    if not world.apply([FarmEdits.block(pos, FarmEdits.AIR) if knife else FarmEdits.destroy(pos)]):
+        return False
+    edits = [FarmEdits.drop(pos, RICE)] if knife else []
     below = FarmEdits.below(pos)
     before, after = CropHarvest.PANICLE_BASE
     if world.nameAt(below) == before:
         edits.append(FarmEdits.block(below, after))
     world.apply(edits)
+    return True
+
+
+def _breakCrop(world, pos, after, replant):
+    """打掉熟作物（照战利品表掉东西），replant 为真时原地放回第 0 阶。没打掉（没写上）不补种，返回 False。"""
+    if not world.apply([FarmEdits.destroy(pos)]):
+        return False
+    if replant:
+        world.apply([FarmEdits.block(pos, after)])
+    return True
 
 
 class FarmersDelightCrops(object):
@@ -71,7 +86,7 @@ class FarmersDelightCrops(object):
 
     @staticmethod
     def plant(seedName, pos, dimensionId, simulate=False):
-        """pos 是作物那一格。种得下（simulate 为假时已经种下）返回 True。"""
+        """pos 是作物那一格。种得下（simulate 为假时：已经种下、写上了）返回 True。"""
         planting = CropPlanting.plantingOf(seedName)
         if planting is None:
             return False
@@ -79,14 +94,17 @@ class FarmersDelightCrops(object):
         crop = CropPlanting.cropAt(seedName, world.nameAt(FarmEdits.below(pos)))
         if crop is None or not CropPlanting.holds(planting[2], world.nameAt(pos)) or _tooDark(world, crop, pos):
             return False
-        if not simulate:
-            world.apply([FarmEdits.block(pos, crop)])
-            ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1], pos[2] + 0.5), PLANT_SOUND)
+        if simulate:
+            return True
+        if not world.apply([FarmEdits.block(pos, crop)]):
+            return False                                    # 没写上：没种下，不响声（调用方把种子退回去）
+        ToAllPlayerPlaySound(dimensionId, (pos[0] + 0.5, pos[1], pos[2] + 0.5), PLANT_SOUND)
         return True
 
     @staticmethod
     def harvest(pos, dimensionId, actorId=None, replant=True):
-        """pos 那一株熟作物照玩家的规矩收。收了返回 True；没熟、不是农夫乐事该收的什么都不动、返回 False。"""
+        """pos 那一株熟作物照玩家的规矩收。收了返回 True；没熟、不是农夫乐事该收的，打掉 / 摘的那一下没写上的，什么都不动（不掉东西、
+        不补种、不出稻草）、返回 False。"""
         world = FarmWorld(dimensionId)
         name = world.nameAt(pos)
         found = CropHarvest.harvestOf(name)
@@ -96,10 +114,9 @@ class FarmersDelightCrops(object):
         if kind == CropHarvest.PICK:
             return PickTomato(name, pos, dimensionId)       # 右键摘不算"破坏"：拿着刀也不掉稻草
         knife = _holdsKnife(actorId)
-        if kind == CropHarvest.PANICLE:
-            _cutPanicle(world, pos, knife)
-        else:
-            world.apply([FarmEdits.destroy(pos)] + ([FarmEdits.block(pos, after)] if replant else []))
+        cut = _cutPanicle(world, pos, knife) if kind == CropHarvest.PANICLE else _breakCrop(world, pos, after, replant)
+        if not cut:
+            return False
         if knife and probability(strawChance(STRAW_SOURCES, name, None)):
             world.apply([FarmEdits.drop(pos, STRAW)])
         return True

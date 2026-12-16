@@ -23,7 +23,8 @@
   `{"state": None, "value": None}`（熟不熟写在方块名里）；`seedPlanting(种子名)`——种成什么、能种的土壤、介质（稻米 `"water"`，原版种子只答沃土耕地上的种法）；
   `plant(种子名, 作物那一格, 维度, simulate=False)`——照玩家种的规矩种下（土壤、介质、亮度），不扣种子；`harvest(作物那一格, 维度, actorId=None, replant=True)`——
   照玩家收的规矩收：番茄右键摘、熟稻穗打掉以后下半回到成熟的稻苗、卷心菜 / 洋葱 / 沃土作物打掉以后可以种回第 0 阶，收的人拿着刀照玩家拿刀收。
-  客户端一律 `None` / `False`。能力 `crop_farming`（服务端）。见 [EXTENSION-API.md](EXTENSION-API.md) §12。
+  种下、打掉 / 摘的那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……）时 `plant` / `harvest` 答 `False`，不掉东西、不补种、
+  不出稻草、不响声。客户端一律 `None` / `False`。能力 `crop_farming`（服务端）。见 [EXTENSION-API.md](EXTENSION-API.md) §12。
 - **登记自己的作物 `ext.crops.registerHandler(处理者)`**：处理者带和 `ext.crops` 一样的四个方法，不认识的答 `None` / `False`；`ext.crops` 先问农夫乐事自己的、
   再按登记先后问下游的，`matureState` / `seedPlanting` 第一个不是 `None` 的算数，`plant` / `harvest` 交给第一个认这颗种子 / 这一格方块的处理者。
   处理者抛了异常、答得不对接住、只打一次、当它不认识；同一个对象不重复加。返回 `{"ok", "error"}`（缺方法 `invalid_handler`，客户端 `server_only`）。
