@@ -196,8 +196,10 @@ def testTheSelfTestPassesWhenTheEngineFollowsTheJsonAsRead():
     assert rigs["top_food"]["events"]["push"] and set(rigs["top_food"]["events"]["push"]) <= set(range(6)), rigs["top_food"]["events"]
     assert rigs["bottom_pull"]["events"]["pull"] == {7: 3}, rigs["bottom_pull"]["events"]
     xp = rigs["xp_kept"]
-    assert (xp["orbs"], xp["used"], xp["hoppers"]["below"]) == (0, {"arris:tomato_sauce": 2}, {0: "arris:tomato_sauce x2"}), \
-        "菜装碗转进成品格、被漏斗抽走：不弹经验，记着的份数留着（对照表 B-076）"
+    assert (xp["orbs"], xp["used"], xp["used_recipes"], xp["hoppers"]["below"]) == (
+        0, {}, {"farmersdelight:cooking/tomato_sauce": 2}, {0: "arris:tomato_sauce x2"}), \
+        "菜装碗转进成品格、被漏斗抽走：不弹经验，按配方 id 记着的份数留着（对照表 B-076；12a5c57 起煮菜按配方记）"
+    assert xp["checks"]["taken_clears"] is True, "读完照玩家取走那样结算一次：2 x 0.35 折成 0 或 1 点，两个键都清空"
 
 
 def testItTellsWhenTheEngineNumbersTheFaceByTheHoppersOwnFacing():

@@ -11,26 +11,26 @@
 start 摆好就核对（not_placed：读回来不对的格子，区块没加载好、离玩家太远时写方块会悄悄失败）。漏斗每 0.4 秒挪一件，4 件 1.6 秒挪完。
 另挂两个记数的监听（ItemPushInCustomContainerServerEvent / ItemPullOutCustomContainerServerEvent，载荷里有格号 collectionIndex）：
 按锅记下每一格来了几次（反编译的 canPushInItem 先按面、格过滤，过了才发事件，记下的就是引擎认的格子）。
-collect 返回每口锅 rigs[i]：slots（锅的 8 格 "名字 x 数量"）、hoppers（各个漏斗剩下的）、preview / used（预览槽、记着的份数）、orbs（附近的
-经验球）、events（push / pull 各格的次数，只记下来）、checks、ok。各口锅（JE 的预期）：
+collect 返回每口锅 rigs[i]：slots（锅的 8 格 "名字 x 数量"）、hoppers（各个漏斗剩下的）、preview / used / used_recipes（预览槽、按成品 / 按配方 id
+记着的份数）、orbs（附近的经验球）、events（push / pull 各格的次数，只记下来）、checks、ok。各口锅（JE 的预期）：
 - top_food：上面朝下的漏斗里 4 个胡萝卜 → 都进 0-5 号格、漏斗空了。face_reading：落进 0-5 是 "container_face"（面的编号是容器被碰到的
   那个面，上面 = 1，JSON 照这个写的）；落进 6 号格是 "hopper_facing"（引擎给的是漏斗自己的朝向，JSON 里 0、1 两面要对调）；没进是 "blocked"。
 - side_bowl：东边朝西的漏斗里 4 个碗 → 都进 6 号格。side_food：西边朝东的漏斗里 4 个胡萝卜 → 都进 6 号格（JE 侧面只认容器格、不挑东西）。
 - side_food_vessel_taken：6 号格先放 2 个碗，东边漏斗里 4 个胡萝卜 → 哪儿都进不去，留在漏斗里，碗还是 2 个。
 - bottom_pull：0 号格 2 个土豆、6 号格 2 个碗、7 号格 3 个番茄酱，下面一个空漏斗 → 漏斗里是 3 个番茄酱，土豆、碗原样。
-- xp_kept（对照表 B-076）：预览槽里 2 份番茄酱、记着煮了 2 份（potUsed）、6 号格 2 个碗，下面一个空漏斗 → 锅的节拍把 2 份装碗转进 7 号格、
-  漏斗抽走；JE 转进成品格、漏斗抽走都不给经验：附近没有经验球、potUsed 还是 {番茄酱: 2}。ok = 每口锅都对。
+- xp_kept（对照表 B-076）：预览槽里 2 份番茄酱、照煮菜按配方 id 记着 2 份（potUsedRecipes）、6 号格 2 个碗，下面一个空漏斗 → 装碗转进 7 号格、漏斗抽走，
+  都不给经验（没有经验球、potUsedRecipes 还是 2 份、potUsed 空）；读完照玩家取走结算一次（takeExperience 0 或 1 点，两个键清空）。ok = 每口锅都对。
 """
 import time
 
 from ...QuModLibs.Server import ListenForEvent
-from ..Helpers import PotContainer
+from ..Helpers import PotContainer, PotUsed
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetBlockEntityData, GetBlockName, GetEngineTypeStr
 
 OFFSET, SPACING, COLLECT_AFTER = (40, 20, 12), 4, 6.0
 AIR, STONE, HOPPER, POT = "minecraft:air", "minecraft:stone", "minecraft:hopper", "arris:cooking_pot"
 FACING_DOWN, FACING_WEST, FACING_EAST = 0, 4, 5          # 漏斗的 aux 是它朝的方向（2026-12-07 的 t_hopper.py：aux 4 放在锅东边是朝西、对着锅）
-CARROT, BOWL, POTATO, SAUCE = "minecraft:carrot", "minecraft:bowl", "minecraft:potato", "arris:tomato_sauce"
+CARROT, BOWL, POTATO, SAUCE, SAUCE_ID = "minecraft:carrot", "minecraft:bowl", "minecraft:potato", "arris:tomato_sauce", "farmersdelight:cooking/tomato_sauce"
 HOPPER_SLOTS = 5
 ITEM_ENTITY, ORB = "minecraft:item", "minecraft:xp_orb"
 # (名字, {漏斗的位置: (相对锅的偏移, aux, 里面的东西)}, {锅的格子: (物品, 数量)}, 预览槽 (物品, 份数) 或 None)
@@ -138,7 +138,7 @@ def _build(run, dim):
         data = GetBlockEntityData(dim, pot)
         if rig["preview"] and data:
             PotContainer.setPreview(data, _stack(*rig["preview"]))
-            PotContainer.addUsed(data, rig["preview"][0], rig["preview"][1])
+            PotContainer.addUsed(data, rig["preview"][0], rig["preview"][1], PotUsed.RecipeIds.cookingIds(PotUsed.CookingPotRecipeList).index(SAUCE_ID))
         elif rig["preview"]:
             wrong.append(pot)
         for where, (offset, aux, content) in rig["hoppers"].items():
@@ -187,7 +187,7 @@ def _verdict(rig, dim):
     hoppers = dict((where, _slots(_shift(pot, spec[0]), dim, HOPPER_SLOTS)) for where, spec in rig["hoppers"].items())
     data = GetBlockEntityData(dim, pot)
     preview = PotContainer.preview(data) if data else None
-    used = dict(data[PotContainer.USED_KEY] or {}) if data else None
+    used, usedRecipes = [dict(data[key] or {}) if data else None for key in (PotContainer.USED_KEY, PotUsed.USED_RECIPES_KEY)]
     low = _shift(pot, (-1, -1, -1))
     orbs = len(_entities((low, _shift(pot, (1, 2, 1))), dim, ORB))
     left = dict((where, sum(int(text.split(" x")[1]) for text in held.values())) for where, held in hoppers.items())
@@ -204,10 +204,10 @@ def _verdict(rig, dim):
         checks = {"pulled": hoppers["below"].get(0) == "%s x3" % SAUCE and 7 not in slots, "potato_kept": slots.get(0) == "%s x2" % POTATO,
                   "bowls_kept": slots.get(6) == "%s x2" % BOWL}
     elif label == "xp_kept":
-        checks = {"pulled": hoppers["below"].get(0) == "%s x2" % SAUCE and not slots and not preview, "no_orbs": orbs == 0,
-                  "used_kept": used == {SAUCE: 2}}
-    result = {"label": label, "pos": pot, "slots": slots, "hoppers": hoppers, "preview": preview, "used": used, "orbs": orbs,
-              "events": rig["events"], "checks": checks, "ok": bool(checks) and all(checks.values())}
+        checks = {"pulled": hoppers["below"].get(0) == "%s x2" % SAUCE and not slots and not preview, "no_orbs": orbs == 0, "used_kept": used == {} and usedRecipes == {SAUCE_ID: 2},
+                  "taken_clears": bool(data) and PotContainer.takeExperience(data) in (0, 1) and (data[PotContainer.USED_KEY], data[PotUsed.USED_RECIPES_KEY]) == (None, None)}
+    result = {"label": label, "pos": pot, "slots": slots, "hoppers": hoppers, "preview": preview, "used": used, "used_recipes": usedRecipes,
+              "orbs": orbs, "events": rig["events"], "checks": checks, "ok": bool(checks) and all(checks.values())}
     if label == "top_food":
         result["face_reading"] = _faceReading(slots)
     return result
@@ -226,7 +226,7 @@ def _restore(run, dim):
         data = GetBlockEntityData(dim, pot)
         if data:
             PotContainer.setPreview(data, None)
-            data[PotContainer.USED_KEY] = None
+            PotContainer.forgetExperience(data)
     for pos, name, aux in sorted(run["original"], key=lambda entry: -entry[0][1]):
         _put(pos, name, dim, aux)
     for kind in (ITEM_ENTITY, ORB):

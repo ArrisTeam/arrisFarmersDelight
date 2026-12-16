@@ -10,6 +10,8 @@
     return T.mcdk_test_devices_collect()    # 取番茄酱（经验）、煎锅煎出来了、炉灶在烤；之后调 clean
     return T.mcdk_test_devices_clean()      # 拆掉四台设备、放回原来的方块、删执行者和这一片新掉出来的东西
 每一步返回 {"case", "ok", "checks": {项: {"ok", ...读到的}}}，ok 是全部项都过。番茄酱每份 5 秒，两份要 10 秒；煎锅一件 6 秒；炉灶一件 30 秒，collect 时还在烤。
+board_recipes：同一样原料按工具分两条砧板配方（能力 cutting_by_tool）时砧板的 view 两条都列——主包自己的配方里没有这种，现场用 ext.recipes 给卷心菜
+登记一条镐切的（id mcdktest:cutting/cabbage_by_pickaxe），读完就删。
 """
 import math
 import time
@@ -22,6 +24,9 @@ STONE, MAGMA, AIR = "minecraft:stone", "minecraft:magma", "minecraft:air"
 DEVICES = (("pot", "arris:cooking_pot", MAGMA), ("board", "arris:cutting_board", STONE), ("skillet", "arris:skillet", MAGMA),
            ("stove", "arris:stove", STONE))
 TOMATO, BOWL, SAUCE, CABBAGE, BEEF, KNIFE = "arris:tomato", "minecraft:bowl", "arris:tomato_sauce", "arris:cabbage", "minecraft:beef", "arris:iron_knife"
+PICKAXE_ID = "mcdktest:cutting/cabbage_by_pickaxe"     # board_recipes 现场登记的第二条：卷心菜用镐切（主包那条是刀切，工具不重）
+PICKAXE_CABBAGE = {"type": "farmersdelight:cutting", "ingredients": [{"item": CABBAGE}], "tool": {"tag": "minecraft:pickaxes"},
+                   "result": [{"item": "arris:cabbage_leaf", "count": 1}]}
 _run = {}
 
 
@@ -102,8 +107,24 @@ def _startChecks(run):
     stove = cells["stove"]
     grill = devices.insert(maid, stove, dim, "stove.item", item=_item(BEEF, 3), count=3)
     _check(checks, "stove", grill["moved"] == 3 and (devices.view(stove, dim) or {}).get("free") == 3, answer=grill, view=devices.view(stove, dim))
+    _boardRecipesCheck(run, checks)
     _gateChecks(run, checks)
     return checks
+
+
+def _boardRecipesCheck(run, checks):
+    """砧板上还剩 1 个卷心菜（上面切过一刀）：现场登记一条镐切的（主包那条是刀切），view 的 recipes 两条都列、recipe 还是第一条（主包的），
+    读完删掉那条、再看只剩主包的。"""
+    recipes, board, dim = getExtensionApi("server").recipes, run["cells"]["board"], run["dim"]
+    added = recipes.registerFromJson(PICKAXE_CABBAGE, PICKAXE_ID)
+    try:
+        view = _devices().view(board, dim) or {}
+    finally:
+        removed = recipes.removeRecipe(PICKAXE_ID) if added.get("ok") else {}
+    ids = [one.get("id") for one in view.get("recipes") or ()]
+    after = [one.get("id") for one in (_devices().view(board, dim) or {}).get("recipes") or ()]
+    _check(checks, "board_recipes", added.get("ok") and len(ids) == 2 and ids[1] == PICKAXE_ID and (view.get("recipe") or {}).get("id") == ids[0]
+           and after == ids[:1] and removed.get("ok"), added=added, ids=ids, after=after, removed=removed)
 
 
 def _gateChecks(run, checks):

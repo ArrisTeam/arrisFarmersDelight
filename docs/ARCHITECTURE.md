@@ -580,7 +580,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 `test_extension_tool_fits`；审计（2026-12-16）的回归：`test_devices_settle_board` / `_settle_pan_stove`（玩家右键和设备接口的结算顺序、手里写不上撤回、
 广播 / 声音 / 初速出错、整件存、炉灶缺键、换方块的快照、第一次 tick 补热源、剩 0 耐久的刀）、`test_devices_pot_faults`（厨锅写不进去、读格子出错、
 取到一半停下、经验、接口放的料不等勺子、等搅时 cooking 是 None）。假引擎是 `tests/deviceskit.py`（fakeengine + skilletkit 加容器格、执行者、区块加载、选取框，
-不要前置包；故障注入 `patched` / `refusingHand` / `failingCalls`）。游戏内自检 `Server/Debug/McdkDevicesTest.py`（文件头写着怎么调；还没进游戏跑过）。
+不要前置包；故障注入 `patched` / `refusingHand` / `failingCalls`）。游戏内自检 `Server/Debug/McdkDevicesTest.py`（文件头写着怎么调；2026-12-17 第三轮实机过了；
+`board_recipes` 一项现场用 ext.recipes 给卷心菜登记一条镐切的，看砧板 view 的 `recipes` 两条都列，读完删掉）。
 
 待实机核实（2026-12-16 审计后改的，离线假引擎里注入故障核过）：
 - `SpawnItemToContainer` 之后马上 `GetContainerItem` 读得到新值：厨锅的读回核对靠它，读到的要是旧值，写成了也会当成没写进去（回 `internal`、调用方不扣，东西却进了锅）；
@@ -802,7 +803,7 @@ JE（`CookingPotBlockEntity.getCapability` + `CookingPotItemHandler`）：上面
 - JE 的展示格（煮好、还没装碗的菜）在这边是方块实体数据里的预览槽，不在引擎容器里，漏斗碰不到，和 JE 一样（JE 的两份都不认 6 号格）。
 - `tests/test_pot_hopper.py` 守着字段，旁边有 `.refs` 时从 `CookingPotItemHandler.java` 重新推一遍表。面的编号还没在游戏里量过：
   游戏内自检 `Server/Debug/McdkPotHopperTest`（上面、两侧、6 号格被占着的侧面、下面各一口锅；上面那口的 `face_reading` 说引擎给的面是哪一种；
-  `xp_kept` 那口看漏斗抽走成品时不弹经验，见「厨锅物品带着菜」的经验一条）。
+  `xp_kept` 那口看漏斗抽走成品时不弹经验、按配方 id 记的份数（`potUsedRecipes`）留着，读完照玩家取走结算一次、两个键都清空，见「厨锅物品带着菜」的经验一条）。
 
 ## 厨锅 / 煎锅下面的热源（对照 JE）
 

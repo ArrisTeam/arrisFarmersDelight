@@ -66,7 +66,11 @@ def testStartBuildsTheRowAndEveryCheckAgreesWithTheInterface():
     result = T.mcdk_test_devices_start()
     failed = dict((name, check) for name, check in result.get("checks", {}).items() if not check["ok"])
     assert result["ok"] is True and not failed, (result.get("error"), failed)
-    assert sorted(result["checks"]) == ["blocks", "board", "capabilities", "gates", "is_heated", "pot_insert", "pot_simulate", "skillet", "stove"]
+    assert sorted(result["checks"]) == ["blocks", "board", "board_recipes", "capabilities", "gates", "is_heated", "pot_insert", "pot_simulate",
+                                        "skillet", "stove"]
+    recipes = result["checks"]["board_recipes"]
+    assert recipes["ids"][1] == T.PICKAXE_ID and recipes["after"] == recipes["ids"][:1], "现场登记的第二条列出来了，读完删掉了"
+    assert fdtest.load("Api.ExtensionApi.Facade").getExtensionApi("server").recipes.getRecipeById(T.PICKAXE_ID) is None, "不留在配方表里"
     maid = T._run["devices"]["maid"]
     assert world.entities[maid]["type"] == "minecraft:armor_stand" and world.entities[maid]["pos"] == (7.0, 64.0, 4.5), "挪开再挪回来"
     assert T.mcdk_test_devices_start()["error"] == "already running"
