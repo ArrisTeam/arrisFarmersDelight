@@ -17,22 +17,14 @@ from .Helpers.Player import SetCarriedDurability, SetPlayerUsedCD, SetNotCreateI
 from .MushroomColony import PlaceColony
 from ..Shared.Data import Tags
 from ..Shared.Data.Farming import PLANTED_FROM_BELOW, UNAFFECTED_BY_RICH_SOIL
-from ..Shared.Rules import BoardSupport, ColonyRules, CropTick, FarmEdits, ItemTags, RichSoilRules
+from ..Shared.Rules import BoardSupport, ColonyRules, CropPlanting, CropTick, FarmEdits, ItemTags, RichSoilRules
 from ..Shared.Rules.CropGrowth import splitStage
 
 RICH_SOIL = "arris:rich_soil"
 FARMLAND = "arris:rich_soil_farmland"
 FARMLAND_MOIST = "arris:rich_soil_farmland_moist"
-# 沃土耕地上种原版作物：种子 → 对应的沃土作物方块
-SEEDS = {
-    "minecraft:wheat_seeds": "arris:rich_soil_wheat0",
-    "minecraft:beetroot_seeds": "arris:rich_soil_beetroot0",
-    "minecraft:potato": "arris:rich_soil_potatoes0",
-    "minecraft:carrot": "arris:rich_soil_carrots0",
-    "minecraft:torchflower_seeds": "arris:rich_soil_torchflower0",
-    "minecraft:pumpkin_seeds": "arris:rich_soil_pumpkin_stem0",
-    "minecraft:melon_seeds": "arris:rich_soil_melon_stem0",
-}
+# 沃土耕地上种原版作物：种子 → 对应的沃土作物方块（表在 Shared/Rules/CropPlanting，新联动接口 ext.crops 种的时候也读它）
+SEEDS = CropPlanting.RICH_SOIL_SEEDS
 
 
 def _setBlock(pos, name, dimensionId):

@@ -18,7 +18,7 @@ from .BoneMeal import ApplyBoneMeal
 from .MushroomColony import PlaceColony
 from ..Shared.Data import Tips
 from ..Shared.Data.Farming import cropsDict
-from ..Shared.Rules import CropTick, FarmEdits, TomatoVine
+from ..Shared.Rules import CropPlanting, CropTick, FarmEdits, TomatoVine
 from ..Shared.Rules.ColonyRules import GROWABLE_ON, GROWTH_STATE, MUSHROOM_TO_COLONY, SPROUT_GROWTH
 from ..Shared.Rules.CropGrowth import splitStage
 from ..Shared.Rules.Ticks import probability
@@ -28,19 +28,15 @@ _HARVESTABLE = ("arris:budding_tomatoes_stage6", "arris:tomatoes_vine_stage3")
 _RICE_UPPER = ("arris:rice_upper_crop_stage0", "arris:rice_upper_crop_stage1", "arris:rice_upper_crop_stage2",
                "arris:rice_upper_crop_stage3")
 _CROP_GROUND = ("minecraft:farmland", "arris:rich_soil_farmland_moist", "arris:rich_soil_farmland", "minecraft:grass_block")
-# 稻米脚下：JE 的 minecraft:dirt 方块标签（FD 把沃土也加了进去）加上耕地（RiceBlock.mayPlaceOn）
-_RICE_GROUND = ("minecraft:dirt", "minecraft:grass_block", "minecraft:podzol", "minecraft:coarse_dirt", "minecraft:mycelium",
-                "minecraft:dirt_with_roots", "minecraft:moss_block", "minecraft:mud", "minecraft:muddy_mangrove_roots",
-                "arris:rich_soil", "minecraft:farmland", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist")
+_RICE_GROUND = CropPlanting.RICE_GROUND           # 稻米脚下（种下、活着都看它）：表在 Shared/Rules/CropPlanting，新联动接口 ext.crops 种稻也读它
 _RICE_STAGES = ("arris:rice_stage0", "arris:rice_stage1", "arris:rice_stage2", "arris:rice_stage3")
 _MUSHROOM_GROUND = ("arris:organic_compost_stage0", "arris:organic_compost_stage1", "arris:organic_compost_stage2",
                     "arris:organic_compost_stage3", "arris:rich_soil")
 # 采摘成熟番茄时额外掉一个烂番茄的概率（TomatoBlock.use：nextFloat() < 0.05）
 ROTTEN_TOMATO_PERCENT = 5
-# 引擎替种子种下的作物（物品 JSON 的 minecraft:seed：crop_result、plant_at，tests/test_crop_light.py 对着物品 JSON 核）
-SEED_CROPS = {"arris:cabbage_seeds": "arris:cabbages_stage0", "arris:tomato_seeds": "arris:budding_tomatoes_stage0",
-              "arris:onion": "arris:onions_stage0"}
-SEED_GROUND = ("minecraft:farmland", "arris:rich_soil_farmland_moist", "arris:rich_soil_farmland")
+# 引擎替种子种下的作物和地面（物品 JSON 的 minecraft:seed：crop_result、plant_at，tests/test_crop_light.py 对着物品 JSON 核；表在 CropPlanting）
+SEED_CROPS = CropPlanting.SEED_CROPS
+SEED_GROUND = CropPlanting.FARMLANDS
 
 
 def _below(args):
@@ -175,22 +171,36 @@ def _plantRice(playerId, itemDict, blockName, face, pos, dimensionId):
     x, y, z = pos
     if blockName not in _RICE_GROUND or face != 1:
         return                           # 和 JE 的 RiceItem 一样：不是泥土类 / 耕地的顶面就不提示
-    if GetBlockName((x, y + 1, z), dimensionId) != "minecraft:water":
+    if not CropPlanting.holds(CropPlanting.WATER, GetBlockName((x, y + 1, z), dimensionId)):
         ShowTip(playerId, Tips.RICE_INVALID_PLACEMENT)
         return
     SetNotCreateItem(playerId, itemDict)
     ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 1, z + 0.5), "dig.grass")
-    _setBlock((x, y + 1, z), "arris:rice_stage0", dimensionId)
-    Deeds.done(playerId, Deeds.PLACED_BLOCK, "arris:rice_stage0")
+    _setBlock((x, y + 1, z), CropPlanting.RICE_CROP, dimensionId)
+    Deeds.done(playerId, Deeds.PLACED_BLOCK, CropPlanting.RICE_CROP)
 
 
 # ---------------- 采摘 ----------------
 
+def PickTomato(blockName, pos, dimensionId):
+    """摘一株熟番茄（JE TomatoBlock.use 熟了的那一支）：在方块处掉 1–2 个番茄、5% 再掉一个烂番茄，在方块中心响采摘声，退回 TomatoVine.PICKED 那一阶。
+    玩家右键（OnTomatoUse）和新联动接口 ext.crops 的收获（Server/ExtensionCrops）共用；blockName 不是熟番茄什么都不做、返回 False。"""
+    nextName = TomatoVine.PICKED.get(blockName)
+    if nextName is None:
+        return False
+    x, y, z = pos
+    dropPos = (x + 0.5, y, z + 0.5)
+    System.CreateEngineItemEntity({"itemName": "arris:tomato", "count": random.randint(1, 2)}, dimensionId, dropPos)
+    if probability(ROTTEN_TOMATO_PERCENT):
+        System.CreateEngineItemEntity({"itemName": "arris:rotten_tomato", "count": 1}, dimensionId, dropPos)
+    ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), TomatoVine.PICK_SOUND, TomatoVine.PICK_VOLUME, TomatoVine.pickPitch(random.random()))
+    _setBlock(tuple(pos), nextName, dimensionId)
+    return True
+
+
 @registerHandler("ServerBlockUseEvent", match=("arris:budding_tomatoes_stage6", "arris:tomatoes_vine_stage3"))
 def OnTomatoUse(args):
-    x, y, z = args["x"], args["y"], args["z"]
     blockName = args["blockName"]
-    dimensionId = args["dimensionId"]
     playerId = args["playerId"]
     # JE TomatoBlock.use：熟了就摘，手里拿着骨粉也一样；只有潜行拿着东西时 JE 不调方块的 use，骨粉走 OnServerItemUse
     carriedDict = GetCarriedItem(playerId) or {}
@@ -198,13 +208,7 @@ def OnTomatoUse(args):
         return
     if SetPlayerUsedCD(playerId) is True:
         return
-    dropPos = (x + 0.5, y, z + 0.5)
-    System.CreateEngineItemEntity({"itemName": "arris:tomato", "count": random.randint(1, 2)}, dimensionId, dropPos)
-    if probability(ROTTEN_TOMATO_PERCENT):
-        System.CreateEngineItemEntity({"itemName": "arris:rotten_tomato", "count": 1}, dimensionId, dropPos)
-    ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), TomatoVine.PICK_SOUND, TomatoVine.PICK_VOLUME, TomatoVine.pickPitch(random.random()))
-    nextName = "arris:budding_tomatoes_stage3" if blockName == "arris:budding_tomatoes_stage6" else "arris:tomatoes_vine_stage0"
-    _setBlock((x, y, z), nextName, dimensionId)
+    PickTomato(blockName, (args["x"], args["y"], args["z"]), args["dimensionId"])
     Deeds.done(playerId, Deeds.HARVESTED, blockName)
     # ServerBlockUseEvent 的拦截字段是 cancel（ret 属于 ServerItemUseOnEvent）
     args["cancel"] = True
