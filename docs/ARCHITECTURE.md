@@ -581,7 +581,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 广播 / 声音 / 初速出错、整件存、炉灶缺键、换方块的快照、第一次 tick 补热源、剩 0 耐久的刀）、`test_devices_pot_faults`（厨锅写不进去、读格子出错、
 取到一半停下、经验、接口放的料不等勺子、等搅时 cooking 是 None）。假引擎是 `tests/deviceskit.py`（fakeengine + skilletkit 加容器格、执行者、区块加载、选取框，
 不要前置包；故障注入 `patched` / `refusingHand` / `failingCalls`）。游戏内自检 `Server/Debug/McdkDevicesTest.py`（文件头写着怎么调；2026-12-17 第三轮实机过了；
-`board_recipes` 一项现场用 ext.recipes 给卷心菜登记一条镐切的，看砧板 view 的 `recipes` 两条都列，读完删掉）。
+后加的 `board_recipes` 一项现场用 ext.recipes 给卷心菜登记一条镐切的，看砧板 view 的 `recipes` 两条都列，读完删掉——这一项还没进游戏跑过）。
 
 待实机核实（2026-12-16 审计后改的，离线假引擎里注入故障核过）：
 - `SpawnItemToContainer` 之后马上 `GetContainerItem` 读得到新值：厨锅的读回核对靠它，读到的要是旧值，写成了也会当成没写进去（回 `internal`、调用方不扣，东西却进了锅）；
@@ -1415,6 +1415,9 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 修复 `minecraft:repairable`：材料照 JE 的材质档（燧石、铁锭、金锭、钻石、下界合金锭），一个修 `query.max_durability * 0.25`（JE `AnvilMenu` 的
   `getMaxDamage() / 4`；这里的 `query` 是被修的刀，探针实测 4 个燧石用掉 3 个、修满）；两把同种刀合并修 `context.other->query.remaining_durability +
   0.12 * context.other->query.max_durability`（`context.other` 是另一把，JE 的剩余相加再加最大耐久的 12%）。
+  **同件合并实际不照这条算**（2026-12-17 第三轮实机，核对员量的）：网易的组件式物品在铁砧上同件合并，右边那件的剩余耐久按 1.7 倍算；
+  原版物品（钻石剑这些）照 JE 的「左 + 右 + 0.12 × 上限」。主包的五把刀都是组件式，所以两把刀合并修出来的和 JE、和刀 JSON 里写的表达式都对不上（引擎算的，脚本管不到）。
+  用专属材料（燧石、铁锭、金锭、钻石、下界合金锭）修照常：一个修上限的 25%。
 - 挖掘 `minecraft:digger`：方块标签 `farmersdelight:mineable/knife`（JE 同名标签展开，`Shared/Data/Tags.py`，TAGS.md）按材质速度（4 / 6 / 12 / 8 / 9，
   JE `DiggerItem.getDestroySpeed`）；竹子、竹笋速度 30（JE 的 `SWORD_DIG`：`BambooStalkBlock` / `BambooSaplingBlock.getDestroyProgress` 给 1.0，一下断；
   基岩两种的硬度都是 1，每刻进度 = 速度 / 硬度 / 30）。别的方块是空手的速度：JE 的刀不是剑，没有剑对树叶、藤蔓、可可、南瓜、西瓜的 1.5 倍
@@ -2375,6 +2378,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `weaponDamage` 0、`enchant_slot_type` 照槽位（sword 是 16）。`minecraft:damage` 写 N 实打 N + 1（和旧格式的 `attack_damage` 一样）；能带的魔咒和旧格式的剑一样
   （锋利、抢夺、耐久、背刺发得出来，效率、精准采集、时运发不出来）。被玩家拿着打一下扣 2 点，挖方块一点不扣（旧格式的剑：打一下 1 点、挖一块 2 点）。
   存档里背包中的旧格式物品，定义换成同名的组件式以后还在，耐久、魔咒原样。
+  铁砧上同件合并（2026-12-17 第三轮实机，核对员量的）：组件式物品右边那件的剩余耐久按 1.7 倍算，和 `minecraft:repairable` 里写的表达式对不上；
+  原版物品照 JE 的「左 + 右 + 0.12 × 上限」。用 `repairable` 指定的专属材料修照常。见「刀：组件式物品、挖掘、磨损」的修复一条。
   创造栏的分类进不了网易的自定义页签：`menu_category.category` 写自定义页名（`arris_farmers_delight`、`itemCategory.name.arris_farmers_delight`）、
   `description.category` 写它（带不带 `register_to_create_menu`、带不带 `menu_category`），物品都注册得上，`GetItemBasicInfo` 的 `itemCategory` 都读出 `items`
   （退回缺省页）；写 `equipment` 读出 `equipment`；旧格式物品写 `category: arris_farmers_delight` 读出 `custom`。Strata 对 `menu_category.category` 写自定义页名
