@@ -364,6 +364,36 @@ def testTheFirstHandlerThatKnowsANameDecidesAndFarmersDelightComesFirst():
         assert second.calls == [] and level.nameAt((2, 1, 0)) == "x:berry"
 
 
+def testANameWithTrailingSpacesIsKeptAsItIsAndHandedOn():
+    """农夫暇事的茶籽引擎里注册的就是 "arris:tea_seeds "（末尾一个空格，老存档里也是）：门面放行末尾的空格、原样交给处理者（不 strip，
+    strip 了对不上引擎的 ID）；读到的方块名、处理者答的作物名 / 土壤名也一样。开头、中间有空格的照旧不认、不交给处理者。"""
+    asked = []
+
+    class _Tea(_Claims):
+        def matureState(self, blockName):
+            asked.append(("matureState", blockName))
+            return _Claims.matureState(self, blockName)
+
+        def seedPlanting(self, seedName):
+            asked.append(("seedPlanting", seedName))
+            return _Claims.seedPlanting(self, seedName)
+
+    seed, ripe = "arris:tea_seeds ", "arris:tea_bush_ripe "
+    planting = {"crop": "arris:tea_bush0 ", "soils": [FARMLAND, "x:tea_soil  "], "medium": "air"}
+    tea = _Tea((seed, ripe), {"state": None, "value": None}, planting)
+    _fresh().put((0, 0, 0), FARMLAND).put((2, 1, 0), ripe)
+    with _Registered(tea):
+        assert CROPS.seedPlanting(seed) == planting and CROPS.seedPlanting(u"arris:tea_seeds ") == planting
+        assert CROPS.matureState(ripe) == {"state": None, "value": None}
+        assert CROPS.plant(seed, (0, 1, 0), 0) is True and tea.calls[-1] == ("plant", seed, (0, 1, 0), 0, False)
+        assert CROPS.harvest((2, 1, 0), 0) is True and tea.calls[-1] == ("harvest", (2, 1, 0), 0, None, True), "世界里读到的方块名也原样交过去"
+        assert ("seedPlanting", seed) in asked and ("matureState", ripe) in asked and set(name for _m, name in asked) == set([seed, ripe]), asked
+        del asked[:]
+        for bad in (" arris:tea_seeds", "arris: tea_seeds", "arris:tea seeds ", " ", "arris: ", " arris:tea_seeds "):
+            assert CROPS.seedPlanting(bad) is None and CROPS.matureState(bad) is None and CROPS.plant(bad, (0, 1, 0), 0) is False, repr(bad)
+        assert asked == [], "开头、中间有空格的不交给处理者：%r" % asked
+
+
 def testRegisteringNeedsTheFourMethodsHappensOnceAndOnlyOnTheServer():
     corn = _Corn()
 

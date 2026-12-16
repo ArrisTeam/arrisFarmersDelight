@@ -42,9 +42,13 @@ def _answer(ok, error):
 
 
 def _name(value):
-    """"ns:name" 的方块 / 物品名（py2 的 unicode 换成 str）；写法不对是 None。"""
+    """"ns:name" 的方块 / 物品名（py2 的 unicode 换成 str）；写法不对是 None。末尾的空格放行、原样保留（不 strip）：有的 ID 引擎里注册的就是
+    末尾带空格的（农夫暇事的茶籽 "arris:tea_seeds "，老存档里也是这个），去掉了就对不上；开头、中间有空格的照旧不认。"""
     value = text(value)
-    if not isinstance(value, str) or value.count(":") != 1 or " " in value or not all(value.split(":")):
+    if not isinstance(value, str):
+        return None
+    core = value.rstrip(" ")
+    if core.count(":") != 1 or " " in core or not all(core.split(":")):
         return None
     return value
 
