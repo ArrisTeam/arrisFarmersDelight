@@ -174,10 +174,12 @@ def testThePlantingTableIsWhatPlayersPlantBy():
     assert all(CropPlanting.plantingOf(seed)[0] in defined for seed in seeds), "种成的都是农夫乐事的方块"
     source = {"liquid_depth": 0}
     assert CropPlanting.holds("air", "minecraft:air") and CropPlanting.holds("water", "minecraft:water", source)
+    assert CropPlanting.holds("water", "minecraft:flowing_water", source), "liquid_depth 0 的 flowing_water 也是满格水源（JE 不分静水 / 流水）"
     assert not CropPlanting.holds("air", "minecraft:water") and not CropPlanting.holds("water", "minecraft:air", source)
     for name, states in (("minecraft:water", {"liquid_depth": 3}), ("minecraft:water", {"liquid_depth": 8}), ("minecraft:water", {}),
-                         ("minecraft:water", None), ("minecraft:flowing_water", source), ("minecraft:flowing_water", {"liquid_depth": 2})):
-        assert not CropPlanting.holds("water", name, states), "稻米只种水源（minecraft:water、liquid_depth 0；读不到状态不算）：%r" % ((name, states),)
+                         ("minecraft:water", None), ("minecraft:flowing_water", {"liquid_depth": 2}), ("minecraft:flowing_water", None),
+                         ("minecraft:lava", source)):
+        assert not CropPlanting.holds("water", name, states), "稻米只种水源（水 / flowing_water、liquid_depth 0；读不到状态不算）：%r" % ((name, states),)
 
 
 # ---------------- 门面 ----------------
@@ -553,11 +555,13 @@ def testWrongGroundWrongMediumAndDarknessAreRefused():
 
 
 def _riceScene():
-    """泥土上一排水：水源、流水（liquid_depth 3）、往下落的水（8）、流动的 flowing_water（liquid_depth 0 也不算）、读不到状态的水。"""
+    """泥土上一排水：水源、流水（liquid_depth 3）、往下落的水（8）、叫 flowing_water 的水源（liquid_depth 0，算水源）和流水（2，不算）、
+    读不到状态的水。"""
     level = _fresh()
     cells = {"source": ((0, 1, 0), "minecraft:water", {"liquid_depth": 0}), "flowing": ((2, 1, 0), "minecraft:water", {"liquid_depth": 3}),
              "falling": ((4, 1, 0), "minecraft:water", {"liquid_depth": 8}),
-             "flowing_block": ((6, 1, 0), "minecraft:flowing_water", {"liquid_depth": 0}), "unread": ((8, 1, 0), "minecraft:water", None)}
+             "flowing_block": ((6, 1, 0), "minecraft:flowing_water", {"liquid_depth": 0}), "unread": ((8, 1, 0), "minecraft:water", None),
+             "flowing_block_deep": ((10, 1, 0), "minecraft:flowing_water", {"liquid_depth": 2})}
     for pos, name, states in cells.values():
         level.put((pos[0], 0, pos[2]), "minecraft:dirt").put(pos, name, **(states or {}))
         if states is None:
@@ -567,10 +571,28 @@ def _riceScene():
 
 def testRiceIsPlantedOnlyInAWaterSourceThroughTheInterface():
     level, cells = _riceScene()
-    for key in ("flowing", "falling", "flowing_block", "unread"):
+    for key in ("flowing", "falling", "flowing_block_deep", "unread"):
         assert CROPS.plant("arris:rice", cells[key], 0, simulate=True) is False and CROPS.plant("arris:rice", cells[key], 0) is False, key
     assert level.setCalls == [] and level.sounds == [], "不是水源：不种、不响"
-    assert CROPS.plant("arris:rice", cells["source"], 0) is True and level.nameAt(cells["source"]) == "arris:rice_stage0", "水源照种"
+    for key in ("source", "flowing_block"):
+        assert CROPS.plant("arris:rice", cells[key], 0) is True and level.nameAt(cells[key]) == "arris:rice_stage0", "水源照种：" + key
+
+
+def testRiceAndWildRiceShareOneWaterSourceRule():
+    """种稻（玩家、接口）和放野生稻判水源是同一个函数 CropPlanting.waterSource（JE 的 RiceBlock、WildRiceBlock 都只看流体是水、amount 8）"""
+    WildCrops = fdtest.load("Server.WildCrops")
+    _level, cells = _riceScene()
+    asked = []
+    original = CropPlanting.waterSource
+    CropPlanting.waterSource = lambda cellName, states: asked.append(cellName) or original(cellName, states)
+    try:
+        wild = dict((key, WildCrops._fullWaterSource(pos, 0)) for key, pos in cells.items())
+        planted = dict((key, CROPS.plant("arris:rice", pos, 0, simulate=True)) for key, pos in cells.items())
+    finally:
+        CropPlanting.waterSource = original
+    expected = dict((key, key in ("source", "flowing_block")) for key in cells)
+    assert wild == planted == expected, (wild, planted)
+    assert len(asked) == 2 * len(cells), asked
 
 
 def testAPlayerPlantsRiceOnlyInAWaterSourceToo():
@@ -587,8 +609,9 @@ def testAPlayerPlantsRiceOnlyInAWaterSourceToo():
         Registry.dispatch("ServerItemUseOnEvent", args, "minecraft:dirt")
         results[key] = (level.nameAt(pos) == "arris:rice_stage0", item["count"], [text for _player, text in level.tips])
     tip = [fdtest.tipText(Tips.RICE_INVALID_PLACEMENT)]
-    assert results["source"] == (True, 2, []), results
-    for key in ("flowing", "falling", "flowing_block", "unread"):
+    for key in ("source", "flowing_block"):
+        assert results[key] == (True, 2, []), (key, results[key])
+    for key in ("flowing", "falling", "flowing_block_deep", "unread"):
         assert results[key] == (False, 3, tip), (key, results[key])
 
 

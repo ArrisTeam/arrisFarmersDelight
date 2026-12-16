@@ -3,10 +3,8 @@
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, GetBlockName
 from ..Shared.Data.Farming import WildCropDict
+from ..Shared.Rules import CropPlanting
 from ..Shared.Rules.Placement import placePositions
-
-WATER = ("minecraft:water", "minecraft:flowing_water")
-LIQUID_DEPTH = "liquid_depth"
 
 
 def _itemName(args):
@@ -28,10 +26,11 @@ def OnWildCropNeighborChanged(args):
 
 
 def _fullWaterSource(pos, dimensionId):
-    """这一格是满的水源：JE WildRiceBlock 要水量 8（getStateForPlacement、canSurvive）；基岩的水源 liquid_depth 是 0（流水 1–7，往下落的 8 起）。"""
-    if GetBlockName(pos, dimensionId) not in WATER:
-        return False
-    return (compFactory.CreateBlockState(levelId).GetBlockStates(pos, dimensionId) or {}).get(LIQUID_DEPTH) == 0
+    """这一格是满的水源：JE WildRiceBlock 要水量 8（getStateForPlacement、canSurvive）；基岩的水源 liquid_depth 是 0（流水 1–7，往下落的 8 起）。
+    和种稻同一条规则（CropPlanting.waterSource：minecraft:water / flowing_water、liquid_depth 0）。"""
+    cell = GetBlockName(pos, dimensionId)
+    states = compFactory.CreateBlockState(levelId).GetBlockStates(pos, dimensionId) if cell in CropPlanting.WATER_BLOCKS else None
+    return CropPlanting.waterSource(cell, states)
 
 
 # 优先级 99：排在物品放置（98）之前（与旧版同一函数里的顺序一致）

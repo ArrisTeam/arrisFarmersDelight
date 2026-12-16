@@ -502,8 +502,9 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 响声，玩家那边摘成了才记 `Deeds.HARVESTED`（成就）；打掉的走 `FarmEdits.destroy`（照战利品表掉）再放第 0 阶；
 熟稻穗打掉以后当场把下半 `rice_supporting` 换回 `rice_stage3`（不等邻居事件）；收的实体主手拿着刀时照 `Server/Straw`
 换成稻米、掉稻草。种下不扣种子、收获不发成就、都不查领地（调用方的事）；种下要看光的作物照 `CropTick.tooDark`（稻苗不看光、不读亮度）。
-稻米的介质是水源（`CropPlanting.waterSource`：`minecraft:water`、方块状态 `liquid_depth` 是 0；JE `RiceBlock.getStateForPlacement` 要那一格的流体是水、
-`getAmount() == 8`；流水、往下落的水、读不到状态的都不算）：玩家拿稻米种（`Server/Crops._plantRice`，`GetBlockStates`）和 `plant`（交进来的 `statesAt`）
+稻米的介质是水源（`CropPlanting.waterSource`：`minecraft:water` 或 `minecraft:flowing_water`、方块状态 `liquid_depth` 是 0；JE
+`RiceBlock.getStateForPlacement` 要那一格的流体是水、`getAmount() == 8`，不分静水 / 流水；`liquid_depth` 不是 0、读不到状态的都不算；
+放野生稻的 `WildCrops._fullWaterSource` 用的是同一个函数）：玩家拿稻米种（`Server/Crops._plantRice`，`GetBlockStates`）和 `plant`（交进来的 `statesAt`）
 都是那一格是水才读状态。只管种下那一刻：稻苗活着（`OnCropNeighborChanged`）只看脚下、不看水源——JE 的稻苗 `getFluidState` 自己报满格的水源，
 `canSurvive` 的水那一半对种下了的稻苗永远成立；这边照着改的话，以前只按方块名种进流水里的稻苗下一次邻居更新就被冲掉。
 菌落、野生作物不收（JE 的车万女仆也不收）。改世界的那一下写上了才结算：`FarmWorld.apply` 看引擎的回答（`SetBlockNew` / `SetBlockStates`
@@ -512,8 +513,9 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
 接口摘过以后才处理到的玩家点击、写方块没成（注入 SetBlockNew 答 False）的种、收、摘和 `FarmWorld.apply` 停在哪、
 下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错（`{}` 和缺键、`"false"` 这类答案）、看方块状态的作物没熟不交、
-重复登记、缺方法、接线；稻米只种水源：流水、`liquid_depth` 不是 0、读不到状态的不种，接口和玩家两条路；末尾带空格的名字原样交到处理者、
-开头 / 中间有空格的不交）；游戏内自检 `Server/Debug/McdkCropsTest.py`（`refused_rice_flowing`：写 aux 3 的水、读 `liquid_depth`、种不下；
+重复登记、缺方法、接线；稻米只种水源：流水、`liquid_depth` 不是 0、读不到状态的不种，叫 `flowing_water` 的水源照种，
+接口和玩家两条路、和放野生稻同一个函数；末尾带空格的名字原样交到处理者、开头 / 中间有空格的不交）；
+游戏内自检 `Server/Debug/McdkCropsTest.py`（`refused_rice_flowing`：写 aux 3 的水、读 `liquid_depth`、种不下；
 `tests/test_crops_selftest.py` 离线跑一遍）。
 
 
@@ -982,7 +984,8 @@ JE（FD 1.3.4）：九个 biome modifier（`forge/biome_modifier/*.json`）把 `
 - 野生作物、野生稻能放在哪、站得住（对照表 A-082、A-095，`Shared/Data/Farming.WildCropDict`，`Server/WildCrops.py`）：六种野生作物（JE `WildCropBlock`，
   `FlowerBlock`）放下和存活走 Forge 的 canSustainPlant——`#minecraft:dirt` / `#minecraft:sand`（含可疑的沙子），再加上原版耕地和沃土耕地（干、湿）；
   野生稻（`WildRiceBlock.canSurvive`）还要它自己的 mayPlaceOn，只认 dirt / sand 两个标签，放的时候这一格要是满的水源（读 `GetBlockStates` 的 `liquid_depth`，
-  水源是 0），上面一格要是空气。测试 `tests/test_farm_data_tables.py`、`tests/test_wild_crops_server.py`；`McdkGroundTest` 在游戏里放一遍、读水的状态。
+  水源是 0；`minecraft:water`、`minecraft:flowing_water` 都算，和种稻同一个函数 `CropPlanting.waterSource`），上面一格要是空气。
+  测试 `tests/test_farm_data_tables.py`、`tests/test_wild_crops_server.py`；`McdkGroundTest` 在游戏里放一遍、读水的状态。
 
 ## 作物生长与耕地（对照 JE）
 

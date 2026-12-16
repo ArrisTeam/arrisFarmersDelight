@@ -175,7 +175,7 @@ def _plantRice(playerId, itemDict, blockName, face, pos, dimensionId):
         return                           # 和 JE 的 RiceItem 一样：不是泥土类 / 耕地的顶面就不提示
     above = (x, y + 1, z)
     cell = GetBlockName(above, dimensionId)
-    states = compFactory.CreateBlockState(levelId).GetBlockStates(above, dimensionId) if cell == CropPlanting.WATER_BLOCK else None
+    states = compFactory.CreateBlockState(levelId).GetBlockStates(above, dimensionId) if cell in CropPlanting.WATER_BLOCKS else None
     if not CropPlanting.holds(CropPlanting.WATER, cell, states):
         ShowTip(playerId, Tips.RICE_INVALID_PLACEMENT)   # JE：不是水源 getStateForPlacement 给 null、放置失败，同样提示
         return

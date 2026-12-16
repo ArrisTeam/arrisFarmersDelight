@@ -887,13 +887,14 @@ if ext.hasCapability("crop_farming"):
 | 种子 | 种成 | 土壤 `soils` | 介质 `medium` |
 | --- | --- | --- | --- |
 | `arris:cabbage_seeds`、`arris:tomato_seeds`、`arris:onion` | `arris:cabbages_stage0`、`arris:budding_tomatoes_stage0`、`arris:onions_stage0` | 原版耕地、沃土耕地（干、湿） | `"air"` |
-| `arris:rice` | `arris:rice_stage0` | 泥土类（泥土、草方块、灰化土、砂土、菌丝、缠根泥土、苔藓块、泥巴、沾泥的红树根、沃土）和三种耕地 | `"water"`：那一格要是水源——`minecraft:water`、方块状态 `liquid_depth` 是 0（同玩家拿稻米种的判法） |
+| `arris:rice` | `arris:rice_stage0` | 泥土类（泥土、草方块、灰化土、砂土、菌丝、缠根泥土、苔藓块、泥巴、沾泥的红树根、沃土）和三种耕地 | `"water"`：那一格要是水源——`minecraft:water` 或 `minecraft:flowing_water`、方块状态 `liquid_depth` 是 0（同玩家拿稻米种、放野生稻的判法） |
 | 原版的小麦种子、甜菜种子、土豆、胡萝卜、火把花种子、南瓜种子、西瓜种子 | `arris:rich_soil_wheat0` 这一类沃土作物 | 只有沃土耕地（干、湿） | `"air"` |
 
 - 原版种子种在原版耕地上是原版作物，不归农夫乐事：`seedPlanting` 只答沃土耕地上的种法。同一颗种子你自己也会种的，按脚下的土壤选谁来种：土壤在 `soils` 里就交给 `plant`。
-- `"water"` 是水源（JE 的 `RiceBlock` 要那一格的流体是水、`getAmount() == 8`）：`minecraft:flowing_water`、`liquid_depth` 不是 0 的 `minecraft:water`
-  （流水、往下落的水）都不算，读不到方块状态当不是水源。你找活时照这条判那一格，`plant` 自己也现读核对。只在种下那一刻看：种下以后那一格的水
-  变成流水，稻苗照样活着（JE 的稻苗自己就报满格的水源）。
+- `"water"` 是满格的水源（JE 的 `RiceBlock` 要那一格的流体是水、`getAmount() == 8`，不分静水 / 流水）：名字是 `minecraft:water` 或
+  `minecraft:flowing_water`（正在更新的水源也叫它）、方块状态 `liquid_depth` 是 0；`liquid_depth` 不是 0 的（流水、往下落的水）都不算，
+  读不到方块状态当不是水源。你找活时照这条判那一格，`plant` 自己也现读核对。只在种下那一刻看：种下以后那一格的水变成流水，稻苗照样活着
+  （JE 的稻苗自己就报满格的水源）。
 - `plant` 只管世界：放下作物（同玩家种的不通知邻居；稻苗是含水的方块，种进水里水还在），在作物那一格底下响 `dig.grass`。扣种子是你的事：
   先 `simulate=True` 问一次，种得下再扣种子、真种，真种没成（`False`：比如那一格写不上）把种子退回去。
 - 打掉写进世界了就算收了：补种、熟稻穗下半回到稻苗是打掉以后的事，它们没写上也答 `True`（那一格是空气，东西已经掉了）。

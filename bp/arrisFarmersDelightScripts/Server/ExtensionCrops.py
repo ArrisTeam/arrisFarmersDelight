@@ -4,7 +4,7 @@
 被 ModServer 导入时就把处理者和读方块名、方块状态的函数交给 Api/ExtensionApi/Crops（provide）：各模组 LoadServerAddonScriptsAfter 的先后没有保证，
 别的模组什么时候拿到 ext，接口都已经能用。下游登记的处理者排在它后面（ext.crops.registerHandler）。规矩和玩家同一份：
 - 种（plant）：种子种在什么地上、种成什么、作物那一格要空着还是水源看 Shared/Rules/CropPlanting（玩家种的 Server/Crops、RichSoil 读同一张表；
-  水源 = minecraft:water、方块状态 liquid_depth 为 0，同玩家种稻）；
+  水源 = minecraft:water / flowing_water、方块状态 liquid_depth 为 0，同玩家种稻、野生稻）；
   要看光的作物那一格原始亮度确定不到 8 种不下（CropTick.tooDark，JE 的 canSurvive；稻苗不看光、不读亮度）。种下照脚本种的样子放（不通知邻居），
   在作物那一格底下响 dig.grass（同玩家种稻米、沃土耕地上种原版种子）。不扣种子、不发成就。
 - 收（harvest）：收法看 Shared/Rules/CropHarvest。番茄照玩家右键摘（Crops.PickTomato：掉落、声音、退回的那一阶都一样）；
@@ -94,7 +94,7 @@ class FarmersDelightCrops(object):
         world = FarmWorld(dimensionId)
         crop = CropPlanting.cropAt(seedName, world.nameAt(FarmEdits.below(pos)))
         cell = world.nameAt(pos)
-        states = world.statesAt(pos) if cell == CropPlanting.WATER_BLOCK else None   # 水的 liquid_depth：水源才种得下稻
+        states = world.statesAt(pos) if cell in CropPlanting.WATER_BLOCKS else None   # 水的 liquid_depth：水源才种得下稻
         if crop is None or not CropPlanting.holds(planting[2], cell, states) or _tooDark(world, crop, pos):
             return False
         if simulate:
