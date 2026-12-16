@@ -18,9 +18,11 @@ world = fakeengine.install()
 engineModule = sys.modules[fakeengine.ENGINE_MODULE]
 world.living = set()
 world.sneakState = {}
-world.boots = {}              # 实体 id -> 鞋子的附魔表
+world.boots = {}              # 实体 id -> 鞋子的附魔表（有这一项就是脚上有鞋）
 world.hurts = []              # [(实体 id, 伤害, 类型, 攻击者, 子攻击者, 击退)]
 world.sizes = {}              # 实体 id -> (宽, 高)
+world.feetReads = []          # GetEntityItem(盔甲栏, 脚) 读了谁
+world.equReads = []           # GetEquItemEnchant 读了谁（第八轮实机：空脚每调一次引擎往调试日志写一行，不该再调）
 engineModule.IsLiving = lambda entityId: entityId in world.living
 _basePlayer, _baseItem = world._Player, world._Item
 
@@ -31,9 +33,18 @@ def _player(target):
     return methods
 
 
+def _feet(target, posType, slot, getUserData=False):
+    """GetEntityItem：盔甲栏的脚（3, 3）有鞋给物品字典（enchantData 是附魔表），没鞋给 None。"""
+    world.feetReads.append(target)
+    if (posType, slot) != (3, 3) or target not in world.boots:
+        return None
+    return {"newItemName": "minecraft:diamond_boots", "newAuxValue": 0, "count": 1, "enchantData": world.boots[target]}
+
+
 def _item(target):
     methods = _baseItem(target)
-    methods["GetEquItemEnchant"] = lambda slot: world.boots.get(target) if slot == 3 else None
+    methods["GetEquItemEnchant"] = lambda slot: world.equReads.append(target) or (world.boots.get(target) if slot == 3 else None)
+    methods["GetEntityItem"] = lambda posType, slot, getUserData=False: _feet(target, posType, slot, getUserData)
     return methods
 
 
@@ -84,6 +95,8 @@ def _setUp():
     world.sizes.clear()
     world.defs.clear()
     world.componentReads[:] = []
+    world.feetReads[:] = []
+    world.equReads[:] = []
     Stove._immunity.known.clear()
     world.addPlayer("p1", pos=(3.5, 65.0, 5.5))
     world.living.add("p1")
@@ -210,6 +223,34 @@ def testRecordsGoAwayWhenCooledOrWhenTheEntityIsGone():
     assert pacer.step("late", 1002.0, True) and sorted(pacer.last) == ["late"], "记着的多了：冷却已过的顺手清掉"
 
 
+def testTheLastCheckIsOnlyAskedWhenAHurtIsDue():
+    # 冰霜行者要读脚上那一格（第八轮实机：每个踩炉事件都读，空脚时引擎每次往调试日志写一行）：冷却满了、这一刻又烫，才问
+    asked = []
+    confirm = lambda: asked.append(1) or True
+    assert _released(StoveBurn.HurtPacer(), [1000.0 + tick * TICK for tick in range(21)], entityId="p1") == [0, 10, 20]
+    pacer = StoveBurn.HurtPacer()
+    released = [tick for tick in range(21) if pacer.step("p1", 1000.0 + tick * TICK, tick % 2 == 0, confirm)]
+    assert released == [0, 10, 20] and len(asked) == 3, (released, asked)
+    vetoed = StoveBurn.HurtPacer()
+    assert not vetoed.step("p1", 1000.0, True, lambda: False) and vetoed.last == {}, "最后一条说不：这一刻当不烫，不扎、不记"
+    assert vetoed.step("p1", 1000.05, True, lambda: True), "下一刻它说行：马上扎（没扎过，没有冷却）"
+
+
+def testHotFloorIsTheCheapPartAndBootsAreReadFromTheItemDict():
+    asked = []
+    fireImmune = lambda: asked.append(1) or False
+    assert StoveBurn.hotFloor(True, False, True, fireImmune) and len(asked) == 1
+    assert not StoveBurn.hotFloor(False, False, True, fireImmune) and not StoveBurn.hotFloor(True, True, True, fireImmune)
+    assert not StoveBurn.hotFloor(True, False, False, fireImmune) and len(asked) == 1, "前面的不烫了就不问防火"
+    assert not StoveBurn.hotFloor(True, False, True, lambda: True)
+    assert not StoveBurn.bootsHaveFrostWalker(None) and not StoveBurn.bootsHaveFrostWalker({})
+    assert StoveBurn.bootsHaveFrostWalker({"newItemName": "minecraft:iron_boots", "count": 1, "enchantData": [(3, 2), (25, 1)]})
+    assert not StoveBurn.bootsHaveFrostWalker({"newItemName": "minecraft:iron_boots", "count": 1, "enchantData": [(3, 2)]})
+    assert not StoveBurn.bootsHaveFrostWalker({"newItemName": "minecraft:iron_boots", "count": 1, "enchantData": None})
+    assert not StoveBurn.bootsHaveFrostWalker({"newItemName": "minecraft:air", "count": 0, "enchantData": [(25, 2)]}), "数量 0 是空的"
+    assert StoveBurn.ARMOR_POS == 3 and StoveBurn.FOOT_SLOT == 3, "ItemPosType.ARMOR、ArmorSlotType.FOOT"
+
+
 # ---- 接线 ----
 
 def testStandingOnALitStoveHurtsOneHalfHeartWithoutKnockback():
@@ -289,7 +330,6 @@ def testOnlyLitStovesAreInTheList():
 
 
 def testStandingTwoSecondsCallsHurtFourTimesNotEveryTick():
-    # 2026-12-17 第七轮 A 局：每刻都调 Hurt，没穿盔甲的玩家站 4 秒，引擎调试日志刷了 322 行（每调一次都写盔甲槽）
     _setUp()
     world.addEntity("pig", "minecraft:pig", pos=(3.5, 65.0, 5.5))
     world.living.add("pig")
@@ -300,6 +340,24 @@ def testStandingTwoSecondsCallsHurtFourTimesNotEveryTick():
         CLOCK.now += TICK
     assert [hurt[0] for hurt in world.hurts] == ["p1", "pig"] * 4, "两只各在第 0、10、20、30 刻挨一下"
     assert set(hurt[1:] for hurt in world.hurts) == set([(1.0, "campfire", None, None, False)])
+
+
+def testTheFeetAreReadOnlyWhenAHurtIsDue():
+    # 2026-12-17 第七轮 A 局 / 第八轮：每个踩炉事件都调 GetEquItemEnchant 查冰霜行者，空脚时引擎每次往调试日志写一行（4 秒 322 / 328 行，
+    # 正好是玩家、猪的踩炉事件数）。现在只在真要扎的那一刻读脚上那件（GetEntityItem），GetEquItemEnchant 一次都不调
+    _setUp()
+    for _ in range(40):
+        _stand()
+        CLOCK.now += TICK
+    assert len(world.hurts) == 4 and world.feetReads == ["p1"] * 4 and world.equReads == [], (world.feetReads, world.equReads)
+    world.boots["p1"] = [(25, 1)]
+    for _ in range(3):
+        _stand()
+        CLOCK.now += TICK
+    assert len(world.hurts) == 4 and len(world.feetReads) == 7, "穿着冰霜行者：要扎的那一刻每刻读一次、都不扎"
+    world.sneakState["p1"] = True
+    _stand()
+    assert len(world.feetReads) == 7, "潜行着（不烫）：不读"
 
 
 def testSneakingTicksCountTowardsTheCooldown():

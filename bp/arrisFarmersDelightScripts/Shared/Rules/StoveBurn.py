@@ -10,17 +10,21 @@ STOVE_BURN 不在 is_fire 标签里，所以抗火药水挡不住、火焰保护
 基岩版的伤害类型取 campfire（Server/Stove.BURN_CAUSE）：引擎的"是火焰伤害"只认 fire、fire_tick、lava、magma
 （Strata 引擎研究 17_entity_combat damage.md §1.1：fire_immune 的免疫、抗火都按它），campfire 不在里面，所以 JE 的 fireImmune()
 那一条要自己判：实体现在的组件里有没有 minecraft:fire_immune（FireImmunity，按实体类型记）。
-JE 每刻都 hurt、靠无敌帧挡成 10 刻一下；这边不每刻调引擎的 Hurt：引擎每调一次都往调试日志写盔甲槽（2026-12-17 第七轮：没穿盔甲的玩家
-站 4 秒 322 行，网易的调试日志本来就占用户的 C 盘），所以照无敌帧的周期才调（HurtPacer），挨烫的节奏不变。
+JE 每刻都 hurt、靠无敌帧挡成 10 刻一下；这边每刻都判便宜的几条（hotFloor：烤架区、潜行、防火），照无敌帧的周期才真调引擎的 Hurt
+（HurtPacer），挨烫的节奏不变。冰霜行者要读脚上那一格，只在真要扎的那一刻才读（HurtPacer.step 的 confirm）：以前每个踩炉事件都调
+GetEquItemEnchant(FOOT_SLOT)，脚上没东西时引擎每调一次往调试日志写一行 get_item_damaged_value_by_equ armor item none（2026-12-17
+第七轮、第八轮实机：4 秒 322 / 328 行，行数正好是玩家、猪的踩炉事件数；网易的调试日志本来就占用户的 C 盘）。现在读的是脚上那件的物品字典
+（Server/Stove._frostWalker：GetEntityItem(ARMOR_POS, FOOT_SLOT)），看它的 enchantData（bootsHaveFrostWalker）。
 """
 # 烤架区（相对炉灶上面一格的西北下角，单位格）：JE 的 Block.box(3, 0, 3, 13, 1, 13) 除以 16
 GRILL_LOW = (3 / 16.0, 0.0, 3 / 16.0)
 GRILL_HIGH = (13 / 16.0, 1 / 16.0, 13 / 16.0)
 # 一次烫的伤害
 DAMAGE = 1.0
-# 冰霜行者的附魔号（ModAPI 的 EnchantType.FrostWalker）与鞋子的盔甲槽号（ArmorSlotType.FOOT）
+# 冰霜行者的附魔号（ModAPI 的 EnchantType.FrostWalker）、鞋子的盔甲槽号（ArmorSlotType.FOOT）、盔甲栏（ItemPosType.ARMOR）
 FROST_WALKER = 25
 FOOT_SLOT = 3
+ARMOR_POS = 3
 # JE 的 fireImmune()（EntityType 的 fireImmune）在基岩版是实体定义里的这个组件
 FIRE_IMMUNE = "minecraft:fire_immune"
 # 引擎算"火焰伤害"（fire_immune 免疫、抗火挡得住、火焰保护加成）的伤害类型（Strata 引擎研究 damage.md §1.1，3.9 反编译 ActorDamageSource 槽 4）
@@ -55,12 +59,23 @@ def hasFrostWalker(enchants):
     return any(kind == FROST_WALKER and level > 0 for kind, level in (enchants or ()))
 
 
+def bootsHaveFrostWalker(itemDict):
+    """脚上那件的物品字典（GetEntityItem 读的，没东西是 None）带不带冰霜行者：看它的 enchantData。"""
+    return bool(itemDict) and (itemDict.get("count") or 0) > 0 and hasFrostWalker(itemDict.get("enchantData"))
+
+
+def hotFloor(touching, sneaking, living, fireImmune):
+    """冰霜行者以外的几条（每刻都判的便宜的）：碰到烤架区、是生物、没潜行、不防火。fireImmune 是不带参数的函数（前面的不烫了就不问）。"""
+    return bool(touching and living and not sneaking and not fireImmune())
+
+
 def burns(touching, sneaking, living, fireImmune, frostWalker):
     """JE 的几条豁免合起来：都不豁免才烫。
 
     fireImmune、frostWalker 是不带参数的函数（要问引擎，前面的条件已经不烫了就不问；先问防火，和 JE 的先后一样）。
+    游戏里冰霜行者不在这里问：Server/Stove 每刻只判 hotFloor，冰霜行者交给 HurtPacer.step 的 confirm，真要扎的那一刻才读脚上那一格。
     """
-    return bool(touching and living and not sneaking and not fireImmune() and not frostWalker())
+    return hotFloor(touching, sneaking, living, fireImmune) and not frostWalker()
 
 
 class FireImmunity(object):
@@ -86,11 +101,12 @@ class HurtPacer(object):
     def __init__(self):
         self.last = {}           # 实体 id -> [上一次放行的时间（秒）, 之后又来过几次站立事件]
 
-    def step(self, entityId, now, burning):
-        """站立事件来一次：burning 是这一刻照 JE 烫不烫（各条豁免都算过了）。返回这一次要不要真调 Hurt。"""
+    def step(self, entityId, now, burning, confirm=None):
+        """站立事件来一次：burning 是这一刻照 JE 烫不烫（便宜的那几条）。返回这一次要不要真调 Hurt。
+        confirm：不带参数的函数，冷却满了、burning 又是真时才问的最后一条（冰霜行者：要读脚上那一格）；它说不，这一刻就当不烫。"""
         last = self.last.get(entityId)
         cooled = last is None or last[1] + 1 >= COOLDOWN_TICKS or now - last[0] >= COOLDOWN_SECONDS
-        if burning and cooled:
+        if burning and cooled and (confirm is None or confirm()):
             if last is None and len(self.last) >= PRUNE_AT:
                 self._prune(now)
             self.last[entityId] = [now, 0]
