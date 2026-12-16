@@ -10,19 +10,20 @@
 （SkilletBlock.onRemove 的 Containers.dropItemStack，Helpers/Drops.ScatterItem）。
 右键放食物照 JE 的 addItemToCook：锅空着、或锅里是同一种（数据也一样）就放进去，叠到一叠的最大数量为止、剩下的留在手里，每放进去一次这一件的计时从头算；
 别的放不进去，什么也不发生。放进去响一声挂灯，锅原本是空的又在热源上再响一声下料，空手取回不响（Shared/Rules/SkilletRules 的 SOUND_*）。
+放进去、取出来的那一步在 SkilletStock.py（设备接口 DevicePan 也用它）。
 放进去了、空手取回了是 SUCCESS，这一下归煎锅；煎不了（提示）、泡着水（提示）、放不进去都是 PASS，手里的东西照常对着锅用出去（见 OnUseItemOnPlacedSkillet）。
 """
 import time
 
-from . import HandFrying, PanLook, SkilletItem
+from . import HandFrying, PanLook, SkilletItem, SkilletStock
 from .EventRegistry import registerHandler
+from .Helpers import PanContents
 from .Helpers.BlockItems import DropLegacyDisplays, PublishSkillet
 from .Helpers.Drops import PopFromPan, ScatterItem
-from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetBlockName, GetCarriedItem, SetCarriedItem, \
-    ShowTip
+from .Helpers.Engine import compFactory, GetBlockEntityData, GetBlockName, GetCarriedItem, SetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Heat import RefreshHeat
-from .Helpers.Items import CanStack, GetMaxStack
+from .Helpers.Items import GetMaxStack
 from .Helpers.Player import IsCreative, SetPlayerUsedCD
 from ..Shared.Data import Tips
 from ..Shared.Rules import GrillBlocks, Grilling
@@ -34,8 +35,6 @@ from ..Shared.Rules.UseClaims import UseClaims
 SKILLET = "arris:skillet"
 # 每件食物煎 6 秒：计时从 7 倒数到 1（没有火焰附加时；有的话起点见 _timerStart）
 COOK_TIMER = 7
-# 液体层里的水：JE 的 WATERLOGGED（含水的煎锅不能煎，锅里的东西浮出来）
-_WATER = ("minecraft:water", "minecraft:flowing_water")
 POWDER_SNOW_BUCKET = "minecraft:powder_snow_bucket"
 # 每个煎锅每 TICK_STEP 秒处理一次（真实时间节拍，不受 /time set、doDaylightCycle false 影响），计时按步长累加
 TICK_STEP = 0.25
@@ -48,11 +47,6 @@ def _timerStart(blockEntityData):
     """一件食物的倒计时起点：JE SkilletBlock.getSkilletCookingTime（营火配方 600 刻 -> 6 秒，火焰附加 I 4 秒、II 起 3 秒）加 1，
     计时从起点倒数到 1 就是煎好。火焰附加看方块里记着的那件煎锅。"""
     return Rules.cookingSeconds(Rules.CAMPFIRE_TICKS, SkilletItem.fireAspectOf(blockEntityData)) + 1.0
-
-
-def _isWaterlogged(dimensionId, blockPos):
-    liquid = compFactory.CreateBlockInfo(levelId).GetLiquidBlock(blockPos, dimensionId)
-    return bool(liquid) and liquid.get("name") in _WATER
 
 
 def _onlyUsedInTheAir(itemName):
@@ -94,43 +88,25 @@ def OnServerSkilletBlockUse(args):
         elif _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
             _claims.claim(playerId, (dimensionId, blockPos), time.time())
         return
-    cookingDict = blockEntityData["cookingDict"]
-    if cookingDict:
-        HandFrying.byFarmersDelight(dimensionId, blockPos, blockEntityData)
-        if not IsCreative(playerId):                                # 取回没有声音；创造模式取下来的东西不给玩家，就这么没了（SkilletBlock.java:71-77）
-            SetCarriedItem(playerId, cookingDict)
-        blockEntityData["cookingDict"] = None
-        PublishSkillet(dimensionId, blockPos, None)
-    blockEntityData["cookTimer"] = _timerStart(blockEntityData)
+    taken = SkilletStock.takeOut(dimensionId, blockPos, blockEntityData)
+    if taken and not IsCreative(playerId):                          # 取回没有声音；创造模式取下来的东西不给玩家，就这么没了（SkilletBlock.java:71-77）
+        SetCarriedItem(playerId, taken)
 
 
 def _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
     """JE SkilletBlockEntity.addItemToCook：含水的提示；锅空着、或锅里是同一种（数据也一样）就放进去，叠到一叠的最大数量为止，剩下的留在手里。
     返回放进去了没有（JE 的 SkilletBlock.use：数量变了才是 SUCCESS）。"""
-    if _isWaterlogged(dimensionId, blockPos):
+    if PanContents.isWaterlogged(dimensionId, blockPos):
         ShowTip(playerId, Tips.SKILLET_UNDERWATER)
         return False
-    pan = blockEntityData["cookingDict"]
-    have = pan["count"] if pan else 0
-    if pan and not CanStack(pan, carriedDict):
-        return False
-    moved = min(carriedDict["count"], GetMaxStack(carriedDict) - have)
+    moved = min(carriedDict["count"], SkilletStock.room(blockEntityData["cookingDict"], carriedDict))
     if moved <= 0:
         return False
-    HandFrying.byFarmersDelight(dimensionId, blockPos, blockEntityData)
-    stack = dict(pan) if pan else dict(carriedDict)
-    stack["count"] = have + moved
-    blockEntityData["cookingDict"] = stack
-    PublishSkillet(dimensionId, blockPos, stack)
+    SkilletStock.fill(dimensionId, blockPos, blockEntityData, carriedDict, moved)
     if not IsCreative(playerId):
         left = dict(carriedDict)
         left["count"] -= moved
         SetCarriedItem(playerId, left if left["count"] > 0 else None)
-    blockEntityData["cookTimer"] = _timerStart(blockEntityData)
-    center = (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5)
-    if not pan and blockEntityData["heatEnable"] is True:          # 锅原本是空的又在热源上：先一声下料（SkilletBlockEntity.java:188-190）
-        ToAllPlayerPlaySound(dimensionId, center, *Rules.SOUND_ADD_FOOD)
-    ToAllPlayerPlaySound(dimensionId, center, *Rules.SOUND_PLACE)  # 每次放进去都再一声挂灯（SkilletBlock.java:83）
     return True
 
 
@@ -188,7 +164,7 @@ def OnSkilletTick(args):
 
 
 def _cook(dimensionId, blockPos, blockEntityData):
-    if _isWaterlogged(dimensionId, blockPos):
+    if PanContents.isWaterlogged(dimensionId, blockPos):
         _floodDrop(blockEntityData, dimensionId, blockPos)
         return
     if blockEntityData["heatEnable"] is not True:

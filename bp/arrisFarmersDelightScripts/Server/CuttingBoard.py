@@ -109,14 +109,26 @@ def OnServerCuttingBoardBlockUse(args):
         _useWithItem(blockEntityData, carriedDict, blockPos, dimensionId, playerId)
         return
     # 空手：取回砧板上的东西，进背包（JE 的 Inventory.add，不是塞进手里；对照表 B-165）
-    cuttingDict = blockEntityData["cuttingDict"]
-    if cuttingDict:
-        if not IsCreative(playerId):                       # JE CuttingBoardBlock.java:68：创造模式取回的东西不给玩家
-            GiveOrDropItem(playerId, ItemData.restored(cuttingDict), dimensionId)
-        ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.FD_TAKE)
-        blockEntityData["cuttingDict"] = None
-        BoardDish.setCarved(blockEntityData, None)             # removeItem：isItemCarvingBoard = false
-        PublishBoard(dimensionId, blockPos, None)
+    taken = takeOff(dimensionId, blockPos, blockEntityData)
+    if taken and not IsCreative(playerId):                 # JE CuttingBoardBlock.java:68：创造模式取回的东西不给玩家
+        GiveOrDropItem(playerId, taken, dimensionId)
+
+
+def takeOff(dimensionId, blockPos, blockEntityData, count=None):
+    """从板上取走 count 个（None：整叠），响取回那一声、广播；取空了插着的标记一起清掉（removeItem：isItemCarvingBoard = false）。
+    经典右键空手取回（整叠，进玩家背包）和设备接口（Server/DeviceBoard.py）共用。返回取下来的物品字典（数据原样）；板上没东西是 None。"""
+    board = blockEntityData["cuttingDict"]
+    if not board:
+        return None
+    taken = ItemData.restored(board)
+    taken["count"] = taken["count"] if count is None else min(count, taken["count"])
+    left = dict(board, count=board["count"] - taken["count"]) if board["count"] > taken["count"] else None
+    blockEntityData["cuttingDict"] = left
+    if left is None:
+        BoardDish.setCarved(blockEntityData, None)
+    ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.FD_TAKE)
+    PublishBoard(dimensionId, blockPos, left, BoardDish.carvedOf(blockEntityData))
+    return taken
 
 
 def _center(blockPos):
@@ -127,19 +139,14 @@ def _kind(item):
     return (item["newItemName"], item.get("newAuxValue") or 0)
 
 
-def _stacksOnto(board, carriedDict):
-    """手里的能叠到板上这一叠上吗（ItemStackHandler.insertItem）：同一种、数据也一样、没叠满。"""
-    return CanStack(board, carriedDict) and board["count"] < GetMaxStack(carriedDict)
-
-
 def _useWithItem(blockEntityData, carriedDict, blockPos, dimensionId, playerId):
     if carriedDict["newItemName"] == "arris:skillet_item":
         return                           # 煎锅物品潜行才放成方块（Server/SkilletItem.py），这一下不当东西摆上板
     board = blockEntityData["cuttingDict"]
     if board and BoardDish.carvedOf(blockEntityData):
         return                           # 插着工具的板：放不上去、也切不了（CuttingBoardBlockEntity 的 canAddItem / processStoredItemUsingTool 开头就返回）
-    if not board or _stacksOnto(board, carriedDict):
-        _place(blockEntityData, carriedDict, blockPos, dimensionId, playerId)      # FD 的 canAddItem：板空着，或是同一种还有空位
+    if room(board, carriedDict) > 0:
+        _place(blockEntityData, carriedDict, blockPos, dimensionId, playerId)      # FD 的 canAddItem：板空着，或是同一种（数据也一样）还有空位
     else:
         _process(blockEntityData, board, carriedDict, blockPos, dimensionId, playerId)
 
@@ -149,19 +156,32 @@ def _place(blockEntityData, carriedDict, blockPos, dimensionId, playerId):
     if not ItemData.storable(carriedDict):
         ShowTip(playerId, Tips.BOARD_UNSTORABLE)
         return
-    board = blockEntityData["cuttingDict"]
-    have = board["count"] if board else 0
-    moved = min(carriedDict["count"], GetMaxStack(carriedDict) - have)
-    stack = dict(board) if board else ItemData.stored(carriedDict)
-    stack["count"] = have + moved
-    blockEntityData["cuttingDict"] = stack
-    BoardDish.setCarved(blockEntityData, False)              # 放上去的是躺着的（addItem 不碰 isItemCarvingBoard，它这时本来就是假）
+    moved = min(carriedDict["count"], room(blockEntityData["cuttingDict"], carriedDict))
+    putOn(dimensionId, blockPos, blockEntityData, carriedDict, moved)
     if not IsCreative(playerId):
         left = dict(carriedDict)
         left["count"] -= moved
         SetCarriedItem(playerId, left if left["count"] > 0 else None)
+
+
+def room(board, item):
+    """板上还放得下几个 item：板空着是一整叠；板上是同一种（数据也一样）叠到满为止；别的东西是 0（插没插着、摆没摆着菜由调用的一方先看）。"""
+    if board and not CanStack(board, item):
+        return 0
+    return max(0, GetMaxStack(item) - (board["count"] if board else 0))
+
+
+def putOn(dimensionId, blockPos, blockEntityData, item, moved):
+    """把 item 的 moved 个放上板（板上有同一种时叠上去）：整件存进方块实体数据（Shared/Rules/HandsOn/ItemData）、标成躺着的、响放上去那一声、广播。
+    经典右键（_place）和设备接口（Server/DeviceBoard.py）共用；放不放得上、放几个由调用的一方先算（room）。返回板上现在的那一叠。"""
+    board = blockEntityData["cuttingDict"]
+    stack = dict(board) if board else ItemData.stored(item)
+    stack["count"] = (board["count"] if board else 0) + moved
+    blockEntityData["cuttingDict"] = stack
+    BoardDish.setCarved(blockEntityData, False)              # 放上去的是躺着的（addItem 不碰 isItemCarvingBoard，它这时本来就是假）
     ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.FD_PLACE)
     PublishBoard(dimensionId, blockPos, stack, False)
+    return stack
 
 
 def _process(blockEntityData, board, carriedDict, blockPos, dimensionId, playerId):
@@ -176,25 +196,31 @@ def _process(blockEntityData, board, carriedDict, blockPos, dimensionId, playerI
 
 
 def _cutOne(blockEntityData, cuttingDict, result, carriedDict, blockPos, dimensionId, playerId):
-    """切一件：产物从板的侧面弹出去（带 chance 的按概率；FD 的 spawnItemEntity，朝板的朝向逆时针那一边），飞碎屑、响切声，工具掉一点耐久，提示还剩几个。"""
-    fortune = CuttingStation.fortuneOf(carriedDict)
-    for name, aux, count in CuttingStation.resultsFor(result, 1, fortune=fortune):
-        PopFromBoard(dimensionId, blockPos, {"newItemName": name, "newAuxValue": aux, "count": count})
-    ToAllPlayerCrumbs(dimensionId, blockPos, cuttingDict["newItemName"])
-    yields = [entry["itemName"] for entry in result["itemList"]]
-    ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.processed(
-        carriedDict["newItemName"], cuttingDict["newItemName"], yields, CuttingStation.strokeOf(result), GetItemType(cuttingDict) == "block"))
+    """经典右键切一件：产物从板的侧面弹出去（FD 的 spawnItemEntity，朝板的朝向逆时针那一边），工具掉一点耐久，提示还剩几个。"""
+    left = cutOne(dimensionId, blockPos, blockEntityData, cuttingDict, result, carriedDict,
+                  lambda item: PopFromBoard(dimensionId, blockPos, item))
     SetCarriedDurability(playerId, carriedDict, dimensionId, blockPos)    # JE 的 hurtAndBreak(1)：耐久魔咒按概率免掉、降到 0 以下才碎
-    left = (cuttingDict.get("count") or 1) - 1
     if left > 0:
-        cuttingDict["count"] = left
-        blockEntityData["cuttingDict"] = cuttingDict
         ShowTip(playerId, Tips.BOARD_REMAINING, left)
-    else:
-        blockEntityData["cuttingDict"] = None
+    Deeds.done(playerId, Deeds.CUT_ON_BOARD, cuttingDict["newItemName"])     # JE 在这里触发 use_cutting_board
+
+
+def cutOne(dimensionId, blockPos, blockEntityData, board, recipe, tool, give):
+    """板上这一叠（board）用 tool 按 recipe 切一件（processStoredItemUsingTool 切成的那一下）：这一件的产物（带 chance 的按概率，时运加成）
+    逐叠交给 give，飞碎屑、响切声，板上少一件（切完了插着的标记一起清掉）、广播。经典右键（_cutOne：产物从板的侧面弹出去）和设备接口
+    （Server/DeviceBoard.py：产物交给执行者）共用；工具对不对由调用的一方先判，工具的耐久、提示、成就也归它。返回板上还剩几件。"""
+    for name, aux, count in CuttingStation.resultsFor(recipe, 1, fortune=CuttingStation.fortuneOf(tool)):
+        give({"newItemName": name, "newAuxValue": aux, "count": count})
+    ToAllPlayerCrumbs(dimensionId, blockPos, board["newItemName"])
+    yields = [entry["itemName"] for entry in recipe["itemList"]]
+    ToAllPlayerPlaySound(dimensionId, _center(blockPos), *BoardSounds.processed(
+        tool["newItemName"], board["newItemName"], yields, CuttingStation.strokeOf(recipe), GetItemType(board) == "block"))
+    left = (board.get("count") or 1) - 1
+    blockEntityData["cuttingDict"] = dict(board, count=left) if left > 0 else None
+    if left <= 0:
         BoardDish.setCarved(blockEntityData, None)
     PublishBoard(dimensionId, blockPos, blockEntityData["cuttingDict"], BoardDish.carvedOf(blockEntityData))
-    Deeds.done(playerId, Deeds.CUT_ON_BOARD, cuttingDict["newItemName"])     # JE 在这里触发 use_cutting_board
+    return left
 
 
 @registerHandler("BlockRemoveServerEvent", match=CUTTING_BOARD)

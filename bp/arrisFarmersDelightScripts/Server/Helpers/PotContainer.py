@@ -172,9 +172,10 @@ def spawnOrb(value, where, dimensionId):
         compFactory.CreateExp(orbId).SetOrbExperience(value)
 
 
-def awardExperience(blockEntityData, where, dimensionId):
-    """把记着的份数换成经验球放在 where，记着的清零（FD 的 awardUsedRecipes）：每道菜按"煮了几份 x 一份的经验"，
-    整数部分照给、零头按概率进一。煮了几份是按煮出来的算的，星星多送的份数不算。返回给了多少经验。"""
+def takeExperience(blockEntityData):
+    """把记着的份数换成经验、记着的清零（FD 的 awardUsedRecipes 算的那个数）：每道菜按"煮了几份 x 一份的经验"，
+    整数部分照给、零头按概率进一。煮了几份是按煮出来的算的，星星多送的份数不算。返回多少经验（整数），不生成经验球：
+    awardExperience 把它放成经验球；设备接口（Server/DevicePot.py）把这个数交给调用的模组。"""
     used = blockEntityData[USED_KEY]
     if not used:
         return 0
@@ -182,6 +183,18 @@ def awardExperience(blockEntityData, where, dimensionId):
     total = 0
     for name, times in used.items():
         total += CookingPotRules.experienceOrb(CookingPotRules.servingExperienceOf(name), times, random.random())
+    return total
+
+
+def pendingExperience(blockEntityData):
+    """记着的份数现在值多少经验：不掷零头、不清零（设备接口 simulate 的预测）。"""
+    used = blockEntityData[USED_KEY] or {}
+    return sum(CookingPotRules.servingExperienceOf(name) * times for name, times in used.items())
+
+
+def awardExperience(blockEntityData, where, dimensionId):
+    """把记着的份数换成经验球放在 where，记着的清零（FD 的 awardUsedRecipes，takeExperience 算数）。返回给了多少经验。"""
+    total = takeExperience(blockEntityData)
     spawnOrb(total, where, dimensionId)
     return total
 

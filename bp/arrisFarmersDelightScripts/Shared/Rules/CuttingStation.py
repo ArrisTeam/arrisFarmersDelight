@@ -161,11 +161,24 @@ def toolLeft(item, maxDurability=None):
 
 def resultsFor(recipe, batch, roll=random.random, fortune=0):
     """切 batch 件的全部产物：[(物品名, aux, 数量)]，同种合并，按配方顺序（带 chance 的按 countOf 掷）。"""
+    return _merged(recipe, lambda entry: countOf(entry, batch, roll, fortune))
+
+
+def expectedResults(recipe, fortune=0):
+    """切一件平均得多少（设备接口 simulate 的预测，不掷骰子）：没有 chance 的照给，有的按概率（时运加成）的期望四舍五入；样子同 resultsFor。"""
+    def expected(entry):
+        chance = entry.get("chance")
+        hit = 1.0 if chance is None or chance >= 1.0 else min(1.0, float(chance) + fortune * FORTUNE_BONUS)
+        return int(entry.get("count", 1) * hit + 0.5)
+    return _merged(recipe, expected)
+
+
+def _merged(recipe, countOfEntry):
     totals = []
     where = {}
     for entry in recipe["itemList"]:
         key = (entry["itemName"], entry.get("auxValue", 0))
-        count = countOf(entry, batch, roll, fortune)
+        count = countOfEntry(entry)
         if key in where:
             totals[where[key]][2] += count
         else:

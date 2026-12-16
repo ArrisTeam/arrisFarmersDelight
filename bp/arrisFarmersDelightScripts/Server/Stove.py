@@ -70,13 +70,31 @@ def covered(dimensionId, blockPos):
     return StoveCover.covers(name, BoardSupport.boxOf(compFactory.CreateBlockInfo(levelId).GetBlockClip(above, dimensionId), above))
 
 
-def _freeSlot(blockEntityData):
-    """序号最小的空烤位（FD 的 getNextEmptySlot）；都满了返回 None。"""
+def freeSlots(blockEntityData):
+    """空着的烤位，序号从小到大（FD 的 getNextEmptySlot 取第一个）；没补默认数据的炉灶（/setblock 放的）六个都算空。"""
+    found = []
     for index in range(STOVE_SLOTS):
         slotData = blockEntityData[str(index)]
         if not (slotData and slotData.get("itemDict")):
-            return index
-    return None
+            found.append(index)
+    return found
+
+
+def placeFood(dimensionId, blockPos, blockEntityData, item, places):
+    """item 一件一件放上 places 这几个空烤位（FD 的 placeFood：一个烤位一件，FD 原样从头烤 COOK_TIMER 秒；手翻过的烤位交回 FD 原样），广播；
+    附近的人看得到世界外观（StoveLook）时报 placed，否则响一声放食物（FD 的 LANTERN_PLACE 0.5 / 1.0）。经典右键（一次一件）和设备接口
+    （Server/DeviceStove.py，一次几件）共用；烤不烤得了、盖没盖住、放哪几格由调用的一方先判，item 不改（存的是数量为 1 的拷贝）。"""
+    hand = HandGrill.peek(dimensionId, blockPos)
+    for place in places:
+        blockEntityData[str(place)] = {"itemDict": dict(item, count=1), "cookTimer": COOK_TIMER}
+        if hand is not None:
+            hand.grill.farmersDelightsWay(place)
+    PublishStove(dimensionId, blockPos, blockEntityData)
+    if StoveLook.enabled():
+        StoveLook.event(dimensionId, blockPos, "placed", {"places": list(places)})
+        StoveLook.tick(dimensionId, blockPos, blockEntityData, hand, time.time())
+    else:
+        ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *GrillBlocks.SOUND_FOOD)
 
 
 # 优先级 10：ServerItemUseOnEvent 里最后处理（与旧版模块加载顺序一致，见 Server/ModServer.py）。
@@ -97,23 +115,11 @@ def OnServerStoveItemUse(args):
     DropLegacyDisplays(blockEntityData)
     if covered(dimensionId, (x, y, z)):
         return
-    freeIndex = _freeSlot(blockEntityData)
-    if freeIndex is None or SetPlayerUsedCD(playerId) is True:
+    free = freeSlots(blockEntityData)
+    if not free or SetPlayerUsedCD(playerId) is True:
         return
-    # 烤位上只放一件；先存一份数量为 1 的拷贝，SetNotCreateItem 会就地改手里那件的数量
-    slotItem = dict(itemDict)
-    slotItem["count"] = 1
-    blockEntityData[str(freeIndex)] = {"itemDict": slotItem, "cookTimer": COOK_TIMER}
-    hand = HandGrill.peek(dimensionId, (x, y, z))
-    if hand is not None:
-        hand.grill.farmersDelightsWay(freeIndex)
+    placeFood(dimensionId, (x, y, z), blockEntityData, itemDict, free[:1])     # 先放（存的是数量为 1 的拷贝），再扣手里的：SetNotCreateItem 就地改那件
     SetNotCreateItem(playerId, itemDict)
-    PublishStove(dimensionId, (x, y, z), blockEntityData)
-    if StoveLook.enabled():
-        StoveLook.event(dimensionId, (x, y, z), "placed", {"places": [freeIndex]})
-        StoveLook.tick(dimensionId, (x, y, z), blockEntityData, hand, time.time())
-    else:
-        ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), *GrillBlocks.SOUND_FOOD)       # FD 的 LANTERN_PLACE 0.5 / 1.0
 
 
 def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):

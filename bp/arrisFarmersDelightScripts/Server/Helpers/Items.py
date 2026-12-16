@@ -31,3 +31,21 @@ def CanStack(a, b):
 def IsKnife(itemName):
     """是不是刀：knifeList 里的（下游可追加），或带 arris:knife / common:knife 物品标签的（Shared/Rules/Knives，客户端、炉灶站点同一条规则）。"""
     return Knives.isKnife(itemName)
+
+
+def Piles(items):
+    """一串物品叠成几叠：能叠在一起的（CanStack）叠在一起，每叠不超过它的堆叠上限；按第一次出现的先后，数据原样（ItemData.copyOf）。
+    设备接口把取出来、切出来的东西交给调用方时用（Server/Device*.py）。"""
+    piles = []
+    for item in items:
+        left = int(item.get("count") or 0)
+        for pile in piles:
+            if left > 0 and CanStack(pile, item):
+                moved = min(left, GetMaxStack(pile) - pile["count"])
+                pile["count"] += max(0, moved)
+                left -= max(0, moved)
+        while left > 0:
+            moved = min(left, GetMaxStack(item))
+            piles.append(ItemData.copyOf(item, moved))
+            left -= moved
+    return piles
