@@ -5,30 +5,27 @@
 容器格里有对应容器时再转到 7 号格（MoveFinishedMeals）。FD 原样的烹饪（Server/CookingPot.py）、
 手工烹饪（Server/HandCooking.py）和厨锅站点（Compat/Diegesis/PotLogic.py）都经这里改锅里的东西。
 站点的槽组 ingredients / served 经 ContainerSlots 直接绑在 0-5 与 7 号容器格上（前置包的 bindSlots）。
-煮了几份记在方块实体数据 potUsed（{成品名: 份数}，随锅存档，FD 的 usedRecipeTracker）：盛出时按它给经验（awardExperience）。
+煮了几份记在方块实体数据里（FD 的 usedRecipeTracker，随锅存档；Helpers/PotUsed：知道是哪条配方的按配方 id 记进 potUsedRecipes、
+照那条配方的经验，旧存档的 potUsed 按成品）：盛出时按它给经验（awardExperience）。
 照 JE（对照表 B-076）给经验的只有三处：玩家从成品格取走（经典界面 PotServe.takenFromMenu、站点的取走和盛出），给在他脚下；拆锅，给在锅心。
 菜转进成品格、漏斗把成品抽走、右键拿容器盛都不给，记着的份数留着等下一次。
 """
 import random
 
+from . import PotUsed
 from .Drops import PopFromPot
 from .Engine import compFactory, levelId, System
+from .PotUsed import plain  # noqa: F401 - 别的模块经 PotContainer.plain 用（写进方块实体数据的名字换成 str）
 from ...Shared.Rules import CookingPot as CookingPotRules
 from ...Shared.Rules import ItemUserData
 
 INPUT_SLOTS = 6
 VESSEL_SLOT = 6
 RESULT_SLOT = 7
-USED_KEY = "potUsed"
+USED_KEY = PotUsed.USED_KEY
 
 
 _maxStacks = {}      # (物品名, aux) -> 堆叠上限：运行中不会变，锅每步都要问
-_TEXT = type(u"")    # py2 的 unicode；py3 里就是 str
-
-
-def plain(text):
-    """要写进方块实体数据或玩家 ExtraData 的名字转成 str：值和键是 py2 的 unicode 时引擎只打日志、不存（见 Engine.py 的说明）。"""
-    return text.encode("utf-8") if _TEXT is not str and isinstance(text, _TEXT) else text
 
 
 def maxStackOf(itemName, auxValue=0):
@@ -137,8 +134,9 @@ def spill(dimensionId, blockPos, item):
     PopFromPot(dimensionId, blockPos, item)
 
 
-def cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItemList, times=1, sink=None):
-    """煮出 times 份：每个非空食材格扣 times 件（slots 就地更新），吐出余料，预览槽加 times 份成品，记下煮了 times 份。
+def cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItemList, times=1, sink=None, recipeIndex=None):
+    """煮出 times 份：每个非空食材格扣 times 件（slots 就地更新），吐出余料，预览槽加 times 份成品，记下煮了 times 份
+    （recipeIndex 是这一份按的配方表哪一行：给了按那条配方记经验，见 addUsed）。
     sink(物品) 返回真表示余料有人接了（厨师在工位时交给他）；没人接就 spill 从锅的侧面弹出去。"""
     for pushItem in pushItemList or []:
         output = {"newItemName": pushItem[0], "newAuxValue": pushItem[1], "count": times}
@@ -153,14 +151,13 @@ def cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItemList, 
         if item["count"] <= 0:
             slots[index] = {}
     addMeals(blockEntityData, meal, times * (meal.get("count") or 1))
-    addUsed(blockEntityData, meal["newItemName"], times)
+    addUsed(blockEntityData, meal["newItemName"], times, recipeIndex)
 
 
-def addUsed(blockEntityData, resultName, times):
-    """记下这道菜又煮了 times 份（FD 的 usedRecipeTracker；整体回写才会存档）。"""
-    used = dict((plain(name), count) for name, count in (blockEntityData[USED_KEY] or {}).items())
-    used[plain(resultName)] = used.get(plain(resultName), 0) + times
-    blockEntityData[USED_KEY] = used
+def addUsed(blockEntityData, resultName, times, recipeIndex=None):
+    """记下这道菜又煮了 times 份（FD 的 usedRecipeTracker；整体回写才会存档）：知道是配方表哪一行（recipeIndex）就按那条配方的 id 记，
+    不知道的按成品名记（PotUsed.add）。"""
+    PotUsed.add(blockEntityData, resultName, times, recipeIndex)
 
 
 def spawnOrb(value, where, dimensionId):
@@ -174,18 +171,17 @@ def spawnOrb(value, where, dimensionId):
 
 def rollExperience(blockEntityData):
     """记着的份数现在换成多少经验（FD 的 awardUsedRecipes 算的那个数）：每道菜按"煮了几份 x 一份的经验"，整数部分照给、零头按概率进一。
-    煮了几份是按煮出来的算的，星星多送的份数不算。只算、不清零（forgetExperience 清），返回整数：设备接口（Server/DevicePot.py）
-    取成品之前先算好，真取出来了才清零、把这个数交给调用的模组。"""
+    煮了几份是按煮出来的算的，星星多送的份数不算；一份的经验按煮的时候用的那条配方（PotUsed.servings）。只算、不清零（forgetExperience 清），
+    返回整数：设备接口（Server/DevicePot.py）取成品之前先算好，真取出来了才清零、把这个数交给调用的模组。"""
     total = 0
-    for name, times in (blockEntityData[USED_KEY] or {}).items():
-        total += CookingPotRules.experienceOrb(CookingPotRules.servingExperienceOf(name), times, random.random())
+    for experience, times in PotUsed.servings(blockEntityData):
+        total += CookingPotRules.experienceOrb(experience, times, random.random())
     return total
 
 
 def forgetExperience(blockEntityData):
-    """记着的份数清零（经验给过了）。"""
-    if blockEntityData[USED_KEY]:
-        blockEntityData[USED_KEY] = None
+    """记着的份数清零（经验给过了）：按配方记的、按成品记的都清。"""
+    PotUsed.forget(blockEntityData)
 
 
 def takeExperience(blockEntityData):
@@ -197,8 +193,7 @@ def takeExperience(blockEntityData):
 
 def pendingExperience(blockEntityData):
     """记着的份数现在值多少经验：不掷零头、不清零（设备接口 simulate 的预测）。"""
-    used = blockEntityData[USED_KEY] or {}
-    return sum(CookingPotRules.servingExperienceOf(name) * times for name, times in used.items())
+    return sum(experience * times for experience, times in PotUsed.servings(blockEntityData))
 
 
 def awardExperience(blockEntityData, where, dimensionId):

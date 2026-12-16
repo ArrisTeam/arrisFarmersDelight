@@ -160,6 +160,11 @@ def servingExperienceOf(resultName):
     return Table.table()["perServing"].get(resultName, DEFAULT_EXPERIENCE)
 
 
+def servingExperienceOfRow(recipe):
+    """这一行配方煮出一份给多少经验：它自己的 Experience（没写是 1，墓碑也照它）。锅按配方记的份数折经验用（Server/Helpers/PotUsed）。"""
+    return Table.number(recipe.get("Experience"), DEFAULT_EXPERIENCE) if isinstance(recipe, dict) else 0.0
+
+
 def experienceOrb(experience, count, roll):
     """盛出 count 个共给多少整数经验：整数部分照给，零头按概率进一（JE 的厨锅 / 熔炉同款）；roll 是 0..1 的随机数。"""
     total = max(0.0, float(experience) * count)

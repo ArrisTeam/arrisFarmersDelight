@@ -150,7 +150,7 @@ def cook(hand, dimensionId, blockPos, blockEntityData, slots, now, dt):
     hand.mode = clock.advance(now, dt, hand.total, hand.batch, inMenu=(dimensionId, tuple(blockPos)) in _menus)
     if hand.mode != PotCooking.WAITING and clock.finished(hand.total):
         keep = lambda item: clock.keepLeftover(item, now)     # noqa: E731 - 余料：厨师在场就留给他
-        PotContainer.cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItems, sink=keep)
+        PotContainer.cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItems, sink=keep, recipeIndex=hand.memory.last)
         if hand.mode == PotCooking.STIRRED:
             _serveTheBatch(hand, dimensionId, blockPos, blockEntityData, slots, meal, pushItems, mealCount + perServing,
                            maxStack, now)
@@ -171,7 +171,7 @@ def _serveTheBatch(hand, dimensionId, blockPos, blockEntityData, slots, meal, pu
     plan = hand.clock.serve(now, mealCount, meal.get("count") or 1, maxStack)
     if plan.cooked > 1:
         keep = lambda item: hand.clock.keepLeftover(item, now)     # noqa: E731
-        PotContainer.cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItems, plan.cooked - 1, keep)
+        PotContainer.cookOnce(dimensionId, blockPos, blockEntityData, slots, meal, pushItems, plan.cooked - 1, keep, hand.memory.last)
     if plan.extraItems > 0:
         PotContainer.addMeals(blockEntityData, meal, plan.extraItems)
     blockEntityData[BONUS_KEY] = hand.clock.bonusCarried

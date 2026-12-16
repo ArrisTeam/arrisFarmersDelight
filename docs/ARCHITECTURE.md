@@ -764,7 +764,13 @@ JE 的厨锅拆下来菜还在锅里：战利品表的 `copy_meal` 把"盛出格
   和煎锅一样，命令 / 脚本把厨锅换掉也会掉一口锅（方块没了的事件里分不出是谁拆的）。
 - 拆锅时煮过几份还没领的经验在锅心（方块中心）弹出来（`OnCookingPotRemove` -> `PotContainer.awardExperience`，FD 的 `onRemove` 里 `getUsedRecipesAndPopExperience`）：
   不看是谁拆的，创造模式拆也弹。
-- 经验什么时候给（对照表 B-076，照 JE：`CookingPotResultSlot.onTake` -> `awardUsedRecipes`、`CookingPotBlock.onRemove`）：煮了几份记在方块实体数据 `potUsed` 里，
+- 经验按哪条配方（2026-12-16，JE 的 `usedRecipeTracker` 按配方 id 记）：`Server/HandCooking` 煮的时候把这一份按的配方表行号（`PotRecipeMemory` 记着的
+  `memory.last`，和 `matchRecipe` 给的成品同一行）交给 `PotContainer.cookOnce`，`Server/Helpers/PotUsed` 按那一行的 id（`RecipeIds.cookingIds`：
+  写着的 `Id`，兼容入口追加、没写的派生 `legacy:`）记进 `potUsedRecipes`（`{配方 id: 份数}`，键 str、值 int，整份赋值回去）；给经验时按 id 找那一行
+  （覆盖是原地换，按新的；墓碑照它自己的；找不到照 JE 给 0），用它自己的 `Experience`。旧存档的 `potUsed`（`{成品名: 份数}`）照旧按同成品第一条活配方，
+  不知道行号时也还记在它下面；两个键一起清。只在服务端读，不跟着锅的物品走（拆锅就地给）。锅里存的是菜，所以容器、煮的时间还是按同成品的第一条活配方
+  （和 JE 的出入只剩这两样）。`tests/test_pot_used.py`、`test_pot_cooking_server.py` 守着。
+- 经验什么时候给（对照表 B-076，照 JE：`CookingPotResultSlot.onTake` -> `awardUsedRecipes`、`CookingPotBlock.onRemove`）：煮了几份记在方块实体数据 `potUsedRecipes`（旧存档 `potUsed`）里，
   玩家从成品格取走（经典界面 `PotServe.takenFromMenu`，站点的取走和盛出）时把记着的全给他、球在他脚下，拆锅时在锅心；菜装碗转进成品格（`PotContainer.MoveFinishedMeals`）、
   漏斗把成品抽走、右键拿容器盛都不给，记着的留着。原来菜一转进成品格就在锅上方弹球，拿漏斗自动化时球堆在锅上。
 - 放置：引擎放方块的时候看不到物品，所以放置前（`ServerEntityTryPlaceBlockEvent`，`ModServer` 新挂的监听）读手里那口锅的 `extraId` 记一笔，
@@ -2301,6 +2307,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   还记着上一次用的那条（`lastRecipeID`）。这边按登记的先后（精确的原料在前、标签的在后），不记上一次；新接口不收同一样原料工具重了的两条（`input_taken`），
   所以只有"一条要求某种物品类型、另一条列着这种类型的某件工具"时两种先后才会挑出不同的配方。站点里刀口计划和动作的样子按第一条（HoD 的 `plan` 也取第一条），
   这一刀的产物、声音按挑到的那条。
+- 同一个成品几条厨锅配方：锅里存的是菜（不是配方），盛的时候要的容器、煮的时间按这个成品的第一条活配方（JE 按用的那条配方）。
+  经验 2026-12-16 起按煮的时候用的那条（`potUsedRecipes`，见「厨锅物品带着菜」的经验一条），不一样的只剩容器和时间。
 
 用户定了的：
 - 旧存档里摆着的橱柜朝向会乱（2026-12-10，用户："橱柜可以不考虑向下兼容，换成方块状态"；对照表 A-193）：橱柜换成新格式以后（见「篮子、绳子、安全网、炉灶」的橱柜一条），

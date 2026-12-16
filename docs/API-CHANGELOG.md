@@ -85,6 +85,11 @@
   `registerRemainder` / `registerVillagerFood` 的名字、配方 JSON（含 Builder）的物品名、厨锅配方格子里的物品名，末尾的空格不再当写法不对，存的、配的都是原样
   （农夫暇事的 `"arris:tea_seeds "`、`"arris:green_tea_cookie "`：引擎就是带着空格注册的）。开头、中间有空格的照旧 `invalid_name` / `invalid_recipe`。
   见 [EXTENSION-API.md](EXTENSION-API.md) §6、[RECIPE-JSON.md](RECIPE-JSON.md) §3。
+- **厨锅的经验按煮的时候用的那条配方给**（JE 的 `usedRecipeTracker` / `awardUsedRecipes`）：以前锅只记"这道菜煮了几份"，盛出时按同成品的
+  第一条活配方算经验，下游登记的同成品配方（玉米乐事的玉米面包填馅南瓜 0.5，主包原配方 2.0）拿到的是第一条的。现在煮的时候按配方 ID 记份数，
+  各按各的 `experience` 给；用 ID 覆盖过的按覆盖以后的、删了的照它自己的、ID 找不到的给 0。存档：厨锅的方块实体数据**加了一个键** `potUsedRecipes`
+  （`{配方 ID: 份数}`），旧键 `potUsed`（`{成品名: 份数}`）不变：旧存档里记着的照旧按成品给，不知道是哪条配方时也还记在它下面。容器、煮的时间照旧按
+  同成品的第一条活配方。见 [EXTENSION-API.md](EXTENSION-API.md) §5.1。
 - **骨粉只在农夫乐事自己的植物上占交互冷却**：拿骨粉点原版的、下游模组的方块，农夫乐事不再占玩家的交互冷却、不挥手（以前对什么方块都占，
   下游自己的骨粉处理要是也认这个冷却就拿不到这一下）。点农夫乐事自己的作物、茎、番茄、稻、菌落、野生作物照旧。见 [EXTENSION-API.md](EXTENSION-API.md) §12.1。
 - **炉灶的盖住判定照 JE 只对农夫乐事自己的炉灶**（核对过 JE 源码：`AbstractStoveBlock.isStoveTopCovered` 开头是 `instanceof StoveBlock`，HoD 的

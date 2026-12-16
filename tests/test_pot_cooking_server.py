@@ -8,6 +8,7 @@ import random as realRandom
 
 import prereq  # noqa: F401 - 前置包不在这个仓库里：旁边没有它就跳过（tests/prereq.py）
 import dgtest
+import fdtest
 import potkit as K
 from optkit import Config
 from potkit import BOWL, POT, SAUCE, TOMATO, fake
@@ -15,6 +16,7 @@ from potkit import BOWL, POT, SAUCE, TOMATO, fake
 HandCooking = K.HandCooking
 PotCooking = HandCooking.PotCooking
 COCOA = ("minecraft:milk_bucket", "minecraft:sugar", "minecraft:cocoa_beans")
+SAUCE_ID = "farmersdelight:cooking/tomato_sauce"         # 煮出来的份数按用的那条配方的 id 记（Helpers/PotUsed，JE 的 usedRecipeTracker）
 
 
 def _hand():
@@ -47,7 +49,7 @@ def testFoodTheCookPutInWaitsForTheSpoonThenTheStirredBatchComesOutTogether():
     K.effects()
     K.run(manager, 20.0, stir=True)
     assert K.preview()["count"] == 8, "搅着煮：整批 8 份同时出锅（一份 5 秒，批大了慢：5 / (1.5 / sqrt 8) 约 9.4 秒）"
-    assert data["potUsed"] == {SAUCE: 8}, "煮了几份记下来（给经验用）"
+    assert data["potUsedRecipes"] == {SAUCE_ID: 8} and data["potUsed"] is None, "煮了几份按用的那条配方记下来（给经验用）"
     assert K.effects() == [("served", {"grade": 1, "bonus": 0})], "只开着 1 颗星：评 1 星，不多送"
     assert K.shape(K.cells()) == [None] * 6 and hand.served == 1 and hand.mode == PotCooking.WAITING
     assert [m for m in fake.multi if m[1] == "OnPotLook"] == [], "世界外观广播默认关着：什么也不发"
@@ -60,7 +62,7 @@ def testThreeOpenStarsLetAGoodStirBringBonusServings():
     K.run(manager, 20.0, stir=True)
     assert K.preview()["count"] == 12, "8 份 + 3 星多送 4 份"
     assert K.effects() == [("served", {"grade": 3, "bonus": 4})]
-    assert data["potUsed"] == {SAUCE: 8}, "多送的份数不算煮出来的，不多给经验"
+    assert data["potUsedRecipes"] == {SAUCE_ID: 8}, "多送的份数不算煮出来的，不多给经验"
 
 
 def testFoodThatCameInWithoutTheCookIsCookedTheOldWayOneServingEveryFiveSeconds():
@@ -166,7 +168,7 @@ def testTheExperienceOfABatchIsGivenOnceToWhoeverServesFirstAtTheirFeet():
         assert K.orbs() == [3], "8 份 x 0.35 = 2.8：整数部分 2，零头 0.8 掷到 0.0 进一"
         orb = list(fake.orbs.values())[0]
         assert orb["pos"] == (10.5, 64.0, 8.5) and orb["dim"] == 0, "经验球在盛菜的人脚下"
-        assert data["potUsed"] is None, "记着的份数清掉了"
+        assert data["potUsed"] is None and data["potUsedRecipes"] is None, "记着的份数清掉了"
         assert K.do(manager, "a", K.custom("scoop", from_inventory=True, all=True))
         assert K.orbs() == [3], "以后再盛不再给"
         K.PotContainer.random = K.FixedRandom(0.99)
@@ -190,13 +192,13 @@ def testTheClassicPathKeepsTheExperienceUntilSomeoneTakesTheMealFromTheResultSlo
         K.alone(11.0)                                      # 2 份（FD 原样：每份 5 秒），装进碗里转到产出格
         assert fake.container(POT, 7)["count"] == 2 and fake.container(POT, 6)["count"] == 3
         assert K.orbs() == [], "转进产出格不给经验"
-        assert data["potUsed"] == {SAUCE: 2}, "记着，等人取走或拆锅"
+        assert data["potUsedRecipes"] == {SAUCE_ID: 2}, "记着，等人取走或拆锅"
         fake.containers[(0, POT)][7] = None                # 漏斗把产出格抽空：也不给
         K.alone(1.0)
-        assert K.orbs() == [] and data["potUsed"] == {SAUCE: 2}
+        assert K.orbs() == [] and data["potUsedRecipes"] == {SAUCE_ID: 2}
         K.PotServe.takenFromMenu("a", 0, POT, {"newItemName": SAUCE, "newAuxValue": 0, "count": 1})
         assert K.orbs() == [1], "从经典界面的成品格取走：记着的 2 份 x 0.35 = 0.7，零头掷 0.0 进一"
-        assert [orb["pos"] for orb in fake.orbs.values()] == [(10.5, 64.0, 8.5)] and data["potUsed"] is None, "在取的人脚下，给完清零"
+        assert [orb["pos"] for orb in fake.orbs.values()] == [(10.5, 64.0, 8.5)] and data["potUsedRecipes"] is None, "在取的人脚下，给完清零"
     finally:
         K.PotContainer.random = realRandom
 
@@ -246,6 +248,30 @@ def testWithoutThePotStationThereIsNoSpoonSoNothingWaitsForIt():
         K.feed(manager, TOMATO, 8)
         K.run(manager, 11.0)
         assert K.preview()["count"] == 2 and _hand().mode == PotCooking.FD_WAY
+
+
+def testADownstreamRecipeForTheSameDishGivesItsOwnExperience():
+    """同一个成品两条配方（玉米乐事的玉米面包填馅南瓜 0.5、主包原配方 2.0 那种）：锅按煮的时候用的那条配方记份数（JE 的 usedRecipeTracker），
+    给经验按那一条的。这里下游登记一条两根胡萝卜做的番茄酱、经验 1.0；以前按同成品的第一条活配方（主包的 0.35）给。"""
+    recipes = fdtest.load("Api.ExtensionApi.Facade").getExtensionApi("server").recipes
+    saved = [(row, dict(row)) for row in K.Recipes.CookingPotRecipeList]
+    try:
+        answer = recipes.registerFromJson({"type": "farmersdelight:cooking", "ingredients": [{"item": "minecraft:carrot"}, {"item": "minecraft:carrot"}],
+                                           "result": {"item": SAUCE}, "container": {"item": BOWL}, "experience": 1.0, "cookingtime": 100},
+                                          "mymod:cooking/carrot_sauce")
+        assert answer["ok"], answer
+        manager, data = K.setup()
+        fake.setContainer(POT, 0, "minecraft:carrot", 1)
+        fake.setContainer(POT, 1, "minecraft:carrot", 1)
+        K.alone(6.0)
+        assert K.preview()["count"] == 1 and data["potUsedRecipes"] == {"mymod:cooking/carrot_sauce": 1}, data["potUsedRecipes"]
+        assert abs(K.PotContainer.pendingExperience(data) - 1.0) < 1e-9, "按下游那一条的 1.0，不是主包番茄酱的 0.35"
+    finally:
+        K.Recipes.CookingPotRecipeList[:] = [row for row, _ in saved]
+        for row, fields in saved:
+            row.clear()
+            row.update(fields)
+        fdtest.load("Shared.Rules.CookingPot").rebuildIndex()
 
 
 def testNamesThatGoIntoTheBlockEntityDataOrTheExtraDataAreAlwaysPlainStrings():
