@@ -111,6 +111,11 @@ PIGLIN_LOVED = ("arris:golden_knife",)
 # 都照虞美人那一项加（找蜂巢的 move_to_block 里没有虞美人，不加）
 BEE_FLOWERS = ("arris:wild_cabbages", "arris:wild_onions", "arris:wild_tomatoes", "arris:wild_carrots", "arris:wild_potatoes",
                "arris:wild_beetroots", "arris:wild_rice")
+BEE, BEE_FLOWER_LIKE = "minecraft:bee", "minecraft:poppy"
+BEE_ITEM_ROWS = (("minecraft:behavior.tempt", "items"), ("minecraft:breedable", "breed_items"), ("minecraft:ageable", "feed_items"))
+BEE_BLOCK_ROWS = (("minecraft:behavior.move_to_block", "target_blocks"),)
+# 下游的花经新接口 ext.registerBeeFlower(方块名, 物品名) 也进蜜蜂那一行（物品进 BEE_ITEM_ROWS 三处、方块进 BEE_BLOCK_ROWS，都照虞美人写；
+# Api/ExtensionApi/Registries.py 换掉 ANIMAL_FOOD[BEE] 那一行，Server/AnimalFood 见行换了就重算补丁）
 
 
 # 实体 -> ((组件, 列表字段, 追加的条目), ...)。组件在顶层还是哪个组件组里不写在这里：定义里凡是带这个组件的地方都追加
@@ -153,10 +158,5 @@ ANIMAL_FOOD = {
     "minecraft:piglin": (
         ("minecraft:shareables", "items", _like("minecraft:golden_sword", PIGLIN_LOVED)),
     ),
-    "minecraft:bee": (
-        ("minecraft:behavior.tempt", "items", _like("minecraft:poppy", BEE_FLOWERS)),
-        ("minecraft:breedable", "breed_items", _like("minecraft:poppy", BEE_FLOWERS)),
-        ("minecraft:ageable", "feed_items", _like("minecraft:poppy", BEE_FLOWERS)),
-        ("minecraft:behavior.move_to_block", "target_blocks", _like("minecraft:poppy", BEE_FLOWERS)),
-    ),
+    BEE: tuple((component, field, _like(BEE_FLOWER_LIKE, BEE_FLOWERS)) for component, field in BEE_ITEM_ROWS + BEE_BLOCK_ROWS),
 }

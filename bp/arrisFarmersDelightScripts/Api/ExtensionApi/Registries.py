@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Registries - 门面上配方以外的登记口（刀、热源方块、炉灶方块、可堆肥的物品）和标签的只读查询 ext.tags（双端，不碰引擎）
+"""Registries - 门面上配方以外的登记口（刀、热源方块、炉灶方块、可堆肥的物品、合成剩余物、村民的食物、蜜蜂的花）和标签的只读查询 ext.tags（双端，不碰引擎）
 
 刀、热源优先用标签：把自己的刀登记进 common:knife、热源方块登记进 farmersdelight:heat_sources（docs/TAGS.md），
 这几个登记口是给没法用标签的情况。登记就是往旧接口的那几张表里追加（knifeList、CanProvideHeatBlockList、StoveList、ComposterItemDict），
@@ -14,7 +14,8 @@ from ...Shared.Data.Cooking import (CanProvideHeatBlockList, HeatSourceStateDict
                                     StoveStillList, StoveUnlitDict)
 from ...Shared.Data.Cutting import knifeList
 from ...Shared.Data.Farming import ComposterItemDict
-from ...Shared.Data.Mobs import ANIMAL_FOOD, SHAREABLES, VILLAGER, VILLAGER_FOOD_LIKE
+from ...Shared.Data.Mobs import (ANIMAL_FOOD, BEE, BEE_BLOCK_ROWS, BEE_FLOWER_LIKE, BEE_ITEM_ROWS, SHAREABLES, VILLAGER,
+                                 VILLAGER_FOOD_LIKE)
 from ...Shared.Data.Remainders import CRAFT
 from ...Shared.Rules import BoardStation, GrillBlocks, HeatStates, ItemIds, ItemTags
 from ...Shared.Rules.TableWire import INT_TYPES, isInt
@@ -152,6 +153,20 @@ class Registries(object):
             return _answer(False, "invalid_name", itemName)
         _withLike(VILLAGER, SHAREABLES, "items", VILLAGER_FOOD_LIKE, found)
         return _answer(True, None, found)
+
+    def registerBeeFlower(self, blockName, itemName=None):
+        """蜜蜂把这种方块当花（JE 的方块 / 物品标签 minecraft:small_flowers、tall_flowers：蜜蜂找它采蜜、吃它的物品）：照虞美人那一项的写法进蜜蜂的
+        四处——找花的 behavior.move_to_block 的 target_blocks 加 blockName，吸引（behavior.tempt）、繁殖（breedable）、喂小蜜蜂（ageable）加 itemName
+        （不给就和方块同名），Server/AnimalFood 读现值合并后下发（新出现的、换了组件组的蜜蜂）。只在服务端；写法不对是 invalid_name；再登记不重复加。"""
+        if self._side != "server":
+            return _answer(False, "server_only", blockName)
+        block = _name(blockName)
+        item = block if itemName is None else _name(itemName)
+        if block is None or item is None:
+            return _answer(False, "invalid_name", blockName if block is None else block)
+        for (component, field), name in [(row, item) for row in BEE_ITEM_ROWS] + [(row, block) for row in BEE_BLOCK_ROWS]:
+            _withLike(BEE, component, field, BEE_FLOWER_LIKE, name)
+        return _answer(True, None, block)
 
     def registerCompostable(self, itemName, chance, aux=0):
         """这件物品能放进原版堆肥桶，chance 是让桶升一层的概率（百分数，大于 0、不超过 100）：写进 ComposterItemDict。"""

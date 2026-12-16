@@ -364,6 +364,52 @@ def testAVillagerFoodRegisteredLaterReachesTheNextVillagerLikeACarrot():
         Mobs.ANIMAL_FOOD[Mobs.VILLAGER] = saved
 
 
+def testABeeFlowerRegisteredLaterReachesTheNextBeeLikeAPoppy():
+    """ext.registerBeeFlower（能力 bee_flowers）：方块照虞美人进找花的 move_to_block，物品（不给就和方块同名）照虞美人进吸引、繁殖（喂小蜜蜂同理）；
+    找蜂巢的那一处没有虞美人、不加；先算过的蜜蜂补丁作废，下一只按新的那一行算（重读一次定义）；再登记不重复加；写法不对、客户端什么也不改。"""
+    Facade = fdtest.load("Api.ExtensionApi.Facade")
+    server, client = Facade.getExtensionApi("server"), Facade.getExtensionApi("client")
+    definition = {"minecraft:entity": {"description": {"identifier": "minecraft:bee"}, "components": {
+        "minecraft:behavior.tempt": {"priority": 5, "items": ["minecraft:poppy", "minecraft:dandelion"]}}, "component_groups": {
+        "bee_adult": {"minecraft:breedable": {"require_tame": False, "breed_items": ["minecraft:poppy"]}},
+        "look_for_food": {"minecraft:behavior.move_to_block": {"priority": 10, "target_blocks": ["minecraft:poppy"]}},
+        "find_hive": {"minecraft:behavior.move_to_block": {"priority": 10, "target_blocks": ["minecraft:bee_nest", "minecraft:beehive"]}}},
+        "events": {}}}
+    stack = ["+minecraft:bee", "+bee_adult", "+look_for_food"]
+    resource = _server({"entities/bee.json": json.dumps(definition)}, {"b1": stack, "b2": stack})
+    saved = Mobs.ANIMAL_FOOD[Mobs.BEE]
+    try:
+        _add("b1", Mobs.BEE)
+        world.runTimers()
+        assert "arris:wild_rice" in world.components["b1"]["minecraft:behavior.move_to_block"]
+        assert "corn_delight:wild_corn" not in world.components["b1"]["minecraft:behavior.move_to_block"]
+        assert server.registerBeeFlower("corn_delight:wild_corn") == {"ok": True, "error": None, "id": "corn_delight:wild_corn"}
+        assert server.registerBeeFlower(u"x:pink_bell", "x:pink_bell_item") == {"ok": True, "error": None, "id": "x:pink_bell"}
+        assert server.registerBeeFlower("corn_delight:wild_corn")["ok"]
+        rows = dict(((component, field), entries) for component, field, entries in Mobs.ANIMAL_FOOD[Mobs.BEE])
+        assert rows[("minecraft:behavior.move_to_block", "target_blocks")].count(
+            {"like": "minecraft:poppy", "item": "corn_delight:wild_corn"}) == 1, "再登记不重复加"
+        assert {"like": "minecraft:poppy", "item": "x:pink_bell_item"} in rows[("minecraft:ageable", "feed_items")]
+        _add("b2", Mobs.BEE)
+        world.runTimers()
+        got = dict((name, json.loads(value)) for name, value in world.components["b2"].items())
+        assert got["minecraft:behavior.move_to_block"]["target_blocks"][-2:] == ["corn_delight:wild_corn", "x:pink_bell"], "找花的是方块"
+        assert got["minecraft:behavior.tempt"]["items"][-2:] == ["corn_delight:wild_corn", "x:pink_bell_item"], "吸引的是物品"
+        assert got["minecraft:breedable"]["breed_items"][-2:] == ["corn_delight:wild_corn", "x:pink_bell_item"]
+        assert sorted(got) == ["minecraft:behavior.move_to_block", "minecraft:behavior.tempt", "minecraft:breedable"]
+        assert resource.loads.count("entities/bee.json") == 2, "那一行换了：重读定义、重算一次"
+        plan = Rules.plan(definition, Mobs.ANIMAL_FOOD[Mobs.BEE])
+        assert ("minecraft:behavior.move_to_block", "find_hive") not in plan.jsons, "找蜂巢的那一处没有虞美人，不加"
+        before = Mobs.ANIMAL_FOOD[Mobs.BEE]
+        for bad in ("flower", None, 3, "#minecraft:small_flowers", "a b:c"):
+            assert server.registerBeeFlower(bad)["error"] == "invalid_name", bad
+        assert server.registerBeeFlower("x:ok", "not an id") == {"ok": False, "error": "invalid_name", "id": "x:ok"}
+        assert client.registerBeeFlower("x:ok") == {"ok": False, "error": "server_only", "id": "x:ok"}
+        assert Mobs.ANIMAL_FOOD[Mobs.BEE] is before
+    finally:
+        Mobs.ANIMAL_FOOD[Mobs.BEE] = saved
+
+
 def testOnlyTheSixAnimalsAreTouchedAndOnlyTwoTicksLater():
     resource = _server({"entities/chicken.json": json.dumps(CHICKEN)}, {"c1": ["+minecraft:chicken", "+minecraft:chicken_baby"]})
     _add("z1", "minecraft:zombie")

@@ -11,6 +11,10 @@
 
 新增：
 
+- **蜜蜂的花 `ext.registerBeeFlower(方块名, 物品名=None)`**（服务端，能力 `bee_flowers`）：蜜蜂把这种方块当花——方块照虞美人那一项接进找花采蜜的
+  `minecraft:behavior.move_to_block`，物品（不给就和方块同名）照虞美人接进吸引、繁殖、喂小蜜蜂（`behavior.tempt`、`breedable`、`ageable`），
+  和农夫乐事的野生作物进的是同一份补丁（读现值合并后发，不覆盖别的模组的）。对应 JE 的标签 `minecraft:small_flowers` / `tall_flowers`
+  （玉米乐事的野生玉米）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.6。
 - **村民的食物 `ext.registerVillagerFood(物品名)`**（服务端，能力 `villager_food`）：村民把它当吃的——照胡萝卜那一项的写法接进农夫乐事给村民打的
   `minecraft:shareables` 补丁（务农、不务农、农民上班三处；读现值合并后发，不覆盖别的模组的）。对应 JE 的 `Villager.WANTED_ITEMS` / `FOOD_POINTS`
   （玉米乐事的 `VillagerUtils.addFoodToVillage`）；繁殖意愿的食物点数、农民种什么基岩版引擎做不到。见 [EXTENSION-API.md](EXTENSION-API.md) §6.5。

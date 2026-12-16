@@ -1323,6 +1323,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
     基岩蜜蜂的这四样都是名单：顶层的 `behavior.tempt`、成年的 `breedable`、小蜜蜂的 `ageable`、找花那一组（`look_for_food`）的 `behavior.move_to_block`，
     都照虞美人那一项加；找蜂巢那一组（`find_hive`）也是 `move_to_block`，里面没有虞美人，不加、不下发。找花的过滤器是"这一格没含水"：野生稻在水里，
     算不算含水没量过。蜜蜂给作物催熟（`minecraft:grows_crop`）只有次数和概率两个字段，催哪些方块在引擎里（Strata 知识库没读到这段），农夫乐事的作物算不算没量过。
+    下游模组经新接口 `ext.registerBeeFlower(方块名, 物品名=None)`（能力 `bee_flowers`，2026-12-16；玉米乐事的野生玉米）把自己的花照虞美人接进这一行：
+    方块进 `move_to_block` 的 `target_blocks`，物品进另外三处（`Shared/Data/Mobs.BEE_BLOCK_ROWS` / `BEE_ITEM_ROWS`），重算同村民。
   - 游戏内自检 `Server/Debug/McdkMobFoodTest.py`：生成农民、图书管理员、猪灵、两只蜜蜂，读回组件里有没有本包的东西；扔几样东西、喂蜜蜂，记下谁捡了什么、喂没喂上
     （捡不捡看 AI，几秒里不一定捡；真去种、真去采要人看）。
 - 覆盖原版文件（农民与流浪商人的交易表）：附加包里同路径的文件整份替换原版、不合并，所以是"原版整份拷来，只在列表末尾追加"，
