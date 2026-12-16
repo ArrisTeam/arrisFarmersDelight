@@ -360,6 +360,17 @@ def testTheFeetAreReadOnlyWhenAHurtIsDue():
     assert len(world.feetReads) == 7, "潜行着（不烫）：不读"
 
 
+def testWithTwoStandEventsATickItCallsEveryFiveTicks():
+    # 2026-12-17 第八轮实机：站在炉灶上一刻两次踩炉事件（2 秒 80 ~ 84 次）。数满 10 次是第 5 刻，真调一次（引擎的无敌帧挡掉这一下），
+    # 第 10 刻再调一次才扎得进去：2 秒真调 8 次、读脚上那件 8 次，掉血照旧每 10 刻一下（实机两段玩家 4 / 4、猪 5 / 4）
+    _setUp()
+    for _ in range(40):
+        _stand()
+        _stand()
+        CLOCK.now += TICK
+    assert len(world.hurts) == 8 and world.feetReads == ["p1"] * 8 and world.equReads == [], (len(world.hurts), world.feetReads)
+
+
 def testSneakingTicksCountTowardsTheCooldown():
     _setUp()
     _stand()

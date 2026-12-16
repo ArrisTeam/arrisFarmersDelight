@@ -1868,6 +1868,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
   之后照无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下：事件每刻都来、每刻都判，可只按这个周期才真调引擎的 `Hurt`
   （`StoveBurn.HurtPacer`：每个实体距上一次调满 10 次站立事件，或者墙上时间满 0.5 秒；记录按实体存，`EntityRemoveEvent` 来了丢掉）。
+  站立事件一刻两次（第八轮实机），数满 10 次是第 5 刻：那一次真调被引擎自己的无敌帧挡掉，第 10 刻那次才扎得进去，掉血照旧 10 刻一下
+  （真调 `Hurt` 2 秒 8 ~ 9 次）；没改成数满 20 次，免得正好第 10 刻才调、撞上引擎的无敌帧还没过，成了 20 刻一下。
   每次站立事件只判便宜的几条（`StoveBurn.hotFloor`：烤架区、潜行、防火），冰霜行者到真要扎的那一刻才读脚上那件（`Stove._frostWalker`：
   `GetEntityItem(ARMOR, 3)`，看物品字典的 `enchantData`）：以前每个踩炉事件都调 `GetEquItemEnchant(3)`，脚上没东西时引擎每调一次往调试日志写一行
   `get_item_damaged_value_by_equ armor item none`（2026-12-17 第七轮 A 局、第八轮：4 秒 322 / 328 行，正好是玩家、猪的踩炉事件数；先以为是 `Hurt` 写的，第八轮对上了数才认出来）。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
@@ -1901,7 +1903,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
    潜行时 `ServerBlockUseEvent` 是否照来（原版容器潜行空手能开，绳子应同理）。
 3. 安全网：从 10 / 30 格落下不掉血、弹起约落差的三分之一（玩家）；潜行落下照常摔且不弹；牛 / 掉落物也弹（掉落物更高）；
    `SetPlayerMotion` 的单位按"格/刻"用，弹得过高或过低就要重标定 `NetBounce`。
-4. 炉灶：`netease:on_stand_on` 让 `OnStandOnBlockServerEvent` 每刻来一次（对玩家和怪都来）；站在点燃的炉灶中央每 0.5 秒掉半颗心，潜行不掉，穿冰霜行者不掉，站在熄灭的炉灶上不掉，
+4. 炉灶：`netease:on_stand_on` 让 `OnStandOnBlockServerEvent` 每刻来两次（对玩家和怪都来；2026-12-17 第八轮实机：2 秒 80 ~ 84 次）；站在点燃的炉灶中央每 0.5 秒掉半颗心，潜行不掉，穿冰霜行者不掉，站在熄灭的炉灶上不掉，
    烈焰人 / 岩浆怪不掉；死亡信息是引擎的"死了"；点燃后亮度 13。
 5. 炉灶的火（要完整重启游戏：`arris_stove.json`、两个新粒子）：站在新放的点着的炉灶旁，火口那一侧（四个朝向都试，包括从背面看）有火星和烟往上飘、偶尔营火噼啪声，熄着的炉灶什么都没有；
    `BlockAnimateRandomTickEvent` 的 `auxData` 是不是方块的朝向状态；火口火星的疏密合不合手感（对照 JE）。没装前置包（或 HoD 配置里关了炉灶站点）时灶上放生肉，每件头上一阵阵黑烟；

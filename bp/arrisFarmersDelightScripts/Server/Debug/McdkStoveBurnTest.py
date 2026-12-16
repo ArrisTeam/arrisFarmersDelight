@@ -19,7 +19,7 @@ not_restored（没放回去的格子，SceneUndo，不影响 ok；start 没摆�
 算过的标准（ok）：两次玩家、猪都掉了 3 点以上（每 0.5 秒 1 点，2 秒里 4 下上下；带抗火的那 2 秒也一样——JE 的 stove_burn 不在 is_fire 里），
 炽足兽两次都是 0；探针记到的烫伤 cause 都是 campfire；paced：玩家、猪每段 掉的点数 ≤ calls ≤ boots ≤ CALLS_MAX（只在真要扎的那一刻读脚上那件。
 2026-12-17 第七轮、第八轮以前每个踩炉事件都调 GetEquItemEnchant 查冰霜行者，空脚时引擎每次往调试日志写一行 get_item_damaged_value_by_equ，4 秒 322 / 328 行）。
-stand 照实记：站立事件一刻一次的话 2 秒是 40 上下。
+stand 照实记。2026-12-17 第八轮实机：站立事件一刻两次，stand 每段 80 ~ 84，calls、boots 每段 8 ~ 9（第 5 刻那次被引擎的无敌帧挡掉），都算对。
 2026-12-10 主会话实机：ok。两段 2 秒玩家掉 4 / 4、猪 5 / 4、炽足兽 0，cause 全是 campfire、每次 1.0：抗火挡不住 campfire（Strata 研究说
 "火焰伤害"只有 fire / fire_tick / lava / magma）、GetComponents 读得到炽足兽的 minecraft:fire_immune、Hurt 认 "campfire"；模式、难度、自然回血都改回去了。
 没量的：盔甲减不减它（玩家没穿盔甲）、campfire 致死时给哪句死亡信息。炽足兽用 /summon 带 spawn_adult 生成（entity_spawned 有 10% 驮着别的），在那一格里找回它。
@@ -38,7 +38,7 @@ PIG, STRIDER = "minecraft:pig", "minecraft:strider"
 EACH = 2.0
 RESISTANCE, RESISTANCE_SECONDS = "fire_resistance", 10
 EASY = 1
-CALLS_MAX = 10              # 每段 2 秒里一只最多真调几次 Hurt、读几次脚上那件（照无敌帧 4 ~ 5 次；每个踩炉事件都做是 80 次上下）
+CALLS_MAX = 12              # 每段 2 秒里一只最多真调几次 Hurt、读几次脚上那件（站立事件一刻两次时 8 ~ 9 次；每个踩炉事件都做是 80 次上下）
 _run, _real = {}, {}
 
 
