@@ -1316,6 +1316,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
     繁殖要的食物、农民种哪些种子在基岩的引擎里：`behavior.make_love` 没有字段，`behavior.harvest_farm_block` 的字段里没有物品（Strata 引擎研究的 AI 目标总表），
     JE 的 `FOOD_POINTS`（够 12 点才愿意繁殖）和 `minecraft:villager_plantable_seeds` 这边管不到；农民背包里有卷心菜种子时会不会种到耕地上
     （引擎认不认旧格式物品的 `minecraft:seed`）没量过。
+    下游模组经新接口 `ext.registerVillagerFood`（能力 `villager_food`，2026-12-16）把自己的作物照胡萝卜那一项接进这一行（`Api/ExtensionApi/Registries`
+    整行换成新的元组），`Server/AnimalFood.planOf` 见 `ANIMAL_FOOD` 里那一行换了（`_rows` 记着算补丁时的那一个对象）就重读定义、重算。
   - 猪灵：JE 的 `minecraft:piglin_loved` 加金刀；基岩猪灵的 `shareables` 照金剑那一项写（拿去欣赏、只捡一把、放进背包）。
   - 蜜蜂：JE 把六种野生作物加进 `minecraft:small_flowers`、野生稻加进 `tall_flowers`（方块、物品都加）：蜜蜂会被吸引、能拿来繁殖、喂小蜜蜂、去采蜜。
     基岩蜜蜂的这四样都是名单：顶层的 `behavior.tempt`、成年的 `breedable`、小蜜蜂的 `ageable`、找花那一组（`look_for_food`）的 `behavior.move_to_block`，

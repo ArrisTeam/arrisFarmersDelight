@@ -301,7 +301,7 @@ def _server(files, stacks, before=None):
     module = types.ModuleType("server_resource")
     module.load_server_file, module.list_server_directory = resource.load_server_file, resource.list_server_directory
     sys.modules["server_resource"] = module
-    for table in (AnimalFood._plans, AnimalFood._events, AnimalFood._unread):
+    for table in (AnimalFood._plans, AnimalFood._events, AnimalFood._unread, AnimalFood._rows):
         table.clear()
     world.entities.clear()
     world.components.clear()
@@ -328,6 +328,40 @@ def _server(files, stacks, before=None):
 def _add(entityId, entityType):
     world.addEntity(entityId, entityType)
     Registry.dispatch("AddEntityServerEvent", {"id": entityId, "engineTypeStr": entityType}, entityType)
+
+
+def testAVillagerFoodRegisteredLaterReachesTheNextVillagerLikeACarrot():
+    """ext.registerVillagerFood（能力 villager_food）：照胡萝卜那一项的写法进村民的 shareables（数量照这一处的胡萝卜）；先算过的村民补丁作废，
+    下一只按新的那一行算（重读一次定义）；再登记不重复加；写法不对、客户端什么也不改。"""
+    Facade = fdtest.load("Api.ExtensionApi.Facade")
+    server, client = Facade.getExtensionApi("server"), Facade.getExtensionApi("client")
+    definition = {"minecraft:entity": {"description": {"identifier": "minecraft:villager_v2"}, "components": {}, "component_groups": {
+        "worker": {"minecraft:shareables": {"items": [{"item": "minecraft:carrot", "want_amount": 60, "surplus_amount": 24},
+                                                      {"item": "minecraft:wheat_seeds", "want_amount": 64}]}}}, "events": {}}}
+    stack = ["+minecraft:villager_v2", "+worker"]
+    resource = _server({"entities/villager_v2.json": json.dumps(definition)}, {"v1": stack, "v2": stack})
+    saved = Mobs.ANIMAL_FOOD[Mobs.VILLAGER]
+    try:
+        _add("v1", Mobs.VILLAGER)
+        world.runTimers()
+        names = [entry["item"] for entry in json.loads(world.components["v1"]["minecraft:shareables"])["items"]]
+        assert "arris:cabbage" in names and "corn_delight:corn" not in names
+        assert server.registerVillagerFood("corn_delight:corn") == {"ok": True, "error": None, "id": "corn_delight:corn"}
+        assert server.registerVillagerFood("corn_delight:corn")["ok"] and Mobs.ANIMAL_FOOD[Mobs.VILLAGER][0][2].count(
+            {"like": "minecraft:carrot", "item": "corn_delight:corn"}) == 1, "再登记不重复加"
+        _add("v2", Mobs.VILLAGER)
+        world.runTimers()
+        items = json.loads(world.components["v2"]["minecraft:shareables"])["items"]
+        assert [entry for entry in items if entry["item"] == "corn_delight:corn"] == [
+            {"item": "corn_delight:corn", "want_amount": 60, "surplus_amount": 24}], "照这一处胡萝卜的写法"
+        assert resource.loads.count("entities/villager_v2.json") == 2, "那一行换了：重读定义、重算一次"
+        before = Mobs.ANIMAL_FOOD[Mobs.VILLAGER]
+        for bad in ("corn", None, 3, "#common:corn", "a b:c"):
+            assert server.registerVillagerFood(bad)["error"] == "invalid_name", bad
+        assert client.registerVillagerFood("corn_delight:corn_kernels") == {"ok": False, "error": "server_only", "id": "corn_delight:corn_kernels"}
+        assert Mobs.ANIMAL_FOOD[Mobs.VILLAGER] is before
+    finally:
+        Mobs.ANIMAL_FOOD[Mobs.VILLAGER] = saved
 
 
 def testOnlyTheSixAnimalsAreTouchedAndOnlyTwoTicksLater():

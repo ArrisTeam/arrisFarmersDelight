@@ -11,6 +11,9 @@
 
 新增：
 
+- **村民的食物 `ext.registerVillagerFood(物品名)`**（服务端，能力 `villager_food`）：村民把它当吃的——照胡萝卜那一项的写法接进农夫乐事给村民打的
+  `minecraft:shareables` 补丁（务农、不务农、农民上班三处；读现值合并后发，不覆盖别的模组的）。对应 JE 的 `Villager.WANTED_ITEMS` / `FOOD_POINTS`
+  （玉米乐事的 `VillagerUtils.addFoodToVillage`）；繁殖意愿的食物点数、农民种什么基岩版引擎做不到。见 [EXTENSION-API.md](EXTENSION-API.md) §6.5。
 - **合成剩余物的登记和查询**：`ext.registerRemainder(物品名, 剩下的)`（服务端，能力 `remainders`）把下游物品用掉以后剩下的容器写进农夫乐事的剩余物表
   （厨锅从锅边吐出、砧板摆盘还、农夫乐事自己的无序工作台配方还、之后登记的厨锅配方缺省要它当容器）；`ext.remainderOf(物品, pot=False)`（两端，能力
   `remainder_queries`）查一件东西用掉以后剩下什么（`pot=True` 再加厨锅另认的）。剩余物表随表同步给客户端。见 [EXTENSION-API.md](EXTENSION-API.md) §6.4。

@@ -29,6 +29,7 @@ from ..Shared.Rules import FeedInteract as Feed
 DELAY = 0.1         # 晚两拍：森罗物语厨房在下一帧（AddTimer 0）照定义整份打鸡的 tempt / ageable / breedable，我们排在它后面读回、合并
 _plans = {}         # 实体类型 -> Rules.Plan，读不到 / 看不懂的是 None（记一次，不再试）；读过定义的都在（马类没有食物补丁，也是 None）
 _feeds = {}         # 狗粮 / 马饲料的使用者 -> Feed.Plan（定义里的 interact 在哪、会换它的事件），读不到定义的是 None
+_rows = {}          # 实体类型 -> 算 _plans 那一份时 ANIMAL_FOOD 里的那一行（同一个对象）：新接口 registerVillagerFood 换了那一行就重算
 _WATCHED = frozenset(ANIMAL_FOOD) | frozenset(FEED_INTERACTIONS)
 _events = set()     # 读过的定义里会换这几个组件所在组件组的事件名（活的：EntityDefinitionsEventServerEvent 按它匹配）
 _unread = set()     # 定义栈读不懂、已经记过日志的实体类型
@@ -55,8 +56,9 @@ def _scan(entityType):
 
 def planOf(entityType):
     """这种动物的补丁（第一次用时读定义、算好记着）；读不到 / 看不懂是 None。喂食交互的那份一起算好，记在 _feeds。"""
-    if entityType in _plans:
+    if entityType in _plans and _rows.get(entityType) is ANIMAL_FOOD.get(entityType):
         return _plans[entityType]
+    _rows[entityType] = ANIMAL_FOOD.get(entityType)
     definition = Rules.parse(PackJson.read(Rules.definitionPath(entityType)), entityType) or _scan(entityType)
     plan = Rules.plan(definition, ANIMAL_FOOD[entityType]) if definition is not None and entityType in ANIMAL_FOOD else None
     if entityType in ANIMAL_FOOD and plan is None:

@@ -101,6 +101,10 @@ def _like(template, names):
 # 繁殖要的食物、农民种哪些种子在引擎里（make_love / harvest_farm_block 没有物品字段），这里管不到
 VILLAGER_FOOD = ("arris:cabbage", "arris:tomato", "arris:onion", "arris:rice")
 VILLAGER_SEEDS = ("arris:cabbage_seeds", "arris:tomato_seeds", "arris:rice_panicle")
+VILLAGER, SHAREABLES = "minecraft:villager_v2", "minecraft:shareables"
+VILLAGER_FOOD_LIKE, VILLAGER_SEED_LIKE = "minecraft:carrot", "minecraft:wheat_seeds"     # 吃的照胡萝卜那一项写，种子照小麦种子那一项
+# 下游模组的东西经新接口 ext.registerVillagerFood 也进村民的那一行（照胡萝卜写；Api/ExtensionApi/Registries.py 换掉下面 ANIMAL_FOOD[VILLAGER] 那一行，
+# Server/AnimalFood 见行换了就重算补丁）
 # 猪灵（JE 物品标签 minecraft:piglin_loved 加金刀）：照金剑那一项的写法（拿去欣赏、只捡一把、放进背包）
 PIGLIN_LOVED = ("arris:golden_knife",)
 # 蜜蜂（JE 方块 / 物品标签 minecraft:small_flowers 加六种野生作物、tall_flowers 加野生稻）：吸引、繁殖、喂小蜜蜂的物品，找花采蜜的方块，
@@ -143,8 +147,8 @@ ANIMAL_FOOD = {
         ("minecraft:ageable", "feed_items", WOLF_FOOD),
         ("minecraft:healable", "items", _healing((name, food * 2) for name, food in WOLF_MEATS)),
     ),
-    "minecraft:villager_v2": (
-        ("minecraft:shareables", "items", _like("minecraft:carrot", VILLAGER_FOOD) + _like("minecraft:wheat_seeds", VILLAGER_SEEDS)),
+    VILLAGER: (
+        (SHAREABLES, "items", _like(VILLAGER_FOOD_LIKE, VILLAGER_FOOD) + _like(VILLAGER_SEED_LIKE, VILLAGER_SEEDS)),
     ),
     "minecraft:piglin": (
         ("minecraft:shareables", "items", _like("minecraft:golden_sword", PIGLIN_LOVED)),

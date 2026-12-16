@@ -55,6 +55,7 @@ SERVER_CAPABILITIES = frozenset([
     "stove_twins",               # ext.registerStove 的 unlit / coverCheck / flame / unlitTicks：熄灭版（替它点火灭火、换方块带东西）、照 JE 判盖住、火口、熄着时走不走
     "compostables",              # ext.registerCompostable
     "remainders",                # ext.registerRemainder（下游物品用掉以后剩下的容器：厨锅吐出、砧板摆盘还、缺省的厨锅容器）
+    "villager_food",             # ext.registerVillagerFood（村民把它当吃的：照胡萝卜进 minecraft:shareables）
     "remainder_queries",         # ext.remainderOf（只读：这件东西用掉以后剩下什么，工作台 / 厨锅两种）
     "item_tags",                 # ext.tags（标签的只读查询、词表的名字常量）
     "crop_farming",              # ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获（替玩家种地的模组用）

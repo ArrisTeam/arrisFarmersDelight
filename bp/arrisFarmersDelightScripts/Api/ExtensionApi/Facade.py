@@ -12,6 +12,8 @@
 接口：
     ext.recipes              配方：厨锅、砧板、营火烹饪的登记 / 查询 / 删除（Recipes.py）
     ext.registerKnife(物品名) / registerHeatSource(方块名, states=None) / registerCompostable(物品名, 概率, aux=0)
+    ext.registerVillagerFood(物品名)
+                             村民把它当吃的（照胡萝卜进村民的 shareables，能力 villager_food）
     ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)
                              炉灶（Registries.py）：熄灭版、盖住判定、火口自己画、熄着时走不走一步（能力 stove_twins）
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）
@@ -95,6 +97,9 @@ class ExtensionApiFacade(object):
 
     def registerCompostable(self, itemName, chance, aux=0):
         return self._registries.registerCompostable(itemName, chance, aux)
+
+    def registerVillagerFood(self, itemName):
+        return self._registries.registerVillagerFood(itemName)
 
     def registerRemainder(self, itemName, remainderName):
         return self._registries.registerRemainder(itemName, remainderName)

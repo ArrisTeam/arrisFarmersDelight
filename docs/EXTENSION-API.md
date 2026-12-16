@@ -216,6 +216,7 @@ except Exception:
 | `compostables` | 服务端 | `ext.registerCompostable`（§6） |
 | `remainders` | 服务端 | `ext.registerRemainder(物品名, 剩下的)`：你的物品用掉以后剩下的容器（§6.4） |
 | `remainder_queries` | 两端 | `ext.remainderOf(物品, pot=False)`：这件东西用掉以后剩下什么（§6.4） |
+| `villager_food` | 服务端 | `ext.registerVillagerFood(物品名)`：村民把它当吃的（照胡萝卜：会捡、多了分给别的村民）（§6.5） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
 | `cutting_tool_check` | 两端 | `ext.recipes.toolFits(recipeId, item)`：这件东西能不能当这条砧板配方的工具，和砧板自己判的同一条规则（§5.10） |
@@ -473,6 +474,7 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)` | 这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它），追加进 `StoveList`；方块要像农夫乐事的炉灶一样带方块实体。后面四个可选参数见 §6.3（能力 `stove_twins`） |
 | `ext.registerCompostable(物品名, 概率, aux=0)` | 这件物品能放进原版堆肥桶，概率是让桶升一层的百分数（大于 0、不超过 100），写进 `ComposterItemDict` |
 | `ext.registerRemainder(物品名, 剩下的)` | 这件物品用掉以后剩下的容器（JE 的物品属性 `craftRemainder`：紫颂酱剩碗、奶瓶剩玻璃瓶），见 §6.4（能力 `remainders`） |
+| `ext.registerVillagerFood(物品名)` | 村民把它当吃的，照胡萝卜那一项进村民的 `minecraft:shareables`，见 §6.5（能力 `villager_food`） |
 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
@@ -582,6 +584,24 @@ JE 里"用掉以后剩下什么"是物品自己的属性（`Item.getCraftingRema
 `remainderOf(物品, pot=False)`：这件东西（物品字典、`(物品名, aux)` 或物品名，字典照 §11.5 的 `item` 查）用掉以后剩下什么，物品名或 `None`。
 不给 `pot` 是工作台、砧板按的那张；`pot=True` 是厨锅按的：再加 JE 厨锅另认的几样（`INGREDIENT_REMAINDER_OVERRIDES`：鱼桶、细雪桶剩空桶，
 原版的炖菜和汤剩碗，药水、附魔之瓶剩玻璃瓶）。做自己的合成剩余物（工作台还容器）时问它，别把农夫乐事的物品写死在自己的表里。
+
+### 6.5 村民的食物：registerVillagerFood（能力 `villager_food`）
+
+```python
+if ext.hasCapability("villager_food"):
+    ext.registerVillagerFood("corn_delight:corn")
+```
+
+JE 里模组把自己的作物加进 `Villager.WANTED_ITEMS`（会捡）和 `FOOD_POINTS`（算食物点数），农夫乐事给卷心菜、番茄、洋葱、稻米就是这么做的，
+玉米乐事 1.20.1 用 mmlib 的 `VillagerUtils.addFoodToVillage(玉米, 1)`。基岩版村民捡什么、分什么给别的村民是实体组件 `minecraft:shareables`，
+农夫乐事运行时读村民生效的定义、在三处（务农的 `behavior_peasant`、不务农的 `behavior_non_peasant`、农民上班的 `work_schedule_farmer`）
+照**胡萝卜那一项的写法**（想要几个、多出几个分出去，三处的数量不一样）接上自己的作物，读回现值、和别的模组加的合并以后再发（不整份覆盖原版村民）。
+`registerVillagerFood` 把你的物品接进同一份补丁：之后出现的村民、换了日程（上班、回家……）的村民都带上它；登记之前已经补过的村民等它下一次换日程或重新加载。
+
+- 只做"吃的"（捡、分给别的村民）。繁殖意愿的食物点数（JE 的 `FOOD_POINTS`，够 12 点才愿意繁殖）、农民种什么（JE 的 `minecraft:villager_plantable_seeds`）
+  在基岩版的引擎里：`behavior.make_love`、`behavior.harvest_farm_block` 没有物品字段，农夫乐事自己的作物也做不到。
+- 名字写 `命名空间:名字`，写法不对 `invalid_name`；只在服务端（客户端 `server_only`）；再登记不重复加，照样 `ok`。返回 §4 的字典。
+- 别自己给村民 `AddActorComponent` 打 `minecraft:shareables`：两家照定义整份打会互相盖掉，交给这里合并。
 
 ---
 

@@ -14,6 +14,7 @@ from ...Shared.Data.Cooking import (CanProvideHeatBlockList, HeatSourceStateDict
                                     StoveStillList, StoveUnlitDict)
 from ...Shared.Data.Cutting import knifeList
 from ...Shared.Data.Farming import ComposterItemDict
+from ...Shared.Data.Mobs import ANIMAL_FOOD, SHAREABLES, VILLAGER, VILLAGER_FOOD_LIKE
 from ...Shared.Data.Remainders import CRAFT
 from ...Shared.Rules import BoardStation, GrillBlocks, HeatStates, ItemTags
 from ...Shared.Rules.TableWire import INT_TYPES, isInt
@@ -22,6 +23,21 @@ try:
     _TEXT = (str, unicode)  # noqa: F821 - py2
 except NameError:
     _TEXT = (str,)
+
+
+def _withLike(entityType, component, field, template, name):
+    """ANIMAL_FOOD 里这只生物那一行（component 的 field 列表）接上一条照 template 写的 name（{"like": template, "item": name}）：整行换成新的元组
+    （Server/AnimalFood 认行换了就重算补丁）；已经有它的什么也不动。没有那一行就加一行。"""
+    rows, entry = list(ANIMAL_FOOD.get(entityType) or ()), {"like": template, "item": name}
+    for index, (rowComponent, rowField, entries) in enumerate(rows):
+        if (rowComponent, rowField) == (component, field):
+            if any((one.get("item") if isinstance(one, dict) else one) == name for one in entries):
+                return
+            rows[index] = (rowComponent, rowField, tuple(entries) + (entry,))
+            break
+    else:
+        rows.append((component, field, (entry,)))
+    ANIMAL_FOOD[entityType] = tuple(rows)
 
 
 def _answer(ok, error, name):
@@ -122,6 +138,18 @@ class Registries(object):
         if found is None or left is None:
             return _answer(False, "invalid_name", itemName if found is None else found)
         CRAFT[found] = left
+        return _answer(True, None, found)
+
+    def registerVillagerFood(self, itemName):
+        """村民把这件东西当吃的（JE 的 Villager.WANTED_ITEMS + FOOD_POINTS；JE 的附属包用 mmlib 的 VillagerUtils.addFoodToVillage）：照胡萝卜那一项的写法
+        进村民的 minecraft:shareables（务农的、不务农的、农民上班的三处，数量照每一处的胡萝卜：会捡、多了分给别的村民），Server/AnimalFood 读现值合并后下发
+        （新出现的、换了日程的村民）。繁殖意愿的食物点数、农民种什么在引擎里没有物品字段，管不到。只在服务端；写法不对是 invalid_name；再登记不重复加。"""
+        if self._side != "server":
+            return _answer(False, "server_only", itemName)
+        found = _name(itemName)
+        if found is None:
+            return _answer(False, "invalid_name", itemName)
+        _withLike(VILLAGER, SHAREABLES, "items", VILLAGER_FOOD_LIKE, found)
         return _answer(True, None, found)
 
     def registerCompostable(self, itemName, chance, aux=0):
