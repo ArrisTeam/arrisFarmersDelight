@@ -217,7 +217,7 @@ except Exception:
 | `remainders` | 服务端 | `ext.registerRemainder(物品名, 剩下的)`：你的物品用掉以后剩下的容器（§6.4） |
 | `remainder_queries` | 两端 | `ext.remainderOf(物品, pot=False)`：这件东西用掉以后剩下什么（§6.4） |
 | `villager_food` | 服务端 | `ext.registerVillagerFood(物品名)`：村民把它当吃的（照胡萝卜：会捡、多了分给别的村民）（§6.5） |
-| `bee_flowers` | 服务端 | `ext.registerBeeFlower(方块名, 物品名=None)`：蜜蜂把它当花（照虞美人：找它采蜜、被它的物品吸引、拿它繁殖和喂小蜜蜂）（§6.6） |
+| `bee_flowers` | 服务端 | `ext.registerBeeFlower(方块名, 物品名=None)`：蜜蜂把它当花（照虞美人：找它采蜜、被它的物品吸引、拿它繁殖和喂小蜜蜂；物品名给 `False` 只采蜜）（§6.6） |
 | `cabinets` | 服务端 | 下游的柜子（没有新方法，靠方块标签）：登记进 `farmersdelight:cabinets` / `cabinets/wooden` 的方块当橱柜，带 `arris:facing` / `arris:open` 的和农夫乐事的橱柜一样换样子（§6.7） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
@@ -481,7 +481,7 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 | `ext.registerCompostable(物品名, 概率, aux=0)` | 这件物品能放进原版堆肥桶，概率是让桶升一层的百分数（大于 0、不超过 100），写进 `ComposterItemDict` |
 | `ext.registerRemainder(物品名, 剩下的)` | 这件物品用掉以后剩下的容器（JE 的物品属性 `craftRemainder`：紫颂酱剩碗、奶瓶剩玻璃瓶），见 §6.4（能力 `remainders`） |
 | `ext.registerVillagerFood(物品名)` | 村民把它当吃的，照胡萝卜那一项进村民的 `minecraft:shareables`，见 §6.5（能力 `villager_food`） |
-| `ext.registerBeeFlower(方块名, 物品名=None)` | 蜜蜂把这种方块当花，照虞美人那一项进蜜蜂的四处，见 §6.6（能力 `bee_flowers`） |
+| `ext.registerBeeFlower(方块名, 物品名=None)` | 蜜蜂把这种方块当花，照虞美人那一项进蜜蜂的四处（物品名给 `False` 只进找花的那一处），见 §6.6（能力 `bee_flowers`） |
 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
@@ -616,18 +616,21 @@ JE 里模组把自己的作物加进 `Villager.WANTED_ITEMS`（会捡）和 `FOO
 
 ```python
 if ext.hasCapability("bee_flowers"):
-    ext.registerBeeFlower("corn_delight:wild_corn")                       # 方块和物品同名
+    ext.registerBeeFlower("corn_delight:wild_corn", False)                # 只登记方块：蜜蜂去采，物品不吸引、不能拿来繁殖（JE 玉米乐事 1.2.11 的野生玉米）
+    ext.registerBeeFlower("mymod:daisy")                                  # 方块和物品同名，两样都算
     ext.registerBeeFlower("mymod:pink_bell", "mymod:pink_bell_item")      # 方块和物品不同名
 ```
 
 JE 里蜜蜂认花靠标签：方块标签 `minecraft:flowers`（包括 `small_flowers`、`tall_flowers`）决定它找哪些方块采蜜，物品标签 `minecraft:flowers`
-决定什么能吸引它、拿来繁殖（`Bee.isFood`）。农夫乐事把六种野生作物放进 `small_flowers`、野生稻放进 `tall_flowers`，玉米乐事的野生玉米也在 `small_flowers` 里。
+决定什么能吸引它、拿来繁殖（`Bee.isFood`）。农夫乐事把六种野生作物放进 `small_flowers`、野生稻放进 `tall_flowers`（方块、物品两个标签都放）；
+玉米乐事 1.2.11 的野生玉米只在方块标签 `small_flowers` 里，物品不在任何花的物品标签里：蜜蜂会去采，拿着它不吸引蜜蜂、也不能拿来繁殖——这种写 `物品名=False`。
 基岩版的蜜蜂是实体组件：农夫乐事运行时读蜜蜂生效的定义，**照虞美人那一项的写法**在四处接上野生作物——找花采蜜的 `minecraft:behavior.move_to_block`
 （`target_blocks`）接方块，吸引（`minecraft:behavior.tempt`）、繁殖（`minecraft:breedable`）、喂小蜜蜂（`minecraft:ageable`）接物品；
 找蜂巢的那个 `move_to_block` 里没有虞美人，不接。读回现值、和别的模组加的合并以后再发（不整份覆盖原版蜜蜂）。
 `registerBeeFlower` 把你的方块和物品接进同一份补丁：之后出现的蜜蜂、换了组件组（找花、回巢、长大……）的蜜蜂都带上它；登记之前已经补过的蜜蜂等它下一次换组或重新加载。
 
-- `物品名` 不给就和方块同名（方块物品）。只管蜜蜂：JE 的这几个标签别的用处（末影人搬方块、花盆……）不在这里。
+- `物品名` 不给就和方块同名（方块物品）；给 `False` 只登记方块（只进找花的 `move_to_block`，不进吸引、繁殖、喂小蜜蜂）：照你的 JE 原作，
+  物品也在花的物品标签里才给物品。只管蜜蜂：JE 的这几个标签别的用处（末影人搬方块、花盆……）不在这里。
 - 两个名字都写 `命名空间:名字`，哪个写法不对都是 `invalid_name`，什么都不改；只在服务端（客户端 `server_only`）；再登记不重复加，照样 `ok`。
   返回 §4 的字典，`"id"` 是方块名。
 - 别自己给蜜蜂 `AddActorComponent` 打这几个组件：两家照定义整份打会互相盖掉，交给这里合并。

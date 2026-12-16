@@ -20,8 +20,9 @@
   见 [EXTENSION-API.md](EXTENSION-API.md) §12.1。
 - **蜜蜂的花 `ext.registerBeeFlower(方块名, 物品名=None)`**（服务端，能力 `bee_flowers`）：蜜蜂把这种方块当花——方块照虞美人那一项接进找花采蜜的
   `minecraft:behavior.move_to_block`，物品（不给就和方块同名）照虞美人接进吸引、繁殖、喂小蜜蜂（`behavior.tempt`、`breedable`、`ageable`），
-  和农夫乐事的野生作物进的是同一份补丁（读现值合并后发，不覆盖别的模组的）。对应 JE 的标签 `minecraft:small_flowers` / `tall_flowers`
-  （玉米乐事的野生玉米）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.6。
+  和农夫乐事的野生作物进的是同一份补丁（读现值合并后发，不覆盖别的模组的）。对应 JE 的标签 `minecraft:small_flowers` / `tall_flowers`。
+  `物品名` 给 `False` 只登记方块（只进找花的那一处）：JE 里只在方块标签里、物品不在花的物品标签里的花，比如玉米乐事 1.2.11 的野生玉米
+  （蜜蜂去采，物品不吸引、不能拿来繁殖）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.6。
 - **下游的柜子**（服务端，能力 `cabinets`；没有新方法）：方块标签 `farmersdelight:cabinets`（含 `#` 引的 `cabinets/wooden`）里的方块和兼容入口
   `cabinetList` 里的一样算橱柜——开 / 关声、右键占交互冷却、活塞推不动、拿着榻榻米点它不放榻榻米；带 `arris:facing` / `arris:open` 两个方块态的新格式柜还和农夫乐事的
   11 种一样换开门的样子、放下时写朝向、随机刻里关门（以前这三样只认农夫乐事自己的 11 种，活塞、交互冷却只认 `cabinetList`）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.7。

@@ -410,6 +410,47 @@ def testABeeFlowerRegisteredLaterReachesTheNextBeeLikeAPoppy():
         Mobs.ANIMAL_FOOD[Mobs.BEE] = saved
 
 
+def testABeeFlowerCanBeRegisteredAsABlockOnly():
+    """registerBeeFlower(方块名, False)：只登记方块——只进找花的 move_to_block，不进吸引、繁殖、喂小蜜蜂（JE 玉米乐事 1.2.11 的野生玉米只在
+    方块标签 minecraft:small_flowers 里，物品不在任何花的物品标签里：蜜蜂去采，拿着它不吸引、不能繁殖）。不给物品名的照旧和方块同名；
+    False 以外不是名字的（0、True、空串）照旧是 invalid_name。"""
+    Facade = fdtest.load("Api.ExtensionApi.Facade")
+    server = Facade.getExtensionApi("server")
+    definition = {"minecraft:entity": {"description": {"identifier": "minecraft:bee"}, "components": {
+        "minecraft:behavior.tempt": {"priority": 5, "items": ["minecraft:poppy"]}}, "component_groups": {
+        "bee_adult": {"minecraft:breedable": {"breed_items": ["minecraft:poppy"]}},
+        "bee_baby": {"minecraft:ageable": {"feed_items": ["minecraft:poppy"]}},
+        "look_for_food": {"minecraft:behavior.move_to_block": {"priority": 10, "target_blocks": ["minecraft:poppy"]}}}, "events": {}}}
+    stack = ["+minecraft:bee", "+bee_adult", "+look_for_food"]
+    _server({"entities/bee.json": json.dumps(definition)}, {"b1": stack})
+    saved = Mobs.ANIMAL_FOOD[Mobs.BEE]
+    try:
+        assert server.registerBeeFlower("corn_delight:wild_corn", False) == {"ok": True, "error": None, "id": "corn_delight:wild_corn"}
+        assert server.registerBeeFlower("corn_delight:wild_corn", False)["ok"], "再登记照样 ok"
+        rows = dict(((component, field), entries) for component, field, entries in Mobs.ANIMAL_FOOD[Mobs.BEE])
+        entry = {"like": "minecraft:poppy", "item": "corn_delight:wild_corn"}
+        assert rows[("minecraft:behavior.move_to_block", "target_blocks")].count(entry) == 1, "找花的那一处有它、只有一条"
+        for row in Mobs.BEE_ITEM_ROWS:
+            assert entry not in rows[row], row
+        assert not any(isinstance(one, dict) and one.get("item") is False for entries in rows.values() for one in entries), "False 不当名字写进去"
+        _add("b1", Mobs.BEE)
+        world.runTimers()
+        got = dict((name, json.loads(value)) for name, value in world.components["b1"].items())
+        assert got["minecraft:behavior.move_to_block"]["target_blocks"][-1] == "corn_delight:wild_corn", "蜜蜂去采"
+        assert "corn_delight:wild_corn" not in got["minecraft:behavior.tempt"]["items"], "拿着它不吸引蜜蜂"
+        assert "corn_delight:wild_corn" not in got["minecraft:breedable"]["breed_items"], "也不能拿来繁殖"
+        assert server.registerBeeFlower("mymod:daisy")["ok"]
+        rows = dict(((component, field), entries) for component, field, entries in Mobs.ANIMAL_FOOD[Mobs.BEE])
+        assert all({"like": "minecraft:poppy", "item": "mymod:daisy"} in rows[row] for row in Mobs.BEE_ITEM_ROWS + Mobs.BEE_BLOCK_ROWS), \
+            "不给物品名的照旧：方块、物品同名，四处都进"
+        before = Mobs.ANIMAL_FOOD[Mobs.BEE]
+        for odd in (0, True, ""):
+            assert server.registerBeeFlower("mymod:aster", odd) == {"ok": False, "error": "invalid_name", "id": "mymod:aster"}, odd
+        assert Mobs.ANIMAL_FOOD[Mobs.BEE] is before
+    finally:
+        Mobs.ANIMAL_FOOD[Mobs.BEE] = saved
+
+
 def testOnlyTheSixAnimalsAreTouchedAndOnlyTwoTicksLater():
     resource = _server({"entities/chicken.json": json.dumps(CHICKEN)}, {"c1": ["+minecraft:chicken", "+minecraft:chicken_baby"]})
     _add("z1", "minecraft:zombie")

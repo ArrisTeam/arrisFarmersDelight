@@ -157,14 +157,16 @@ class Registries(object):
     def registerBeeFlower(self, blockName, itemName=None):
         """蜜蜂把这种方块当花（JE 的方块 / 物品标签 minecraft:small_flowers、tall_flowers：蜜蜂找它采蜜、吃它的物品）：照虞美人那一项的写法进蜜蜂的
         四处——找花的 behavior.move_to_block 的 target_blocks 加 blockName，吸引（behavior.tempt）、繁殖（breedable）、喂小蜜蜂（ageable）加 itemName
-        （不给就和方块同名），Server/AnimalFood 读现值合并后下发（新出现的、换了组件组的蜜蜂）。只在服务端；写法不对是 invalid_name；再登记不重复加。"""
+        （不给就和方块同名；给 False 只登记方块——JE 里只在方块标签里、物品不在花的物品标签里的，比如玉米乐事的野生玉米：蜜蜂去采，物品不吸引、
+        不能拿来繁殖），Server/AnimalFood 读现值合并后下发（新出现的、换了组件组的蜜蜂）。只在服务端；写法不对是 invalid_name；再登记不重复加。"""
         if self._side != "server":
             return _answer(False, "server_only", blockName)
         block = _name(blockName)
-        item = block if itemName is None else _name(itemName)
-        if block is None or item is None:
+        item = block if itemName is None else (None if itemName is False else _name(itemName))
+        if block is None or (item is None and itemName is not False):
             return _answer(False, "invalid_name", blockName if block is None else block)
-        for (component, field), name in [(row, item) for row in BEE_ITEM_ROWS] + [(row, block) for row in BEE_BLOCK_ROWS]:
+        rows = ([(row, item) for row in BEE_ITEM_ROWS] if item is not None else []) + [(row, block) for row in BEE_BLOCK_ROWS]
+        for (component, field), name in rows:
             _withLike(BEE, component, field, BEE_FLOWER_LIKE, name)
         return _answer(True, None, block)
 

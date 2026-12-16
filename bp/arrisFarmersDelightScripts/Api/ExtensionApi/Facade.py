@@ -15,7 +15,7 @@
     ext.registerVillagerFood(物品名)
                              村民把它当吃的（照胡萝卜进村民的 shareables，能力 villager_food）
     ext.registerBeeFlower(方块名, 物品名=None)
-                             蜜蜂把它当花（照虞美人进蜜蜂找花、吸引、繁殖、喂小蜜蜂的四处，能力 bee_flowers）
+                             蜜蜂把它当花（照虞美人进蜜蜂找花、吸引、繁殖、喂小蜜蜂的四处，能力 bee_flowers；物品名给 False 只进找花的那一处）
     ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)
                              炉灶（Registries.py）：熄灭版、盖住判定、火口自己画、熄着时走不走一步（能力 stove_twins）
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）

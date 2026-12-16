@@ -114,7 +114,7 @@ BEE_FLOWERS = ("arris:wild_cabbages", "arris:wild_onions", "arris:wild_tomatoes"
 BEE, BEE_FLOWER_LIKE = "minecraft:bee", "minecraft:poppy"
 BEE_ITEM_ROWS = (("minecraft:behavior.tempt", "items"), ("minecraft:breedable", "breed_items"), ("minecraft:ageable", "feed_items"))
 BEE_BLOCK_ROWS = (("minecraft:behavior.move_to_block", "target_blocks"),)
-# 下游的花经新接口 ext.registerBeeFlower(方块名, 物品名) 也进蜜蜂那一行（物品进 BEE_ITEM_ROWS 三处、方块进 BEE_BLOCK_ROWS，都照虞美人写；
+# 下游的花经新接口 ext.registerBeeFlower(方块名, 物品名) 也进蜜蜂那一行（物品进 BEE_ITEM_ROWS 三处、方块进 BEE_BLOCK_ROWS，都照虞美人写，物品名给 False 只进方块那一处；
 # Api/ExtensionApi/Registries.py 换掉 ANIMAL_FOOD[BEE] 那一行，Server/AnimalFood 见行换了就重算补丁）
 
 
