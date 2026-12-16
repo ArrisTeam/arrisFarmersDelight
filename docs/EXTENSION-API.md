@@ -206,6 +206,7 @@ except Exception:
 | `recipe_change_events` | 服务端 | `ext.recipes.onRecipesChanged`（§5.8） |
 | `cooking_match` | 两端 | `ext.recipes.matchCooking`（§5.7） |
 | `recipe_lookup` | 两端 | `ext.recipes.findRecipe`：一件东西在砧板 / 营火上按哪条配方做（§5.5） |
+| `cutting_by_tool` | 两端 | 同一样原料按工具分几条砧板配方（JE 按"原料 + 工具"认）：服务端登记工具不重的第二条起（§5.2）；`ext.recipes.findRecipe(..., tool=)`、`findRecipes`（§5.5）；`ext.devices` 砧板的 `recipes` 键、`board.cut` 按工具挑（§11.3、§11.5） |
 | `knives` | 服务端 | `ext.registerKnife`（§6） |
 | `heat_sources` | 服务端 | `ext.registerHeatSource`（§6） |
 | `heat_source_states` | 服务端 | `ext.registerHeatSource(方块名, states=...)`：带状态条件的热源（§6.1） |
@@ -236,7 +237,7 @@ except Exception:
 | `invalid_json` | `registerFromJson` 给的文本不是 JSON | `message` |
 | `type_mismatch` | 用已有的 ID 登记了另一类配方（农夫乐事自带的砧板 / 营火配方的 ID 删掉以后也算：它只能登记回原来那一类） | `current`：那个 ID 现在（删掉了的自带 ID 是原来）的类型 |
 | `input_mismatch` | 用农夫乐事自带的砧板 / 营火配方的 ID 登记（覆盖，或删掉以后加回来）时，原料不是这个 ID 原来的那一样 | |
-| `input_taken` | 砧板 / 营火：这样原料已经有一条别的 ID 的配方（一样原料只有一条） | `by`：占着它的配方 ID |
+| `input_taken` | 营火：这样原料已经有一条别的 ID 的配方（一样原料只有一条）；砧板：这样原料已经有一条别的 ID、工具和它重了的配方（§5.2） | `by`：占着它的配方 ID |
 | `not_found` | 删除时没有这个 ID（或者已经删了） | |
 | `invalid_handler` | `onRecipesChanged` 给的不是函数；`ext.crops.registerHandler` 给的对象缺 §12 的四个方法 | |
 | `invalid_recipe_types` | `syncToClients` 给的类型不认识 | |
@@ -255,7 +256,7 @@ except Exception:
 | 类型 | 写法（都认） | 是什么 | 删了怎样 |
 | --- | --- | --- | --- |
 | `cooking` | `"cooking"`、`"farmersdelight:cooking"` | 厨锅：1 到 6 格配料，一份出几个成品，可以要容器 | 留墓碑（见 5.6） |
-| `cutting` | `"cutting"`、`"farmersdelight:cutting"` | 砧板：一样原料（物品或一个标签）、一种工具、1 到 4 个产物（可以带概率） | 真删 |
+| `cutting` | `"cutting"`、`"farmersdelight:cutting"` | 砧板：一样原料（物品或一个标签）、一种工具、1 到 4 个产物（可以带概率）；同一样原料可以有几条、各用各的工具（§5.2） | 真删 |
 | `campfire_cooking` | `"campfire_cooking"`、`"minecraft:campfire_cooking"` | 煎锅、炉灶、手持煎锅"能煎烤什么"：一样物品 -> 一样物品 | 真删 |
 
 **同一个成品只有一套容器、时间、经验**：锅只记得煮的是哪个成品，盛的时候按表里这个成品的**第一条活配方**要容器、算时间和经验。
@@ -285,7 +286,16 @@ except Exception:
 - 农夫乐事自带的砧板、营火配方 ID 是从原料派生的，**和原料绑死**：用它登记（覆盖，或删掉以后加回来）时原料必须还是那一样，
   否则 `input_mismatch`；也只能登记回原来那一类配方（删掉以后拿它登记厨锅配方之类是 `type_mismatch`）。
   想"不切卷心菜、改切海带"：删掉自带的那条，再用你自己的 ID 登记海带。
-- 砧板、营火一样原料只有一条配方。要换掉别人占着的那条：用它的 ID 覆盖，或者先 `removeRecipe` 它再登记你的。
+- 营火一样原料只有一条配方。要换掉别人占着的那条：用它的 ID 覆盖，或者先 `removeRecipe` 它再登记你的。
+- **砧板同一样原料可以有几条、各用各的工具**（能力 `cutting_by_tool`；JE 的砧板按"原料 + 工具"认配方，`CuttingBoardBlockEntity.getMatchingRecipe`）：
+  末地乐事拿刀把末影珍珠切成珍珠粒，末影乐事拿圆石把它砸成末影碎片，两条都收。工具和这样原料已有的哪一条**重了**就不收（`input_taken`，`by` 是那条的 ID），
+  重的意思是有一件东西两条都认：列出的工具有同一件；要求同一种物品类型（两条都是斧头削的……）；一条是刀切的、另一条也是或者列着一把刀（刀切的配方认任何刀）。
+  列出的工具是什么物品类型离线问不出，那一种不算重（一条要求斧头、另一条列着你的某把斧头，两条都收，拿那把斧头切按靠前的那条）。
+  - 切的时候按手里的工具挑：这件东西的配方里第一条工具对得上的。先后是：原料正好是这件东西的几条（先登记的在前），再是收它的标签的（按标签名排）。
+    JE 是按成品的描述 ID 排、再记着上一次用的那条；这边不让同一样原料登记工具重了的两条，所以只有"列着的工具是某种物品类型"那种情况先后才要紧。
+    只问"切不切得了"的地方（放不放得上板、托盘亮不亮、食谱书翻到哪页、`findRecipe` 不给工具）照旧看第一条。
+  - 兼容入口的 `CuttingBoardDict` / `CuttingTagDict` 结构不变：一样原料还是只放一条，就是现在的第一条；第二条起的在农夫乐事自己的表里（随表同步给客户端），
+    只读兼容入口的下游看不到它们。删掉第一条，第二条起的第一条顶上去（ID 不变）。同一个 ID 再登记就地换掉，位置不变。
 
 ### 5.3 Builder
 
@@ -368,6 +378,8 @@ ext.recipes.getRecipeById("farmersdelight:cooking/beef_stew")
 #  "text": "牛肉炖"}
 ext.recipes.getRecipesOfType("cutting")      # 这一类的全部，同样的样子；类型不认识是 []
 ext.recipes.findRecipe("cutting", "minecraft:cake")            # 这件东西放上砧板按哪条切；切不了是 None
+ext.recipes.findRecipe("cutting", "minecraft:ender_pearl", tool="minecraft:cobblestone")   # 拿这件工具切按哪条（cutting_by_tool）
+ext.recipes.findRecipes("cutting", "minecraft:ender_pearl")    # 能按哪几条切（列表，第一条就是不给工具时那条；cutting_by_tool）
 ext.recipes.findRecipe("campfire_cooking", "minecraft:beef")   # 煎锅、炉灶的表里它煎成什么；同样的样子
 ```
 
@@ -375,6 +387,12 @@ ext.recipes.findRecipe("campfire_cooking", "minecraft:beef")   # 煎锅、炉灶
 砧板先找原料正好是这件东西（物品名加 aux）的那条，再按标签（按标签名排，第一个收它的那条），和砧板自己认的一样；营火只查农夫乐事的表
 （`CanCookedFoodDict`；引擎自己的营火配方不在这里，煎锅、炉灶查不到这张表时才去问引擎，见 §5.1）。厨锅是几件一起放的，用 `matchCooking`（§5.7）；
 类型是 `cooking` 或认不出、物品名不是文字时是 `None`。
+
+`findRecipe(类型, 物品名, aux=0, tool=None)` 的 `tool`（能力 `cutting_by_tool`，两端）：拿这件工具切按哪条——同一样原料几条配方各用各的工具（§5.2），
+取第一条工具对得上的，和砧板自己挑的一样；`tool` 写法同 §5.10 的 `toolFits`（物品字典、`(物品名, aux)` 或物品名，字典照 §11.5 查）。
+不给 `tool` 照旧是第一条；给的不是一件物品、这件工具一条都切不了是 `None`；营火不看 `tool`。
+`findRecipes(类型, 物品名, aux=0)`（能力 `cutting_by_tool`，两端）：这件东西能按哪几条做，同样的样子的列表，按认的先后（第一条就是 `findRecipe` 不给工具时那条）；
+营火最多一条；做不了、类型不认识、物品名不是文字是 `[]`。
 
 给的是 JE 配方 JSON 的样子（带 `"id"`），改几个字段原样交回 `registerFromJson` 就是覆盖。删了的查不到（`None`）。
 兼容入口只写了物品写法的厨锅配方，`ingredients` 按它的第一种写法一格一样东西给。
@@ -646,6 +664,7 @@ ext.devices.blocks()
 | `item` | 板上的东西（带 count），空是 `None` |
 | `carved` | 板上的是不是插着展示的工具（玩家潜行插上去的那种）；插着的不能切 |
 | `recipe` | 板上这件东西按哪条切（`ext.recipes.findRecipe("cutting", ...)` 的样子，§5.5），切不了、空着、插着工具是 `None` |
+| `recipes` | 板上这件东西能按哪几条切（`ext.recipes.findRecipes("cutting", ...)` 的样子，第一条就是 `recipe`；同一样原料几条配方各用各的工具，§5.2），切不了、空着、插着工具是 `[]`（能力 `cutting_by_tool`） |
 | `idle` | 板上什么都没有（沉浸式交互前置的砧板站点摆着菜的层时也不算空闲） |
 
 **skillet**（放在地上的煎锅）
@@ -744,7 +763,7 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 | `pot.container` | extract | 厨锅 | 取回容器格里的东西进 `items` | `empty` |
 | `board.item` | insert | 砧板 | 把 `item` 最多 `count` 个放上砧板（空的，或者同样的东西叠上去，叠到堆叠上限）；只收切得了的东西（有砧板配方） | `no_recipe`、`occupied`（插着工具、摆着菜、是别的东西）、`full`、`wrong_item`（数据存不进方块） |
 | `board.item` | extract | 砧板 | 取回板上的东西（插着的工具也算）进 `items` | `empty` |
-| `board.cut` | operate | 砧板 | 拿 `item`（工具）切一件：配方要的工具对得上才切，板上的东西少一个，这一件的产物（按配方的数量和概率）进 `items`，`toolDamage` 是这一刀的耐久 | `empty`、`no_recipe`、`need_tool`（工具不对、没给工具）、`occupied`（插着的是工具、摆着菜） |
+| `board.cut` | operate | 砧板 | 拿 `item`（工具）切一件：按这件工具挑配方（同一样原料几条配方里第一条工具对得上的，和玩家拿它切一样），挑得到才切，板上的东西少一个，这一件的产物（按那条配方的数量和概率）进 `items`，`toolDamage` 是这一刀的耐久 | `empty`、`no_recipe`、`need_tool`（哪一条都不认这件工具、没给工具）、`occupied`（插着的是工具、摆着菜） |
 | `skillet.item` | insert | 煎锅 | 把 `item` 最多 `count` 个放进锅里（空的，或者同样的东西叠上去）；只收煎得了的东西（营火配方：表或引擎的） | `wrong_item`（煎不了、数据存不进方块）、`waterlogged`、`occupied`、`full` |
 | `skillet.item` | extract | 煎锅 | 取回锅里的那一叠进 `items` | `empty` |
 | `stove.item` | insert | 炉灶 | 把 `item` 最多 `count` 个一个一个放进空烤位（一个烤位一件，序号从小到大）；只收烤得了的东西；上面盖住了不放 | `wrong_item`（烤不了、数据存不进方块）、`covered`、`full` |

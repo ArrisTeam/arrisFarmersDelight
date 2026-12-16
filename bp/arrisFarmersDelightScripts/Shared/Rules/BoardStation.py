@@ -8,10 +8,10 @@ client/BoardBehavior.usable（1502-1505）。放上板的判定树在 HandsOn/Bo
 自定义动作 place，免得内核按自己的猜法把整叠挪进去（和 JE 一样，HoD 还有个接住放下的叠的 hand 槽，我们的内核没有 drop_zone，用不上）。
 物品是 (物品名, aux)；这里的物品字典是引擎的 {"newItemName", "newAuxValue", "count", ...}。
 """
-from ..Data.Cutting import CuttingBoardDict, CuttingTagDict, axeList, knifeList
+from ..Data.Cutting import CuttingBoardDict, CuttingTagDict, CuttingVariantDict, axeList, knifeList
 from ..Data.FlatBlockItems import FlatBlockItems, ShownAs
 from . import DishStation
-from . import CuttingStation
+from . import CuttingRecipes, CuttingStation
 from .CuttingStation import BOARD_BLOCKS, STATION_ID, fitsTool  # noqa: F401 - 站点和测试从这里取
 from .HandsOn.Assembly import BATCH, MOST_LAYERS  # noqa: F401 - 一批 16、最多 9 层
 from .HandsOn import ItemData
@@ -37,11 +37,12 @@ def invalidate():
 
 
 def _tools():
-    """所有配方的工具名和要求的物品类型；下游往配方表里加了配方、往刀 / 斧列表里追加了名字（配方的 tool 引用的就是这两个列表）时重算。"""
-    stamp = (len(CuttingBoardDict), len(CuttingTagDict), len(knifeList), len(axeList))
+    """所有配方的工具名和要求的物品类型（同一样原料按工具分的几条都算）；下游往配方表里加了配方、往刀 / 斧列表里追加了名字
+    （配方的 tool 引用的就是这两个列表）时重算。"""
+    stamp = (len(CuttingBoardDict), len(CuttingTagDict), sum(len(entries) for entries in CuttingVariantDict.values()), len(knifeList), len(axeList))
     if _cache["stamp"] != stamp:
         _cache["stamp"] = stamp
-        recipes = list(CuttingBoardDict.values()) + list(CuttingTagDict.values())
+        recipes = [entry for _key, entry in CuttingRecipes.allEntries()]
         _cache["tools"] = frozenset(name for recipe in recipes for name in recipe.get("tool") or ())
         _cache["types"] = frozenset(recipe["item_type"] for recipe in recipes if recipe.get("item_type"))
     return _cache["tools"], _cache["types"]
@@ -84,16 +85,21 @@ class Env(object):
     # ---------------------------------------------------------------- 切
 
     def recipeOf(self, item):
-        """切这件东西的配方（精确的先，再看按标签的，CuttingStation.recipeOf）；切不了是 None。"""
+        """切这件东西的第一条配方（精确的先，再看按标签的，CuttingStation.recipeOf）；切不了是 None。刀口计划、站点显示的动作按它。"""
         return CuttingStation.recipeOf(keyOf(item))
 
     def cuttable(self, item):
         return self.recipeOf(item) is not None
 
+    def recipeFor(self, onBoard, tool):
+        """拿 tool 切 onBoard 按哪条配方（Cutting.findWith：同一样原料几条配方里第一条工具对得上的）；tool 切不了它是 None。"""
+        if not tool:
+            return None
+        return CuttingStation.recipeForTool(keyOf(onBoard), tool.get("newItemName"), self.typeOf(tool), self.isKnife)
+
     def cutsWith(self, onBoard, tool):
-        """tool 切得了 onBoard 吗（Cutting.findWith 非空）。"""
-        recipe = self.recipeOf(onBoard)
-        return recipe is not None and fitsTool(tool.get("newItemName"), self.typeOf(tool), recipe, self.isKnife)
+        """tool 切得了 onBoard 吗（Cutting.findWith 非空：它的哪一条配方认这件工具都算）。"""
+        return self.recipeFor(onBoard, tool) is not None
 
     def isToolItem(self, item):
         """是不是某个配方的工具（Cutting.isTool(level, item)：刀、斧、镐、锹、锄、剪刀、别的包的刀）。"""

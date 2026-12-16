@@ -6,7 +6,8 @@
   间隔从这一刻起算，工具不对也算；有层时板上的不是等着切的，也拒绝；
 - 配方现查（logic.recipe 是 tick 每 0.25 秒复查一次的缓存，外面的人在两次复查之间换了板就是上一件东西的）：板上的 key 和 logic.itemKey 对不上、
   或缓存的配方不是现查的那个，就重布刀口（logic.restart()）、这一刀不算；产物按现查的配方算；
-- 刀是光标栈上切得了的，光标栈空着就是背包里第一个切得了的（BoardTools.findTool），找不到也拒绝；
+- 刀是光标栈上切得了的，光标栈空着就是背包里第一个切得了的（BoardTools.findTool），找不到也拒绝；同一样原料有几条配方、各用各的工具时，
+  这一刀按找到的工具挑那条（Env.recipeFor，FD 的 getMatchingRecipe），刀口计划照旧按第一条（HoD 的 plan 取 recipesFor 的第一条）；
 - 不是最后一刀：发 chopped {at, spot, angle, tool, item, stroke, block, yields}，开着站点的人和附近旁观的人（BoardEmit）各自按 Shared/Rules/BoardSounds 放刀声
   （刀、斧削皮、剪刀、被切材质的击打声分着来，服务端不再放一个固定的）；
 - 最后一刀：重布刀口，整叠最多 16 件一件件切（每件结算一次产物、磨损一次工具，"耐久"附魔免掉的不磨，磨到工具坏了批就停），
@@ -70,6 +71,7 @@ def chop(logic, playerId, data):
     if found is None:
         return refuse(logic)
     where, tool = found
+    recipe = logic.env().recipeFor(item, tool) or recipe     # 同一样原料几条配方各用各的工具：按这把工具挑那条（刀口计划照旧按第一条）
     look = _look(logic, data, mark, tool, item, recipe)
     if not logic.cut.strike():
         emit(logic, "chopped", look)

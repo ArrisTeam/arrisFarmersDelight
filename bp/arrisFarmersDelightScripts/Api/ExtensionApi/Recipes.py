@@ -4,7 +4,9 @@
     createBuilder(配方 ID, 类型)          一句一句写（RecipeBuilder），.register() 登记
     registerFromJson(JSON 文本或字典, 配方 ID=None)   JE 写法的配方 JSON（Shared/Rules/RecipeJson.py）；ID 不给就用 JSON 里的 "id"
     getRecipeById(ID) / getRecipesOfType(类型)        查：写成 JE 配方 JSON 的样子（带 "id"），删掉的查不到
-    findRecipe(类型, 物品名, aux=0)        砧板 / 营火：这件东西放上去按哪条配方做（和砧板、煎锅自己认的一样）；同上的样子，没有是 None
+    findRecipe(类型, 物品名, aux=0, tool=None)  砧板 / 营火：这件东西放上去按哪条配方做（和砧板、煎锅自己认的一样）；给了 tool（砧板）：
+                                           拿它切按哪条（同一样原料几条配方各用各的工具）；同上的样子，没有是 None
+    findRecipes(类型, 物品名, aux=0)       砧板 / 营火：这件东西能按哪几条做（砧板按认的先后，第一条就是 findRecipe 不给工具时那条）；没有是 []
     toolFits(配方 ID, 物品)                砧板：这件东西能不能当这条砧板配方的工具（和砧板自己判的一样）；不是砧板配方、没有这条是 False
     removeRecipe(ID)                       删：厨锅打墓碑，砧板 / 营火真删（表同步把删除发给客户端）
     matchCooking(物品列表)                 只读：这几件东西在厨锅里做成什么（给别的模组的锅做回退）；没有是 None
@@ -16,11 +18,11 @@
 import json
 import traceback
 
-from . import DeviceCalls, RecipeIds, RecipeTables, RecipeViews
+from . import CuttingTables, DeviceCalls, RecipeIds, RecipeTables, RecipeViews
 from .RecipeBuilder import RecipeBuilder
 from ...Shared.Data.Cooking import CanCookedFoodDict
 from ...Shared.Data.CookingPotRecipes import CookingPotRecipeList
-from ...Shared.Rules import CookingPot, CuttingStation, ItemTags, Knives, RecipeJson
+from ...Shared.Rules import CookingPot, CuttingRecipes, CuttingStation, ItemTags, Knives, RecipeJson
 from ...Shared.Rules.TableWire import isInt
 
 _services = {}                 # 服务端入口交进来的：{"syncNow": 现在就把表同步发给在线玩家的函数}
@@ -70,8 +72,8 @@ def _asItem(item):
     return {"newItemName": item, "newAuxValue": 0, "count": 1} if item else None
 
 
-def _asTool(item):
-    """toolFits 的那件东西 -> (物品名 str, aux int)；不是一件物品是 None。物品字典和 ext.devices 的 item 用同一个标准查
+def asTool(item):
+    """toolFits / findRecipe 的工具、ext.isKnife 的那件东西 -> (物品名 str, aux int)；不是一件物品是 None。物品字典和 ext.devices 的 item 用同一个标准查
     （DeviceCalls.validItem：count 是 0、aux 不是整数、耐久 / 附魔写错的都不算，board.cut 拿它会回 bad_args）；(物品名, aux)、物品名照旧。"""
     if isinstance(item, dict):
         return (DeviceCalls.text(item["newItemName"]), int(item.get("newAuxValue") or 0)) if DeviceCalls.validItem(item) else None
@@ -129,27 +131,43 @@ class Recipes(object):
         kind = RecipeIds.typeOf(recipeType)
         return [RecipeViews.viewAt(found, recipeId) for recipeId, found in RecipeTables.entriesOf(kind)] if kind else []
 
-    def findRecipe(self, recipeType, itemName, aux=0):
+    def findRecipe(self, recipeType, itemName, aux=0, tool=None):
         """砧板 / 营火：这件东西（物品名, aux）放上去按哪条配方做，和砧板、煎锅自己认的一样（砧板精确的那条先，再按标签：
-        CuttingStation.recipeKeyOf；营火只认农夫乐事的表，引擎自己的营火配方不在这里）。JE 配方 JSON 的样子（带 "id"），没有是 None。
+        CuttingRecipes.recipesOf；营火只认农夫乐事的表，引擎自己的营火配方不在这里）。JE 配方 JSON 的样子（带 "id"），没有是 None。
+        tool（砧板；物品字典、(物品名, aux) 或物品名）：拿它切按哪条——同一样原料几条配方各用各的工具，取第一条工具对得上的，和砧板自己挑的一样；
+        不给是第一条（原来的含义）；给的不是一件物品、它一条都切不了是 None。营火不看 tool。
         厨锅是几件一起放的：用 matchCooking。类型不认识、物品名不是文字也是 None。"""
+        found = self._candidates(recipeType, itemName, aux)
+        kind = RecipeIds.typeOf(recipeType)
+        if tool is not None and kind == "cutting":
+            held = asTool(tool)
+            found = [one for one in found if held is not None and CuttingRecipes.fitsTool(held[0], ItemTags.typeOf(*held), one[1], Knives.isKnife)]
+        return RecipeViews.viewAt(*found[0][2:]) if found else None
+
+    def findRecipes(self, recipeType, itemName, aux=0):
+        """砧板 / 营火：这件东西（物品名, aux）能按哪几条配方做（同上的样子），按认的先后：砧板精确的几条、再是按标签的（同一样原料第一条在前），
+        第一条就是 findRecipe 不给工具时给的那条；营火最多一条。做不了、类型不认识、物品名不是文字是 []。"""
+        return [RecipeViews.viewAt(*one[2:]) for one in self._candidates(recipeType, itemName, aux)]
+
+    @staticmethod
+    def _candidates(recipeType, itemName, aux):
+        """[(原料键, 条目, 位置, ID)]：砧板按 CuttingRecipes.recipesOf 的先后，营火是表里那条。"""
         kind, name = RecipeIds.typeOf(recipeType), RecipeJson.text(itemName)
         if not isinstance(name, str) or not name or not isInt(aux):
-            return None
+            return []
         if kind == "cutting":
-            key = CuttingStation.recipeKeyOf((name, aux))
-        elif kind == "campfire_cooking":
-            key = name if name in CanCookedFoodDict else None
-        else:
-            return None
-        return None if key is None else RecipeViews.viewAt((kind, key), RecipeTables.idOfKey(kind, key))
+            return [(key, entry, CuttingTables.located(key, entry), CuttingTables.idOf(key, entry))
+                    for key, entry in CuttingRecipes.recipesOf((name, aux))]
+        if kind == "campfire_cooking" and name in CanCookedFoodDict:
+            return [(name, CanCookedFoodDict[name], (kind, name), RecipeTables.idOfKey(kind, name))]
+        return []
 
     def toolFits(self, recipeId, item):
         """砧板：item（物品字典、(物品名, aux) 或物品名）能不能当 recipeId 这条砧板配方的工具，和砧板自己判的同一条规则（CuttingStation.fitsTool：
         配方列出的工具、要求的物品类型（引擎的 itemType，经 ItemTags.typeOf 问）、刀切的配方另认任何刀（Knives.isKnife：knifeList、arris:knife /
         common:knife 标签））。配方不是砧板配方、没有这条（删了也算）、item 不是一件物品（物品字典照 ext.devices 的 item 查：count 0、aux 不是整数
         都不算），都是 False，不抛。"""
-        recipeId, tool = RecipeJson.text(recipeId), _asTool(item)
+        recipeId, tool = RecipeJson.text(recipeId), asTool(item)
         found = RecipeTables.find(recipeId) if isinstance(recipeId, str) and recipeId else None
         if found is None or found[0] != "cutting" or tool is None:
             return False

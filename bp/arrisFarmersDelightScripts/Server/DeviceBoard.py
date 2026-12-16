@@ -6,7 +6,8 @@
 和玩家的出入：
 - 放上去只收切得了的东西（有砧板配方，否则 no_recipe；玩家什么都能放）；数据存不进方块的（ItemData.storable）回 wrong_item，said 是玩家那一下的提示；
   板上插着工具、摆着沉浸式交互前置站点的菜（层）、是别的东西都回 occupied。
-- 切一件的工具是调用方给的 item（不碰执行者的手），对不对和玩家同一个判法（CuttingStation.fitsTool）；这一件的产物不弹到世界里，进回答的 items；
+- 切一件的工具是调用方给的 item（不碰执行者的手），按哪条切、对不对和玩家同一个判法（CuttingStation.recipeForTool：同一样原料几条配方里
+  第一条工具对得上的）；状态里 recipe 是第一条、recipes 是全部几条；这一件的产物不弹到世界里，进回答的 items；
   这一刀的耐久（KnifeWear.hurt：耐久附魔按概率免掉；执行者是创造模式的玩家才不磨）在改板之前算好（门面已经查过 durability / enchantData 的写法），
   写进 toolDamage，农夫乐事不扣、工具碎了也不响破碎声；
   不报"切开了一件"（Helpers/Deeds：成就只算玩家自己切的）。还剩几个、不能切、换工具这几句提示收进 said，不发给谁。
@@ -41,10 +42,11 @@ def _kind(item):
 def view(dimensionId, blockPos, blockName, blockEntityData):
     item = _board(blockEntityData)
     carved = item is not None and BoardDish.carvedOf(blockEntityData) is True
-    recipe = None
+    recipes = []
     if item is not None and not carved:
-        recipe = getExtensionApi("server").recipes.findRecipe("cutting", item["newItemName"], item["newAuxValue"])
-    return {"item": item, "carved": carved, "recipe": recipe, "idle": item is None and not BoardDish.hasAny(blockEntityData)}
+        recipes = getExtensionApi("server").recipes.findRecipes("cutting", item["newItemName"], item["newAuxValue"])
+    return {"item": item, "carved": carved, "recipe": recipes[0] if recipes else None, "recipes": recipes,
+            "idle": item is None and not BoardDish.hasAny(blockEntityData)}
 
 
 def act(request, blockEntityData, actor):
@@ -99,11 +101,11 @@ def _cut(request, blockEntityData, actor):
         return Calls.refused(Calls.EMPTY)
     if BoardDish.carvedOf(blockEntityData):
         return Calls.refused(Calls.OCCUPIED)
-    recipe = CuttingStation.recipeOf(_kind(board))
-    if recipe is None:
+    if CuttingStation.recipeOf(_kind(board)) is None:
         return Calls.refused(Calls.NO_RECIPE, [Calls.saying(Tips.BOARD_INVALID_ITEM)])
     tool = request.item
-    if tool is None or not CuttingStation.fitsTool(tool["newItemName"], GetItemType(tool), recipe, IsKnife):
+    recipe = CuttingStation.recipeForTool(_kind(board), tool["newItemName"], GetItemType(tool), IsKnife) if tool is not None else None
+    if recipe is None:                                       # 同一样原料几条配方各用各的工具：按手里这件挑那条，一条都对不上是 need_tool
         return Calls.refused(Calls.NEED_TOOL, [Calls.saying(Tips.BOARD_INVALID_TOOL)])
     if request.simulate:
         left = (board.get("count") or 1) - 1

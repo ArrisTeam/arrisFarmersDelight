@@ -60,6 +60,7 @@ SERVER_CAPABILITIES = frozenset([
     "device_state_query",        # ext.devices.blocks / view（厨锅、砧板、煎锅、炉灶的状态）
     "device_intents",            # ext.devices.insert / extract / operate（替不是玩家的执行者放料、取东西、切菜）
     "heat_query",                # ext.devices.isHeated（这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则）
+    "cutting_by_tool",           # 同一样原料按工具分几条砧板配方：登记工具不重的第二条起、findRecipe(..., tool=)、findRecipes、设备的 recipes 键
 ] + (["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）
 CLIENT_CAPABILITIES = frozenset([
     "recipe_queries",            # 客户端读的是表同步过来的那一份
@@ -67,4 +68,5 @@ CLIENT_CAPABILITIES = frozenset([
     "recipe_lookup",
     "item_tags",
     "cutting_tool_check",        # 客户端读的是表同步过来的配方，物品类型问本端的引擎
+    "cutting_by_tool",           # findRecipe(..., tool=)、findRecipes：客户端读表同步过来的第二条起的配方
 ])

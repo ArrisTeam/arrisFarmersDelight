@@ -4,7 +4,7 @@
 配方在哪、ID 怎么找在 RecipeTables.py；这里只管"写成什么样"：厨锅一格一格写回配料（格子的选项，没有格子的按第一种写法一格一样），
 时间写回刻、经验照行里的；砧板写回工具的动作或物品列表、产物带概率；营火就是原料和成品。
 """
-from .RecipeTables import TOOLS, _table, find
+from .RecipeTables import TOOLS, entryOf, find
 from ...Shared.Data.Cooking import CanCookedFoodDict
 from ...Shared.Data.CookingPotRecipes import CookingPotRecipeList
 from ...Shared.Rules import CookingPot, PotSlots
@@ -43,12 +43,12 @@ def view(recipeId):
 
 
 def viewAt(found, recipeId):
-    """已经找到的配方（RecipeTables.find / entriesOf 给的 (类型, 下标或键)）写成 JE 配方 JSON 的样子。"""
-    kind, key = found
+    """已经找到的配方（RecipeTables.find / entriesOf 给的位置：(类型, 下标或键)，砧板第二条起的是 (类型, 键, 配方 ID)）写成 JE 配方 JSON 的样子。"""
+    kind, key = found[0], found[1]
     if kind == "campfire_cooking":
         return {"id": recipeId, "type": "minecraft:campfire_cooking", "ingredient": {"item": key}, "result": CanCookedFoodDict[key]}
     if kind == "cutting":
-        entry = _table(kind, key)[key]
+        entry = entryOf(found)
         actions = [action for tools, _itemType, action in TOOLS.values() if tools is entry.get("tool")]
         tool = {"type": "farmersdelight:tool_action", "action": actions[0]} if actions else [{"item": name} for name in entry.get("tool") or ()]
         results = [dict(_item((result["itemName"], result.get("auxValue", 0)), result.get("count", 1)),

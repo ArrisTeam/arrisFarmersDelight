@@ -11,6 +11,16 @@
 
 新增：
 
+- **同一样原料按工具分几条砧板配方**（JE 的砧板按"原料 + 工具"认配方；末地乐事拿刀切末影珍珠、末影乐事拿圆石砸它，两条都要）：能力 `cutting_by_tool`（两端）。
+  - 登记砧板配方时，这样原料已经有配方、工具和其中哪一条都不重，就收下当第二条起的（以前一律 `input_taken`）；工具重了照旧 `input_taken`（`by` 是重了的那条）。
+    重的意思是有一件东西两条都认：列出的工具有同一件、要求同一种物品类型、一条刀切另一条也刀切或列着刀（[EXTENSION-API.md](EXTENSION-API.md) §5.2）。
+  - 切的时候按手里的工具挑：经典砧板、沉浸式交互前置的砧板站点、`ext.devices` 的 `board.cut` 都取第一条工具对得上的，一条都对不上提示换工具 / 回 `need_tool`。
+  - `ext.recipes.findRecipe(类型, 物品名, aux=0, tool=None)`：末尾加的可选参数 `tool`，给了答这件工具切的那条，不给照旧答第一条；
+    `ext.recipes.findRecipes(类型, 物品名, aux=0)`：能按哪几条做（列表）；`ext.devices.view` 砧板多一个 `recipes` 键（`recipe` 照旧是第一条）。§5.5、§11.3。
+  - `getRecipeById` / `getRecipesOfType` / `toolFits` / `removeRecipe` 认第二条起的 ID；JEI 和砧板站点的食谱书每条都列。
+  - 兼容入口的 `CuttingBoardDict` / `CuttingTagDict` 结构不变：一样原料还是只放一条，就是现在的第一条（删了由第二条顶上，ID 不变）；
+    第二条起的在农夫乐事自己的表里（随表同步），只读兼容入口的下游看不到它们。
+
 - **设备接口 `ext.devices`（服务端）**：读厨锅、砧板、煎锅、炉灶的状态，替不是玩家的执行者（女仆这类）放料、取东西、切菜（[EXTENSION-API.md](EXTENSION-API.md) §11）。
   实现在农夫乐事的服务端模块导入时就交进门面，不用等 ready；客户端的 `ext.devices` 动作答 `server_only`。
   - 能力名 `device_state_query`（服务端）：`ext.devices.blocks()`、`ext.devices.view(blockPos, dimensionId)`。

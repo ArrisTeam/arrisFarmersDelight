@@ -131,6 +131,35 @@ def testTheWrongToolOrNoRecipeIsRefusedWithThePlayersTip():
     assert answer["ok"] and _shape(answer["items"]) == [("minecraft:stripped_oak_log", 1), ("arris:tree_bark", 1)], "原木要斧头削"
 
 
+def testTheToolPicksWhichRecipeOfTheSameThingCutsAndTheViewListsThemAll():
+    """同一样原料按工具分几条配方：board.cut 按给的工具挑那条（和玩家同一个判法，CuttingStation.recipeForTool），两条都不认是 need_tool；
+    view 的 recipe 照旧是第一条，recipes 是全部几条（findRecipes 的样子）。"""
+    Cutting = fdtest.load("Shared.Data.Cutting")
+    pearl = ("minecraft:ender_pearl", 0)
+    first = {"itemList": [{"itemName": "ends_delight:ender_pearl_grain", "count": 4}], "tool": Cutting.knifeList, "id": "ends_delight:cutting/ender_pearl"}
+    second = {"itemList": [{"itemName": "endersdelight:ender_shard", "count": 2}], "tool": ["minecraft:cobblestone"], "id": "endersdelight:cutting/ender_pearl"}
+    Cutting.CuttingBoardDict[pearl], Cutting.CuttingVariantDict[pearl] = first, [second]
+    try:
+        K.reset()
+        data = K.placeBoard(board=item(pearl[0], 3))
+        view = devices.view(POS, 0)
+        assert view["recipe"]["id"] == first["id"] and [one["id"] for one in view["recipes"]] == [first["id"], second["id"]]
+        assert view["recipes"] == recipes.findRecipes("cutting", pearl[0], 0)
+        answer = _cut(item("minecraft:cobblestone", 1))
+        assert answer["ok"] and _shape(answer["items"]) == [("endersdelight:ender_shard", 2)] and answer["toolDamage"] == 0, answer
+        answer = _cut(_knife(10))
+        assert answer["ok"] and _shape(answer["items"]) == [("ends_delight:ender_pearl_grain", 4)] and answer["toolDamage"] == 1
+        answer = _cut(item("minecraft:stone", 1))
+        assert (answer["ok"], answer["error"], answer["said"]) == (False, "need_tool", [INVALID_TOOL]) and data["cuttingDict"]["count"] == 1
+        assert _cut(item("minecraft:cobblestone", 1), simulate=True)["items"] == [{"newItemName": "endersdelight:ender_shard", "newAuxValue": 0, "count": 2}]
+    finally:
+        Cutting.CuttingBoardDict.pop(pearl, None)
+        Cutting.CuttingVariantDict.pop(pearl, None)
+    K.reset()
+    K.placeBoard()
+    assert devices.view(POS, 0)["recipes"] == [], "空着：没有配方"
+
+
 def testToolDamageFollowsTheBoardsOwnRules():
     K.reset()
     K.placeBoard(board=item(CABBAGE, 8))

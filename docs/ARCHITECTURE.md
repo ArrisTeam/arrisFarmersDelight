@@ -463,6 +463,12 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   下标是身份（书页的键、`PotRecipeMemory`、站点），所以同 ID 覆盖是原地换内容、删除是打墓碑，都不挪下标。
 - 砧板：原料是物品的在 `CuttingBoardDict`，是一个标签的在 `CuttingTagDict`（键是标签名，不带 `#`；联动契约白名单第 25 个名字）；查配方一律经
   `CuttingStation.recipeOf / recipeKeyOf`（精确的先，再按标签名排序看 `ItemTags.has`）。新接口登记的条目多一个 `"id"`（随表同步，两端按 ID 查到的一样）。
+  同一样原料按工具分的第二条起（JE 按"原料 + 工具"认配方：末影珍珠拿刀切、拿圆石砸）在 `CuttingVariantDict`（`{原料的键: [条目, ...]}`，
+  不在契约里、随表同步，能力 `cutting_by_tool`）：契约表一样原料照旧只放一条（现在的第一条，删了由第二条顶上，`Api/ExtensionApi/CuttingTables.py`），
+  工具重了的不收（`Shared/Rules/CuttingRecipes.overlaps`）。一件东西的候选、拿哪件工具按哪条切在 `Shared/Rules/CuttingRecipes.py`：
+  真切的那一下（经典右键 `Server/CuttingBoard._process`、设备接口的 `board.cut`、站点的 `BoardChop`）按工具挑（`CuttingStation.recipeForTool`），
+  只问"切不切得了 / 第一条是哪条"的照旧 `recipeOf`；站点的刀口计划按第一条（HoD 的 `plan` 取 `recipesFor` 的第一条），这一刀的产物、声音按挑到的那条。
+  JEI、食谱书每条一页（第二条起的书页键是 `c:物品名:aux@配方 ID`）。测试 `tests/test_cutting_variants.py`。
 - 营火：`CanCookedFoodDict[原料] = 成品名`，值的形状不变；登记用的 ID 只在服务端的 `RecipeTables._ids / _keys` 里，客户端查到的是派生 ID。
 - 配方 ID 的规矩和旧接口追加的配方的派生 ID（`legacy:…`，厨锅同一成品按表的先后加 `_2`、`_3`）在 `RecipeIds.py`；
   JE 写法的 JSON → 规整的配方在 `Shared/Rules/RecipeJson.py`（Builder 写出来的就是同一份 JSON，`registerFromJson` 和 `register()` 走同一条路）。
@@ -2254,6 +2260,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 作物暗了掉不掉（对照表 A-005 等，2026-12-07 主会话定的做法）：JE 在种下时和邻居更新时判 `canSurvive`（变暗以后要等旁边有方块变了才掉，
   没有邻居更新就一直留着、只是不长），这边在种下时和随机刻里判（见「作物生长与耕地」）：暗处的作物迟早会掉，熟了不再开随机刻的（卷心菜第 7 级）不会；
   下游往 `cropsDict` 里登记的作物照旧不判光（不知道它们在 JE 里看不看光）。
+- 同一样原料几条砧板配方的先后（2026-12-16，能力 `cutting_by_tool`）：JE 的 `getMatchingRecipe` 把原料对得上的配方按成品的描述 ID 排、取第一条工具也对得上的，
+  还记着上一次用的那条（`lastRecipeID`）。这边按登记的先后（精确的原料在前、标签的在后），不记上一次；新接口不收同一样原料工具重了的两条（`input_taken`），
+  所以只有"一条要求某种物品类型、另一条列着这种类型的某件工具"时两种先后才会挑出不同的配方。站点里刀口计划和动作的样子按第一条（HoD 的 `plan` 也取第一条），
+  这一刀的产物、声音按挑到的那条。
 
 用户定了的：
 - 旧存档里摆着的橱柜朝向会乱（2026-12-10，用户："橱柜可以不考虑向下兼容，换成方块状态"；对照表 A-193）：橱柜换成新格式以后（见「篮子、绳子、安全网、炉灶」的橱柜一条），

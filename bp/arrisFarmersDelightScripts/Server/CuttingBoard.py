@@ -145,11 +145,14 @@ def _place(blockEntityData, carriedDict, blockPos, dimensionId, playerId):
 
 
 def _process(blockEntityData, board, carriedDict, blockPos, dimensionId, playerId):
-    """JE 的 processStoredItemUsingTool：板上的东西没有切法提示不能切，手里的工具不对提示换工具，对了切一件。"""
-    result = CuttingStation.recipeOf(_kind(board))
-    if not result:
+    """JE 的 processStoredItemUsingTool / getMatchingRecipe：板上的东西没有切法提示不能切；有切法就按手里的工具挑那一条
+    （同一样原料可以有几条、各用各的工具，CuttingStation.recipeForTool），一条都对不上提示换工具，对上了按它切一件。"""
+    kind = _kind(board)
+    if not CuttingStation.recipeOf(kind):
         ShowTip(playerId, Tips.BOARD_INVALID_ITEM)
-    elif CuttingStation.fitsTool(carriedDict["newItemName"], GetItemType(carriedDict), result, IsKnife):
+        return
+    result = CuttingStation.recipeForTool(kind, carriedDict["newItemName"], GetItemType(carriedDict), IsKnife)
+    if result:
         _cutOne(blockEntityData, board, result, carriedDict, blockPos, dimensionId, playerId)
     else:
         ShowTip(playerId, Tips.BOARD_INVALID_TOOL)

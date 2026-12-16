@@ -148,6 +148,29 @@ def testTheRightToolCutsOneAndSaysHowManyAreLeft():
     assert world.spawnedNames() == [("arris:cabbage_leaf", 2)] * 2 and data["cuttingDict"] is None
 
 
+def testTheToolInHandPicksWhichRecipeOfTheSameThingCuts():
+    """同一样原料按工具分几条配方（JE 的 getMatchingRecipe：原料对得上的配方里第一条工具也对得上的）：末影珍珠拿刀切出珍珠粒（第一条，契约表里），
+    拿圆石砸出末影碎片（第二条，CuttingVariantDict）；两条都不认的工具提示换工具。"""
+    Cutting = fdtest.load("Shared.Data.Cutting")
+    pearl = ("minecraft:ender_pearl", 0)
+    first = {"itemList": [{"itemName": "ends_delight:ender_pearl_grain", "count": 4}], "tool": Cutting.knifeList, "id": "ends_delight:cutting/ender_pearl"}
+    second = {"itemList": [{"itemName": "endersdelight:ender_shard", "count": 2}], "tool": ["minecraft:cobblestone"], "id": "endersdelight:cutting/ender_pearl"}
+    Cutting.CuttingBoardDict[pearl], Cutting.CuttingVariantDict[pearl] = first, [second]
+    try:
+        data = _setUp(hand=_item("minecraft:cobblestone", 1), board=_item("minecraft:ender_pearl", 3))
+        _use()
+        assert world.spawnedNames() == [("endersdelight:ender_shard", 2)] and data["cuttingDict"]["count"] == 2 and _hand()["count"] == 1
+        world.players["p1"]["hand"] = _item("arris:iron_knife", 1)
+        _use()
+        assert world.spawnedNames()[-1] == ("ends_delight:ender_pearl_grain", 4) and data["cuttingDict"]["count"] == 1
+        world.players["p1"]["hand"] = _item("minecraft:stone", 1)
+        _use()
+        assert _tips()[-1] == INVALID_TOOL and data["cuttingDict"]["count"] == 1 and len(world.spawned) == 2
+    finally:
+        Cutting.CuttingBoardDict.pop(pearl, None)
+        Cutting.CuttingVariantDict.pop(pearl, None)
+
+
 class _Rolls(object):
     """random 模块的替身：randint 依次给 values，记下掷了几次。"""
 

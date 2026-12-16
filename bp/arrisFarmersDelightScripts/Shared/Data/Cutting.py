@@ -251,3 +251,9 @@ CuttingBoardDict = {
 CuttingTagDict = {
     "common:dough": {"itemList": [{"itemName": "arris:raw_pasta", "count": 1}], "tool": knifeList},
 }
+
+# 同一样原料按工具分的第二条起的砧板配方（JE 的砧板按"原料 + 工具"认配方，一样原料可以有几条：末影珍珠拿刀切成珍珠粒、拿圆石砸成末影碎片）。
+# {原料的键: [条目, ...]}：键和上面两张一样（(物品名, aux) 或标签名），条目也一样、总带 "id"，按登记的先后。一样原料的第一条照旧在上面两张表里
+# （联动契约，下游按它读），这里只放第二条起的。新接口 ext.recipes 登记（Api/ExtensionApi/RecipeTables.py）；不在联动契约的白名单里，随表同步。
+# 怎么按工具挑、几条的先后：Shared/Rules/CuttingRecipes.py
+CuttingVariantDict = {}

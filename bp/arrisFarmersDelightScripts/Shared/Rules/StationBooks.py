@@ -13,8 +13,8 @@
 from ..Data import Tags
 from ..Data.Cooking import CanCookedFoodDict
 from ..Data.CookingPotRecipes import CookingPotRecipeList
-from ..Data.Cutting import CuttingBoardDict, CuttingTagDict
-from . import CookingPot, CuttingStation, DishStation, GrillStation, ItemTags, PanStation
+from ..Data.Cutting import CuttingBoardDict
+from . import CookingPot, CuttingRecipes, CuttingStation, DishStation, GrillStation, ItemTags, PanStation
 from .HandsOn import PotCooking
 from .HandsOn.Mth import roundInt
 from .TableWire import isInt
@@ -166,9 +166,9 @@ def boardPages():
             byResult[name] = page
             pages.append(page)
         page["ways"].append(dishWay(dish))
-    cuts = [(_cutKey(key), [key], recipe) for key, recipe in sorted(CuttingBoardDict.items())]
-    cuts += [(_cutKey(tag), tagInputs(tag), recipe) for tag, recipe in sorted(CuttingTagDict.items())]
-    for key, inputs, recipe in cuts:
+    for found, recipe in CuttingRecipes.allEntries():       # 同一样原料按工具分的几条各一页：第二条起的键后面接 "@配方 ID"
+        key = _cutKey(found) if CuttingRecipes.tableOf(found).get(found) is recipe else "%s@%s" % (_cutKey(found), recipe.get("id"))
+        inputs = [found] if isinstance(found, tuple) else tagInputs(found)
         outputs = [stack(entry["itemName"], entry.get("auxValue", 0), entry.get("count", 1)) for entry in recipe["itemList"]]
         tools = [(tool, 0) for tool in recipe.get("tool") or ()]
         if not outputs or not tools or not inputs:

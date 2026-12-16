@@ -204,10 +204,10 @@ def testTheSyncerNeverTouchesTheTablesItWatches():
     syncer.refresh()
     assert [(name, id(container)) for name, _kind, container in tables] == ids and K.snapshot(server) == before
     legacy, outside = server.load("Api.LegacyModAttr"), server.load("Shared.Rules.SyncTables").OUTSIDE_CONTRACT
-    cooking = server.load("Shared.Data.Cooking")
+    homes = [server.load("Shared.Data." + module) for module in ("Cooking", "Cutting")]
     for name, _kind, container in tables:
         if name in outside:
-            assert getattr(cooking, name) is container, "契约之外的表登记的也是 Shared/Data 里的那个对象：%s" % name
+            assert any(getattr(home, name, None) is container for home in homes), "契约之外的表登记的也是 Shared/Data 里的那个对象：%s" % name
             continue
         assert legacy.ArrisFarmersDelightObtain(name) is container, "联动契约交出去的还是同一个对象：%s" % name
 
@@ -241,16 +241,39 @@ def testHeatConditionsAndTheirAuxSetsReachTheClient():
     assert mine.HeatSourceAuxDict["minecraft:cauldron"] == [9, 10, 11, 12, 13, 14] and K.snapshot(server) == K.snapshot(client)
 
 
+def testASecondCuttingRecipeOfTheSameThingReachesTheClientAndItsRemovalToo():
+    """同一样原料按工具分的第二条起的砧板配方（CuttingVariantDict，不在契约里）照常同步：新接口在服务端登记的第二条到了客户端，
+    刀切的那条引用的是客户端自己的 knifeList；第二条删掉以后（键空了删掉）客户端也删。"""
+    server, client, syncer = _pair()
+    ext = server.load("Api.ExtensionApi.Facade").getExtensionApi("server").recipes
+    pearl = ("minecraft:ender_pearl", 0)
+    knife = ext.createBuilder("ends_delight:cutting/ender_pearl", "cutting").ingredient(pearl[0]).tool("knife").output("a:grain", 4).register()
+    stone = ext.registerFromJson({"type": "farmersdelight:cutting", "ingredients": [{"item": pearl[0]}], "tool": [{"item": "minecraft:cobblestone"}],
+                                  "result": [{"item": "a:shard", "count": 2}]}, "endersdelight:cutting/ender_pearl")
+    assert knife["ok"] and stone["ok"]
+    _sync(server, client, syncer)
+    assert _ops(syncer) == {"CuttingBoardDict": 1, "CuttingVariantDict": 1}, _ops(syncer)
+    mine = client.load("Shared.Data.Cutting")
+    assert mine.CuttingVariantDict[pearl] == [{"itemList": [{"itemName": "a:shard", "count": 2}], "tool": ["minecraft:cobblestone"],
+                                              "id": "endersdelight:cutting/ender_pearl"}]
+    assert mine.CuttingBoardDict[pearl]["tool"] is mine.knifeList, "刀切的第一条引用客户端自己的刀表"
+    stations = client.load("Shared.Rules.CuttingStation")
+    assert stations.recipeForTool(pearl, "minecraft:cobblestone", "block", lambda name: False)["id"] == "endersdelight:cutting/ender_pearl"
+    assert ext.removeRecipe("endersdelight:cutting/ender_pearl")["ok"]
+    _sync(server, client, syncer)
+    assert pearl not in mine.CuttingVariantDict and K.snapshot(server) == K.snapshot(client)
+
+
 def testEveryWhitelistedTableIsEitherSyncedOrExplained():
     """联动契约白名单里的每个变量：要么同步（而且登记的就是契约交出去的那个对象），要么写明为什么客户端不用。新加变量时这里会红。
-    契约之外也同步的表（热源的状态条件和它派生的 aux 集合）在 OUTSIDE_CONTRACT 里写明原因，不在白名单里。"""
+    契约之外也同步的表（热源的状态条件和它派生的 aux 集合、砧板同一样原料第二条起的配方）在 OUTSIDE_CONTRACT 里写明原因，不在白名单里。"""
     package = K.Package()
     legacy, tables = package.load("Api.LegacyModAttr"), package.load("Shared.Rules.SyncTables")
     names, outside = set(legacy._TARGETS), set(tables.OUTSIDE_CONTRACT)
     synced, explained = set(tables.BY_NAME) - outside, set(tables.NOT_SYNCED)
     assert synced | explained == names and not (synced & explained), (sorted(names - synced - explained), sorted((synced | explained) - names))
     assert outside <= set(tables.BY_NAME) and not outside & names, "契约之外的表要真的同步、又不在白名单里"
-    assert outside == set(["HeatSourceStateDict", "HeatSourceAuxDict"]) and all(tables.OUTSIDE_CONTRACT[name] for name in outside)
+    assert outside == set(["HeatSourceStateDict", "HeatSourceAuxDict", "CuttingVariantDict"]) and all(tables.OUTSIDE_CONTRACT[name] for name in outside)
     for name in synced:
         assert tables.BY_NAME[name][1] is legacy._TARGETS[name], name
         assert tables.NOT_SYNCED.get(name) is None

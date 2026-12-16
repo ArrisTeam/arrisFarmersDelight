@@ -30,9 +30,10 @@ TABLES = (
     ("DishList", ROWS, Dishes.DishList),                                    # 砧板摆盘的菜：托盘里哪些亮、层接不接得上、食谱书、悬着的成品
     ("OneSidedList", ITEMS, Cooking.OneSidedList),                          # 客户端眼下不读（蛋的样子看 PotSunk.CRACKED，书页的秒数照 JE 不看它）；照旧发：下游在用这张契约表，两端一样
     ("NotOnGrillList", ITEMS, Cooking.NotOnGrillList),                      # 炉灶站点：烤架不收的，托盘里不亮、放不上去
-    # 下面两张不在联动契约里（OUTSIDE_CONTRACT）：
+    # 下面几张不在联动契约里（OUTSIDE_CONTRACT）：
     ("HeatSourceStateDict", MAP, Cooking.HeatSourceStateDict),              # 热源的状态条件：客户端据此知道哪些方块要按 aux 判（HeatSources.heatsByAux）
     ("HeatSourceAuxDict", MAP, Cooking.HeatSourceAuxDict),                  # 上一张派生的满足条件的 aux（服务端 Server/HeatAux 算）：手持煎锅"身边有没有热源"
+    ("CuttingVariantDict", MAP, Cutting.CuttingVariantDict),                # 砧板：同一样原料按工具分的第二条起的配方，读法同 CuttingBoardDict
 )
 BY_NAME = dict((name, (kind, container)) for name, kind, container in TABLES)
 
@@ -41,6 +42,7 @@ BY_NAME = dict((name, (kind, container)) for name, kind, container in TABLES)
 OUTSIDE_CONTRACT = {
     "HeatSourceStateDict": "热源的状态条件：服务端登记的条件（别的模组经新接口写在服务端）客户端也要知道，那几个方块才按 aux 判",
     "HeatSourceAuxDict": "上一张派生的满足条件的 aux：只有服务端问得出方块状态（Server/HeatAux 照引擎算），客户端只读得到 aux",
+    "CuttingVariantDict": "砧板同一样原料第二条起的配方：契约的 CuttingBoardDict / CuttingTagDict 一样原料只放一条，多出来的放这里（新接口登记）",
 }
 
 # 砧板配方的 tool 引用的就是这几个列表本身（Shared/Data/Cutting.py；下游按 obtain("knifeList") 拿到的也是它）：
@@ -73,7 +75,7 @@ def recompute(name):
     """name 这张表被并进了新内容之后：依赖它的缓存重算（客户端的 TableMerge 调；站点读表是现读的，只有这两样自己存了一份）。"""
     if name == "CookingPotRecipeList":
         CookingPot.rebuildIndex()          # 按配方建的索引：哪些是食材 / 容器、各道菜煮多久、料怎么摆
-    elif name in ("CuttingBoardDict", "CuttingTagDict", "knifeList", "axeList"):
+    elif name in ("CuttingBoardDict", "CuttingTagDict", "CuttingVariantDict", "knifeList", "axeList"):
         BoardStation.invalidate()          # 全部配方的工具名和物品类型
     elif name == "DishList":
         DishStation.rebuildIndex()         # 摆盘菜的索引：底座、收尾、哪些是成品

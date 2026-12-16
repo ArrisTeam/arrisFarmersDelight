@@ -6,14 +6,16 @@ HoD 的切法规则在 HandsOn/Cutting.py；这里只做农夫乐事配方表（
   面团切面条，卷切等宽片，其余横切；
 - 工具判定照 JE，经典玩法同一套（fitsTool）：配方列出的工具、配方要求的物品类型（斧 / 镐 / 锹 / 锄）；
   刀切的配方另认任何刀（带 arris:knife 标签的下游刀），别的配方刀不行（JE 的原木要斧头削）；
+- 同一样原料可以有几条配方、各用各的工具（JE 按"原料 + 工具"认）：拿工具切时按工具挑那条（recipeForTool），
+  只问"切不切得了 / 按哪条算"的照旧是第一条（recipeOf）；表和先后在 CuttingRecipes.py；
 - 带 chance 的产物每切一件、产物的每一个都各掷一次（JE 的 ChanceResult.rollOutput），工具上每级时运加 FORTUNE_BONUS；
   工具每切一件磨一点耐久，"耐久"附魔每级让磨损有 level / (level + 1) 的概率免掉（JE 的 hurtAndBreak -> ItemStack.hurt）；
 - 板上能放一整叠（物品的最大堆叠，BoardStation.BOARD_MAX）；最后一刀切透其中的 BATCH（= HoD 一刀切透的整批 16）件，件数受工具剩余耐久限制。
 """
 import random
 
-from ..Data.Cutting import CuttingBoardDict, CuttingTagDict, knifeList
-from . import ItemTags
+from . import CuttingRecipes
+from .CuttingRecipes import fitsTool, isKnifeRecipe  # noqa: F401 - 站点、经典玩法、测试照旧从这里取
 from .HandsOn import Cutting
 
 STATION_ID = "arris:cutting_board"
@@ -29,25 +31,24 @@ _STRAIGHT_WORDS = frozenset(("roll",))
 
 
 def recipeKeyOf(key):
-    """板上这件东西（key 是 (物品名, aux)）按哪条砧板配方切：CuttingBoardDict 里精确的那条的键；没有就是 CuttingTagDict 里收它的标签名
+    """板上这件东西（key 是 (物品名, aux)）的第一条砧板配方的原料键：精确的那条的 (物品名, aux)；没有就是收它的标签名
     （按标签名的顺序，第一个；别的模组登记进 common:dough 的面团也切得了）；都没有是 None。"""
-    if not key or not key[0]:
-        return None
-    key = (key[0], key[1])
-    if key in CuttingBoardDict:
-        return key
-    for tag in sorted(CuttingTagDict):
-        if ItemTags.has(key[0], tag):
-            return tag
-    return None
+    found = CuttingRecipes.first(key)
+    return found[0] if found else None
 
 
 def recipeOf(key):
-    """板上这件东西（(物品名, aux)）的砧板配方：精确的先，再看按标签的；切不了是 None。经典玩法、站点两端、食谱书都问它。"""
-    found = recipeKeyOf(key)
-    if found is None:
-        return None
-    return CuttingBoardDict.get(found) if isinstance(found, tuple) else CuttingTagDict.get(found)
+    """板上这件东西（(物品名, aux)）的第一条砧板配方：精确的先，再看按标签的；切不了是 None。放不放得上、托盘亮不亮、食谱书都问它；
+    真切的时候按手里的工具挑（recipeForTool）。"""
+    found = CuttingRecipes.first(key)
+    return found[1] if found else None
+
+
+def recipeForTool(key, toolName, itemType, isKnife):
+    """拿这件工具（物品名、引擎的物品类型）切板上这件东西按哪条配方：候选里第一条工具对得上的（CuttingRecipes.forTool）；对不上是 None。
+    经典右键、设备接口的 board.cut、站点的最后一刀都按它挑，和 JE 的 getMatchingRecipe 一样。"""
+    found = CuttingRecipes.forTool(key, toolName, itemType, isKnife)
+    return found[1] if found else None
 
 
 def _words(itemName):
@@ -73,25 +74,6 @@ def strokeOf(recipe):
     if recipe.get("item_type"):
         tools.insert(0, recipe["item_type"])
     return Cutting.strokeKind(tools, [entry["itemName"] for entry in recipe["itemList"]])
-
-
-def isKnifeRecipe(recipe):
-    """刀切的配方：没要求物品类型，工具表就是刀表（或列着 FD 的刀）。"""
-    if recipe.get("item_type"):
-        return False
-    tools = recipe.get("tool") or ()
-    return tools is knifeList or any(name in knifeList for name in tools)
-
-
-def fitsTool(itemName, itemType, recipe, isKnife):
-    """这件东西能不能切这道配方（JE：配方写的工具才行）：列出的工具、要求的物品类型；刀切的配方另认任何刀。"""
-    if not itemName:
-        return False
-    if itemName in (recipe.get("tool") or ()):
-        return True
-    if recipe.get("item_type") and itemType == recipe["item_type"]:
-        return True
-    return isKnifeRecipe(recipe) and bool(isKnife(itemName))
 
 
 def enchantLevel(item, enchantId):
