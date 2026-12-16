@@ -121,7 +121,7 @@ def testTheSelfTestRunsEndToEndAndPutsTheWorldBack():
     assert world.blocks[(0, 12, 94, 20)]["states"] == {"dirt_type": "coarse"}, "按方块状态放回"
     assert world.effects2["p1"] == set()
     result = T.mcdk_test_stove_burn_collect()
-    assert result["ok"] is True, result
+    assert result["ok"] is True and result["not_restored"] == [], result
     assert result["lost"] == {"plain": {"player": 4.0, "pig": 4.0, "strider": 0.0}, "fire_resistance": {"player": 4.0, "pig": 4.0, "strider": 0.0}}
 
 

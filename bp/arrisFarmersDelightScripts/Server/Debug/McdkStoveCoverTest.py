@@ -15,6 +15,7 @@
 collect 的返回：cases 里每一项 above（上面那格现在的方块名和状态）、clip（GetBlockClip 相对那一格的盒子，没有选取框是 []）、covered（Stove.covered 的判断）、
 kept（牛肉还在不在烤位上）、expect（JE 算不算盖住）、ok（covered == expect 且 kept == not covered）。
 collect 时上面那格已经不是摆上去的方块的项量不了：标成 skipped（写明"摆不上"和那一格现在是什么），ok 是 None，不算进顶上的 ok。
+collect（和 start 没摆上、还原了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 2026-12-09 实机：点着的炉灶上摆火（fire）、摆一层雪（snow），摆上去立刻就没了（collect 读回是空气），这两项每次都是 skipped。
 顶上的 ok = 没跳过的每一项都 ok；skipped 列出跳过了哪几项。expect 对不上的看 clip：多半是那种方块的选取框和 JE 的形状不一样，记下来再按名字补进 StoveCover。
 """
@@ -104,16 +105,19 @@ def mcdk_test_stove_cover_start():
         run["shaped"][case[0]] = _shape((stove[0], stove[1] + 1, stove[2]), dim, case[2])
     _run["cover"] = run
     if missing:
-        _restore(_run.pop("cover"))
-        return {"case": "stove_cover_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = _restore(_run.pop("cover"))
+        return {"case": "stove_cover_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     return {"case": "stove_cover_start", "ok": True, "stoves": run["stoves"], "shaped": run["shaped"], "collect_after_seconds": 1.5}
 
 
 def _restore(run):
+    """放回原来的方块（SceneUndo），删掉这一排新掉的东西；返回没放回去的格子。"""
     dim = run["dim"]
-    SceneUndo.restore(run["saved"], dim)
+    failed = SceneUndo.restore(run["saved"], dim)
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_stove_cover_collect():
@@ -138,5 +142,5 @@ def mcdk_test_stove_cover_collect():
     judged = [row["ok"] for row in cases.values() if "skipped" not in row]
     result = {"case": "stove_cover_collect", "ok": bool(judged) and all(judged), "cases": cases,
               "skipped": sorted(label for label, row in cases.items() if "skipped" in row), "seconds": round(time.time() - run["started"], 1)}
-    _restore(run)
+    result["not_restored"] = _restore(run)
     return result

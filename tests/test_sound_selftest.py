@@ -82,7 +82,7 @@ def _run(trigger):
 def testWhatJavaWouldPlayPassesAndEverythingIsPutBack():
     _setUp()
     started, collected, recording, restored = _run(_playing())
-    assert started["ok"] and collected["ok"], (started, collected)
+    assert started["ok"] and collected["ok"] and collected["not_restored"] == [], (started, collected)
     assert recording and restored, "start 套上记录、collect 撤掉"
     assert sorted(collected["cases"]) == sorted(case[0] for case in T.CASES) and collected["elsewhere"] == []
     gate = collected["cases"]["gate"]
@@ -181,7 +181,7 @@ def testAMissingSceneIsReportedAndNothingIsTriggered():
         result = T.mcdk_test_sound_start()
     finally:
         world._BlockInfo = original
-    assert result["ok"] is False and result["missing"] and "sound" not in T._run
+    assert result["ok"] is False and result["missing"] and "sound" not in T._run and result["not_restored"] == [], result
 
 
 def testTheSceneIsPutBackByBlockStates():

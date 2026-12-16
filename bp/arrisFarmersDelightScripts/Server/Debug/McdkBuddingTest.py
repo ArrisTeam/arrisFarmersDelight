@@ -10,7 +10,7 @@
     bone     arris:budding_tomatoes_age3     摆好以后直接调 Server/BoneMeal.ApplyBoneMeal（JE BuddingTomatoBlock：年龄 3 + 1..4 > 3，长成番茄藤 0..3 龄）
     from arrisFarmersDelightScripts.Server.Debug import McdkBuddingTest as T
     return T.mcdk_test_budding_start()      # 摆、核对摆上了没有（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）、读回、催 bone
-    return T.mcdk_test_budding_collect()    # 截完图以后：放回原来的方块
+    return T.mcdk_test_budding_collect()    # 截完图以后：放回原来的方块；not_restored 是没放回去的格子（start 没摆上、收回了的那次也有）
 start 的返回：cells 里每一格的方块名、选取框（这一格里的像素，GetBlockClip）；bone 是骨粉用没用掉、之后那一格是什么；ok = stage2 / age3 的名字和选取框对、
 bone 用掉了且变成 arris:budding_tomatoes_stage3..6 之一。要人看的：age3 那一格是 JE 年龄 3 的样子（比 stage2 高、叶子更密，还没有番茄），
 从侧面平视和 stage2、地上 0 龄那株并排比。
@@ -66,9 +66,9 @@ def mcdk_test_budding_start():
                 missing.append((case, cell, block, _block(cell, dim)["name"]))
     _run["budding"] = run
     if missing:
-        mcdk_test_budding_collect()
+        failed = mcdk_test_budding_collect()["not_restored"]
         return {"case": "budding_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败；新方块要完整重启）",
-                "missing": missing}
+                "missing": missing, "not_restored": failed}
     cells = dict((case, {"name": _block(run["positions"][case], dim)["name"], "clip": _clip(run["positions"][case], dim)}) for case, _dx, _n, _b in CELLS)
     bonePos = run["positions"]["bone"]
     used = BoneMeal.ApplyBoneMeal(playerId, {"newItemName": "minecraft:bone_meal", "newAuxValue": 0, "count": 1}, BUDDING_AGE3, bonePos, dim)

@@ -168,7 +168,7 @@ def testTheWearSelfTestMeasuresAndPutsEverythingBack():
     assert result["ok"] is True, result["rows"]
     for row in result["rows"]:
         assert ("minecraft:apple", 1) not in row["wool"]["drops"] + row["poppy"]["drops"] + row["web"]["drops"], "开始前的苹果算进了 drops"
-    assert result["clean"] is True and result["cleanup"]["blocks_wrong"] == [] and result["cleanup"]["swept"] == 0, result["cleanup"]
+    assert result["clean"] is True and result["not_restored"] == result["cleanup"]["not_restored"] == [] and result["cleanup"]["swept"] == 0, result["cleanup"]
     assert result["cleanup"]["mode"] == [0, 0] and result["cleanup"]["held"] == ["minecraft:stick", "minecraft:stick"], result["cleanup"]
     assert [entityId for entityId in world.destroyed if entityId.startswith("mob")], "刷的猪当场删掉"
     _leftAsFound()
@@ -178,7 +178,7 @@ def testTheCarveSelfTestMeasuresAndPutsEverythingBack():
     _setup("carve")
     result = T.mcdk_test_knife_carve()
     assert result["ok"] is True and all(row["via"] == "event" for row in result["rows"]), result["rows"]
-    assert result["clean"] is True and result["cleanup"]["blocks_wrong"] == [], result["cleanup"]
+    assert result["clean"] is True and result["not_restored"] == result["cleanup"]["not_restored"] == [], result["cleanup"]
     _leftAsFound()
 
 

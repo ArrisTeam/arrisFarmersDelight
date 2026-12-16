@@ -100,7 +100,7 @@ def testTheSelfTestRunsEndToEndAndRestoresEverything():
     assert world.destroyed == ["mob1"] and world.blockName(12, 94, 21) == "minecraft:dirt" and world.blockName(13, 94, 20) == "minecraft:air"
     assert world.blocks[(0, 12, 94, 21)]["states"] == {"dirt_type": "coarse"}, "按方块状态放回"
     result = T.mcdk_test_tomato_knock_collect()
-    assert result["ok"] is True, result
+    assert result["ok"] is True and result["not_restored"] == [], result
     assert sorted(result["damage_events"]) == [("minecraft:pig", T.RottenTomato.ITEM, True), ("minecraft:player", T.RottenTomato.ITEM, False)]
     assert result["moved"] == {"player": 0.0, "pig": 0.6}
 
@@ -120,6 +120,7 @@ def testAMissingFloorIsReportedAndPutBack():
     finally:
         world._BlockInfo = baseBlockInfo
     assert start["ok"] is False and start["not_placed"] and world.timers == [] and world.modes.get("p1", 1) == 1
+    assert start["not_restored"] == [], start["not_restored"]
 
 
 def testTheDispenserSelfTestLoadsTwoDispensersPowersThemAndPutsEverythingBack():
@@ -161,7 +162,7 @@ def testTheDispenserSelfTestLoadsTwoDispensersPowersThemAndPutsEverythingBack():
         result = T.mcdk_test_tomato_dispense_collect()
     finally:
         world._Item = baseItem
-    assert result["ok"] is True and result["tomato_shot"] is False and result["tomato_dropped"] is True, result
+    assert result["ok"] is True and result["tomato_shot"] is False and result["tomato_dropped"] is True and result["not_restored"] == [], result
     assert result["left"] == {"tomato": 3, "snowball": 3} and "e2" in world.destroyed, "吐出来的掉落物删掉"
     assert world.blockName(*tomato) == "minecraft:air" and world.blockName(tomato[0], tomato[1], tomato[2] - 1) == "minecraft:air"
     assert not any(containers.get(tomato, {}).values()), "发射器清空了再拆"

@@ -171,7 +171,7 @@ def testInDaylightTheBoxRefusesSeedsAndDropsItsCrops():
                                                      "brightness": 0, "auxValue": 0}, "arris:cabbages_stage3")
     _spawnSeedWhereACropWasDropped(level, before)
     result = SelfTest.mcdk_test_growth_dark_collect()
-    assert result["ok"] is True and result["seeds"] == 2 and result["items_removed"] == 2, result
+    assert result["ok"] is True and result["seeds"] == 2 and result["items_removed"] == 2 and result["not_restored"] == [], result
     assert COMMANDS[-1] == "/gamerule randomtickspeed 1" and not ENTITIES
     assert level.nameAt(wait) == farmengine.AIR and level.nameAt((x0, y - 1, z0)) == farmengine.AIR, "场景换回原来的（空气）"
 
@@ -231,7 +231,7 @@ def testTheDarkCheckIsReportedWhenTheBoxIsNotPlaced():
         result = SelfTest.mcdk_test_growth_dark_start()
     finally:
         ENGINE.compFactory.CreateBlockInfo = real
-    assert result["ok"] is False and result["error"] == "not_placed", result
+    assert result["ok"] is False and result["error"] == "not_placed" and result["not_restored"] == [], result
     assert SelfTest.mcdk_test_growth_dark_collect()["error"] == "not started"
     assert all(name == farmengine.AIR for key, name in level.blocks.items() if key[2] > 64), "摆了一半的收回去"
 

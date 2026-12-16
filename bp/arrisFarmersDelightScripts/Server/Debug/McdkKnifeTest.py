@@ -7,7 +7,7 @@ test_pumpkin_carving.py 管 JSON 和规则写了什么，这里看引擎拿它�
     return T.mcdk_test_knife_info()      # 物品信息、标签、挖掘时间、魔咒（只动第一个玩家背包第 0 格，量完清掉）
     return T.mcdk_test_knife_wear()      # 生存模式下打猪、挖方块各掉几点耐久（刷的猪当场删掉）
     return T.mcdk_test_knife_carve()     # 拿刀点南瓜的四个侧面和顶面
-wear、carve 量完收拾（cleanup，不算进 ok，另给 clean）：动过的格子换回量之前记下的方块（照 GrowthScene；blocks_wrong 是读回来不一样的格子，该空）、
+wear、carve 量完收拾（cleanup，不算进 ok，另给 clean）：动过的格子换回量之前记下的方块（照 GrowthScene；not_restored 是读回来不一样的格子，该空，返回顶上也放一份）、
 这片地方这次新掉的掉落物删掉（开始前就在的不动、不算进 drops；swept 是收尾时又删了几个，平常 0）、手里的东西 / 游戏模式 / 朝向放回原样
 （mode、held 是 [原来的, 读回的]）；clean 是这几样都对。都摆在玩家旁边 x + 1 .. x + 3，没有会掉的方块（虞美人下面的草方块也记下、放回）。
 返回里各项（ok 只算标了"算进 ok"的）：
@@ -115,7 +115,7 @@ class _Tidy(object):
             DestroyEntity(entityId)
         mode = [self.mode, compFactory.CreateGame(levelId).GetPlayerGameType(playerId)]
         held = [(self.held or {}).get("newItemName"), _carried(playerId)[0]]
-        return {"clean": not wrong and mode[0] == mode[1] and held[0] == held[1], "blocks_wrong": wrong, "swept": len(swept), "mode": mode, "held": held}
+        return {"clean": not wrong and mode[0] == mode[1] and held[0] == held[1], "not_restored": wrong, "swept": len(swept), "mode": mode, "held": held}
 
 
 def _named(name):
@@ -206,7 +206,7 @@ def mcdk_test_knife_wear():
     finally:
         cleanup = tidy.undo()
     return {"case": "knife_wear", "ok": all(row["ok"] for row in rows), "clean": cleanup["clean"], "rows": rows, "cleanup": cleanup,
-            "duration_ms": int((time.time() - started) * 1000)}
+            "not_restored": cleanup["not_restored"], "duration_ms": int((time.time() - started) * 1000)}
 
 
 def mcdk_test_knife_carve():
@@ -222,7 +222,8 @@ def mcdk_test_knife_carve():
         rows = [_carveRow(playerId, face, facing, pos, dim, tidy.known) for pos, (face, facing) in zip(cells, faces)]
     finally:
         cleanup = tidy.undo()
-    return {"case": "knife_carve", "ok": all(row["ok"] for row in rows), "clean": cleanup["clean"], "rows": rows, "cleanup": cleanup}
+    return {"case": "knife_carve", "ok": all(row["ok"] for row in rows), "clean": cleanup["clean"], "rows": rows, "cleanup": cleanup,
+            "not_restored": cleanup["not_restored"]}
 
 
 def _carveRow(playerId, face, facing, pos, dim, known):

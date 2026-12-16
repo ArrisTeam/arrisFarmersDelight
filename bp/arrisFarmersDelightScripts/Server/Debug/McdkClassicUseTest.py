@@ -21,7 +21,8 @@ use 一步在生存模式下点（JE 创造模式空手取回砧板上的东西�
 use 的返回里 used 是每一下 PlayerUseItemToPos 的返回（只记下来，判据不看它）；mode_at_use 是切过以后读回来的游戏模式（0 生存），
 board_slot 是点砧板前读回来的选中格（4）。2026-12-09 实机：石头放到了锅上面那格（方块使用先到、物品使用后到，ret 不挡了以后手里的东西照常用出去）。
 collect 的返回：cases 里每一项读到的和 ok；skillet_cool 带 timer_at_use / timer_now / seconds / expect；board 带 hand（主手，第 4 格）、
-slots（背包里多出卷心菜的格子号和数量）、expect（[[0, 5]]）；restored 是游戏模式、选中格、第 0 / 4 格放回去以后读回来的样子。
+slots（背包里多出卷心菜的格子号和数量）、expect（[[0, 5]]）；restored 是游戏模式、选中格、第 0 / 4 格放回去以后读回来的样子；
+not_restored 是没放回去的格子（SceneUndo，不影响 ok；start 没摆上、collect 时 use 没调过，还原了的那两次也有）。
 """
 import math
 import time
@@ -122,8 +123,9 @@ def mcdk_test_classic_use_start():
             data["cuttingDict"] = _item(CABBAGE, 5)
     _run["classic"] = run
     if missing:
-        _restore(_run.pop("classic"))
-        return {"case": "classic_use_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = _restore(_run.pop("classic"))[0]
+        return {"case": "classic_use_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     return {"case": "classic_use_start", "ok": True, "cells": run["cells"], "use_after_seconds": 3}
 
 
@@ -158,11 +160,12 @@ def mcdk_test_classic_use_use():
 
 
 def _restore(run):
-    SceneUndo.restore(run["saved"], run["dim"])
+    """放回原来的方块（SceneUndo）和玩家的东西，删掉新掉的东西；返回 (没放回去的格子, 玩家那些放回去以后读回来的样子)。"""
+    failed = SceneUndo.restore(run["saved"], run["dim"])
     restored = _restorePlayer(run)
     for entityId in _items(run["area"], run["dim"]) - run["items"]:
         DestroyEntity(entityId)
-    return restored
+    return failed, restored
 
 
 def _gained(before, after, name):
@@ -181,9 +184,9 @@ def mcdk_test_classic_use_collect():
     """测试函数：读各格，还原场地、游戏模式、第 0 / 4 格、选中的格子和手上的东西（取回到第 0 格的卷心菜跟着清掉）。"""
     run = _run.pop("classic", None)
     if not run or not run.get("used"):
-        if run:
-            _restore(run)
-        return {"case": "classic_use_collect", "ok": False, "error": "not started" if not run else "use 没调过，已还原"}
+        if not run:
+            return {"case": "classic_use_collect", "ok": False, "error": "not started"}
+        return {"case": "classic_use_collect", "ok": False, "error": "use 没调过，已还原", "not_restored": _restore(run)[0]}
     dim, cells, hands = run["dim"], run["cells"], run.get("hands", {})
     above = lambda label: _block((cells[label][0], cells[label][1] + 1, cells[label][2]), dim)["name"]
     beefPan = (GetBlockEntityData(dim, cells["skillet_beef"]) or {"cookingDict": None})["cookingDict"]
@@ -206,5 +209,5 @@ def mcdk_test_classic_use_collect():
     cases["board"]["ok"] = not cases["board"]["left"] and not cases["board"]["hand"] and cases["board"]["slots"] == [(FREE_SLOT, 5)]
     result = {"case": "classic_use_collect", "ok": all(case["ok"] for case in cases.values()), "cases": cases, "used": run["used"],
               "mode_at_use": run["mode_at_use"]}
-    result["restored"] = _restore(run)
+    result["not_restored"], result["restored"] = _restore(run)
     return result

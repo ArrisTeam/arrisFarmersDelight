@@ -11,7 +11,7 @@ start 摆好场景（not_placed：没摆上的格子，区块没加载好就是�
 会弹出掉落物的格子（活塞两边、流水的测试格、拆 aux 的那格，_chamber）六面都罩着玻璃（_walls），掉落物出不去，drops 读得全
 （2026-12-09 第一次在游戏里跑时平台 3 格宽、上面敞着，弹出去的掉下平台，同一种方块被推、被冲有时读不到掉落）。
 作物在等的几秒里会自己长（2026-12-09 实机：没被推的卷心菜 3 级长到了 4 级），判"还在"、"冲掉了"都按同一种方块算（_alike：名字去掉末尾的数字）。
-collect 返回（ok 只算 push、water、shapes、aux 四排；drops、may_place、dig_seconds 只记下来）：
+collect 返回（ok 只算 push、water、shapes、aux 四排；drops、may_place、dig_seconds、not_restored（收场没放回去的格子）只记下来）：
 - push：横放的活塞（aux 5，臂伸向西边：2026-12-09 实机，两轮 29 个都是）两边各摆一个同样的方块、各垫着它该有的地（作物是耕地），推过去
   也站得住，碎了只能是 break_on_push。西边：breaks 的（JE PushReaction.DESTROY）该碎，moves 的（石头、JE 是 NORMAL 的地上番茄藤）该被推过去一格；
   东边该还在。side 是活塞臂出现的那边。drops 照实列出西边的掉落物（名字/aux x 数量），对着各自的战利品表看（2026-12-09 实机：作物照没熟 / 熟了的表，
@@ -219,10 +219,11 @@ def _aux(rig, run):
 
 
 def _restore(run, dim):
-    SceneUndo.restore(run["original"], dim, inOrder=True)                 # 照记的先后：每一排从上往下
+    failed = SceneUndo.restore(run["original"], dim, inOrder=True)        # 照记的先后：每一排从上往下
     for low, high in run["boxes"]:
         for entityId in _items(low, high, dim):
             DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_blockprops_collect():
@@ -244,5 +245,5 @@ def mcdk_test_blockprops_collect():
                   dig_seconds=dict((block, [info.GetDestroyTotalTime(block, None, None), info.GetDestroyTotalTime(block, tool, None)])
                                    for block, tool in DIG),
                   ok=all(rig.get("ok", True) for row in ("push", "water", "shapes", "aux") for rig in result[row]))
-    _restore(run, dim)
+    result["not_restored"] = _restore(run, dim)
     return result

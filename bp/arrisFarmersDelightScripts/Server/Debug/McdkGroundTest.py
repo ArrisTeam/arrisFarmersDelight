@@ -14,6 +14,7 @@ liquid_depth 3（水源 minecraft:water aux 0 读回来 liquid_depth 0；2026-12
 basic（几种方块 GetBlockBasicInfo 的 solid、blockLightAbsorption：菌落认"实心渲染的整块"靠它）。
 算过的标准（checks）：沃土耕地上的野生胡萝卜放下了；水源里的野生稻放下了、流水（liquid_depth 3）里的没放；collect 里：暗处石头上的菌落放下了，
 露天石头上的、暗处玻璃上的没放；light 是三格当时 GetBlockLightLevel 读到的数（暗处要 < 13，露天要 ≥ 13，不是的话那一项不算数，exercised 是 False）。
+collect（和 start 没摆全、换回了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 """
 import time
 
@@ -108,8 +109,7 @@ def mcdk_test_ground_start():
                 missing.append([cell, where, want, seen])
         scene[cell] = not [entry for entry in missing if entry[0] == cell]
     if missing:
-        _restore(saved, dim)
-        return {"case": "ground_start", "ok": False, "scene": scene, "missing": missing,
+        return {"case": "ground_start", "ok": False, "scene": scene, "missing": missing, "not_restored": _restore(saved, dim),
                 "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）：动过的格子已换回，过几秒再调 start"}
     hand = GetCarriedItem(playerId, True)
     used = {"carrots_rich_farmland": _use(playerId, "arris:wild_carrots", _below(cells["carrots_rich_farmland"]))}
@@ -146,6 +146,6 @@ def mcdk_test_ground_collect():
     checks = {"colony_on_dark_stone": seen["colony_stone_dark"] == COLONY, "no_colony_on_open_stone": seen["colony_stone_open"] != COLONY,
               "no_colony_on_dark_glass": seen["colony_glass_dark"] != COLONY}
     exercised = light["colony_stone_dark"] < 13 and light["colony_glass_dark"] < 13 and light["colony_stone_open"] >= 13
-    _restore(run["saved"], dim)
+    failed = _restore(run["saved"], dim)
     return {"case": "ground_collect", "ok": all(checks.values()), "exercised": exercised, "checks": checks, "light": light,
-            "used": used, "seen": seen, "seconds": round(time.time() - run["started"], 1)}
+            "used": used, "seen": seen, "seconds": round(time.time() - run["started"], 1), "not_restored": failed}

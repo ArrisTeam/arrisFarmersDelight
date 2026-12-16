@@ -27,6 +27,7 @@ tomato_dropped（出来的是装着烂番茄的掉落物）。ok 只看对照：
 烂番茄那台照推断是 tomato_dropped（旧格式物品没有 minecraft:projectile，发射器原样吐出来），读数照实交回，不算进 ok。
 2026-12-10 主会话实机：雪球那台射出 minecraft:snowball、剩 3 个；烂番茄那台吐出来的是装着 arris:rotten_tomato 的掉落物
 （tomato_dropped True、tomato_shot False），和推断一样。
+两个 collect（和两个 start 没摆全、还原了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 """
 import math
 
@@ -86,7 +87,7 @@ def _finish():
     compFactory.CreatePlayer(playerId).SetPlayerGameType(run["mode"])
     compFactory.CreatePos(playerId).SetFootPos(run["home"])
     DestroyEntity(pigId)
-    _restore(run)
+    run["not_restored"] = _restore(run)
     run["done"] = True
 
 
@@ -109,8 +110,7 @@ def mcdk_test_tomato_knock_start():
             notPlaced.append(pos)
     pigId = System.CreateEngineEntityByTypeStr(PIG, (x + PIG_X, y + 1.0, z + ROW_Z), (0.0, 0.0), dim) if not notPlaced else None
     if notPlaced or not pigId:
-        _restore(run)
-        return {"case": "tomato_knock_start", "ok": False, "not_placed": notPlaced[:5] + (["pig"] if not notPlaced else [])}
+        return {"case": "tomato_knock_start", "ok": False, "not_placed": notPlaced[:5] + (["pig"] if not notPlaced else []), "not_restored": _restore(run)}
     run["pig"] = pigId
     compFactory.CreatePos(playerId).SetFootPos((x + PLAYER_X, y + 1.0, z + ROW_Z))
     compFactory.CreatePlayer(playerId).SetPlayerGameType(0)
@@ -137,7 +137,7 @@ def mcdk_test_tomato_knock_collect():
     ok = (hits.get(RottenTomato.PLAYER) is False and hits.get(PIG) is True and moved["player"] is not None and moved["player"] < 0.05
           and moved["pig"] is not None and moved["pig"] > 0.2)
     return {"case": "tomato_knock", "ok": ok, "moved": moved, "damage_events": run["events"], "shots": run["shots"],
-            "before": run["before"], "after": run["after"]}
+            "before": run["before"], "after": run["after"], "not_restored": run["not_restored"]}
 
 
 # ---- 发射器（对照表 C-090）----
@@ -188,7 +188,7 @@ def _stopDispense():
         for _type, _item, entityId in added:
             if _type == "minecraft:item" and entityId:
                 DestroyEntity(entityId)
-    _restore(run)
+    run["not_restored"] = _restore(run)
     run["done"] = True
 
 
@@ -215,8 +215,7 @@ def mcdk_test_tomato_dispense_start():
     if problems:
         for cell in cells.values():
             _emptyDispenser(cell, dim)
-        _restore(run)
-        return {"case": "tomato_dispense_start", "ok": False, "not_placed": problems}
+        return {"case": "tomato_dispense_start", "ok": False, "not_placed": problems, "not_restored": _restore(run)}
     _run["dispense"] = run
     compFactory.CreateGame(levelId).AddTimer(POWER_AFTER, _powerUp)
     return {"case": "tomato_dispense_start", "ok": True, "cells": cells, "collect_after": POWER_AFTER + WATCH + 0.5}
@@ -234,4 +233,4 @@ def mcdk_test_tomato_dispense_collect():
     return {"case": "tomato_dispense", "ok": snowballShot and run["left"]["snowball"] == LOADED - 1,
             "tomato_shot": any(kind == RottenTomato.ITEM for kind, _item, _id in added["tomato"]),
             "tomato_dropped": any(kind == "minecraft:item" and item == RottenTomato.ITEM for kind, item, _id in added["tomato"]),
-            "added": added, "left": run["left"]}
+            "added": added, "left": run["left"], "not_restored": run["not_restored"]}

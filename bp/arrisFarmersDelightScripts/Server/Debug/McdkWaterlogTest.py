@@ -16,7 +16,7 @@ liquid：GetLiquidBlock 给的液体层方块名，没有是 None），1 秒后�
 collect 返回：cells 每一格的 placed / liquid、拆完以后那一格的 after（方块名）。ok：每一格放完是那个方块、液体层是水（minecraft:water），
 拆完那一格是水（JE 拆掉含水的方块留下水源）；*_air 放完液体层是空的、拆完是空气。不是的照实记。
 收尾：玩家放回原处，摆的方块换回原来的，再把这一排里的掉落物删掉（drops_cleared 是删了几个：厨锅拆掉时脚本掉一口锅、砧板照战利品表掉自己，
-别的也照战利品表掉）。
+别的也照战利品表掉）；not_restored 是没放回去的格子（SceneUndo，不影响 ok；start 没摆全、还原了的那次也有）。
 2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：篮子、木篮、绳子、安全网 12 格全过——脚本放、引擎放进水源格，液体层都是 minecraft:water，
 拆掉那一格是水；放在空气里的液体层空着、拆完是空气。厨锅、砧板、绳栅栏的 9 格是后加的（同一天写上 netease:water_source），还没在游戏里跑。
 """
@@ -73,8 +73,7 @@ def mcdk_test_waterlog_start():
         _put(pos, name, dim)
     notPlaced = [(pos, name) for pos, name in scene if _name(pos, dim) != name]
     if notPlaced:
-        SceneUndo.restore(original, dim, inOrder=True)
-        return {"case": "waterlog_start", "ok": False, "not_placed": notPlaced[:5]}
+        return {"case": "waterlog_start", "ok": False, "not_placed": notPlaced[:5], "not_restored": SceneUndo.restore(original, dim, inOrder=True)}
     flying = compFactory.CreateFly(playerId).IsPlayerFlying() is True
     compFactory.CreateFly(playerId).ChangePlayerFlyState(True)
     middle = cells[len(cells) // 2][3]
@@ -136,6 +135,7 @@ def mcdk_test_waterlog_collect():
             row["ok"] = row["placed"] == block and row["liquid"] == WATER and row["after"] == WATER
     compFactory.CreatePos(run["player"]).SetFootPos(run["home"])
     compFactory.CreateFly(run["player"]).ChangePlayerFlyState(run["flying"])
-    SceneUndo.restore(run["original"], dim, inOrder=True)
+    failed = SceneUndo.restore(run["original"], dim, inOrder=True)
     cleared = _clearDrops(run["cells"], dim)
-    return {"case": "waterlog", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared}
+    return {"case": "waterlog", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared,
+            "not_restored": failed}

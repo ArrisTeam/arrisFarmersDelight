@@ -208,7 +208,7 @@ def testTheFillPathFindsEveryAppendedThingAndTheKnifeEnchantments():
     assert started["ok"] is True and started["lootTableSet"] is True, started
     assert ServerChestLoot.rollTable is SelfTest._rollForTheTest, "start 到 collect 之间掷骰换成自检那一层"
     collected = SelfTest.mcdk_test_chest_fill_collect()
-    assert collected["ok"] is True and all(collected["checks"].values()), collected
+    assert collected["ok"] is True and all(collected["checks"].values()) and collected["not_restored"] == [], collected
     assert any(name.endswith("_knife") and enchants[1] for name, _count, enchants in collected["handed"]), collected["handed"]
     assert ServerChestLoot.rollTable is Rules.rollTable, "rollTable 还原了"
     chest = (int(FOOT[0]) + SelfTest.CHEST_OFFSET[0], int(FOOT[1]), int(FOOT[2]) + SelfTest.CHEST_OFFSET[1])

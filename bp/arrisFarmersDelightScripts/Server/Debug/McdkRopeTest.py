@@ -18,6 +18,7 @@ samples 是前 50 次记录的 (秒, 脚的高度, 服务端读到的竖直速�
 connect：同一个位置摆一根绳子，北面铁栏杆、南面玻璃板、西面圆石墙、东面石头（JE 里绳子只连前三个，点侧面放下的那一刻才连实心面），
 再摆一根只挨着石头的作对照；读两根绳子的选取框（GetBlockClip，换成这一格里的像素）。ok：第一根 (0, 0, 0, 9, 16, 16)（往北、南、西伸臂），
 对照那根 (7, 0, 7, 9, 16, 9)（只有中间那根柱子）。读完换回原来的方块。
+climb_collect、connect（和两边没摆全、换回了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：connect 过（两根读回来就是上面两个盒子）；climb 三项都过——fall -2.958 格 / 秒、
 jump +2.332、sneak（投递按住 Shift）0.0。
 """
@@ -91,8 +92,7 @@ def mcdk_test_rope_climb_start(mode="fall"):
     home, origin, dim = _base(playerId)
     original, notPlaced = _build(_column(origin), dim)
     if notPlaced:
-        _restore(original, dim)
-        return {"case": "rope_climb_start", "ok": False, "not_placed": notPlaced[:5]}
+        return {"case": "rope_climb_start", "ok": False, "not_placed": notPlaced[:5], "not_restored": _restore(original, dim)}
     flying = compFactory.CreateFly(playerId).IsPlayerFlying() is True
     compFactory.CreateFly(playerId).ChangePlayerFlyState(False)
     x, y, z = origin
@@ -130,7 +130,7 @@ def mcdk_test_rope_climb_collect():
     compFactory.CreatePos(playerId).SetFootPos(run["home"])
     if run["flying"]:
         compFactory.CreateFly(playerId).ChangePlayerFlyState(True)
-    _restore(run["original"], dim)
+    failed = _restore(run["original"], dim)
     speed = _speed(run["samples"], y, y + HEIGHT - 1.8 if run["mode"] == "jump" else y + HEIGHT)
     expected = RopeClimb.expectedSpeed(run["mode"])
     if speed is None:
@@ -139,7 +139,7 @@ def mcdk_test_rope_climb_collect():
     else:
         ok = abs(speed) < 0.3 if run["mode"] == "sneak" else abs(speed - expected) <= 0.25 * abs(expected)
     return {"case": "rope_climb", "mode": run["mode"], "ok": bool(ok), "speed": speed, "expected": round(expected, 3),
-            "sneaking": run["sneaking"], "jump_flag": run["jump_flag"], "samples": run["samples"][:50]}
+            "sneaking": run["sneaking"], "jump_flag": run["jump_flag"], "samples": run["samples"][:50], "not_restored": failed}
 
 
 def _pixels(box, pos):
@@ -157,10 +157,9 @@ def mcdk_test_rope_connect():
              (lone, ROPE), ((x + 5, y, z), "minecraft:stone")]
     original, notPlaced = _build(cells, dim)
     if notPlaced:
-        _restore(original, dim)
-        return {"case": "rope_connect", "ok": False, "not_placed": notPlaced}
+        return {"case": "rope_connect", "ok": False, "not_placed": notPlaced, "not_restored": _restore(original, dim)}
     info = compFactory.CreateBlockInfo(levelId)
     found = {"rope": _pixels(info.GetBlockClip(rope, dim), rope), "lone": _pixels(info.GetBlockClip(lone, dim), lone)}
-    _restore(original, dim)
+    failed = _restore(original, dim)
     expected = {"rope": (0, 0, 0, 9, 16, 16), "lone": (7, 0, 7, 9, 16, 9)}
-    return {"case": "rope_connect", "ok": found == expected, "clip": found, "expected": expected}
+    return {"case": "rope_connect", "ok": found == expected, "clip": found, "expected": expected, "not_restored": failed}

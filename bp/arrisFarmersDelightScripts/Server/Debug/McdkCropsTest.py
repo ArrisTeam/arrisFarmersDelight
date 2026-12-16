@@ -20,7 +20,8 @@ start 里调 ext.crops，各项（都算进 ok）：
 - harvest_rice：熟稻穗（下面 rice_supporting 泡在水里、再下面泥土）收了，稻穗那格是空气、下面回到 arris:rice_stage3、液体层还是水。
 - unripe：没熟的卷心菜 harvest 是 False、方块不变。
 collect 数各格掉了什么（drops；算进 ok：卷心菜那格有卷心菜——照战利品表掉，番茄那格有番茄，稻穗那格有稻穗），换回原来的方块、删掉这一片的掉落物；
-番茄那一列 0.2 秒后再换回一次（藤被换掉以后下一刻原地放回绳子，Crops.OnVineRemoved）。
+番茄那一列 0.2 秒后再换回一次（藤被换掉以后下一刻原地放回绳子，Crops.OnVineRemoved）。not_restored 是当场那一遍没放回去的格子
+（GrowthScene.restore，按方块状态；不影响 ok；0.2 秒后那一次的不在里面）；start 报 not_placed、收回了的那次也有。
 看画面的（不算进 ok）：打掉卷心菜、稻穗有没有碎屑和声音（SetBlockNew 的旧方块处理 1），种下有没有 dig.grass。
 """
 from . import GrowthScene as Scene
@@ -141,8 +142,7 @@ def mcdk_test_crops_start():
     if playerId is None:
         return {"case": "crops_start", "ok": False, "error": "no_player"}
     crops = getExtensionApi("server").crops
-    if _run:
-        mcdk_test_crops_collect()
+    previous = mcdk_test_crops_collect()["not_restored"] if _run else []     # 上一次没收的先收；它没放回去的格子算进这次的 not_restored
     cells = _cells(foot)
     first, second = _plan(cells)
     saved, wrong = Scene.build(first, dim)
@@ -150,12 +150,11 @@ def mcdk_test_crops_start():
         more, wrong = Scene.build(second, dim)
         saved += more                                            # 换回去是倒着放的：第二趟先换回水 / 空气
     if wrong:
-        Scene.restore(saved, dim)
-        return {"case": "crops_start", "ok": False, "error": "not_placed", "wrong": wrong}
+        return {"case": "crops_start", "ok": False, "error": "not_placed", "wrong": wrong, "not_restored": previous + Scene.restore(saved, dim)}
     result = _cases(crops, cells, dim)
     _run.update(saved=saved, dim=dim, cells=cells)
     return {"case": "crops_start", "ok": all(case["ok"] for case in result.values()), "cases": result,
-            "capability": getExtensionApi("server").hasCapability("crop_farming"), "collect_after_seconds": 1}
+            "capability": getExtensionApi("server").hasCapability("crop_farming"), "collect_after_seconds": 1, "not_restored": previous}
 
 
 def mcdk_test_crops_collect():
@@ -169,7 +168,7 @@ def mcdk_test_crops_collect():
         drops[name] = Scene.dropsIn((x - 1, y - 1, z - 1), (x + 1, y + 3, z + 1), dim)
     ok = drops["harvest_cabbage"].get("arris:cabbage", 0) >= 1 and drops["harvest_tomato"].get("arris:tomato", 0) >= 1 \
         and drops["harvest_rice"].get("arris:rice_panicle", 0) >= 1
-    Scene.restore(_run["saved"], dim)
+    failed = Scene.restore(_run["saved"], dim)
     # 番茄藤被换掉以后下一刻在原地放回绳子（Crops.OnVineRemoved，JE 的绳子常驻）：那一列等它放完再换回一次
     tomato = cells["harvest_tomato"]
     column = [entry for entry in _run["saved"] if (entry[0][0], entry[0][2]) == (tomato[0], tomato[2]) and entry[0][1] > tomato[1]]
@@ -179,4 +178,4 @@ def mcdk_test_crops_collect():
     y = list(cells.values())[0][1]
     removed = Scene.removeEntities((min(xs) - 2, y - 3, min(zs) - 2), (max(xs) + 2, y + 5, max(zs) + 2), dim, ITEM)
     _run.clear()
-    return {"case": "crops_collect", "ok": ok, "drops": drops, "removed_items": removed}
+    return {"case": "crops_collect", "ok": ok, "drops": drops, "removed_items": removed, "not_restored": failed}

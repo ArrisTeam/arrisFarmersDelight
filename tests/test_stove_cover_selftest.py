@@ -87,7 +87,7 @@ def _start(gone=("fire", "snow")):
 def testWhatCouldNotStayOnTheStoveIsSkippedAndTheRestDecides():
     _start()
     collected = T.mcdk_test_stove_cover_collect()
-    assert collected["skipped"] == ["fire", "snow"], collected["skipped"]
+    assert collected["skipped"] == ["fire", "snow"] and collected["not_restored"] == [], (collected["skipped"], collected["not_restored"])
     assert collected["ok"], dict((label, row) for label, row in collected["cases"].items() if not row["ok"])
     fire = collected["cases"]["fire"]
     assert fire["ok"] is None and "摆不上" in fire["skipped"] and "minecraft:air" in fire["skipped"]

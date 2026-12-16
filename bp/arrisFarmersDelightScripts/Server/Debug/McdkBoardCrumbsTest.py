@@ -13,6 +13,7 @@ Server/CuttingBoard 切下一件），记下服务端发给客户端的每一阵
     return T.mcdk_test_board_crumbs_collect()    # 清掉板上剩下的、还原场地和手上的东西，删掉这一格周围新掉的东西（切出来的卷心菜叶）
 use 的返回：used（PlayerUseItemToPos 的返回，只记不算：2026-12-10 McdkCrumbsTest 那几格读回来都是 False，处理函数照样跑了）、sent（发出去的每一阵）、
 expect、left（板上还剩几个，该是 1）、client（客户端照 ItemCrumbs 会放的起点和发射器变量，只供对照）；ok = 正好一阵、和 expect 一样、板上剩 1 个。
+collect（和 start 没摆上、还原了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 开发世界是创造模式：刀不掉耐久。写这一版时没进过游戏；新粒子要完整重启才有。
 要人看的（从侧面平视、离 2 ~ 4 格）：砧板中心上方冒出 5 颗卷心菜绿的小方块，大小和盛菜 / 吃派的方块碎屑一样（半边长 0.05 ~ 0.1 格；2026-12-10 之前
 借站点的细屑，只有它的十分之一），往四周散开、落在板上 / 地上停一会儿消失（0.2 ~ 2 秒）；比方块碎屑蹦得低、散得近（JE 自带的向上那一份只有十分之一，
@@ -87,8 +88,9 @@ def mcdk_test_board_crumbs_start():
         missing.append((pos, "cuttingDict", None))
     _run["board"] = run
     if missing:
-        _restore(_run.pop("board"))
-        return {"case": "board_crumbs_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = _restore(_run.pop("board"))
+        return {"case": "board_crumbs_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     return {"case": "board_crumbs_start", "ok": True, "pos": pos, "use_after_seconds": 1}
 
 
@@ -130,14 +132,16 @@ def mcdk_test_board_crumbs_puff():
 
 
 def _restore(run):
+    """清掉板上剩下的，放回原来的方块（SceneUndo）和手上的东西，删掉新掉的东西；返回没放回去的格子。"""
     dim = run["dim"]
     data = GetBlockEntityData(dim, run["pos"])
     if data and _block(run["pos"], dim)["name"] == BOARD:
         data["cuttingDict"] = None            # 板上剩下的不让拆板时撒出来
-    SceneUndo.restore(run["saved"], dim)
+    failed = SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(run["player"], run["hand"])
     for entityId in _items(run["area"], dim) - run["items"]:
         DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_board_crumbs_collect():
@@ -145,5 +149,5 @@ def mcdk_test_board_crumbs_collect():
     run = _run.pop("board", None)
     if not run:
         return {"case": "board_crumbs_collect", "ok": False, "error": "not started"}
-    _restore(run)
-    return {"case": "board_crumbs_collect", "ok": True, "seconds": round(time.time() - run["started"], 1)}
+    failed = _restore(run)
+    return {"case": "board_crumbs_collect", "ok": True, "seconds": round(time.time() - run["started"], 1), "not_restored": failed}

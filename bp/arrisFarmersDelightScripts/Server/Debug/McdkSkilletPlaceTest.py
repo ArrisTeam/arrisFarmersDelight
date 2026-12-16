@@ -21,7 +21,8 @@ start：第一个玩家头顶上方 12 格、往北 3 格起一排格子（隔�
                                                       读到水就是和 JE 的出入）
 放完当场读（placed：那一格的方块名；liquid：液体层；above：上面那一格）。1 秒后把 water 那一格的煎锅用 SetBlockNew 换成空气（照销毁，掉出煎锅）。
 collect 返回 cells：每一格的 placed / liquid / above，water 另有 after（拆完那一格是什么）；ok 是每一格都对（water 还要拆完是水：JE 拆掉含水的方块留下水源）。
-收尾：摆的方块换回原来的（换掉煎锅时它掉出自己），然后把这一排里的掉落物删掉（drops_cleared 是删了几个）。
+收尾：摆的方块换回原来的（换掉煎锅时它掉出自己），然后把这一排里的掉落物删掉（drops_cleared 是删了几个）；not_restored 是没放回去的格子
+（SceneUndo，不影响 ok；start 没摆全、还原了的那次也有）。
 2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：前六格都对——水：放进去、液体层是水、拆完那一格是水；草：放进草那一格；
 一层雪：放进雪那一格；两层雪：放到雪上面、雪还在；熔岩：放进去、熔岩没了；虞美人：没放、花还在。pie_grass、pie_water 是后加的，还没在游戏里跑。
 """
@@ -95,8 +96,7 @@ def mcdk_test_skillet_place_start():
     notPlaced += [(cell[6], cell[3]) for cell in cells
                   if cell[3] is not None and any(_states(cell[6], dim).get(key) != value for key, value in cell[3].items())]
     if notPlaced:
-        SceneUndo.restore(original, dim, inOrder=True)
-        return {"case": "skillet_place_start", "ok": False, "not_placed": notPlaced[:5]}
+        return {"case": "skillet_place_start", "ok": False, "not_placed": notPlaced[:5], "not_restored": SceneUndo.restore(original, dim, inOrder=True)}
     item = compFactory.CreateItem(playerId)
     carried = item.GetPlayerItem(ItemPosType.CARRIED, 0, True)
     results = {}
@@ -161,6 +161,7 @@ def mcdk_test_skillet_place_collect():
         if label == "water":
             results[label]["after"] = _name(pos, dim)
         results[label]["ok"] = _EXPECTED[label](results[label])
-    SceneUndo.restore(run["original"], dim, inOrder=True)
+    failed = SceneUndo.restore(run["original"], dim, inOrder=True)
     cleared = _clearDrops(run["cells"], dim)
-    return {"case": "skillet_place", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared}
+    return {"case": "skillet_place", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared,
+            "not_restored": failed}

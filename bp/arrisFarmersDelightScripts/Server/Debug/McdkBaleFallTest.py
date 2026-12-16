@@ -10,7 +10,8 @@ start：第一个玩家头顶上方 30 格、往东 6 格起摆三格（稻草�
 最后改回创造、放回原处、三格放回原来的方块。
 collect 返回：damage {方块: 掉了几点血}；ok：石头掉 S 点（引擎 ceil(距离 − 3)，10 格该是 7 上下）而且大于 0，两种捆都掉 JE 的数：
 摔的距离 d 满足 S = ceil(d − 3)，JE 的 ceil((d − 3) × 0.2) 落在 [ceil((S − 1) × 0.2) 的下一个整数起, ceil(S × 0.2)] 里（S = 7 时就是 2，石头的 20% 向上取整）。
-另外照实列出：armor（身上的盔甲，带摔落保护的会少掉）、fall_damage（游戏规则，关了全是 0）、health_max。
+另外照实列出：armor（身上的盔甲，带摔落保护的会少掉）、fall_damage（游戏规则，关了全是 0）、health_max；
+not_restored：三格里没放回去的（SceneUndo，不影响 ok；start 没摆全、还原了的那次也有）。
 """
 import math
 
@@ -58,7 +59,7 @@ def _record(k):
     _heal(playerId)
     compFactory.CreatePlayer(playerId).SetPlayerGameType(1)
     compFactory.CreatePos(playerId).SetFootPos(run["home"])
-    SceneUndo.restore(run["original"], run["dim"], inOrder=True)
+    run["not_restored"] = SceneUndo.restore(run["original"], run["dim"], inOrder=True)
     run["done"] = True
 
 
@@ -76,8 +77,7 @@ def mcdk_test_bale_fall_start():
         if (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name") != name:
             notPlaced.append((pos, name))
     if notPlaced:
-        SceneUndo.restore(original, dim, inOrder=True)
-        return {"case": "bale_fall_start", "ok": False, "not_placed": notPlaced}
+        return {"case": "bale_fall_start", "ok": False, "not_placed": notPlaced, "not_restored": SceneUndo.restore(original, dim, inOrder=True)}
     compFactory.CreatePlayer(playerId).SetPlayerGameType(0)
     compFactory.CreateFly(playerId).ChangePlayerFlyState(False)
     armor = [(item or {}).get("newItemName") for item in compFactory.CreateItem(playerId).GetPlayerAllItems(_enum().ItemPosType.ARMOR, True) or []]
@@ -100,4 +100,4 @@ def mcdk_test_bale_fall_collect():
     rules = compFactory.CreateGame(levelId).GetGameRulesInfoServer() or {}
     return {"case": "bale_fall", "ok": stone > 0 and all(low <= value <= high for value in bales), "damage": run["damage"],
             "expected_bale": [low, high], "health_max": max(run["before"].values()), "armor": run["armor"],
-            "fall_damage": (rules.get("option_info") or {}).get("fall_damage")}
+            "fall_damage": (rules.get("option_info") or {}).get("fall_damage"), "not_restored": run["not_restored"]}

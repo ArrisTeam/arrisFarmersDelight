@@ -19,6 +19,7 @@
 - read 报 stages（作物那一层每种方块各几格：各级作物、被拆掉的是空气）、ground（地面那一层各几格：耕地 / 泥土……）、
   game_ticks（从 start 起过了几个游戏刻，GetTime 相减；/time set 改过时刻就不准了）、seconds（墙上时间）。
   不改规则值：要快就自己 /gamerule randomtickspeed，量完改回 1（Bedrock 实测一格每刻轮到 2.35 / 4096 × 规则值 次随机刻，见 Shared/Rules/GrowthRates）。
+- clear（和 start 报 not_placed、收回了的那次）的返回里 not_restored 是没放回去的格子（GrowthScene.restore，按方块状态；不影响 ok）。
 """
 import time
 
@@ -71,8 +72,7 @@ def mcdk_test_field_start(block="arris:cabbages_stage0", size=16, wet=True, grou
                 crops.append((x, y + 1, z))
     saved, wrong = Scene.build(plan, dim)
     if wrong:
-        Scene.restore(saved, dim)
-        return {"case": "field_start", "ok": False, "error": "not_placed", "wrong": wrong[:6]}
+        return {"case": "field_start", "ok": False, "error": "not_placed", "wrong": wrong[:6], "not_restored": Scene.restore(saved, dim)}
     _field.update({"saved": saved, "dim": dim, "crops": crops, "block": block, "gameTime": _gameTime(), "started": time.time()})
     return {"case": "field_start", "ok": True, "crops": len(crops), "water": len(water) ** 2, "game_time": _field["gameTime"],
             "at": [x0, y, z0]}
@@ -92,6 +92,6 @@ def mcdk_test_field_clear():
     """测试函数：换回原来的方块。"""
     if not _field:
         return {"case": "field_clear", "ok": False, "error": "no field"}
-    Scene.restore(_field["saved"], _field["dim"])
+    failed = Scene.restore(_field["saved"], _field["dim"])
     _field.clear()
-    return {"case": "field_clear", "ok": True}
+    return {"case": "field_clear", "ok": True, "not_restored": failed}

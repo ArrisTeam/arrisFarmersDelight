@@ -99,7 +99,7 @@ def testEverythingPassesWhenTheEngineDoesWhatTheInterfaceSays():
     rice = _cell("harvest_rice")
     assert level.nameAt((rice[0] + 1, rice[1], rice[2])) == "minecraft:stone", "水那一格四面围着石头"
     collect = SelfTest.mcdk_test_crops_collect()
-    assert collect["ok"] is True, collect
+    assert collect["ok"] is True and collect["not_restored"] == [], collect
     assert collect["drops"]["harvest_cabbage"] == {"arris:cabbage": 1, "arris:cabbage_seeds": 2}, collect["drops"]
     assert collect["drops"]["harvest_rice"] == {"arris:rice_panicle": 1} and collect["drops"]["harvest_tomato"]["arris:tomato"] >= 1
     assert DROPS == {} and collect["removed_items"] >= 3 and SelfTest._run == {}
@@ -151,7 +151,7 @@ def testANotPlacedSceneIsTakenBackAtOnce():
     rice = _cell("harvest_rice")
     REFUSED.add((0,) + rice)                                     # 稻穗下面那一格写不上
     start = SelfTest.mcdk_test_crops_start()
-    assert start["ok"] is False and start["error"] == "not_placed" and start["wrong"], start
+    assert start["ok"] is False and start["error"] == "not_placed" and start["wrong"] and start["not_restored"] == [], start
     assert level.nameAt((rice[0], rice[1] - 1, rice[2])) == "minecraft:air" and SelfTest._run == {}, "摆了的都换回去"
 
 

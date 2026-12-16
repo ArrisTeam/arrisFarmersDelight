@@ -99,7 +99,8 @@ def testCollectEmptiesTheBoardBeforeTakingItAwayAndGivesTheHandBack():
     T.mcdk_test_board_crumbs_use()
     world.runTimers()
     board = world.blocks[(0, 0, 64, -16)]["data"]
-    assert T.mcdk_test_board_crumbs_collect()["ok"]
+    collected = T.mcdk_test_board_crumbs_collect()
+    assert collected["ok"] and collected["not_restored"] == [], collected
     assert board["cuttingDict"] is None, "剩下的那个卷心菜先清掉：拆板时不撒出来"
     assert world.blockName(0, 64, -16) == "minecraft:air" and world.blockName(0, 63, -16) == "minecraft:air", "场地放回原来的空气"
     assert world.players["p1"]["hand"] == HAND, "手上原来的东西放回去"

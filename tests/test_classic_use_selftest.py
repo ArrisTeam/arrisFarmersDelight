@@ -139,6 +139,7 @@ def testTheBoardIsTakenBackInSurvivalIntoTheFirstFreeSlotNotTheEmptyHand():
     board = collected["cases"]["board"]
     assert board["ok"] and board["slots"] == [(0, 5)] and not board["hand"] and not board["left"], board
     restored = collected["restored"]
+    assert collected["not_restored"] == [], collected["not_restored"]
     assert restored["mode"] == [1, 1] and restored["select"] == [7, 7], restored
     assert restored["slots"] == {0: [APPLE, APPLE], 4: ["minecraft:bread", "minecraft:bread"]}, restored
     assert slots[0] == _stack(APPLE, 3) and slots[4] == _stack("minecraft:bread", 2), "第 0 格的卷心菜清掉、原来的苹果放回去"

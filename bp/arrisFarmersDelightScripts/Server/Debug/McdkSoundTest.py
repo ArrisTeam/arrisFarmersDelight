@@ -26,7 +26,8 @@ ToPlayerPlaySound 都经它），在第一个玩家脚边 +z 9 那一行、+x 3 
 trigger / collect 的返回：cases 里每一项 sent（发出去的：声音名、交给引擎的音量、音调、位置、发给谁）、heard（乘回定义自带的那一份：
 Shared/Rules/SoundMix.BUILT_IN）、expect（JE 听到的数，音调随机的写范围）和 ok；按发出去的位置是不是那一格的中心认是哪一项的，没发出来的 sent 为空、ok 假；
 elsewhere 是位置不在任何一格中心的（比如铁锹用坏的 random.break）。算过：顶上的 ok 为真（每一项都 ok）。
-collect 先换回方块、再删新掉的东西：换掉煎锅那一格时它会掉一把新煎锅（Server/SkilletItem.dropStored）。
+collect 先换回方块、再删新掉的东西：换掉煎锅那一格时它会掉一把新煎锅（Server/SkilletItem.dropStored）。collect（和 start 没摆上、
+还原了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 没触发、要人在游戏里点的：手持煎锅的嗞嗞（按住右键煎）、煎锅打人、背刺、喂狗粮 / 马饲料、锄沃土（ItemUseOnAfterServerEvent，PlayerUseItemToPos 不发它）、
 厨锅的沸腾声（客户端模型动画放的，服务端什么都不发）、砧板切一件。
 别和别的自检同时跑（共用 Fx.Call）；格子在 +z 9，和 McdkStoveFireTest（+z 17）、McdkColonyTest（-z 4）错开。
@@ -187,8 +188,8 @@ def mcdk_test_sound_start():
            "hand": GetCarriedItem(playerId, True), "started": time.time()}
     run["saved"], missing = _build(cells, dim)
     if missing:
-        _restore(run)
-        return {"case": "sound_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        return {"case": "sound_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": _restore(run)}
     _run["sound"] = run
     compFactory.CreateGame(levelId).AddTimer(CHEST_AFTER, _placeChests, run)
     return {"case": "sound_start", "ok": True, "cells": cells, "trigger_after_seconds": 2}
@@ -212,14 +213,15 @@ def mcdk_test_sound_trigger():
 
 
 def _restore(run):
-    """先换回原来的方块、手上的东西，再删这一排上新掉的东西（换掉煎锅那一格会掉一把新煎锅）。"""
+    """先换回原来的方块、手上的东西，再删这一排上新掉的东西（换掉煎锅那一格会掉一把新煎锅）；返回没放回去的格子。"""
     playerId, dim = run["player"], run["dim"]
     run["done"] = True
-    SceneUndo.restore(run["saved"], dim)
+    failed = SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(playerId, run["hand"])
     compFactory.CreateEffect(playerId).RemoveEffectFromEntity("speed")
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_sound_collect():
@@ -231,5 +233,5 @@ def mcdk_test_sound_collect():
         Fx.Call = run["original"]
     result = {"case": "sound_collect", "seconds": round(time.time() - run["started"], 1), "triggered": bool(run.get("original"))}
     result.update(_verdict(run))
-    _restore(run)
+    result["not_restored"] = _restore(run)
     return result

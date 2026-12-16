@@ -7,7 +7,7 @@ Client/Debug/McdkCompostDustTest.py；这里只在第一个玩家脚边 +x 2..6�
     from arrisFarmersDelightScripts.Server.Debug import McdkCompostDustTest as T
     return T.mcdk_test_compost_dust_start()      # 铺场地，核对铺上了没有（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）
     # ……客户端：Client.Debug.McdkCompostDustTest 的 listen，等 20 秒，read；截图……
-    return T.mcdk_test_compost_dust_collect()    # 换回原来的方块
+    return T.mcdk_test_compost_dust_collect()    # 换回原来的方块；not_restored 是没换回去的格子（start 没铺上、收回了的那次也有）
 2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：start 铺上了 25 格；客户端 read 在 22.2 秒里记到 92 条，读数见那边的文件头。
 """
 import math
@@ -49,8 +49,9 @@ def mcdk_test_compost_dust_start():
         run["cells"].append(pos)
     _run["dust"] = run
     if missing:
-        mcdk_test_compost_dust_collect()
-        return {"case": "compost_dust_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = mcdk_test_compost_dust_collect()["not_restored"]
+        return {"case": "compost_dust_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     return {"case": "compost_dust_start", "ok": True, "cells": len(run["cells"]), "corner": run["cells"][0]}
 
 

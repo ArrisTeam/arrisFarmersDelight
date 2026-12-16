@@ -11,7 +11,8 @@
     #   from arrisFarmersDelightScripts.Client.Debug import McdkPotClientTest as C
     #   return C.mcdk_test_pot_model_flags(<soup 的坐标>)、C.mcdk_test_pot_model_flags(<water 的坐标>)
     return T.mcdk_test_pot_boil_collect()        # 读服务端存的旗，再把场景还原
-collect 返回两口锅的 heatEnable / mealEnable（soup：True / 1.0，water：True / 0.0 算过）。客户端那一步：soup 的 mod_meal 1.0、mod_heat 1.0，
+collect 返回两口锅的 heatEnable / mealEnable（soup：True / 1.0，water：True / 0.0 算过）和 not_restored（没放回去的格子，SceneUndo，不影响 ok）。
+客户端那一步：soup 的 mod_meal 1.0、mod_heat 1.0，
 water 的 mod_meal 0.0。声音本身要人站在旁边听：soup 那口约 3 秒一声汤沸声（boil_soup1-3），water 那口水沸声（boil_water1-2）。
 """
 import time
@@ -70,11 +71,11 @@ def mcdk_test_pot_boil_collect():
         rows[label] = {"pos": pos, "heatEnable": data["heatEnable"] if data else None, "mealEnable": data["mealEnable"] if data else None}
         if data:
             PotContainer.setPreview(data, None)
-    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)                # 从上往下
+    failed = SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)       # 从上往下
     for pos in run["pots"].values():                 # 锅拆掉时脚本掉的那口锅（Server/CookingPotItem）删掉
         low, high = (pos[0] - 1, pos[1] - 1, pos[2] - 1), (pos[0] + 2, pos[1] + 2, pos[2] + 2)
         for entityId in compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, low, high, dim) or []:
             if GetEngineTypeStr(entityId) == "minecraft:item":
                 DestroyEntity(entityId)
     ok = (rows["soup"]["heatEnable"], rows["soup"]["mealEnable"], rows["water"]["heatEnable"], rows["water"]["mealEnable"]) == (True, 1.0, True, 0.0)
-    return {"case": "pot_boil_collect", "ok": ok, "pots": rows}
+    return {"case": "pot_boil_collect", "ok": ok, "pots": rows, "not_restored": failed}

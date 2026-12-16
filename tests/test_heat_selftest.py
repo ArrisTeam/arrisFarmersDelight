@@ -88,7 +88,7 @@ def testTheCauldronSelfTestPlacesReadsAndPutsBack():
     assert lava["heat_source"] is True and lava["near_cell"] is True and lava["near_heat"] is True and lava["expected"] is True
     assert water["heat_source"] is False and water["near_heat"] is False and water["ok"] is True
     cleared = SELFTEST.mcdk_test_heat_cauldron_clear()
-    assert cleared["ok"] is True and len(cleared["restored"]) == 4
+    assert cleared["ok"] is True and len(cleared["restored"]) == 4 and cleared["not_restored"] == [], cleared
     assert world.blockName(3, 64, 0) == "minecraft:dirt" and world.blockName(15, 64, 0) == "minecraft:air", "放回原样"
     assert world.blocks[(0, 3, 64, 0)]["states"] == {"dirt_type": "coarse"} and cleared["restored"][-1]["states"] == {"dirt_type": "coarse"}, \
         "按方块状态放回（SceneUndo），不按 aux"

@@ -13,7 +13,8 @@ start：第一个玩家头顶上方 30 格摆一排三个点燃的炉灶（arris
     2 秒：记三个各掉了几点血（plain），玩家和猪加 10 秒抗火（不冒粒子），再回满血；
     4 秒：再记一次（fire_resistance），拿掉抗火、回满血，玩家改回原来的模式、放回原处，游戏规则和难度改回去，删掉两只生物、还原场地。
 另外挂一个只记不改的 DamageEvent 探针（优先级 -100）：这几只挨的伤害的 cause 和数（JE 的 stove_burn 是 1.0）。
-collect 返回：lost {plain: {player, pig, strider}, fire_resistance: {...}}、causes、armor（玩家身上的盔甲，带的话掉得少）。
+collect 返回：lost {plain: {player, pig, strider}, fire_resistance: {...}}、causes、armor（玩家身上的盔甲，带的话掉得少）、
+not_restored（没放回去的格子，SceneUndo，不影响 ok；start 没摆全、还原了的那次也有）。
 算过的标准（ok）：两次玩家、猪都掉了 3 点以上（每 0.5 秒 1 点，2 秒里 4 下上下；带抗火的那 2 秒也一样——JE 的 stove_burn 不在 is_fire 里），
 炽足兽两次都是 0；探针记到的烫伤 cause 都是 campfire。
 2026-12-10 主会话实机：ok。不带抗火的 2 秒：玩家掉 4、猪掉 5、炽足兽 0；带抗火的 2 秒：玩家 4、猪 4、炽足兽 0；探针记到的 cause 全是 campfire、
@@ -118,7 +119,7 @@ def _finish():
     game.SetGameDifficulty(run["difficulty"])
     for who in ("pig", "strider"):
         DestroyEntity(run["who"][who])
-    SceneUndo.restore(run["original"], run["dim"], inOrder=True)
+    run["not_restored"] = SceneUndo.restore(run["original"], run["dim"], inOrder=True)
     run["done"] = True
 
 
@@ -132,10 +133,11 @@ def _strider(playerId, cell, dim):
 
 
 def _undo(original, dim, spawned):
+    """删掉生成了的生物，放回原来的方块；返回没放回去的格子。"""
     for entityId in spawned:
         if entityId:
             DestroyEntity(entityId)
-    SceneUndo.restore(original, dim, inOrder=True)
+    return SceneUndo.restore(original, dim, inOrder=True)
 
 
 def mcdk_test_stove_burn_start():
@@ -158,8 +160,7 @@ def mcdk_test_stove_burn_start():
         spawned = [System.CreateEngineEntityByTypeStr(PIG, (x + 6.5, y + 1.0, z + 0.5), (0.0, 0.0), dim), _strider(playerId, (x + 10, y + 1, z), dim)]
         notPlaced.extend(kind for kind, entityId in zip((PIG, STRIDER), spawned) if not entityId)
     if notPlaced:
-        _undo(original, dim, spawned)
-        return {"case": "stove_burn_start", "ok": False, "not_placed": notPlaced[:5]}
+        return {"case": "stove_burn_start", "ok": False, "not_placed": notPlaced[:5], "not_restored": _undo(original, dim, spawned)}
     game = compFactory.CreateGame(levelId)
     rules = (game.GetGameRulesInfoServer() or {}).get("option_info") or {}
     run = {"dim": dim, "home": home, "original": original, "mode": game.GetPlayerGameType(playerId),
@@ -189,4 +190,4 @@ def mcdk_test_stove_burn_collect():
     burnCauses = set(cause for cause, damage in run["causes"] if damage == StoveBurn.DAMAGE)
     ok = (all(lost[key]["player"] >= 3 and lost[key]["pig"] >= 3 and lost[key]["strider"] == 0 for key in ("plain", "fire_resistance"))
           and burnCauses == set(["campfire"]))
-    return {"case": "stove_burn", "ok": ok, "lost": lost, "causes": run["causes"], "armor": run["armor"]}
+    return {"case": "stove_burn", "ok": ok, "lost": lost, "causes": run["causes"], "armor": run["armor"], "not_restored": run["not_restored"]}

@@ -18,6 +18,7 @@
     # ……投递：按住 Shift、右键一下、松开 Shift（准星要在蛋糕上）……
     return T.mcdk_test_slice_sneak_collect() # bite_counter（JE：1）、蛋糕旁新出来的切片数（JE：1）；还原
     2026-12-09 实机：拿铁刀潜行投递 Shift + 右键，bite_counter 1、掉 1 片（潜行时 ServerItemUseOnEvent 对原版蛋糕照样来）。
+两个 collect（和两个 start 没摆上、还原了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 """
 import math
 import time
@@ -77,11 +78,13 @@ def _save(run, pos, name):
 
 
 def _restore(run):
-    SceneUndo.restore(run["saved"], run["dim"])
+    """放回原来的方块（SceneUndo）、手上的东西和朝向，删掉新掉的东西；返回没放回去的格子。"""
+    failed = SceneUndo.restore(run["saved"], run["dim"])
     SetCarriedItem(run["player"], run["hand"])
     compFactory.CreateRot(run["player"]).SetRot(run["rot"])
     for entityId in _items(run["area"], run["dim"]) - run["items"]:
         DestroyEntity(entityId)
+    return failed
 
 
 def _expect(case, pos):
@@ -119,8 +122,9 @@ def mcdk_test_slice_start():
             GetBlockEntityData(dim, pos)["blockStatus"] = 0.0
     _run["slice"] = run
     if missing:
-        _restore(_run.pop("slice"))
-        return {"case": "slice_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = _restore(_run.pop("slice"))
+        return {"case": "slice_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     cake3 = run["cells"]["cake3"]
     clip = BoardSupport.boxOf(compFactory.CreateBlockInfo(levelId).GetBlockClip(cake3, dim), cake3)
     states = compFactory.CreateBlockState(levelId).GetBlockStates(cake3, dim)
@@ -158,8 +162,8 @@ def mcdk_test_slice_collect():
     later = {}
     for label, entityIds in (run.get("cut") or {}).items():
         later[label] = [compFactory.CreatePos(entityId).GetPos() for entityId in entityIds]
-    _restore(run)
-    return {"case": "slice_collect", "ok": True, "positions": later, "seconds": round(time.time() - run["started"], 1)}
+    failed = _restore(run)
+    return {"case": "slice_collect", "ok": True, "positions": later, "seconds": round(time.time() - run["started"], 1), "not_restored": failed}
 
 
 def mcdk_test_slice_sneak_start():
@@ -174,8 +178,7 @@ def mcdk_test_slice_sneak_start():
     built = _save(run, (cake[0], cake[1] - 1, cake[2]), STONE) and _save(run, cake, CAKE)
     _run["sneak"] = run
     if not built:
-        _restore(_run.pop("sneak"))
-        return {"case": "slice_sneak_start", "ok": False, "error": "场景没摆上"}
+        return {"case": "slice_sneak_start", "ok": False, "error": "场景没摆上", "not_restored": _restore(_run.pop("sneak"))}
     SetCarriedItem(playerId, {"newItemName": KNIFE, "newAuxValue": 0, "count": 1})
     compFactory.CreateRot(playerId).SetRot((40.0, 0.0))
     return {"case": "slice_sneak_start", "ok": True, "cake": cake, "next": "按住 Shift、右键一下、松开 Shift，然后调 mcdk_test_slice_sneak_collect"}
@@ -190,5 +193,5 @@ def mcdk_test_slice_sneak_collect():
     slices = _slices(_items(run["area"], run["dim"]) - run["items"])
     result = {"case": "slice_sneak_collect", "ok": states.get("bite_counter") == 1 and len(slices) == 1, "bite_counter": states.get("bite_counter"),
               "slices": [entry[:3] for entry in slices], "block": _block(run["cake"], run["dim"])}
-    _restore(run)
+    result["not_restored"] = _restore(run)
     return result

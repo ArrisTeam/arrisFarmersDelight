@@ -63,7 +63,8 @@ def testAWetFieldOfCabbages():
     read = Field.mcdk_test_field_read()
     assert read["ok"] is True and read["stages"] == {CABBAGE + "0": 250, CABBAGE + "3": 1, farmengine.AIR: 1}, read
     assert read["ground"] == {"minecraft:farmland": 251, "minecraft:dirt": 1} and read["game_ticks"] == 1200, read
-    assert Field.mcdk_test_field_clear()["ok"] is True
+    cleared = Field.mcdk_test_field_clear()
+    assert cleared["ok"] is True and cleared["not_restored"] == [], cleared
     assert all(name == farmengine.AIR for name in level.blocks.values()), "场景换回原来的（空气）"
     assert Field.mcdk_test_field_read()["error"].startswith("no field") and Field.mcdk_test_field_clear()["ok"] is False
 
@@ -99,7 +100,7 @@ def testAFailedPlacementIsReportedAndUndone():
         result = Field.mcdk_test_field_start()
     finally:
         ENGINE.compFactory.CreateBlockInfo = real
-    assert result["ok"] is False and result["error"] == "not_placed" and result["wrong"], result
+    assert result["ok"] is False and result["error"] == "not_placed" and result["wrong"] and result["not_restored"] == [], result
     assert not Field._field and all(name == farmengine.AIR for name in level.blocks.values()), "摆了一半的收回去"
 
 

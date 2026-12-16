@@ -95,7 +95,7 @@ def testTheDryFieldKeepsItsCropsAndFarmland():
     for dx in range(3):                                            # 三格干透：放回耕地，作物留着
         _engineTurnsToDirt(level, (x + dx, y, z), 1)
     result = SelfTest.mcdk_test_farmland_dry_collect()
-    assert result["ok"] is True and result["exercised"] is True and result["events"] == {"1": 3}, result
+    assert result["ok"] is True and result["exercised"] is True and result["events"] == {"1": 3} and result["not_restored"] == [], result
     assert result["cabbage"]["ground"] == {"minecraft:farmland": 64} and result["waiting"] == 0, result
     assert COMMANDS[-1] == "/gamerule randomtickspeed 1"
     assert level.nameAt((x, y, z)) == farmengine.AIR and level.nameAt((x, y + 1, z)) == farmengine.AIR, "场景换回原来的（空气）"
@@ -125,7 +125,7 @@ def testTramplingDropsTheCropsOnTheTrampledCellsOfBothPatches():
         _landOn((dx0 + 2, y, dz0 + dz))
         _engineTurnsToDirt(level, (dx0 + 2, y, dz0 + dz), 1)
     result = SelfTest.mcdk_test_farmland_trample_collect()
-    assert result["ok"] is True and result["exercised"] is True, result
+    assert result["ok"] is True and result["exercised"] is True and result["not_restored"] == [], result
     wet, dry = result["patches"]["wet"], result["patches"]["dry"]
     assert (wet["trampled"], wet["crops_on_dirt"], wet["crops_on_farmland"], wet["lost"], wet["seeds"]) == (3, 0, 33, 0, 3), wet
     assert (dry["trampled"], dry["crops_on_dirt"], dry["crops_on_farmland"], dry["lost"], dry["seeds"]) == (2, 0, 34, 0, 2), dry
@@ -154,7 +154,7 @@ def testStandingPigsDoNotTrampleTheDryField():
     for dx in range(4):                                            # 四格自己干掉：上面站着猪（-0.078），放回耕地
         _engineTurnsToDirt(level, (x + dx, y, z), 1)
     result = SelfTest.mcdk_test_farmland_standing_collect()
-    assert result["ok"] is True and result["exercised"] is True, result
+    assert result["ok"] is True and result["exercised"] is True and result["not_restored"] == [], result
     assert result["crop"] == {CABBAGE: 36} and result["ground"] == {"minecraft:farmland": 36} and result["events"] == {"1": 4}, result
     assert result["above"] == {"with_creatures": 4, "speeds": {"-0.078": 4}, "feet": {"0.94": 4}, "landed": 0}, result
     assert COMMANDS[-1] == "/gamerule randomtickspeed 1" and not LEVEL.actors and result["waiting"] == 0
@@ -194,7 +194,7 @@ def testAFailedPlacementIsReportedAndUndone():
         standing = SelfTest.mcdk_test_farmland_standing_start()
     finally:
         ENGINE.compFactory.CreateBlockInfo = real
-    assert result["ok"] is False and result["error"] == "not_placed" and result["wrong"], result
+    assert result["ok"] is False and result["error"] == "not_placed" and result["wrong"] and result["not_restored"] == [], result
     assert standing["error"] == "not_placed" and not LEVEL.actors, "摆不上就不放猪"
     assert all(name == farmengine.AIR for name in level.blocks.values()), "摆了一半的收回去"
     assert SelfTest.mcdk_test_farmland_dry_collect()["error"] == "not started"

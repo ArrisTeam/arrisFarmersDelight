@@ -15,6 +15,7 @@ start 返回每样 placed（放下去那格是不是它）、used（PlayerUseIte
 - title：厨锅界面的标题（titleOf 按这口锅给的，改过名是 [名字]）；
 - drops：拆下来附近的掉落物 [物品名, GetCustomName]（GetDroppedItem 带 userData 读）。
 ok 只算厨锅：block_name、title 是名字，掉出来的那口锅叫这个名字。橱柜、篮子的 drops 照实记（2026-12-07 实机：拆下来不带名字）。
+collect 顶上另有 not_restored：没放回去的格子（SceneUndo，不影响 ok）。
 界面标题要人看：改了名的橱柜、篮子放下打开，标题是不是名字（引擎自己会不会把物品的名字给箱子的方块实体没量过）。
 """
 import time
@@ -112,7 +113,7 @@ def mcdk_test_pot_name_collect():
         row["drops"] = [entry[:2] for entry in drops]
         for entry in drops:
             DestroyEntity(entry[2])
-    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), run["dim"], inOrder=True)         # 从上往下
+    failed = SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), run["dim"], inOrder=True)    # 从上往下
     pot = run["rows"][0]
     ok = pot["block_name"] == NAME and pot["title"] == [NAME] and [NAME] == [name for item, name in pot["drops"] if item == pot["block"]]
-    return {"case": "pot_name_collect", "ok": ok, "rows": run["rows"]}
+    return {"case": "pot_name_collect", "ok": ok, "rows": run["rows"], "not_restored": failed}

@@ -23,6 +23,7 @@ collect 读完把方块、手里的东西换回去，删掉这一片新掉的掉
 - mushroom：PlayerUseItemToPos 拿红蘑菇点有机肥（0 阶段）、沃土、上面压着玻璃的有机肥的顶面：有机肥上该是红菌落 growth 0、沃土上 growth 2、
   压着玻璃的不放也不扣（玻璃还在）。PlayerUseItemToPos 要是没发 ServerItemUseOnEvent，前两格是空气或者原版红蘑菇：exercised 是 False，不算失败。
   collect 再读一遍（有机肥上的还是 growth 0：不长）。
+- not_restored：collect（和报 not_placed、收回了的 start）没放回去的格子（GrowthScene.restore，按方块状态；不算进 ok）。
 """
 import time
 
@@ -176,8 +177,7 @@ def mcdk_test_rich_soil_start():
     cells = _layout(foot)
     saved, wrong = Scene.build(_plan(cells), dim)
     if wrong:
-        Scene.restore(saved, dim)
-        return {"case": "rich_soil_start", "ok": False, "error": "not_placed", "wrong": wrong[:6]}
+        return {"case": "rich_soil_start", "ok": False, "error": "not_placed", "wrong": wrong[:6], "not_restored": Scene.restore(saved, dim)}
     _vines(cells, dim)
     low = tuple(min(pos[axis] for pos in cells.values()) - 3 for axis in range(3))
     high = tuple(max(pos[axis] for pos in cells.values()) + 4 for axis in range(3))
@@ -226,7 +226,7 @@ def mcdk_test_rich_soil_collect():
         verdict["checks"]["mushroom_compost_still_single"] = result["mushroom_later"]["growth"] == 0
         verdict["ok"] = all(verdict["checks"].values())
     result.update(verdict)
-    Scene.restore(run["saved"], dim)                                     # 倒着放回：藤蔓、压上去的东西先换回，再换地面
+    result["not_restored"] = Scene.restore(run["saved"], dim)            # 倒着放回：藤蔓、压上去的东西先换回，再换地面
     low, high = run["box"]
     swept = [entityId for entityId in _items(low, high, dim) if entityId not in run["known"]]
     for entityId in swept:

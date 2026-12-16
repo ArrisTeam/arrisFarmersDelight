@@ -133,7 +133,7 @@ def testTheFlowingWaterCellCountsAsPlacedAndTheWholeRunPasses():
     assert started["used"] == {"carrots_rich_farmland": True, "rice_source": True, "rice_flowing": False}, started["used"]
     assert LEVEL.hands["p1"] == STICK, "手上的东西还原了"
     collected = SelfTest.mcdk_test_ground_collect()
-    assert collected["ok"] is True and collected["exercised"] is True, collected
+    assert collected["ok"] is True and collected["exercised"] is True and collected["not_restored"] == [], collected
     assert collected["seen"] == {"colony_stone_dark": COLONY, "colony_stone_open": farmengine.AIR,
                                  "colony_glass_dark": farmengine.AIR}, collected
     same, changed = _sameWorld(before)
@@ -147,7 +147,7 @@ def testWhenNoWriteLandsStartStopsWithoutUsingAnything():
     _failing.append(ALL)
     started = SelfTest.mcdk_test_ground_start()
     assert started["ok"] is False and "场景没摆上" in started["error"] and "过几秒再调" in started["error"], started
-    assert not any(started["scene"].values()) and started["missing"], started
+    assert not any(started["scene"].values()) and started["missing"] and started["not_restored"] == [], started
     assert "checks" not in started and "used" not in started, started
     assert _uses == [] and LEVEL.hands["p1"] == STICK, _uses
     assert SelfTest.mcdk_test_ground_collect()["error"] == "not started"

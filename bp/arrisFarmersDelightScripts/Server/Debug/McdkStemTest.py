@@ -29,7 +29,8 @@ randomtickspeed 调成 200，collect 调回 1。各项（ok 只算标了"算进 
   它没法再结瓜（不堵的话 20 秒里又往东结了一个，2026-12-09 实机）。collect 再读（later），该还是满龄的茎（算进 ok）。
 - drop：start 里八株满龄的南瓜茎带掉落打掉（SetBlockNew 空气、旧方块处理 1），数掉出来的南瓜种子（JE：每株 binomial(3, 8/15)，平均 1.6 个；
   八株一共 0..24，只记 seeds，不算进 ok），掉落物读完删掉。
-collect 读完把方块换回去、删掉这一片新掉的掉落物、手里的东西放回去。
+collect 读完把方块换回去、删掉这一片新掉的掉落物、手里的东西放回去；not_restored 是没放回去的格子（GrowthScene.restore，按方块状态；
+不算进 ok；start 报 not_placed、收回了的那次也有）。
 """
 import time
 
@@ -174,8 +175,7 @@ def mcdk_test_stem_start():
     known = set(_items(low, high, dim))
     saved, wrong = Scene.build(_plan(cells), dim)
     if wrong:
-        Scene.restore(saved, dim)
-        return {"case": "stem_start", "ok": False, "error": "not_placed", "wrong": wrong[:6]}
+        return {"case": "stem_start", "ok": False, "error": "not_placed", "wrong": wrong[:6], "not_restored": Scene.restore(saved, dim)}
     held, mode = _held(playerId) or None, Scene.gameMode(playerId)
     plant = dict((fruit, _plant(playerId, fruit, cells["plant_" + fruit], dim)) for fruit in ("pumpkin", "melon"))
     dark = _plant(playerId, "pumpkin", cells["dark"], dim)
@@ -223,7 +223,7 @@ def mcdk_test_stem_collect():
     for fruit in ("pumpkin", "melon"):                       # 结出来的瓜不在记下的格子里，先拆
         stem = _above(cells["grow_" + fruit])
         Scene.put((stem[0], stem[1], stem[2] - 1), AIR, dim)
-    Scene.restore(run["saved"], dim)
+    result["not_restored"] = Scene.restore(run["saved"], dim)
     low, high = run["box"]
     swept = [entityId for entityId in _items(low, high, dim) if entityId not in run["known"]]
     for entityId in swept:

@@ -157,6 +157,7 @@ def testTheSelfTestRunsStartToCollectAndReadsTheOutcomes():
     started, early, collected = _play()
     assert started["ok"] is True and not started["not_placed"], started
     assert early["error"] == "too early", "定时器还没动：什么都不动、等着再调"
+    assert collected["not_restored"] == [], collected["not_restored"][:5]
     assert [len(collected[row]) for row in ("push", "water", "shapes", "aux")] == [len(Cases.PUSH), len(Cases.WATER_RIGS), len(Cases.SHAPES),
                                                                                   len(Cases.AUX)]
     push, water, aux = _by(collected, "push"), _by(collected, "water"), _by(collected, "aux")

@@ -20,7 +20,8 @@
    - filled_once：这张表的填充只来了一次；rolled_backstabbing_knife：交出去的里面有带背刺的刀；
    - every_appended_item_arrived：交出去的每样东西都在（同名的数量加起来一样多：引擎会把一叠随机分到几格）；
    - knife_enchants_kept：刀的 enchantData / modEnchantData 和交出去的一样；vanilla_items_kept：原版掷出的东西也在。
-   然后清空两个容器、把两格换回原来的方块。start 之后一定要调 collect（不调的话 rollTable 一直是换过的那层，重开游戏才回来）。
+   然后清空两个容器、把两格换回原来的方块（SceneUndo；没放回去的列在 not_restored，不影响 ok）。
+   start 之后一定要调 collect（不调的话 rollTable 一直是换过的那层，重开游戏才回来）。
 """
 import time
 
@@ -169,8 +170,8 @@ def mcdk_test_chest_fill_collect():
     for pos, slots in ((run["chest"], CHEST_SLOTS), (run["hopper"], HOPPER_SLOTS)):
         for slot in range(slots):
             itemComp.SpawnItemToContainer(dict(AIR), slot, pos, dim)
-    SceneUndo.restore(run["saved"], dim, inOrder=True)
+    failed = SceneUndo.restore(run["saved"], dim, inOrder=True)
     return {"case": "chest_fill", "ok": all(checks.values()), "checks": checks, "tries": [fill["tries"] for fill in run["handed"]],
             "handed": [(item["newItemName"], item["count"], _enchants(item)) for item in handed],
             "found": [(item["newItemName"], item["count"], _enchants(item)) for item in found],
-            "seconds": round(time.time() - run["started"], 1)}
+            "seconds": round(time.time() - run["started"], 1), "not_restored": failed}

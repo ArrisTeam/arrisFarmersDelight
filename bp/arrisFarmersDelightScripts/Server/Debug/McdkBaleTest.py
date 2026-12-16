@@ -17,7 +17,7 @@ collect 返回：
   该都是竖着 / 朝上，0..3 落进 arris:legacy_direction）和 GetBlockAuxValueFromStates 把"横着 x / 朝北"拼回 aux 的样子，只记不判；
 - props：两种捆的挖掘时间（GetDestroyTotalTime，空手 / 铁锄，2026-12-09 实机旧写法是 0.75 / 0.12）和 GetBlockBasicInfo 的 solid、
   blockLightAbsorption（旧写法 True / 15）；props_ok 是这几个数和旧写法一样（铁锄的允许差 0.02）。
-收尾：摆的方块和放下的捆换回原来的方块。
+收尾：摆的方块和放下的捆换回原来的方块（按方块状态，SceneUndo）；not_restored 是没放回去的格子，不影响 ok（start 没摆全、还原了的那次也有）。
 2026-12-10 实机（主会话，3.10.0.467018，没装前置包）：start 12 下 used 都是 True；collect ok、props_ok——稻草捆点下 / 上是 y、点北 / 南是 z、
 点西 / 东是 x，稻米捆朝着点的那一面，legacy_direction 都是 0；挖掘时间两种捆都是空手 0.75、铁锄 0.12，solid True、挡光 15（和旧写法一样，
 新格式里 netease:tier 管用）；aux：states_of_aux 0..3 都是竖着 / 朝上 + legacy 0..3，aux_of_turned 稻草捆 4、稻米捆 8。
@@ -94,8 +94,7 @@ def mcdk_test_bale_start():
     notPlaced = [stone for _block, _face, stone, _cell in cases if _name(stone, dim) != STONE]
     notPlaced += [pos for pos in cells if pos not in [case[2] for case in cases] and _name(pos, dim) != AIR]
     if notPlaced:
-        SceneUndo.restore(original, dim, inOrder=True)
-        return {"case": "bale_start", "ok": False, "not_placed": notPlaced[:5]}
+        return {"case": "bale_start", "ok": False, "not_placed": notPlaced[:5], "not_restored": SceneUndo.restore(original, dim, inOrder=True)}
     flying = compFactory.CreateFly(playerId).IsPlayerFlying() is True
     compFactory.CreateFly(playerId).ChangePlayerFlyState(True)
     middle = cases[len(cases) // 2][2]
@@ -160,8 +159,8 @@ def mcdk_test_bale_collect():
         ok = ok and good
     props, propsOk = _props()
     aux = _auxFacts()
-    SceneUndo.restore(run["original"], dim, inOrder=True)
-    return {"case": "bale", "ok": ok, "cells": cells, "props": props, "props_ok": propsOk, "aux": aux}
+    failed = SceneUndo.restore(run["original"], dim, inOrder=True)
+    return {"case": "bale", "ok": ok, "cells": cells, "props": props, "props_ok": propsOk, "aux": aux, "not_restored": failed}
 
 
 def mcdk_test_bale_old_read(x, y, z):

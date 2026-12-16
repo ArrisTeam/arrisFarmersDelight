@@ -147,7 +147,7 @@ def testTheSelfTestPassesWhenEverythingWorks():
     assert start["boxes"]["minecraft:white_carpet"] == [0.0, 0.0, 0.0, 1.0, 0.0625, 1.0]
     level.runTimers()                                                 # 下一刻：压住的变回沃土
     collect = SelfTest.mcdk_test_rich_soil_collect()
-    assert collect["ok"], collect["checks"]
+    assert collect["ok"] and collect["not_restored"] == [], (collect["checks"], collect["not_restored"])
     assert collect["cover"]["minecraft:stone"]["ground"] == "arris:rich_soil"
     assert level.hands["p1"]["newItemName"] == "minecraft:stick", "手里的东西放回去"
     assert level.nameAt((20, 64, 22)) == "minecraft:air" and level.nameAt((20, 63, 22)) == "minecraft:grass_block", "场地换回原样"

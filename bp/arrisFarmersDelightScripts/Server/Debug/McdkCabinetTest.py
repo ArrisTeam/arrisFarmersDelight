@@ -22,6 +22,7 @@ faces_west（柜门朝东）开、关；/setblock 摆的、SetBlockNew 摆的各
 再直接把它换成开着门的（没人开着）、来一次随机刻（换回关门，不响）；broken 换成开着门的。
 collect 的返回：broken_drops（拆掉的那个掉了什么：[物品名, 附加值, 一共几个]；该是一个 aux 0 的橡木橱柜加放进去的五样）、strays（别处新出来的掉落物，该是空的）、
 aux（GetBlockStatesFromAuxValue 把 aux 0..7 拆成什么、GetBlockAuxValueFromStates 把每个朝向开 / 关拼成多少：只记，核对 aux 的拼法用）。ok = run 的每一步、拆掉的掉落都对上。
+not_restored：没放回去的格子（SceneUndo，不影响 ok；start 没摆上、还原了的那次也有）。
 2026-12-10 主会话实机：start / run / collect 全过；aux = open + 2 × facing 的序号（north 0、south 1、west 2、east 3）+ 8 × facing_direction
 （aux_of_states north/0 16 … east/1 47，states_of_aux 0..7 是 north/0 … east/1、facing_direction 0）。
 """
@@ -72,8 +73,8 @@ def mcdk_test_cabinet_start():
     missing, far = _build(run), Scene.tooFar(run)
     if missing or far:
         run["done"] = True
-        Scene.restore(_run.pop("cabinet"))
-        return {"case": "cabinet_start", "ok": False, "missing": missing[:5], "too_far": far,
+        failed = Scene.restore(_run.pop("cabinet"))
+        return {"case": "cabinet_start", "ok": False, "missing": missing[:5], "too_far": far, "not_restored": failed,
                 "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）" if missing else "橱柜离玩家超过 8 格，服务端不收这样的开"}
     used = {}
     for label, yaw, _offset, _facing in Scene.PLACED:

@@ -15,6 +15,7 @@
     return T.mcdk_test_crumbs_puff()       # 截图用：把 use 记下的那几阵原样再发一遍（可以反复调；碎屑最多飞 2 秒）
     return T.mcdk_test_crumbs_collect()    # 还原场地、手上的东西，删掉这一行新掉的东西
 use 的返回：cases 里每一项 used（PlayerUseItemToPos 的返回，只记不算）、bursts（发出去的每一阵：at、count、spread、color）、expect、ok；顶上的 ok = 每一项正好一阵、和期望一样。
+collect（和 start 没摆上、还原了的那次）的返回里 not_restored 是没放回去的格子（SceneUndo，不影响 ok）。
 2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：use ok，五格各正好一阵，起点、个数、散布、颜色都和期望一样；五格的 used 都是 False
 （PlayerUseItemToPos 返回 False，处理函数照样跑了、碎屑照样发了）；客户端 CreateParticleSystem(None).Create("arris:block_crumbs", …) 返回了编号；
 截图里看得到染色的小方块往上蹦、再落下（红菌落那一阵是红的）。
@@ -100,8 +101,9 @@ def mcdk_test_crumbs_start():
                 missing.append((case[0], pos, case[7], got))
     _run["crumbs"] = run
     if missing:
-        _restore(_run.pop("crumbs"))
-        return {"case": "crumbs_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = _restore(_run.pop("crumbs"))
+        return {"case": "crumbs_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     return {"case": "crumbs_start", "ok": True, "positions": run["positions"], "use_after_seconds": 1}
 
 
@@ -148,11 +150,13 @@ def mcdk_test_crumbs_puff():
 
 
 def _restore(run):
+    """放回原来的方块（SceneUndo）和手上的东西，删掉这一行新掉的东西；返回没放回去的格子。"""
     dim = run["dim"]
-    SceneUndo.restore(run["saved"], dim)
+    failed = SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(run["player"], run["hand"])
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_crumbs_collect():
@@ -160,5 +164,5 @@ def mcdk_test_crumbs_collect():
     run = _run.pop("crumbs", None)
     if not run:
         return {"case": "crumbs_collect", "ok": False, "error": "not started"}
-    _restore(run)
-    return {"case": "crumbs_collect", "ok": True, "seconds": round(time.time() - run["started"], 1)}
+    failed = _restore(run)
+    return {"case": "crumbs_collect", "ok": True, "seconds": round(time.time() - run["started"], 1), "not_restored": failed}

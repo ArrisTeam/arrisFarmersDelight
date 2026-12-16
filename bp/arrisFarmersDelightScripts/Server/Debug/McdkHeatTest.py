@@ -15,14 +15,14 @@ mcdk_test_heat_probe(x, y, z)：读第一个玩家所在维度里 (x, y, z) 那�
 
 炼药锅的四种样子（热源的状态条件 Shared/Data/Cooking.HeatSourceStateDict；客户端读不到状态，按服务端算好的 aux 判）：在第一个玩家脚下那一格
 往东 3、7、11、15 格摆空的、盛水 6 级、熔岩 1 级、熔岩 6 级四个炼药锅（同 Client/Debug/McdkHeatTest.CAULDRONS；彼此隔 4 格，站在一个的西边一格时
-3x3x3 里只有它）。站在平地上、往东 16 格以内空着再摆；摆之前那几格是什么，清的时候原样放回（方块名 + aux，方块实体不管）。先客户端、后服务端：
+3x3x3 里只有它）。站在平地上、往东 16 格以内空着再摆；摆之前那几格是什么，清的时候原样放回（方块名 + 方块状态，SceneUndo；方块实体不管）。先客户端、后服务端：
     服务端  return T.mcdk_test_heat_cauldron_place()    # 摆好；返回 origin、四格摆没摆上，GetBlockStatesFromAuxValue 对 aux 0..40 的原始返回（raw），
                                                         # 照它现算的满足条件的 aux（computed，不写表）、表里现在的（table）、HeatAux 上次算的（lastRefresh）
     客户端  from arrisFarmersDelightScripts.Client.Debug import McdkHeatTest as C
             return C.mcdk_test_heat_cauldron_client()   # 玩家动过了就传服务端返回的 origin：C.mcdk_test_heat_cauldron_client((x, y, z))
     服务端  return T.mcdk_test_heat_cauldron_read()     # 每格 GetBlockNew 的名字和 aux、GetBlockStates、IsHeatSource（当作锅下面那一格）、
                                                         # IsNearHeat（手持煎锅身边的这一格）、站在它西边一格时手持煎锅的 nearHeat
-    服务端  return T.mcdk_test_heat_cauldron_clear()    # 四格放回原样
+    服务端  return T.mcdk_test_heat_cauldron_clear()    # 四格放回原样；ok = 都放回了，not_restored 是没放回去的格子
 看什么：raw 里 aux 7、15、23（fill_level 的空号）和 24 以上（越界）引擎给的是什么（HeatStates.auxSet 当"没有方块"的只有 None、{}、不是字典、
 和前面重复的状态）；computed["aux"] 是不是 [9, 10, 11, 12, 13, 14]、asked 问了几个；read 里熔岩两格 aux 是不是 9 / 14、heat_source / near_cell /
 near_heat 是真，空的、盛水的是假；客户端那边 block 的 aux 和服务端一样、near_heat 一样。
@@ -47,7 +47,7 @@ CAULDRONS = (("empty", 3, {"cauldron_liquid": "water", "fill_level": 0}, False),
              ("lava1", 11, {"cauldron_liquid": "lava", "fill_level": 1}, True),
              ("lava6", 15, {"cauldron_liquid": "lava", "fill_level": 6}, True))
 RAW_UPTO = 40           # 原始返回列到 aux 40：炼药锅的位组合是 0–31，多看一段越界的
-_placed = []            # [(格, 原来的方块名, 原来的 aux, 维度)]：清的时候放回去
+_placed = []            # [(格, 原来的方块（SceneUndo.snapshot）, 维度)]：清的时候放回去
 
 
 def mcdk_test_heat_probe(x, y, z):
@@ -137,8 +137,10 @@ def mcdk_test_heat_cauldron_read():
 
 def mcdk_test_heat_cauldron_clear():
     """测试函数：摆过的格放回摆之前的方块（方块名 + 方块状态，SceneUndo；读回核对，空气写进空气不算没放回）。"""
-    restored = []
+    restored, failed = [], []
     while _placed:
         cell, block, dim = _placed.pop()
-        restored.append({"pos": cell, "block": block["name"], "states": block["states"], "ok": SceneUndo.place(cell, block, dim)})
-    return {"case": "heat_cauldron_clear", "ok": all(row["ok"] for row in restored), "restored": restored}
+        missed = SceneUndo.restore([(cell, block)], dim)
+        restored.append({"pos": cell, "block": block["name"], "states": block["states"], "ok": not missed})
+        failed += missed
+    return {"case": "heat_cauldron_clear", "ok": not failed, "restored": restored, "not_restored": failed}

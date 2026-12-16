@@ -2390,6 +2390,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   （2026-12-17 核对员在农夫暇事的场景还原上实测）——aux 拼方块状态的规矩读、写两头对不上。自检摆场景记方块名 + 方块状态（`GetBlockStates`），
   放回时先放方块名（aux 0）、再 `SetBlockStates`，读回核对（`Server/Debug/SceneUndo`：游戏内自检摆场景都经它记、经它放回，原来照记的先后放的传 `inOrder=True`；跑 start / collect 的离线测试用 `tests/undokit.Watch` 把原样换成置了 update_bit 的树叶再核对，`tests/test_selftest_restore.py` 扫源码不许再按 (名字, aux) 或只按名字放回）。
   另外 `SetBlockNew` 往本来就是空气的格子写空气返回 False，不是没写上：要知道放没放回，读回来看。
+  每个收场放回方块的自检，返回里都有 `not_restored`（读回来对不上的格子 `[坐标, 要的方块名, 读到的方块名]`，不影响 ok；start 没摆全、当场收回的那次也有；
+  定时器里收场的先记在自己的 run 里、collect 再交）；`tests/test_selftest_restore.py` 也扫这一条：放回方块的调用不许单独成一句、把结果扔掉。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。

@@ -12,7 +12,7 @@ start 摆好就核对（not_placed：读回来不对的格子，区块没加载�
 另挂两个记数的监听（ItemPushInCustomContainerServerEvent / ItemPullOutCustomContainerServerEvent，载荷里有格号 collectionIndex）：
 按锅记下每一格来了几次（反编译的 canPushInItem 先按面、格过滤，过了才发事件，记下的就是引擎认的格子）。
 collect 返回每口锅 rigs[i]：slots（锅的 8 格 "名字 x 数量"）、hoppers（各个漏斗剩下的）、preview / used / used_recipes（预览槽、按成品 / 按配方 id
-记着的份数）、orbs（附近的经验球）、events（push / pull 各格的次数，只记下来）、checks、ok。各口锅（JE 的预期）：
+记着的份数）、orbs（附近的经验球）、events（push / pull 各格的次数，只记）、checks、ok；not_restored 是没放回去的格子（不影响 ok）。各口锅（JE 的预期）：
 - top_food：上面朝下的漏斗里 4 个胡萝卜 → 都进 0-5 号格、漏斗空了。face_reading：落进 0-5 是 "container_face"（面的编号是容器被碰到的
   那个面，上面 = 1，JSON 照这个写的）；落进 6 号格是 "hopper_facing"（引擎给的是漏斗自己的朝向，JSON 里 0、1 两面要对调）；没进是 "blocked"。
 - side_bowl：东边朝西的漏斗里 4 个碗 → 都进 6 号格。side_food：西边朝东的漏斗里 4 个胡萝卜 → 都进 6 号格（JE 侧面只认容器格、不挑东西）。
@@ -227,10 +227,11 @@ def _restore(run, dim):
         if data:
             PotContainer.setPreview(data, None)
             PotContainer.forgetExperience(data)
-    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)                # 从上往下
+    failed = SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)       # 从上往下
     for kind in (ITEM_ENTITY, ORB):
         for entityId in _entities(run["box"], dim, kind):
             DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_pot_hopper_collect():
@@ -244,5 +245,5 @@ def mcdk_test_pot_hopper_collect():
     del _run["hopper"]
     dim = run["dim"]
     rigs = [_verdict(rig, dim) for rig in run["rigs"]]
-    _restore(run, dim)
-    return {"case": "pot_hopper_collect", "ok": all(rig["ok"] for rig in rigs), "rigs": rigs, "seconds": round(now - run["started"], 1)}
+    failed = _restore(run, dim)
+    return {"case": "pot_hopper_collect", "ok": all(rig["ok"] for rig in rigs), "rigs": rigs, "seconds": round(now - run["started"], 1), "not_restored": failed}

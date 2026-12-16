@@ -32,7 +32,8 @@
    ok = refused_inside 等于 expect_dark、refused_outside 是假、盒里那株在 expect_dark 时被打掉（空气）不然还在、盒顶那株还在（可能长了一级）。
    check 最后把规则 randomtickspeed 调成 40。collect 看盒里另一株（只等真的随机刻）：expect_dark 时该没了；盒顶那株还在；seeds 是盒子周围
    卷心菜种子掉落物的个数（盒里被打掉的两株各掉 1 个）。ok 照这两条（seeds 只报）。collect 把规则改回 1、删掉盒子周围的掉落物、场景放回去；
-   没做成 check 就调 collect 时只收场景，报 not checked。
+   没做成 check 就调 collect 时只收场景，报 not checked。collect 的返回（start 报 not_placed、收回了的那次也是）里 not_restored 是
+   没放回去的格子（GrowthScene.restore，按方块状态；不影响 ok）。
 
 3. 摆一片作物量生长速度：在 Debug/McdkCropFieldTest（调法写在它的文件头）。
 """
@@ -131,8 +132,7 @@ def mcdk_test_growth_dark_start():
     plan, spots = _darkPlan(x0, y, z0)
     saved, wrong = Scene.build(plan, dim)
     if wrong:
-        Scene.restore(saved, dim)
-        return {"case": "growth_dark_start", "ok": False, "error": "not_placed", "wrong": wrong[:6]}
+        return {"case": "growth_dark_start", "ok": False, "error": "not_placed", "wrong": wrong[:6], "not_restored": Scene.restore(saved, dim)}
     _run["dark"] = {"saved": saved, "dim": dim, "spots": spots, "playerId": playerId, "dark": None, "started": None,
                     "box": ((x0, y - 1, z0), (x0 + 4, y + 5, z0 + 4))}
     return {"case": "growth_dark_start", "ok": True, "box_at": [x0, y - 1, z0], "check_after_seconds": 3}
@@ -166,8 +166,7 @@ def mcdk_test_growth_dark_collect():
         return {"case": "growth_dark_collect", "ok": False, "error": "not started"}
     dim, spots, (low, high) = run["dim"], run["spots"], run["box"]
     if run["dark"] is None:
-        Scene.restore(run["saved"], dim)
-        return {"case": "growth_dark_collect", "ok": False, "error": "not checked", "restored": True}
+        return {"case": "growth_dark_collect", "ok": False, "error": "not checked", "restored": True, "not_restored": Scene.restore(run["saved"], dim)}
     waitAfter, openAfter = Scene.nameAt(spots["dark_wait"], dim), Scene.nameAt(spots["open_tick"], dim)
     drops = Scene.dropsIn(low, high, dim)
     checks = {"dark_wait": (waitAfter == AIR) is run["dark"], "open_tick": (openAfter or "").startswith(CROP_PREFIX)}
@@ -175,5 +174,5 @@ def mcdk_test_growth_dark_collect():
               "open_tick_after": openAfter, "expect_dark": run["dark"], "seeds": drops.get(SEEDS, 0), "drops": drops,
               "seconds": round(time.time() - run["started"], 1), "tick_speed_reset": Scene.setTickSpeed(1),
               "items_removed": Scene.removeEntities(low, high, dim, Scene.ITEM_ENTITY)}
-    Scene.restore(run["saved"], dim)
+    result["not_restored"] = Scene.restore(run["saved"], dim)
     return result

@@ -162,7 +162,7 @@ def testTheSelfTestPassesWhenEverythingWorks():
     assert start["mode"] == [1, 1] and "p1" in level.creative, "种完当场切回创造模式（别留到 collect：生存模式会挨打）"
     _ripen(start)
     collect = SelfTest.mcdk_test_stem_collect()
-    assert collect["ok"], collect["checks"]
+    assert collect["ok"] and collect["not_restored"] == [], (collect["checks"], collect["not_restored"])
     assert ("command", "/gamerule randomtickspeed 1") in level.tips and level.hands["p1"]["newItemName"] == "minecraft:stick"
     assert level.nameAt((26, 65, 37)) == "minecraft:air" and level.nameAt((26, 64, 38)) == "minecraft:air", "场地换回原样"
     assert SelfTest.mcdk_test_stem_collect()["error"] == "not started"

@@ -3,6 +3,7 @@
 
 不会自动运行，没有 RPC 端点。场景摆在第一个玩家头顶上空 HEIGHT 格（Debug/GrowthScene：原来的方块记下、collect 时放回去；摆完逐格读回，
 有一格不对就整个收回、报 not_placed，不往下做——进世界的头几秒、离玩家太远时写方块会悄悄失败，过一会儿再调）。三个自检别同时跑。
+三个 collect（和报 not_placed、收回了的 start）的返回里 not_restored 是没放回去的格子（GrowthScene.restore，按方块状态；不影响 ok）。
 FarmBlockToDirtBlockServerEvent 的 setBlockType（2026-12-09 实机）：0 玩家踩坏；1 自然干掉和生物踩坏都是它（Shared/Rules/FarmlandTrample）。
 每一项的 events 按 setBlockType 分开数场景那块地上来的事件；above 是那一刻 FarmlandKeep.creaturesAbove 读到的上面那一格里的生物：
 with_creatures（上面有生物的事件几个）、speeds（这些生物的竖直速度按值数个数，取三位）、feet（脚离耕地那一格底面多高，取三位）、
@@ -97,8 +98,7 @@ def _begin(case, plan, boxes, dim, extra):
         return {"case": case, "ok": False, "error": "already running: %s" % sorted(_run)}
     saved, wrong = Scene.build(plan, dim)
     if wrong:
-        Scene.restore(saved, dim)
-        return {"case": case, "ok": False, "error": "not_placed", "wrong": wrong[:6]}
+        return {"case": case, "ok": False, "error": "not_placed", "wrong": wrong[:6], "not_restored": Scene.restore(saved, dim)}
     _events["boxes"], _events["dim"], _events["notes"] = boxes, dim, {}
     _run[case] = dict(extra, saved=saved, dim=dim, started=time.time())
     return None
@@ -157,7 +157,7 @@ def mcdk_test_farmland_dry_collect():
               "ok": cabbages == full and cabbage["ground"].get(FARMLAND) == full
               and wheat["crop"].get(WHEAT) == full and wheat["ground"].get(FARMLAND) == full,
               "exercised": events.get("1", 0) > 0}
-    Scene.restore(run["saved"], dim)
+    result["not_restored"] = Scene.restore(run["saved"], dim)
     return result
 
 
@@ -209,7 +209,7 @@ def mcdk_test_farmland_trample_collect():
     result = {"case": "farmland_trample_collect", "patches": patches, "waiting": FarmlandKeep.waiting(), "items_removed": removed,
               "seconds": round(time.time() - run["started"], 1), "ok": all(report["ok"] for report in patches.values()),
               "exercised": all(report["trampled"] > 0 for report in patches.values())}
-    Scene.restore(run["saved"], dim)
+    result["not_restored"] = Scene.restore(run["saved"], dim)
     return result
 
 
@@ -239,5 +239,5 @@ def mcdk_test_farmland_standing_collect():
               "above": above, "waiting": FarmlandKeep.waiting(), "seconds": round(time.time() - run["started"], 1),
               "tick_speed_reset": Scene.setTickSpeed(1), "items_removed": _clearUp(run, [(x0, z0)], y, dim),
               "ok": cabbages == PATCH * PATCH, "exercised": above.get("with_creatures", 0) > 0}
-    Scene.restore(run["saved"], dim)
+    result["not_restored"] = Scene.restore(run["saved"], dim)
     return result

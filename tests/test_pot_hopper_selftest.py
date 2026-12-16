@@ -192,6 +192,7 @@ def testTheSelfTestPassesWhenTheEngineFollowsTheJsonAsRead():
     assert early["error"] == "too early"
     failed = [(rig["label"], rig["checks"], rig["slots"], rig["hoppers"]) for rig in collected["rigs"] if not rig["ok"]]
     assert collected["ok"] is True and not failed, failed
+    assert collected["not_restored"] == [], collected["not_restored"][:5]
     rigs = dict((rig["label"], rig) for rig in collected["rigs"])
     assert rigs["top_food"]["face_reading"] == "container_face"
     assert rigs["top_food"]["events"]["push"] and set(rigs["top_food"]["events"]["push"]) <= set(range(6)), rigs["top_food"]["events"]
