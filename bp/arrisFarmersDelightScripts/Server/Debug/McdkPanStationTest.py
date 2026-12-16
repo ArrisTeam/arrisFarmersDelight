@@ -10,6 +10,7 @@
 """
 import time
 
+from . import SceneUndo
 from .. import HandFrying, PanLook
 from ..Helpers.Engine import compFactory, levelId, serverApi, GetBlockEntityData, ItemPosType
 
@@ -57,6 +58,7 @@ def mcdk_test_pan_station():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     pos = (int(x) + 3, int(y), int(z) + 2)
     blockInfo = compFactory.CreateBlockInfo(levelId)
+    scene = [(cell, SceneUndo.snapshot(cell, dim)) for cell in ((pos[0], pos[1] - 1, pos[2]), pos)]
     blockInfo.SetBlockNew((pos[0], pos[1] - 1, pos[2]), {"name": "minecraft:magma"}, 0, dim)
     blockInfo.SetBlockNew(pos, {"name": "arris:skillet"}, 0, dim)
     data = GetBlockEntityData(dim, pos)
@@ -98,6 +100,6 @@ def mcdk_test_pan_station():
     data["cookingDict"] = None                      # 不然拆锅时牛肉会掉出来
     data["panFrying"] = None
     HandFrying.forget(dim, pos)
-    blockInfo.SetBlockNew(pos, {"name": "minecraft:air"}, 0, dim)
-    blockInfo.SetBlockNew((pos[0], pos[1] - 1, pos[2]), {"name": "minecraft:air"}, 0, dim)
-    return {"case": "pan_station", "checks": checks, "ok": all(checks.values()), "duration_ms": int((time.time() - started) * 1000)}
+    failed = SceneUndo.restore(scene, dim)              # 原来的方块（方块名 + 方块状态）；原来一律换成空气
+    return {"case": "pan_station", "checks": checks, "ok": all(checks.values()), "not_restored": failed,
+            "duration_ms": int((time.time() - started) * 1000)}

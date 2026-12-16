@@ -88,7 +88,7 @@ def _setUp():
 
 def testTheSelfTestRunsEndToEndAndRestoresEverything():
     _setUp()
-    world.setBlock(12, 94, 21, "minecraft:dirt")
+    world.setBlock(12, 94, 21, "minecraft:dirt", states={"dirt_type": "coarse"}, aux=1)    # 砂土：收场时按方块状态放回（SceneUndo），不按 aux
     start = T.mcdk_test_tomato_knock_start()
     assert start["ok"] is True and start["floor"] == (10, 94, 20), start
     assert world.modes["p1"] == 0 and world.blockName(12, 94, 21) == T.STONE, "切到生存、地面铺好"
@@ -98,6 +98,7 @@ def testTheSelfTestRunsEndToEndAndRestoresEverything():
     world.runTimers()                                                       # 再过 0.8 秒：记位置、还原
     assert world.modes["p1"] == 1 and world.feet["p1"] == (10.3, 64.0, 20.7), "切回原来的模式、放回原处"
     assert world.destroyed == ["mob1"] and world.blockName(12, 94, 21) == "minecraft:dirt" and world.blockName(13, 94, 20) == "minecraft:air"
+    assert world.blocks[(0, 12, 94, 21)]["states"] == {"dirt_type": "coarse"}, "按方块状态放回"
     result = T.mcdk_test_tomato_knock_collect()
     assert result["ok"] is True, result
     assert sorted(result["damage_events"]) == [("minecraft:pig", T.RottenTomato.ITEM, True), ("minecraft:player", T.RottenTomato.ITEM, False)]

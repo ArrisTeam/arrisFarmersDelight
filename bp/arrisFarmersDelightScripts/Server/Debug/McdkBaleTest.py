@@ -43,6 +43,7 @@ collect 返回：
 """
 import math
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType
 from ...Shared.Rules import BaleFacing
 
@@ -85,7 +86,7 @@ def mcdk_test_bale_start():
     cases = _cases((int(math.floor(home[0])) + EAST, int(math.floor(home[1])) + ABOVE, int(math.floor(home[2]))))
     cells = [cell for _block, _face, stone, _cell in cases for cell in [stone] + [(stone[0] + dx, stone[1] + dy, stone[2] + dz)
                                                                                     for dx, dy, dz in _OFFSETS]]
-    original = [(pos, _name(pos, dim)) for pos in cells]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos in cells]
     for pos in cells:
         _put(pos, AIR, dim)
     for _block, _face, stone, _cell in cases:
@@ -93,8 +94,7 @@ def mcdk_test_bale_start():
     notPlaced = [stone for _block, _face, stone, _cell in cases if _name(stone, dim) != STONE]
     notPlaced += [pos for pos in cells if pos not in [case[2] for case in cases] and _name(pos, dim) != AIR]
     if notPlaced:
-        for pos, name in original:
-            _put(pos, name, dim)
+        SceneUndo.restore(original, dim, inOrder=True)
         return {"case": "bale_start", "ok": False, "not_placed": notPlaced[:5]}
     flying = compFactory.CreateFly(playerId).IsPlayerFlying() is True
     compFactory.CreateFly(playerId).ChangePlayerFlyState(True)
@@ -160,8 +160,7 @@ def mcdk_test_bale_collect():
         ok = ok and good
     props, propsOk = _props()
     aux = _auxFacts()
-    for pos, name in run["original"]:
-        _put(pos, name, dim)
+    SceneUndo.restore(run["original"], dim, inOrder=True)
     return {"case": "bale", "ok": ok, "cells": cells, "props": props, "props_ok": propsOk, "aux": aux}
 
 

@@ -54,6 +54,26 @@ def testTheSelfTestRunsStartToCollectAndAllChecksPassWhenTheEngineIsKind():
     assert fake.world.blocks[(0, POS)] == "minecraft:air" and F.groundItems() == [], "还原干净，没有东西掉到地上"
 
 
+def testTheCellComesBackByBlockStates():
+    """自检摆炉灶的那一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下之前换上）：collect 按方块状态放回（SceneUndo），
+    原来一律换成空气。"""
+    import undokit
+
+    def put(pos, dim):
+        fake.world.blocks[(dim, tuple(pos))] = undokit.LEAVES_NAME
+        fake.states[(dim, tuple(pos))] = dict(undokit.LEAVES)
+
+    def read(pos, dim):
+        return fake.world.blocks.get((dim, tuple(pos)), "minecraft:air"), dict(fake.states.get((dim, tuple(pos))) or {})
+    watch = undokit.Watch(F.potfake.load("Server.Debug.SceneUndo"), (put, read))
+    try:
+        started, collected = _run("sync", "now")
+    finally:
+        watch.close()
+    assert started["ok"] and collected["not_restored"] == [], collected.get("not_restored")
+    assert len(watch.cells) == 1 and not watch.wrong(), watch.wrong()
+
+
 def testTheLogShowsWhetherTheEventsCameBeforeOrAfterTheSwapReturned():
     started, collected = _run("sync", "now")
     before, after = _order(started["log"])

@@ -24,6 +24,7 @@ jump +2.332、sneak（投递按住 Shift）0.0。
 import math
 import time
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi
 from ...Shared.Rules import RopeClimb
 
@@ -44,15 +45,14 @@ def _put(pos, name, dim):
 
 def _build(cells, dim):
     """cells = [(pos, name)]：记下原来的方块再摆；返回 (原来的, 没摆上的)。"""
-    original = [(pos, _name(pos, dim)) for pos, _wanted in cells]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos, _wanted in cells]
     for pos, name in cells:
         _put(pos, name, dim)
     return original, [(pos, name) for pos, name in cells if _name(pos, dim) != name]
 
 
 def _restore(original, dim):
-    for pos, name in original:
-        _put(pos, name, dim)
+    return SceneUndo.restore(original, dim, inOrder=True)
 
 
 def _base(playerId):

@@ -19,6 +19,7 @@
 """
 import time
 
+from . import SceneUndo
 from .. import HandGrill, StoveSwap
 from ..Helpers.Engine import GetBlockEntityData, compFactory, levelId, serverApi
 from ..Stove import InitStoveData
@@ -66,11 +67,13 @@ def mcdk_test_stove_swap_start(toUnlit=True):
     pos, dim = (int(x) + OFFSET[0], int(y), int(z) + OFFSET[1]), compFactory.CreateDimension(playerId).GetEntityDimensionId()
     start, goal = (LIT, UNLIT) if toUnlit else (UNLIT, LIT)
     info, states = compFactory.CreateBlockInfo(levelId), compFactory.CreateBlockState(levelId)
+    saved = [(pos, SceneUndo.snapshot(pos, dim))]
     info.SetBlockNew(pos, {"name": start}, 0, dim)
     states.SetBlockStates(pos, dict(states.GetBlockStates(pos, dim) or {}, direction=NORTH), dim)
     data = GetBlockEntityData(dim, pos)
     if not data:
-        return {"case": "stove_swap", "ok": False, "error": "放下的炉灶没有方块实体数据（SetBlockNew 之后还不在？）", "pos": pos}
+        return {"case": "stove_swap", "ok": False, "error": "放下的炉灶没有方块实体数据（SetBlockNew 之后还不在？）", "pos": pos,
+                "not_restored": SceneUndo.restore(saved, dim)}
     InitStoveData(data)
     data["0"] = {"itemDict": _item("minecraft:beef"), "cookTimer": 12.5}
     data["2"] = {"itemDict": _item("minecraft:chicken"), "cookTimer": 30}
@@ -85,7 +88,8 @@ def mcdk_test_stove_swap_start(toUnlit=True):
     swapped = StoveSwap.swap(dim, pos, goal)
     log.append(("swap_returned",))
     record = StoveSwap._swaps.get((dim, pos))
-    _run["swap"] = {"pos": pos, "dim": dim, "goal": goal, "before": before, "log": log, "originals": originals, "started": time.time()}
+    _run["swap"] = {"pos": pos, "dim": dim, "goal": goal, "before": before, "log": log, "originals": originals, "started": time.time(),
+                    "saved": saved}
     return {"case": "stove_swap_start", "ok": bool(swapped), "pos": pos, "from": start, "to": goal, "swap_returned": swapped, "log": list(log),
             "block_now": (info.GetBlockNew(pos, dim) or {}).get("name"), "entity_there_right_after": bool(GetBlockEntityData(dim, pos)),
             "data_pending_right_after": bool(record and record.data is not None), "direction_right_after": _direction(pos, dim),
@@ -124,5 +128,5 @@ def mcdk_test_stove_swap_collect():
     if data:
         InitStoveData(data)                          # 不然拆炉灶时烤位上的东西会掉出来
     HandGrill.forget(dim, pos)
-    compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": "minecraft:air"}, 0, dim)
+    result["not_restored"] = SceneUndo.restore(run["saved"], dim)      # 那一格原来的方块（方块名 + 方块状态）；原来一律换成空气
     return result

@@ -12,6 +12,7 @@
 import math
 import random
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi
 from ..Helpers.Fx import ToAllPlayerBurst
 from ...Shared.Rules import Composter as ComposterRules
@@ -27,7 +28,7 @@ def _composterTick(level):
     if run is None:
         return
     if level > ComposterRules.READY:
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(run["pos"], {"name": run["original"], "aux": 0}, 0, run["dim"])
+        SceneUndo.place(run["pos"], run["original"], run["dim"])
         _run.pop("composter")
         return
     states = compFactory.CreateBlockState(levelId).GetBlockStates(run["pos"], run["dim"]) or {}
@@ -49,7 +50,7 @@ def mcdk_test_composter_fill_show():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     x, y, z = compFactory.CreatePos(playerId).GetFootPos()
     pos = (int(math.floor(x)), int(math.floor(y)), int(math.floor(z)) + 3)
-    original = (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name") or "minecraft:air"
+    original = SceneUndo.snapshot(pos, dim)
     compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": "minecraft:composter", "aux": 0}, 0, dim)
     if (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name") != "minecraft:composter":
         return {"case": "composter_fill_show", "ok": False, "not_placed": [pos]}

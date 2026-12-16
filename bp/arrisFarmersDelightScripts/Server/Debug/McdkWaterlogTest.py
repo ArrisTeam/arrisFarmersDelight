@@ -22,6 +22,7 @@ collect 返回：cells 每一格的 placed / liquid、拆完以后那一格的 a
 """
 import math
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetEngineTypeStr
 
 ABOVE, EAST, GAP, NEAR = 12, 3, 2, 3
@@ -67,13 +68,12 @@ def mcdk_test_waterlog_start():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     cells = _cells((int(math.floor(home[0])) + EAST, int(math.floor(home[1])) + ABOVE, int(math.floor(home[2]))))
     scene = _scene(cells)
-    original = [(pos, _name(pos, dim)) for pos, _wanted in scene]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos, _wanted in scene]
     for pos, name in scene:
         _put(pos, name, dim)
     notPlaced = [(pos, name) for pos, name in scene if _name(pos, dim) != name]
     if notPlaced:
-        for pos, name in original:
-            _put(pos, name, dim)
+        SceneUndo.restore(original, dim, inOrder=True)
         return {"case": "waterlog_start", "ok": False, "not_placed": notPlaced[:5]}
     flying = compFactory.CreateFly(playerId).IsPlayerFlying() is True
     compFactory.CreateFly(playerId).ChangePlayerFlyState(True)
@@ -136,7 +136,6 @@ def mcdk_test_waterlog_collect():
             row["ok"] = row["placed"] == block and row["liquid"] == WATER and row["after"] == WATER
     compFactory.CreatePos(run["player"]).SetFootPos(run["home"])
     compFactory.CreateFly(run["player"]).ChangePlayerFlyState(run["flying"])
-    for pos, name in run["original"]:
-        _put(pos, name, dim)
+    SceneUndo.restore(run["original"], dim, inOrder=True)
     cleared = _clearDrops(run["cells"], dim)
     return {"case": "waterlog", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared}

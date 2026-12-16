@@ -548,6 +548,31 @@ def testTheInGameSelfTestRunsCleanAgainstTheFakeEngine():
     assert result["checks"]["library_cannot_take"] and result["checks"]["tossed_once"] and result["checks"]["taken"] and result["checks"]["save_shape"]
 
 
+def testTheInGameSelfTestPutsTheTwoCellsBackByBlockStates():
+    """自检摆煎锅、岩浆块的两格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下之前换上）：做完按方块状态放回（SceneUndo），
+    原来一律换成空气。"""
+    import undokit
+    manager, _ = P.setup()
+    P.exposeManager(manager)
+    fake.world.players["a"]["pos"] = (10.5, 64.0, 8.5)
+    selftest = P.potfake.load("Server.Debug.McdkPanStationTest")
+    selftest.time = P.potfake.Clock(fake.world)
+
+    def put(pos, dim):
+        fake.world.blocks[(dim, tuple(pos))] = undokit.LEAVES_NAME
+        P.STATES[(dim, tuple(pos))] = dict(undokit.LEAVES)
+
+    def read(pos, dim):
+        return fake.world.blocks.get((dim, tuple(pos)), "minecraft:air"), dict(P.STATES.get((dim, tuple(pos))) or {})
+    watch = undokit.Watch(P.potfake.load("Server.Debug.SceneUndo"), (put, read))
+    try:
+        result = selftest.mcdk_test_pan_station()
+    finally:
+        watch.close()
+    assert result["ok"] and result["not_restored"] == [], result
+    assert len(watch.cells) == 2 and not watch.wrong(), watch.wrong()
+
+
 def testTheSelfTestSkipsWithoutThePrerequisite():
     manager, _ = P.setup()
     import sys

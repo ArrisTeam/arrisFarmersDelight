@@ -24,6 +24,7 @@ fire / fire_tick / lava / magma，3.9 读的代码，对得上）、GetComponent
 """
 import math
 
+from . import SceneUndo
 from ..EventRegistry import registerHandler
 from ..Helpers.Engine import compFactory, levelId, serverApi, System, DestroyEntity, GetEngineTypeStr
 from ...Shared.Rules import StoveBurn
@@ -117,8 +118,7 @@ def _finish():
     game.SetGameDifficulty(run["difficulty"])
     for who in ("pig", "strider"):
         DestroyEntity(run["who"][who])
-    for pos, name in run["original"]:
-        _put(pos, name, run["dim"])
+    SceneUndo.restore(run["original"], run["dim"], inOrder=True)
     run["done"] = True
 
 
@@ -135,8 +135,7 @@ def _undo(original, dim, spawned):
     for entityId in spawned:
         if entityId:
             DestroyEntity(entityId)
-    for pos, name in original:
-        _put(pos, name, dim)
+    SceneUndo.restore(original, dim, inOrder=True)
 
 
 def mcdk_test_stove_burn_start():
@@ -148,7 +147,7 @@ def mcdk_test_stove_burn_start():
     home = tuple(compFactory.CreatePos(playerId).GetFootPos())
     x, y, z = int(math.floor(home[0])), int(math.floor(home[1])) + ABOVE, int(math.floor(home[2]))
     layout = _layout(x, y, z)
-    original = [(pos, _name(pos, dim)) for pos, _block in layout]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos, _block in layout]
     notPlaced = []
     for pos, name in layout:
         _put(pos, name, dim)

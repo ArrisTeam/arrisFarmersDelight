@@ -36,9 +36,13 @@ def _liquid(self, pos, dim=0):
 potfake.Comp.GetLiquidBlock = _liquid
 
 
+STATES = {}         # (维度, 坐标) -> 方块状态（GetBlockStates / SetBlockStates；SetBlockNew 放下的是缺省、空的）
+
+
 def _setBlockNew(self, pos, blockDict, handling=0, dim=0, *rest):
     """游戏内自检要放方块：煎锅顺带建出方块实体数据。"""
     fake.world.blocks[(dim, tuple(pos))] = blockDict["name"]
+    STATES.pop((dim, tuple(pos)), None)
     if blockDict["name"] == "arris:skillet":
         fake.blockEntities[(dim, tuple(pos))] = potfake.BEData()
     return True
@@ -54,7 +58,21 @@ def _setAllItems(self, changes):
     return True
 
 
+def _getBlockNew(self, pos, dim=-1):
+    return {"name": fake.world.blocks.get((dim, tuple(pos)), "minecraft:air"), "aux": 0}
+
+
+def _getBlockStates(self, pos, dim=-1):
+    return dict(STATES.get((dim, tuple(pos))) or {})
+
+
+def _setBlockStates(self, pos, states, dim=-1):
+    STATES[(dim, tuple(pos))] = dict(states)
+    return True
+
+
 potfake.Comp.SetBlockNew, potfake.Comp.GetPlayerAllItems, potfake.Comp.SetPlayerAllItems = _setBlockNew, _allItems, _setAllItems
+potfake.Comp.GetBlockNew, potfake.Comp.GetBlockStates, potfake.Comp.SetBlockStates = _getBlockNew, _getBlockStates, _setBlockStates
 
 
 def exposeManager(manager):

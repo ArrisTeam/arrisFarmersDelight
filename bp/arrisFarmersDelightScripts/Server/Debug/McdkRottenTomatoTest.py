@@ -30,6 +30,7 @@ tomato_dropped（出来的是装着烂番茄的掉落物）。ok 只看对照：
 """
 import math
 
+from . import SceneUndo
 from ..EventRegistry import registerHandler
 from ..Helpers.Engine import compFactory, levelId, serverApi, System, DestroyEntity, GetEngineTypeStr
 from ...Shared.Rules import RottenTomato
@@ -61,8 +62,7 @@ def _name(pos, dim):
 
 
 def _restore(run):
-    for pos, name in run["original"]:
-        _put(pos, name, run["dim"])
+    return SceneUndo.restore(run["original"], run["dim"], inOrder=True)
 
 
 def _shoot(spawnerId, target, height):
@@ -99,7 +99,7 @@ def mcdk_test_tomato_knock_start():
     home = tuple(compFactory.CreatePos(playerId).GetFootPos())
     x, y, z = int(math.floor(home[0])), int(math.floor(home[1])) + ABOVE, int(math.floor(home[2]))
     cells = [(x + dx, y, z + dz) for dx in range(LENGTH) for dz in range(WIDTH)]
-    original = [(pos, _name(pos, dim)) for pos in cells]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos in cells]
     run = {"player": playerId, "dim": dim, "home": home, "original": original, "mode": compFactory.CreateGame(levelId).GetPlayerGameType(playerId),
            "events": [], "done": False}
     notPlaced = []
@@ -203,7 +203,7 @@ def mcdk_test_tomato_dispense_start():
     x, y, z = int(math.floor(home[0])), int(math.floor(home[1])) + ABOVE, int(math.floor(home[2])) + 6
     cells = dict((key, (x + 2 + 4 * k, y, z)) for k, (key, _item) in enumerate(DISPENSE_CASES))
     touched = [pos for cell in cells.values() for pos in (cell, (cell[0], cell[1], cell[2] - 1))]
-    run = {"dim": dim, "cells": cells, "original": [(pos, _name(pos, dim)) for pos in touched], "added": dict((key, []) for key in cells),
+    run = {"dim": dim, "cells": cells, "original": [(pos, SceneUndo.snapshot(pos, dim)) for pos in touched], "added": dict((key, []) for key in cells),
            "left": {}, "done": False}
     problems = []
     for key, itemName in DISPENSE_CASES:

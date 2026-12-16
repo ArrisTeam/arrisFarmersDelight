@@ -14,6 +14,7 @@ collect 返回：damage {方块: 掉了几点血}；ok：石头掉 S 点（引�
 """
 import math
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi
 
 FALLS = ("arris:straw_bale", "arris:rice_bale", "minecraft:stone")
@@ -57,8 +58,7 @@ def _record(k):
     _heal(playerId)
     compFactory.CreatePlayer(playerId).SetPlayerGameType(1)
     compFactory.CreatePos(playerId).SetFootPos(run["home"])
-    for pos, name in run["original"]:
-        _put(pos, name, run["dim"])
+    SceneUndo.restore(run["original"], run["dim"], inOrder=True)
     run["done"] = True
 
 
@@ -69,15 +69,14 @@ def mcdk_test_bale_fall_start():
     home = compFactory.CreatePos(playerId).GetFootPos()
     x, y, z = int(math.floor(home[0])), int(math.floor(home[1])) + ABOVE, int(math.floor(home[2]))
     cells = [(x + EAST + GAP * k, y, z) for k in range(len(FALLS))]
-    original = [(pos, (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name") or "minecraft:air") for pos in cells]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos in cells]
     notPlaced = []
     for pos, name in zip(cells, FALLS):
         _put(pos, name, dim)
         if (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}).get("name") != name:
             notPlaced.append((pos, name))
     if notPlaced:
-        for pos, name in original:
-            _put(pos, name, dim)
+        SceneUndo.restore(original, dim, inOrder=True)
         return {"case": "bale_fall_start", "ok": False, "not_placed": notPlaced}
     compFactory.CreatePlayer(playerId).SetPlayerGameType(0)
     compFactory.CreateFly(playerId).ChangePlayerFlyState(False)

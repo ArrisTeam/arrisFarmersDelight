@@ -101,7 +101,7 @@ def testTheSelfTestRunsEndToEndAndPutsTheWorldBack():
     Registry.registerHandler("DamageEvent", priority=-100)(T._noteStoveHurts)
     world.addPlayer("p1")
     world.feet["p1"] = (10.3, 64.0, 20.7)
-    world.setBlock(12, 94, 20, "minecraft:dirt")
+    world.setBlock(12, 94, 20, "minecraft:dirt", states={"dirt_type": "coarse"}, aux=1)    # 砂土：收场时按方块状态放回（SceneUndo），不按 aux
     start = T.mcdk_test_stove_burn_start()
     assert start["ok"] is True and start["stoves"] == [(12, 94, 20), (16, 94, 20), (20, 94, 20)], start
     assert world.modes["p1"] == 0 and world.game == {"regen": False, "difficulty": T.EASY} and world.feet["p1"] == (12.5, 95.0, 20.5)
@@ -118,6 +118,7 @@ def testTheSelfTestRunsEndToEndAndPutsTheWorldBack():
     world.runTimers()                                                       # 4 秒：再记一次、全部还原
     assert world.modes["p1"] == 1 and world.game == {"regen": True, "difficulty": 0} and world.feet["p1"] == (10.3, 64.0, 20.7)
     assert sorted(world.destroyed) == ["pig1", "strider1"] and world.blockName(12, 94, 20) == "minecraft:dirt" and world.blockName(16, 97, 20) == "minecraft:air"
+    assert world.blocks[(0, 12, 94, 20)]["states"] == {"dirt_type": "coarse"}, "按方块状态放回"
     assert world.effects2["p1"] == set()
     result = T.mcdk_test_stove_burn_collect()
     assert result["ok"] is True, result
