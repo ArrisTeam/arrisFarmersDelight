@@ -18,9 +18,12 @@
     return T.mcdk_test_feast_support_start()     # 摆场地，核对摆上了没有（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）
     return T.mcdk_test_feast_support_break()     # 换掉下面那格、两次放置；返回 used（PlayerUseItemToPos 的返回）
     return T.mcdk_test_feast_support_collect()   # 读每一格、附近新掉的东西（名字 x 数量），还原场地和手上的东西
-collect 的返回：cases 里每一项 cell（那一格现在的方块名）、drops、expect、ok；顶上的 ok = 每一项都 ok（掉落只核 ham 的碗和骨头、pie 什么都不掉）。
+collect 的返回：cases 里每一项 cell（那一格现在的方块名）、drops、expect、ok；顶上的 ok = 每一项都 ok（掉落只核 ham 的碗和骨头、pie 什么都不掉）；
+not_restored：没放回去的格子（SceneUndo，不影响 ok）。start 摆不上时也还原，返回里同样有 not_restored。
 2026-12-09 实机：除了 ham（那时期望只写了碗）都过了；ham 掉的是 1 根骨头 + 1 个碗，和 JE 的战利品表一样，期望照它改了。
 place_side / pie_side 两项那次 PlayerUseItemToPos 回 False、西边那格还是空气（同一次 place_top 回 True、放上去了）。
+2026-12-17 第五轮实机：ham 照样掉骨头 + 碗，碗落在 +z 隔壁那一格（火腿那格往 +z 1.34 格），可搜掉落物的终点是坐标、终点那一格不在里面，
+碗没数到、也没收走，ham 报不 ok。之后照 McdkPistonTest._items 终点每个方向加 1，_near 在 z 方向认这一排前后各一格（那边没有别的项）。
 
 寻路当障碍（JE 的 FeastBlock / PieBlock / BasketBlock isPathfindable 假，方块 JSON 写 netease:pathable false；对照表 B-216、B-243）
 只把引擎认下的值读回来，生物真的绕不绕没量：
@@ -64,7 +67,9 @@ def _set(pos, name, dim):
 
 
 def _items(row, dim):
-    found = compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, row[0], row[1], dim) or []
+    """row 两头那两格之间的掉落物，两头那两格也算：GetEntitiesInSquareArea 的终点是坐标，每个方向加 1 才含终点那一格（照 McdkPistonTest._items）。"""
+    low, high = row
+    found = compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, low, (high[0] + 1, high[1] + 1, high[2] + 1), dim) or []
     return set(entityId for entityId in found if GetEngineTypeStr(entityId) == "minecraft:item")
 
 
@@ -110,8 +115,9 @@ def mcdk_test_feast_support_start():
                 missing.append((case[0], cell, name, _block(cell, dim)["name"]))
     _run["feast"] = run
     if missing:
-        _restore(_run.pop("feast"))
-        return {"case": "feast_support_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing}
+        failed = _restore(_run.pop("feast"))
+        return {"case": "feast_support_start", "ok": False, "error": "场景没摆上（进世界头几秒、离玩家太远时 SetBlockNew 会悄悄失败）", "missing": missing,
+                "not_restored": failed}
     return {"case": "feast_support_start", "ok": True, "positions": run["positions"], "break_after_seconds": 1}
 
 
@@ -145,20 +151,23 @@ def _drops(entityIds):
 
 
 def _near(entityIds, pos):
+    """落在这一项附近的掉落物：x 方向到两边隔壁那一格的一半（相邻两项隔 2 格，各管一半），z 方向是这一排前后各一格（和 _items 搜的一样宽）。"""
     found = []
     for entityId in entityIds:
         at = compFactory.CreatePos(entityId).GetPos()
-        if at and abs(at[0] - pos[0] - 0.5) <= 1.0 and abs(at[2] - pos[2] - 0.5) <= 1.0:
+        if at and abs(at[0] - pos[0] - 0.5) <= 1.0 and abs(at[2] - pos[2] - 0.5) <= 1.5:
             found.append(entityId)
     return found
 
 
 def _restore(run):
+    """放回原来的方块（方块名 + 方块状态）和手上的东西，收掉这一排新掉的东西；返回没放回去的格子。"""
     dim = run["dim"]
-    SceneUndo.restore(run["saved"], dim)
+    failed = SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(run["player"], run["hand"])
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_feast_support_collect():
@@ -176,7 +185,7 @@ def mcdk_test_feast_support_collect():
         cases[case[0]] = {"cell": cell, "drops": drops, "expect": case[6], "expect_drops": case[7], "ok": cell == case[6] and dropsOk}
     result = {"case": "feast_support_collect", "ok": all(case["ok"] for case in cases.values()), "cases": cases,
               "used": run.get("used"), "seconds": round(time.time() - run["started"], 1)}
-    _restore(run)
+    result["not_restored"] = _restore(run)                 # 按方块状态放回（SceneUndo）；没放回去的格子列在这里，不影响 ok
     return result
 
 

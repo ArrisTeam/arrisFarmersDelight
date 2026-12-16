@@ -8,7 +8,8 @@
     return T.mcdk_test_composter_hopper_collect()   # 约 6 秒后：读三个堆肥桶的层数、漏斗里还剩几个，还原场地
     第一个玩家头顶上方 30 格摆一排三个空堆肥桶，各自正上方一个朝下的漏斗，漏斗里放 8 个：卷心菜（物品 JSON 写了 netease:compostable）、
     小麦种子（原版的，对照）、野生胡萝卜（方块物品，没有物品 JSON，写不了这个键）。没摆全（方块没放上、漏斗里读不到放进去的）就还原、直接返回 ok False。
-    collect 返回每一格：hopper_left（漏斗里还剩几个）、level（堆肥桶的层数）。
+    collect 返回每一格：hopper_left（漏斗里还剩几个）、level（堆肥桶的层数）；not_restored：收场没放回去的格子（SceneUndo，不影响 ok；
+    start 没摆全、还原了的那次也有）。
     算过的标准（ok）：卷心菜、小麦种子两格漏斗里都少了、堆肥桶都涨了（漏斗每 0.4 秒送一件，6 秒能送完）。野生胡萝卜那格只记不算
     （送不进去、一直 8 个、0 层：引擎的堆肥桶只认物品组件 / 写死的表 / 旧格式的 netease:compostable，见 docs/ARCHITECTURE.md）。
     2026-12-10 主会话实机：ok。卷心菜那格漏斗 8 -> 0、堆肥桶到了 8 层（满、能取）；小麦种子 8 -> 0、1 层；野生胡萝卜 8 个一个没少、0 层（和推断的一样）。
@@ -19,6 +20,7 @@
     卷心菜的物品 JSON 写了 netease:compostable 以后，引擎自己的堆肥桶也认它了：脚本（Server/Storage.py）在方块使用里置了 cancel，
     引擎的那一份就不该再收——收了就是一下扣两个、可能一下涨两层。
     返回 steps [(手里少了几个, 层数涨了几层)]；ok：每下都正好少 1 个、涨 0 或 1 层（到 7 层就不收了，之后的每下少 0 个、涨 0 层也算对）。
+    not_restored 同上（那一格没放回去才有东西，不影响 ok）。
     2026-12-10 主会话实机：ok。6 下每下正好少 1 个，层数涨 [0, 1, 0, 0, 1, 0]；返回里的 used 全是 False（PlayerUseItemToPos 返回 False），
     脚本的处理照跑（ServerBlockUseEvent 照来）。
 """
@@ -98,8 +100,7 @@ def mcdk_test_composter_hopper_start():
     if problems:
         for composter, hopper in cells:
             _clearHopper(hopper, dim)
-        _restore(original, dim)
-        return {"case": "composter_hopper_start", "ok": False, "not_placed": problems}
+        return {"case": "composter_hopper_start", "ok": False, "not_placed": problems, "not_restored": _restore(original, dim)}
     _run["hopper"] = {"dim": dim, "cells": cells, "original": original}
     return {"case": "composter_hopper_start", "ok": True, "cells": cells, "collect_after": 6}
 
@@ -112,9 +113,9 @@ def mcdk_test_composter_hopper_collect():
     for (key, itemName), (composter, hopper) in zip(CASES, run["cells"]):
         result[key] = {"hopper_left": _left(hopper, dim), "level": _level(composter, dim)}
         _clearHopper(hopper, dim)
-    _restore(run["original"], dim)
+    failed = _restore(run["original"], dim)
     fed = [key for key in ("cabbage", "wheat_seeds") if result[key]["hopper_left"] < COUNT and (result[key]["level"] or 0) > 0]
-    return {"case": "composter_hopper", "ok": len(fed) == 2, "cells": result}
+    return {"case": "composter_hopper", "ok": len(fed) == 2, "cells": result, "not_restored": failed}
 
 
 def mcdk_test_composter_click():
@@ -129,8 +130,7 @@ def mcdk_test_composter_click():
     _put(pos, COMPOSTER, 0, dim)
     _setLevel(pos, 1, dim)
     if _block(pos, dim)["name"] != COMPOSTER or _level(pos, dim) != 1:
-        SceneUndo.place(pos, original, dim)
-        return {"case": "composter_click", "ok": False, "not_placed": [pos]}
+        return {"case": "composter_click", "ok": False, "not_placed": [pos], "not_restored": _restore([(pos, original)], dim)}
     hand = GetCarriedItem(playerId, True)
     game = compFactory.CreateGame(levelId)
     mode = game.GetPlayerGameType(playerId)
@@ -147,6 +147,6 @@ def mcdk_test_composter_click():
         compFactory.CreatePlayer(playerId).SetPlayerGameType(mode)
         ResetPlayerUsedCD(playerId)
         SetCarriedItem(playerId, hand or {"newItemName": "minecraft:air", "count": 0})
-        SceneUndo.place(pos, original, dim)
+        failed = _restore([(pos, original)], dim)
     ok = all((took == 1 and rose in (0, 1)) if before < 7 else (took == 0 and rose == 0) for took, rose, before in steps)
-    return {"case": "composter_click", "ok": ok, "steps": [step[:2] for step in steps], "used": used}
+    return {"case": "composter_click", "ok": ok, "steps": [step[:2] for step in steps], "used": used, "not_restored": failed}

@@ -303,6 +303,7 @@ def testTheComposterSelfTestLoadsAndGivesUpCleanlyWhenTheSceneIsNotThere():
     finally:
         world._BlockInfo = baseBlockInfo
     assert result["ok"] is False and result["not_placed"] == [(3, 94, 0)] and world.blockName(3, 94, 0) == "minecraft:dirt"
+    assert result["not_restored"] == [], result
 
 
 if __name__ == "__main__":

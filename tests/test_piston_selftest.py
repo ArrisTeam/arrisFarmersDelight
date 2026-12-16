@@ -207,7 +207,8 @@ def testTheSelfTestRunsStartToCollectAndEveryRigPassesWithThePistonHandler():
 
 
 def testTheSceneIsPutBackAndTheDropsAreGone():
-    _play()
+    collected = _play()[2]
+    assert collected["not_restored"] == [], collected["not_restored"][:5]
     assert dict((key[1:], block["name"]) for key, block in world.blocks.items()) == {TERRAIN: "minecraft:dirt"}, sorted(world.blocks)[:5]
     assert not CONTAINERS.get((0,) + TERRAIN), "锅里那份菜清掉了"
     assert T._run == {}, "跑完不留状态，可以再跑"

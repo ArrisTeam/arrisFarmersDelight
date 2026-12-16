@@ -15,7 +15,7 @@
 另挂一个记数的处理函数，排在 Server/Pistons.OnPistonAction（优先级 0）之后，看得到它取消没有。collect 返回里：
 - rigs：每一套的 cells（活塞、上一格、上两格的方块名）对 expected，drops（附近的掉落物"名字 x 数量"），events / cancelled（这个活塞来了几次事件、
   其中几次被取消了），first（每种动作第一次事件 blockList 上的方块名），缩回那一排的 head_at_load（放方块时活塞头那一格，不是空气才算伸出来了）；
-- contents：厨锅 7 号格、煎锅里的东西推之前 / 之后；slime：粘液块那一套；
+- contents：厨锅 7 号格、煎锅里的东西推之前 / 之后；slime：粘液块那一套；not_restored：收场没放回去的格子（SceneUndo，不影响 ok）；
 - events_total / seconds / blocked_per_second：这段时间活塞事件一共几次、几秒，伸出那一排被挡住的活塞平均每个每秒几次（主会话量过约 10 次）；
 - handler_registered：注册表里有没有 Server.Pistons.OnPistonAction（没有 = 游戏里跑的是旧代码，要完整重启）。
 ok = 两排每一套都对（推不动的原地不动、事件全被取消，对照的被推走 / 拉回 / 推碎、事件没被取消，都没有掉落物）而且锅、煎锅里的东西还在。
@@ -216,15 +216,16 @@ def _slimeResult(slime, dim):
 
 
 def _restore(run, dim):
-    """清掉锅、煎锅里的东西（不然拆的时候掉出来），记下的原方块从上往下放回去，再删掉场景里的掉落物。"""
+    """清掉锅、煎锅里的东西（不然拆的时候掉出来），记下的原方块从上往下放回去，再删掉场景里的掉落物；返回没放回去的格子。"""
     compFactory.CreateItem(levelId).SpawnItemToContainer({}, RESULT_SLOT, run["potPos"], dim)
     data = GetBlockEntityData(dim, run["skilletPos"])
     if data:
         data["cookingDict"] = None
-    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)                # 从上往下
+    failed = SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)       # 从上往下
     for box in run["boxes"]:
         for entityId in _items(box, dim):
             DestroyEntity(entityId)
+    return failed
 
 
 def mcdk_test_piston_collect():
@@ -244,5 +245,5 @@ def mcdk_test_piston_collect():
     result = {"case": "piston_collect", "ok": all(rig["ok"] for rig in rigs) and contents["ok"], "rigs": rigs, "contents": contents,
               "slime": _slimeResult(run["slime"], dim), "events_total": run["events"], "seconds": round(seconds, 1),
               "blocked_per_second": round(sum(rig["events"] for rig in blocked) / float(len(blocked)) / seconds, 1)}
-    _restore(run, dim)
+    result["not_restored"] = _restore(run, dim)
     return result
