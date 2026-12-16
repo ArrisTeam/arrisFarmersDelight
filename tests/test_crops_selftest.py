@@ -1,0 +1,130 @@
+# -*- coding: utf-8 -*-
+# runner: both
+"""ext.crops 的游戏内自检（Server/Debug/McdkCropsTest）离线跑一遍：不是测接口本身（那在 test_extension_crops），是保证自检代码没有拼写错误、
+返回里的字段名和判定对得上文件头写的。假引擎是 tests/farmengine.py，再补上自检多用的几样：玩家和他脚下、掉落物实体（GetEngineActor /
+GetDroppedItem / 删掉）、SetBlockNew 旧方块处理 1 时照战利品表掉的东西（只做卷心菜、稻穗两样）、稻苗类放进水里液体层还是水
+（方块带 netease:water_source，实机见 docs/ARCHITECTURE.md 的含水一条）。"""
+from __future__ import print_function
+
+import fdtest
+import farmengine
+
+LEVEL = farmengine.Level()
+ENGINE, _FX, _ITEMS, _PLAYER = farmengine.install(LEVEL)
+FOOT = (20.5, 64.0, -30.5)
+WATER = "minecraft:water"
+LOOT = {"arris:cabbages_stage7": (("arris:cabbage", 1), ("arris:cabbage_seeds", 2)), "arris:rice_upper_crop_stage3": (("arris:rice_panicle", 1),)}
+WATERLOGGED = ("arris:rice_stage0", "arris:rice_stage3", "arris:rice_supporting")
+DROPS = {}                       # 掉落物实体 → (物品名, 个数, 维度, 脚下)
+REFUSED = set()                  # 写不上的格子（进世界头几秒、离玩家太远时实机会这样）
+
+
+class _ServerApi(object):
+    @staticmethod
+    def GetPlayerList():
+        return ["p1"]
+
+    @staticmethod
+    def GetEngineActor():
+        return dict((entityId, {"identifier": "minecraft:item", "dimensionId": drop[2]}) for entityId, drop in DROPS.items())
+
+
+_create = ENGINE.System.CreateEngineItemEntity
+
+
+def _spawn(itemDict, dimensionId, pos):
+    entityId = _create(itemDict, dimensionId, pos)
+    DROPS[entityId] = (itemDict["itemName"], itemDict.get("count", 1), dimensionId, tuple(pos))
+    return entityId
+
+
+_setBlockNew = farmengine._BlockInfo.SetBlockNew
+
+
+def _acting(self, pos, blockDict, handling=0, dimensionId=0, isLegacy=False, updateNeighbors=True):
+    if (dimensionId,) + tuple(pos) in REFUSED:
+        return False
+    before = LEVEL.nameAt(pos, dimensionId)
+    _setBlockNew(self, pos, blockDict, handling, dimensionId, isLegacy, updateNeighbors)
+    if before == WATER and blockDict["name"] in WATERLOGGED:
+        LEVEL.water.add((dimensionId,) + tuple(pos))
+    if handling == 1:
+        for name, count in LOOT.get(before, ()):
+            _spawn({"itemName": name, "count": count}, dimensionId, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5))
+    return True
+
+
+ENGINE.System.CreateEngineItemEntity = staticmethod(_spawn)
+farmengine._BlockInfo.SetBlockNew = _acting
+farmengine._Item.GetDroppedItem = lambda self, entityId, getUserData=False: {"newItemName": DROPS[entityId][0], "count": DROPS[entityId][1]}
+ENGINE.compFactory.CreatePos = lambda target: type("Pos", (object,), {"GetFootPos": staticmethod(
+    lambda: FOOT if target == "p1" else DROPS[target][3])})()
+ENGINE.compFactory.CreateDimension = lambda target: type("Dim", (object,), {"GetEntityDimensionId": staticmethod(lambda: 0)})()
+ENGINE.serverApi = _ServerApi()
+ENGINE.DestroyEntity = lambda entityId: DROPS.pop(entityId, None) is not None
+
+Crops = fdtest.load("Server.Crops")
+fdtest.load("Server.ExtensionCrops")                       # 导入时把农夫乐事那一半交给门面（同 ModServer）
+SelfTest = fdtest.load("Server.Debug.McdkCropsTest")
+CELL = (20, 64, -31)
+
+
+def _fresh():
+    LEVEL.__init__()
+    DROPS.clear()
+    REFUSED.clear()
+    SelfTest._run.clear()
+    Crops.probability = lambda percent: False                   # 摘番茄不出烂番茄：结果不靠运气
+    LEVEL.put((CELL[0], CELL[1] - 1, CELL[2]), "minecraft:grass_block")
+    return LEVEL
+
+
+def _cell(name):
+    return SelfTest._cells(CELL)[name]
+
+
+def testEverythingPassesWhenTheEngineDoesWhatTheInterfaceSays():
+    level = _fresh()
+    start = SelfTest.mcdk_test_crops_start()
+    assert start["ok"] is True and start["capability"] is True, start
+    assert sorted(start["cases"]) == ["harvest_cabbage", "harvest_rice", "harvest_tomato", "plant_cabbage", "plant_rice", "plant_wheat",
+                                      "refused", "unripe"], sorted(start["cases"])
+    assert start["cases"]["plant_rice"]["water_kept"] is True and start["cases"]["harvest_rice"]["column"] == ["arris:rice_stage3", "minecraft:air"]
+    rice = _cell("harvest_rice")
+    assert level.nameAt((rice[0] + 1, rice[1], rice[2])) == "minecraft:stone", "水那一格四面围着石头"
+    collect = SelfTest.mcdk_test_crops_collect()
+    assert collect["ok"] is True, collect
+    assert collect["drops"]["harvest_cabbage"] == {"arris:cabbage": 1, "arris:cabbage_seeds": 2}, collect["drops"]
+    assert collect["drops"]["harvest_rice"] == {"arris:rice_panicle": 1} and collect["drops"]["harvest_tomato"]["arris:tomato"] >= 1
+    assert DROPS == {} and collect["removed_items"] >= 3 and SelfTest._run == {}
+    assert level.nameAt(_cell("plant_rice")) == "minecraft:air" and level.nameAt(_cell("harvest_cabbage")) == "minecraft:air", "换回原来的方块"
+    tomato = _cell("harvest_tomato")
+    level.put((tomato[0], tomato[1] + 1, tomato[2]), "arris:rope")            # 实机里藤换掉以后下一刻放回的绳子
+    (seconds, func, params), = level.timers
+    assert seconds == 0.2
+    func(*params)
+    assert level.nameAt((tomato[0], tomato[1] + 1, tomato[2])) == "minecraft:air", "番茄那一列再换回一次"
+    assert SelfTest.mcdk_test_crops_collect() == {"case": "crops_collect", "ok": False, "error": "not_started"}
+
+
+def testAFailedCaseIsReported():
+    level = _fresh()
+    cabbage = _cell("plant_cabbage")
+    level.light[(0,) + cabbage] = 0                              # 正午读到 0：卷心菜种不下
+    start = SelfTest.mcdk_test_crops_start()
+    assert start["ok"] is False and start["cases"]["plant_cabbage"]["ok"] is False, start
+    assert start["cases"]["plant_cabbage"]["simulated"] is False and start["cases"]["plant_rice"]["ok"] is True
+    SelfTest.mcdk_test_crops_collect()
+
+
+def testANotPlacedSceneIsTakenBackAtOnce():
+    level = _fresh()
+    rice = _cell("harvest_rice")
+    REFUSED.add((0,) + rice)                                     # 稻穗下面那一格写不上
+    start = SelfTest.mcdk_test_crops_start()
+    assert start["ok"] is False and start["error"] == "not_placed" and start["wrong"], start
+    assert level.nameAt((rice[0], rice[1] - 1, rice[2])) == "minecraft:air" and SelfTest._run == {}, "摆了的都换回去"
+
+
+if __name__ == "__main__":
+    raise SystemExit(fdtest.run(globals()))

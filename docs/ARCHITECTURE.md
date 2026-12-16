@@ -491,7 +491,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 换成稻米、掉稻草。种下不扣种子、收获不发成就、都不查领地（调用方的事）；种下要看光的作物照 `CropTick.tooDark`（稻苗不看光、不读亮度）。
 菌落、野生作物不收（JE 的车万女仆也不收）。
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
-下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）。
+下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；游戏内自检 `Server/Debug/McdkCropsTest.py`
+（`tests/test_crops_selftest.py` 离线跑一遍）。
 
 ## 联动（沉浸式交互前置）
 
