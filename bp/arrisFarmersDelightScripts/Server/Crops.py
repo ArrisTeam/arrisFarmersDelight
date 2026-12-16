@@ -48,10 +48,10 @@ def _sneaking(playerId):
 
 
 def _setBlock(pos, name, dimensionId, handling=0):
+    """换方块（handling 1：照战利品表掉东西、通知邻居；0：不通知邻居）；返回引擎的回答（没写上是 False：区块没加载、离玩家太远……）。"""
     if handling:
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name}, handling, dimensionId)
-    else:
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name}, 0, dimensionId, False, False)
+        return compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name}, handling, dimensionId)
+    return compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name}, 0, dimensionId, False, False)
 
 
 # ---------------- 方块变化 ----------------
@@ -183,10 +183,13 @@ def _plantRice(playerId, itemDict, blockName, face, pos, dimensionId):
 # ---------------- 采摘 ----------------
 
 def PickTomato(blockName, pos, dimensionId):
-    """摘一株熟番茄（JE TomatoBlock.use 熟了的那一支）：在方块处掉 1–2 个番茄、5% 再掉一个烂番茄，在方块中心响采摘声，退回 TomatoVine.PICKED 那一阶。
-    玩家右键（OnTomatoUse）和新联动接口 ext.crops 的收获（Server/ExtensionCrops）共用；blockName 不是熟番茄什么都不做、返回 False。"""
+    """摘一株熟番茄（JE TomatoBlock.use 熟了的那一支）：退回 TomatoVine.PICKED 那一阶，换上了再在方块处掉 1–2 个番茄、5% 再掉一个烂番茄，
+    在方块中心响采摘声；摘了返回 True。玩家右键（OnTomatoUse）和新联动接口 ext.crops 的收获（Server/ExtensionCrops）共用。
+    blockName 是调用方以为的那一株（事件带来的、刚读的），先现读那一格核对：同一株可能已经摘过了（玩家这次点击的事件处理到这里之前，
+    别的模组经 ext.crops 收了），不是它、不是熟番茄，或者退阶没写上（引擎答 False），什么都不掉、不响，返回 False。"""
     nextName = TomatoVine.PICKED.get(blockName)
-    if nextName is None:
+    pos = tuple(pos)
+    if nextName is None or FarmWorld(dimensionId).nameAt(pos) != blockName or not _setBlock(pos, nextName, dimensionId):
         return False
     x, y, z = pos
     dropPos = (x + 0.5, y, z + 0.5)
@@ -194,7 +197,6 @@ def PickTomato(blockName, pos, dimensionId):
     if probability(ROTTEN_TOMATO_PERCENT):
         System.CreateEngineItemEntity({"itemName": "arris:rotten_tomato", "count": 1}, dimensionId, dropPos)
     ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 0.5, z + 0.5), TomatoVine.PICK_SOUND, TomatoVine.PICK_VOLUME, TomatoVine.pickPitch(random.random()))
-    _setBlock(tuple(pos), nextName, dimensionId)
     return True
 
 
@@ -208,9 +210,9 @@ def OnTomatoUse(args):
         return
     if SetPlayerUsedCD(playerId) is True:
         return
-    PickTomato(blockName, (args["x"], args["y"], args["z"]), args["dimensionId"])
-    Deeds.done(playerId, Deeds.HARVESTED, blockName)
-    # ServerBlockUseEvent 的拦截字段是 cancel（ret 属于 ServerItemUseOnEvent）
+    if PickTomato(blockName, (args["x"], args["y"], args["z"]), args["dimensionId"]):
+        Deeds.done(playerId, Deeds.HARVESTED, blockName)          # 真摘了才记（成就）：事件过期、没写上的不算
+    # 摘没摘成都拦下这一下（点的是熟番茄）；ServerBlockUseEvent 的拦截字段是 cancel（ret 属于 ServerItemUseOnEvent）
     args["cancel"] = True
 
 

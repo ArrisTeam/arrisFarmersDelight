@@ -490,13 +490,15 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 农夫乐事自己的表是纯规则、玩家和接口读同一份：`Shared/Rules/CropPlanting`（种子 → 种成的方块、土壤、介质：引擎替种子种的三样、稻米、
 沃土耕地上的原版种子；`Server/Crops` 的 `SEED_CROPS` / `SEED_GROUND` / `_RICE_GROUND`、`Server/RichSoil.SEEDS` 就是这里的对象）、
 `Shared/Rules/CropHarvest`（熟了的方块 → 收法：BREAK 打掉可种回第 0 阶、PICK 照右键摘番茄（`TomatoVine.PICKED`）、PANICLE 打掉熟稻穗、
-下半回到成熟的稻苗）。摘番茄和玩家右键共用 `Server/Crops.PickTomato`（掉落、5% 烂番茄、声音、退回的那一阶一样）；打掉的走 `FarmEdits.destroy`
-（照战利品表掉）再放第 0 阶；熟稻穗打掉以后当场把下半 `rice_supporting` 换回 `rice_stage3`（不等邻居事件）；收的实体主手拿着刀时照 `Server/Straw`
+下半回到成熟的稻苗）。摘番茄和玩家右键共用 `Server/Crops.PickTomato`（掉落、5% 烂番茄、声音、退回的那一阶一样）：它先现读那一格，
+还是调用方以为的那株熟番茄才摘（玩家这次点击的事件可能在别的模组经接口摘过以后才处理到，事件里的方块名就过期了），先退阶、写上了才掉番茄、
+响声，玩家那边摘成了才记 `Deeds.HARVESTED`（成就）；打掉的走 `FarmEdits.destroy`（照战利品表掉）再放第 0 阶；
+熟稻穗打掉以后当场把下半 `rice_supporting` 换回 `rice_stage3`（不等邻居事件）；收的实体主手拿着刀时照 `Server/Straw`
 换成稻米、掉稻草。种下不扣种子、收获不发成就、都不查领地（调用方的事）；种下要看光的作物照 `CropTick.tooDark`（稻苗不看光、不读亮度）。
 菌落、野生作物不收（JE 的车万女仆也不收）。
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
-下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；游戏内自检 `Server/Debug/McdkCropsTest.py`
-（`tests/test_crops_selftest.py` 离线跑一遍）。
+接口摘过以后才处理到的玩家点击、退阶没写上的番茄、下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；
+游戏内自检 `Server/Debug/McdkCropsTest.py`（`tests/test_crops_selftest.py` 离线跑一遍）。
 
 
 ## 设备接口 ext.devices（给女仆这类非玩家执行者，2026-12-16）

@@ -7,7 +7,8 @@
 - 门面：服务端有 ext.crops 和能力 crop_farming；客户端、实现还没交进来时四个方法都答 None / False、不抛；参数写法不对也是；
   实现出错接住、只打一次调用栈；
 - 假引擎（tests/farmengine.py）里真跑一遍：照玩家的规矩种（土壤、介质、亮度、模拟不动世界）、收（打掉 + 种回、右键摘番茄连同头顶的藤、
-  熟稻穗打掉以后下半回到成熟的稻苗、拿刀收的稻米和稻草、没熟的不动）；
+  熟稻穗打掉以后下半回到成熟的稻苗、拿刀收的稻米和稻草、没熟的不动）；摘番茄（和玩家右键共用一步）现读那一格核对：玩家的点击事件
+  在接口摘过以后才处理到不再掉一次；写方块没成（注入 SetBlockNew 答 False）的不结算；
 - 接线：ModServer 导入 ExtensionCrops，它导入时就把实现交给门面（不等 LoadServerAddonScriptsAfter）。
 """
 from __future__ import print_function
@@ -74,6 +75,49 @@ class _Capture(object):
 
     def text(self):
         return "".join(self.parts)
+
+
+class _Refused(object):
+    """with 块里假引擎的 SetBlockNew 对 refuse(坐标, 方块名, 旧方块处理) 为真的那几下答 False、世界不动（实机：区块没加载、离玩家太远、
+    进世界头几秒）。tries 记下被拒的 (坐标, 方块名, 旧方块处理)。"""
+
+    def __init__(self, refuse):
+        self.refuse, self.tries, self.saved = refuse, [], None
+
+    def __enter__(self):
+        self.saved = original = vars(farmengine._BlockInfo)["SetBlockNew"]
+        refuse, tries = self.refuse, self.tries
+
+        def setBlockNew(info, pos, blockDict, handling=0, *rest):
+            if refuse(tuple(pos), blockDict["name"], handling):
+                tries.append((tuple(pos), blockDict["name"], handling))
+                return False
+            return original(info, pos, blockDict, handling, *rest)
+
+        farmengine._BlockInfo.SetBlockNew = setBlockNew
+        return self
+
+    def __exit__(self, *exc):
+        farmengine._BlockInfo.SetBlockNew = self.saved
+        return False
+
+
+def _cells(*cells):
+    """_Refused 用：这几格怎么写都写不上。"""
+    refused = set(tuple(cell) for cell in cells)
+    return lambda pos, name, handling: pos in refused
+
+
+def _harvestedDeeds():
+    """订阅玩家摘了作物那件事（Server/Helpers/Deeds.HARVESTED，成就联动用）：返回 (记下的 [(玩家, 方块名)], 退订)。"""
+    Deeds = fdtest.load("Server.Helpers.Deeds")
+    seen = []
+
+    def heard(playerId, detail):
+        seen.append((playerId, detail))
+
+    Deeds.subscribe(Deeds.HARVESTED, heard)
+    return seen, lambda: Deeds.unsubscribe(Deeds.HARVESTED, heard)
 
 
 def _fresh():
@@ -437,6 +481,50 @@ def testTomatoesArePickedLikeARightClickWithTheVineOverhead():
         assert all(handling == 0 and not notify for _pos, _name, _dim, handling, notify in level.setCalls), "摘不是打掉：不掉战利品、不通知邻居"
     finally:
         Crops.random, Crops.probability = random, fdtest.load("Shared.Rules.Ticks").probability
+
+
+def testAPlayersClickHandledAfterTheInterfacePickedTheTomatoPicksNothing():
+    """同一下点击：别的模组先经 ext.crops 摘了这株番茄，玩家这次点击的事件才处理到，事件里带的还是熟番茄的名字。共用的 PickTomato 现读
+    那一格，已经退阶了：不再掉番茄、不响、不记成就（原来照事件里的名字又摘一次：刷番茄），这一下照样拦下。"""
+    ripe, picked = "arris:budding_tomatoes_stage6", "arris:budding_tomatoes_stage3"
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), ripe)
+    seen, unsubscribe = _harvestedDeeds()
+    Crops.random = ScriptRng(randoms=[0.5], ints=[1, 1])
+    Crops.probability = lambda percent: False
+    try:
+        assert CROPS.harvest((0, 1, 0), 0, "maid") is True and level.nameAt((0, 1, 0)) == picked
+        assert len(level.entities) == 1 and len(level.sounds) == 1 and seen == [], "接口收的不记玩家的成就"
+        args = {"blockName": ripe, "playerId": "p1", "x": 0, "y": 1, "z": 0, "dimensionId": 0}
+        Crops.OnTomatoUse(args)
+        assert len(level.entities) == 1 and len(level.sounds) == 1, "过期的事件不再掉番茄：%r" % (level.entities,)
+        assert level.nameAt((0, 1, 0)) == picked and seen == [] and args["cancel"] is True
+        level.put((0, 1, 0), "arris:tomatoes_vine_stage3")
+        assert Crops.PickTomato(ripe, (0, 1, 0), 0) is False, "那一格现在是另一种熟番茄：也不是调用方以为的那一株，不摘"
+        assert level.nameAt((0, 1, 0)) == "arris:tomatoes_vine_stage3" and len(level.entities) == 1
+        level.put((0, 1, 0), ripe)
+        Crops.OnTomatoUse(args)
+        assert level.nameAt((0, 1, 0)) == picked and len(level.entities) == 2 and seen == [("p1", ripe)], "平常玩家摘照旧：掉番茄、记成就"
+    finally:
+        unsubscribe()
+        Crops.random, Crops.probability = random, fdtest.load("Shared.Rules.Ticks").probability
+
+
+def testATomatoWhoseSwapIsNotWrittenGivesNothing():
+    """退阶没写进世界（SetBlockNew 答 False：区块没加载、离玩家太远……）：接口收、玩家右键（共用 PickTomato）都不掉番茄、不响、不记成就，
+    株子还是熟的（原来先掉番茄、后换方块，没换上照样掉：能一直摘）。"""
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:budding_tomatoes_stage6").put((2, 1, 0), "arris:tomatoes_vine_stage3")
+    seen, unsubscribe = _harvestedDeeds()
+    try:
+        with _Refused(_cells((0, 1, 0), (2, 1, 0))) as refused:
+            assert CROPS.harvest((0, 1, 0), 0, "maid") is False and CROPS.harvest((2, 1, 0), 0) is False
+            args = {"blockName": "arris:tomatoes_vine_stage3", "playerId": "p1", "x": 2, "y": 1, "z": 0, "dimensionId": 0}
+            Crops.OnTomatoUse(args)
+        assert [name for _pos, name, _handling in refused.tries] == \
+            ["arris:budding_tomatoes_stage3", "arris:tomatoes_vine_stage0", "arris:tomatoes_vine_stage0"], "试过退阶，没写上"
+        assert level.entities == [] and level.sounds == [] and seen == [] and args["cancel"] is True
+        assert level.nameAt((0, 1, 0)) == "arris:budding_tomatoes_stage6" and level.nameAt((2, 1, 0)) == "arris:tomatoes_vine_stage3"
+    finally:
+        unsubscribe()
 
 
 def testARipePanicleIsCutAndTheLowerHalfGoesBackToRipeRice():
