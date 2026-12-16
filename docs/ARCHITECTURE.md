@@ -98,7 +98,7 @@ Api/
                         下游的 registerHandler 登记）
                         Devices（ext.devices 的门面）+ DeviceCalls（入参查成请求、九个键的回答、原因码、动作表），见「设备接口 ext.devices」
 Server/                 服务端
-  ModServer.py          导入全部玩法模块；39 个引擎事件各只挂一次监听（一张事件表加一个循环），转给 EventRegistry
+  ModServer.py          导入全部玩法模块；40 个引擎事件各只挂一次监听（一张事件表加一个循环），转给 EventRegistry
   ExtensionReady        LoadServerAddonScriptsAfter：发新联动接口的服务端 ready 事件（ExtensionSystem 是广播用的系统，要广播时才注册），
                         再读全部行为包里的 farmersdelight_recipes/（Helpers/PackJson 跨包读文件），最后调一次 onRecipesChanged 的处理函数
   DeviceApi             ext.devices 的服务端：被 ModServer 导入时就把实现交进门面，认设备、过门，分给 DevicePot / DeviceBoard / DevicePan /
@@ -1864,7 +1864,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   这一版没动、只传名字，仍是"除了空气、液体都算"：上半砖底下的炉灶经典玩法能放、站点不开（见「和 JE 的出入」）。`tests/test_stove_cover.py` 守着。
 - 炉灶烫伤（`Stove.OnStandOnStove`，`Shared/Rules/StoveBurn.py`），照 AbstractStoveBlock.burnEntitySteppingOnStove：站在点燃的炉灶上，
   碰撞盒碰到烤架区（`Block.box(3,0,3,13,1,13)` 平移到炉灶上面一格）、没潜行、是生物、脚上没有冰霜行者（鞋子附魔里没有 `EnchantType.FrostWalker`）就受 1.0 点伤害（半颗心），
-  之后靠引擎的无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
+  之后照无敌帧（10 刻，和 JE 的 invulnerableTime 一样）每 0.5 秒扎一下：事件每刻都来、每刻都判，可只按这个周期才真调引擎的 `Hurt`
+  （`StoveBurn.HurtPacer`：每个实体距上一次调满 10 次站立事件，或者墙上时间满 0.5 秒；记录按实体存，`EntityRemoveEvent` 来了丢掉）——
+  引擎每调一次 `Hurt` 都往调试日志写盔甲槽（`get_item_damaged_value_by_equ armor item none`），2026-12-17 第七轮 A 局每刻都调时，没穿盔甲的玩家站 4 秒刷了 322 行。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
   事件 `OnStandOnBlockServerEvent` 在 `ModServer.py` 里挂了监听（第 31 个）。点燃亮度 13、硬度 2.0（copy BRICKS）也照 JE 改了。
   - 伤害类型：JE 的 `stove_burn`（死亡信息 `death.attack.farmersdelight.stove`：%1$s被烤的酥脆）基岩版给不出。引擎的死亡信息是 `ActorDamageSource::getDeathMessage` 按 cause 查固定的表，
     `magma`、`custom` 等表外的 cause 一律落到 `death.attack.generic`（"死了"），网易的 `Hurt(…, "custom", customTag)` 只是给伤害事件打个标记、不改消息，也没有找到换死亡消息的接口。

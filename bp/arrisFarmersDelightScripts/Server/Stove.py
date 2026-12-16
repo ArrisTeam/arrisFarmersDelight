@@ -10,7 +10,8 @@ Helpers/Settle），再广播、响声（出错不影响结算）；数据存不
 还没写进新方块实体的那一刻也不放（StoveSwap.pending：放上去的会被随后写进去的快照盖掉）。
 炉灶站点（沉浸式交互前置在场时）手放 / 手翻过的烤位由 HandGrill.py 两面分开烤、等着翻（进度存在方块实体数据 handGrill 里，重启后在第一次 tick 接上）；
 右键放上去的照这里每件 30 秒烤好弹出。
-站在点燃的炉灶上会被烫（JE 的 stepOn，规则在 Shared/Rules/StoveBurn.py；引擎事件 OnStandOnBlockServerEvent 要方块带 netease:on_stand_on）。
+站在点燃的炉灶上会被烫（JE 的 stepOn，规则在 Shared/Rules/StoveBurn.py；引擎事件 OnStandOnBlockServerEvent 要方块带 netease:on_stand_on）；
+每刻都判，照 JE 的无敌帧周期（10 刻）才真调 Hurt（StoveBurn.HurtPacer：引擎每调一次都往调试日志写盔甲槽），记录按实体存、实体没了（EntityRemoveEvent）丢掉。
 上面盖了东西（那一格的选取框碰到烤架区：锅、煎锅、砧板、地毯、下半砖……，Shared/Rules/StoveCover；上半砖、开着的活板门不算）：烤架上的东西全丢出来，生的熟的、手放的 FD 的都一样（FD 的 shouldDropItems）；
 只对照 JE 判盖住的炉灶（GrillBlocks.checksCover：农夫乐事自己的，registerStove(..., coverCheck=True) 登记的）：JE 的 isStoveTopCovered 只判 StoveBlock，下游的炉灶不判；
 丢出来和拆炉灶掉的东西都是 FD 的 ItemUtils.dropItems：每件从方块里随机一点掉出来、带随机初速；烤好的从灶面弹出去（Helpers/Drops.py）。
@@ -39,6 +40,7 @@ _pacer = Pacer(TICK_STEP)
 # JE 的 fireImmune() 由 StoveBurn.FireImmunity 自己判；死亡信息给不了 JE 那句"被烤的酥脆"
 BURN_CAUSE = "campfire"
 _immunity = StoveBurn.FireImmunity()
+_burns = StoveBurn.HurtPacer()             # 照 JE 的无敌帧周期（10 刻）才调 Hurt：引擎每调一次都往调试日志写盔甲槽，每刻调会刷屏
 
 
 @registerHandler("ServerPlaceBlockEntityEvent", match=GrillBlocks.isGrill)
@@ -185,21 +187,32 @@ def OnStoveTick(args):
 
 @registerHandler("OnStandOnBlockServerEvent", match=StoveList)
 def OnStandOnStove(args):
-    # JE AbstractStoveBlock.burnEntitySteppingOnStove：StoveList 里都是点燃的炉灶；每刻来一次，扎得太密由无敌帧（10 刻）挡着
+    # JE AbstractStoveBlock.burnEntitySteppingOnStove：StoveList 里都是点燃的炉灶；事件每刻来一次，JE 每刻 hurt、靠无敌帧 10 刻扎一下，
+    # 这里每刻都判、照那个周期才真调 Hurt（StoveBurn.HurtPacer）
     entityId = args["entityId"]
     if not IsLiving(entityId):
         return
+    if _burns.step(entityId, time.time(), _burning(args, entityId)):
+        compFactory.CreateHurt(entityId).Hurt(StoveBurn.DAMAGE, BURN_CAUSE, None, None, False)
+
+
+def _burning(args, entityId):
+    """这一刻照 JE 烫不烫：潜行（读不到也按潜行算：isSteppingCarefully）、没碰到烤架区、防火、脚上有冰霜行者都不烫。"""
     if GetEngineTypeStr(entityId) == "minecraft:player" and compFactory.CreatePlayer(entityId).isSneaking() is not False:
-        return                                              # 潜行（读不到也按潜行算）：isSteppingCarefully
+        return False
     foot = compFactory.CreatePos(entityId).GetFootPos()
     size = compFactory.CreateCollisionBox(entityId).GetSize()
     if foot is None or not size:
-        return
+        return False
     stovePos = (args["blockX"], args["blockY"], args["blockZ"])
     fireImmune = lambda: _immunity.of(GetEngineTypeStr(entityId), compFactory.CreateEntityEvent(entityId).GetComponents)
     frostWalker = lambda: StoveBurn.hasFrostWalker(compFactory.CreateItem(entityId).GetEquItemEnchant(StoveBurn.FOOT_SLOT))
-    if StoveBurn.burns(StoveBurn.touchesGrill(stovePos, foot, size[0], size[1]), False, True, fireImmune, frostWalker):
-        compFactory.CreateHurt(entityId).Hurt(StoveBurn.DAMAGE, BURN_CAUSE, None, None, False)
+    return StoveBurn.burns(StoveBurn.touchesGrill(stovePos, foot, size[0], size[1]), False, True, fireImmune, frostWalker)
+
+
+@registerHandler("EntityRemoveEvent")
+def OnBurnedEntityGone(args):
+    _burns.forget(args.get("id"))             # 实体没了（死了、被清除、玩家下线）：丢掉它挨烫的记录
 
 
 @registerHandler("BlockRemoveServerEvent", match=GrillBlocks.isGrill)

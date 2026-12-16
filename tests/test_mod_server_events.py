@@ -54,6 +54,7 @@ EVENTS = {
     "PlayerDieEvent": NO_KEY,
     "ClientLoadAddonsFinishServerEvent": NO_KEY,
     "DelServerPlayerEvent": NO_KEY,
+    "EntityRemoveEvent": NO_KEY,                   # 2026-12-17 第七轮返修（Server/Stove.py）：实体没了就丢掉它挨烫的记录；参数只有 id
     "LoadServerAddonScriptsAfter": NO_KEY,
 }
 # 喂给每个监听的参数：每种匹配键各有一个认得出的值

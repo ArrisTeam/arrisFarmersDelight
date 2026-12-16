@@ -2,7 +2,8 @@
 # runner: both
 """炉灶烫伤的游戏内自检（Server/Debug/McdkStoveBurnTest：start 摆三个点燃的炉灶、玩家 / 猪 / 炽足兽各站一个，之后定时器两段各 2 秒记掉血、
 当场还原）离线整条跑一遍：不是测烫伤本身（那在 test_stove_burn.py），是保证自检代码没有拼写错误、游戏规则 / 难度 / 模式改了都改回去、
-场地还原、两只生物删掉。假引擎：每段时间里玩家、猪各掉 4 点，炽足兽不掉；探针照引擎的顺序记 DamageEvent。
+场地还原、两只生物删掉。假引擎：每段 2 秒里玩家、猪各站 40 刻（每刻一次站立事件，经 Server/Stove 的 HurtPacer——外面套着自检数数的壳），
+放行的那几刻掉 1 点、发一次伤害事件；炽足兽不掉。
 """
 from __future__ import print_function
 
@@ -87,13 +88,24 @@ def _install():
 
 
 _install()
+engine.IsLiving = lambda entityId: True
 Registry = fdtest.load("Server.EventRegistry")
 T = fdtest.load("Server.Debug.McdkStoveBurnTest")
+CLOCK = [1000.0]
 
 
 def _burn(who, cause="campfire"):
     world.health[who] = world.health.get(who, 20.0) - 1.0
     Registry.dispatch("DamageEvent", {"entityId": who, "cause": cause, "damage": 1.0, "knock": False})
+
+
+def _stand(ticks=40):
+    """玩家、猪在各自的炉灶上站 ticks 刻：每刻一次站立事件交给 Stove._burns.step（这一刻都烫），放行了才真挨一下。"""
+    for _ in range(ticks):
+        CLOCK[0] += 0.05
+        for who in ("p1", "pig1"):
+            if T.Stove._burns.step(who, CLOCK[0], True):
+                _burn(who)
 
 
 def testTheSelfTestRunsEndToEndAndPutsTheWorldBack():
@@ -106,14 +118,11 @@ def testTheSelfTestRunsEndToEndAndPutsTheWorldBack():
     assert start["ok"] is True and start["stoves"] == [(12, 94, 20), (16, 94, 20), (20, 94, 20)], start
     assert world.modes["p1"] == 0 and world.game == {"regen": False, "difficulty": T.EASY} and world.feet["p1"] == (12.5, 95.0, 20.5)
     assert world.blockName(16, 95, 21) == T.GLASS and world.blockName(20, 97, 20) == T.GLASS and world.commands[0].split()[1] == T.STRIDER
-    for _ in range(4):
-        _burn("p1")
-        _burn("pig1")
+    assert "step" in T.Stove._burns.__dict__, "start 给 HurtPacer.step 套上数数的壳"
+    _stand()
     world.runTimers()                                                       # 2 秒：记一次、加抗火、回满血
     assert world.effects2["p1"] == {T.RESISTANCE} and world.effects2["pig1"] == {T.RESISTANCE} and world.health["p1"] == 20.0
-    for _ in range(4):
-        _burn("p1")
-        _burn("pig1")
+    _stand()
     assert T.mcdk_test_stove_burn_collect()["error"] == "too early"
     world.runTimers()                                                       # 4 秒：再记一次、全部还原
     assert world.modes["p1"] == 1 and world.game == {"regen": True, "difficulty": 0} and world.feet["p1"] == (10.3, 64.0, 20.7)
@@ -121,8 +130,22 @@ def testTheSelfTestRunsEndToEndAndPutsTheWorldBack():
     assert world.blocks[(0, 12, 94, 20)]["states"] == {"dirt_type": "coarse"}, "按方块状态放回"
     assert world.effects2["p1"] == set()
     result = T.mcdk_test_stove_burn_collect()
-    assert result["ok"] is True and result["not_restored"] == [], result
+    assert result["ok"] is True and result["paced"] is True and result["not_restored"] == [], result
     assert result["lost"] == {"plain": {"player": 4.0, "pig": 4.0, "strider": 0.0}, "fire_resistance": {"player": 4.0, "pig": 4.0, "strider": 0.0}}
+    each = {"stand": {"player": 40, "pig": 40}, "calls": {"player": 4, "pig": 4}, "damage": {"player": 4, "pig": 4}}
+    assert result["counts"] == {"plain": each, "fire_resistance": each}, result["counts"]
+    assert "step" not in T.Stove._burns.__dict__, "4 秒那一步把壳拿掉"
+
+
+def testTooManyHurtCallsFailThePacingCheck():
+    """每刻都调 Hurt（第七轮 A 局以前的样子）：掉的血一样，可真调的次数超过 CALLS_MAX，ok 是假。"""
+    run = {"lost": {"plain": {"player": 4.0, "pig": 4.0, "strider": 0.0}, "fire_resistance": {"player": 4.0, "pig": 4.0, "strider": 0.0}},
+           "counts": {}, "causes": [("campfire", 1.0)], "armor": [], "not_restored": [], "done": True}
+    for key in ("plain", "fire_resistance"):
+        run["counts"][key] = {"stand": {"player": 40, "pig": 40}, "calls": {"player": 40, "pig": 40}, "damage": {"player": 40, "pig": 40}}
+    T._run["burn"] = run
+    result = T.mcdk_test_stove_burn_collect()
+    assert result["ok"] is False and result["paced"] is False, result
 
 
 if __name__ == "__main__":

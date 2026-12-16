@@ -108,6 +108,7 @@ _EVENTS = (
     ("PlayerDieEvent", None),
     ("ClientLoadAddonsFinishServerEvent", None),
     ("DelServerPlayerEvent", None),
+    ("EntityRemoveEvent", None),                             # 实体被删掉（死亡、清除、玩家下线；随区块卸载的不来）：参数只有 id
 )
 
 

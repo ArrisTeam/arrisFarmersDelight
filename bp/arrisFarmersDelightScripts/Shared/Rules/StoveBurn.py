@@ -10,6 +10,8 @@ STOVE_BURN 不在 is_fire 标签里，所以抗火药水挡不住、火焰保护
 基岩版的伤害类型取 campfire（Server/Stove.BURN_CAUSE）：引擎的"是火焰伤害"只认 fire、fire_tick、lava、magma
 （Strata 引擎研究 17_entity_combat damage.md §1.1：fire_immune 的免疫、抗火都按它），campfire 不在里面，所以 JE 的 fireImmune()
 那一条要自己判：实体现在的组件里有没有 minecraft:fire_immune（FireImmunity，按实体类型记）。
+JE 每刻都 hurt、靠无敌帧挡成 10 刻一下；这边不每刻调引擎的 Hurt：引擎每调一次都往调试日志写盔甲槽（2026-12-17 第七轮：没穿盔甲的玩家
+站 4 秒 322 行，网易的调试日志本来就占用户的 C 盘），所以照无敌帧的周期才调（HurtPacer），挨烫的节奏不变。
 """
 # 烤架区（相对炉灶上面一格的西北下角，单位格）：JE 的 Block.box(3, 0, 3, 13, 1, 13) 除以 16
 GRILL_LOW = (3 / 16.0, 0.0, 3 / 16.0)
@@ -23,6 +25,11 @@ FOOT_SLOT = 3
 FIRE_IMMUNE = "minecraft:fire_immune"
 # 引擎算"火焰伤害"（fire_immune 免疫、抗火挡得住、火焰保护加成）的伤害类型（Strata 引擎研究 damage.md §1.1，3.9 反编译 ActorDamageSource 槽 4）
 FIRE_CAUSES = frozenset(["fire", "fire_tick", "lava", "magma"])
+# JE 的无敌帧：挨了一下以后 invulnerableTime = 20，hurt 要等它降到 10 才收——同样大的伤害 10 刻扎一下；一秒 20 刻
+COOLDOWN_TICKS = 10
+COOLDOWN_SECONDS = COOLDOWN_TICKS / 20.0
+# 记着的实体超过这么多个就顺手丢掉冷却已过的（随区块卸载的实体不来 EntityRemoveEvent，记录别越攒越多）
+PRUNE_AT = 64
 
 
 def grillBox(stovePos):
@@ -66,3 +73,38 @@ class FireImmunity(object):
         if entityType not in self.known:
             self.known[entityType] = FIRE_IMMUNE in (readComponents() or {})
         return self.known[entityType]
+
+
+class HurtPacer(object):
+    """照 JE 的无敌帧周期才真调 Hurt：每个实体距上一次调满 COOLDOWN_TICKS 刻才放行。
+
+    刻数用站立事件数（站在炉灶上时引擎一刻发一次 OnStandOnBlockServerEvent，碰没碰到烤架、潜没潜行都算：JE 的无敌帧照样一刻一刻地减）；
+    离开过炉灶（事件断了）就看墙上时间，过了 COOLDOWN_SECONDS 也算满。两样哪个先到都行。
+    按实体记；冷却过了、这一刻又不烫的记录丢掉，实体没了（EntityRemoveEvent，调 forget）也丢掉，记着的多了顺手清掉冷却已过的。
+    """
+
+    def __init__(self):
+        self.last = {}           # 实体 id -> [上一次放行的时间（秒）, 之后又来过几次站立事件]
+
+    def step(self, entityId, now, burning):
+        """站立事件来一次：burning 是这一刻照 JE 烫不烫（各条豁免都算过了）。返回这一次要不要真调 Hurt。"""
+        last = self.last.get(entityId)
+        cooled = last is None or last[1] + 1 >= COOLDOWN_TICKS or now - last[0] >= COOLDOWN_SECONDS
+        if burning and cooled:
+            if last is None and len(self.last) >= PRUNE_AT:
+                self._prune(now)
+            self.last[entityId] = [now, 0]
+            return True
+        if last is not None and cooled:
+            del self.last[entityId]
+        elif last is not None:
+            last[1] += 1
+        return False
+
+    def forget(self, entityId):
+        """实体没了：丢掉它的记录。"""
+        self.last.pop(entityId, None)
+
+    def _prune(self, now):
+        for entityId in [key for key, value in self.last.items() if now - value[0] >= COOLDOWN_SECONDS]:
+            del self.last[entityId]
