@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """BoneMealRules - 骨粉对本模组植物的效果，照 JE 的 BonemealableBlock 实现（双端，纯规则）
 
+handles(name) → 骨粉对这个方块有没有说法（boneMeal 认得它）：不认得的（原版的、下游模组的）这一下不归农夫乐事（Server/Crops 不占交互冷却）
 boneMeal(world, name, pos, rnd) → (valid, edits)
     valid  JE 的 isValidBonemealTarget：为真骨粉就用掉（isBonemealSuccess 没过也一样）；沃土的"催熟"同样走这里
     edits  要做的修改（FarmEdits），读的是修改前的世界
@@ -165,6 +166,15 @@ def _stem(world, prefix, stage, pos, rnd):
 
 
 # ---------------- 入口 ----------------
+
+def handles(name):
+    """骨粉对这个方块有没有说法：本模组的作物、茎、番茄、稻、蘑菇菌落、野生作物（boneMeal 认得、会按 JE 判合法不合法的那些；
+    熟了的也算——JE 里它不是合法目标，这一下什么都不发生，也不交给别的）。原版的、下游模组的方块是 False：boneMeal 对它们一律 (False, [])。"""
+    if not name:
+        return False
+    return name in COLONY_BLOCKS or name in WILD_CROPS or name == WILD_RICE or name == SANDY_SHRUB or name == RICE_SUPPORTING \
+        or splitStage(name)[0] is not None
+
 
 def boneMeal(world, name, pos, rnd):
     if name in COLONY_BLOCKS:

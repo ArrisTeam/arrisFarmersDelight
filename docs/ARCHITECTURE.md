@@ -1073,6 +1073,10 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   游戏内自检 `Server/Debug/McdkBuddingTest`（湿耕地上并排摆 stage2、age3、地上 0 龄那株，读选取框，对另一格 age3 用骨粉看长成番茄藤；`tests/test_budding_selftest.py` 核它的期望）。
   2026-12-10 实机（3.10.0.467018，单机，没装前置包，完整重启后）：新方块、新贴图都在，启动没报错；stage2 的选取框 16 × 10 × 16、age3 16 × 14 × 16，
   age3 骨粉以后变成了 `arris:budding_tomatoes_stage5`；截图里 stage2、age3、地上 0 龄三株并排，age3 比 stage2 高。
+- 拿骨粉点方块（`Server/Crops.OnServerItemUse`，`ServerItemUseOnEvent` 不分方块）：农夫乐事的骨粉认这个方块（`BoneMealRules.handles`：本包的作物、茎、
+  番茄、稻、菌落、野生作物，熟了的也算）才占交互冷却、交给 `Server/BoneMeal.ApplyBoneMeal`；原版的、下游模组的方块这一下不归这里，不占冷却、不挥手
+  （2026-12-16 玉米线报的：以前对什么方块都先占冷却，下游自己的骨粉处理要是也认 `arrisUsedCD` 就拿不到这一下）。`tests/test_farm_server_glue.py`、
+  `test_bone_meal_rules.py`（凡是骨粉有一次说合法的本包方块，`handles` 都得认）守着。
 
 ## 蘑菇菌落（对照 JE）
 

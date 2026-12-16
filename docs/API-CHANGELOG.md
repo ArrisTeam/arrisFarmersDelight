@@ -78,6 +78,8 @@
   `registerRemainder` / `registerVillagerFood` 的名字、配方 JSON（含 Builder）的物品名、厨锅配方格子里的物品名，末尾的空格不再当写法不对，存的、配的都是原样
   （农夫暇事的 `"arris:tea_seeds "`、`"arris:green_tea_cookie "`：引擎就是带着空格注册的）。开头、中间有空格的照旧 `invalid_name` / `invalid_recipe`。
   见 [EXTENSION-API.md](EXTENSION-API.md) §6、[RECIPE-JSON.md](RECIPE-JSON.md) §3。
+- **骨粉只在农夫乐事自己的植物上占交互冷却**：拿骨粉点原版的、下游模组的方块，农夫乐事不再占玩家的交互冷却、不挥手（以前对什么方块都占，
+  下游自己的骨粉处理要是也认这个冷却就拿不到这一下）。点农夫乐事自己的作物、茎、番茄、稻、菌落、野生作物照旧。见 [EXTENSION-API.md](EXTENSION-API.md) §12.1。
 - **炉灶的盖住判定照 JE 只对农夫乐事自己的炉灶**（核对过 JE 源码：`AbstractStoveBlock.isStoveTopCovered` 开头是 `instanceof StoveBlock`，HoD 的
   `StoveCooking.isCovered` 问的也是它；末地乐事 2.6.1 的 `EndStoveBlock` 继承 `AbstractStoveBlock`）：下游往 `StoveList` 追加 / `registerStove` 登记的炉灶，
   上面放了锅、砧板、地毯也照样收食物、照样烤、站点照样开，`ext.devices.view` 的 `covered` 一直是 `False`；要判的写 `registerStove(..., coverCheck=True)`。

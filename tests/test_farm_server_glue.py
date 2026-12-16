@@ -578,6 +578,29 @@ def testPickingTomatoesPlantingRiceAndRichSoilCropsAreReportedAsDeeds():
         done()
 
 
+def testBoneMealOnlyClaimsTheClickForBlocksItKnows():
+    """骨粉点农夫乐事不认的方块（原版的、下游模组的作物）：这一下不归农夫乐事——不占交互冷却（下游自己的骨粉处理拿得到）、不调 ApplyBoneMeal；
+    认的方块照旧先占冷却再交给 ApplyBoneMeal（熟了的卷心菜也占：JE 里它不是合法目标，这一下也什么都不发生）。"""
+    claimed, applied = [], []
+    realClaim, realApply = Crops.SetPlayerUsedCD, Crops.ApplyBoneMeal
+    Crops.SetPlayerUsedCD = lambda playerId: claimed.append(playerId) and False
+    Crops.ApplyBoneMeal = lambda playerId, item, name, pos, dim: applied.append(name) or True
+    try:
+        for name, ours in (("corn_delight:corn_stage0", False), ("crabbersdelight:palm_sapling", False), ("minecraft:wheat", False),
+                           ("minecraft:grass_block", False), (CABBAGE + "0", True), (CABBAGE + "7", True), ("arris:wild_onions", True),
+                           ("arris:rice_supporting", True), ("arris:red_mushroom_colony", True)):
+            level = _fresh().put((0, 1, 0), name)
+            _hold(level, "p1", "minecraft:bone_meal")
+            useOn = {"itemDict": dict(level.hands["p1"]), "blockName": name, "x": 0, "y": 1, "z": 0, "face": 1,
+                     "dimensionId": 0, "entityId": "p1", "ret": False}
+            Registry.dispatch("ServerItemUseOnEvent", useOn, name)
+            assert (claimed == ["p1"], applied == [name]) == (ours, ours), (name, claimed, applied)
+            assert useOn["ret"] is False, name
+            del claimed[:], applied[:]
+    finally:
+        Crops.SetPlayerUsedCD, Crops.ApplyBoneMeal = realClaim, realApply
+
+
 def testBoneMealOnARipeTomatoStillPicksIt():
     # JE TomatoBlock.use：熟了右键就是摘，拿着骨粉也一样（方块的 use 先于骨粉）；潜行拿着东西时 JE 不调方块的 use，才轮到骨粉
     ripe = "arris:budding_tomatoes_stage6"

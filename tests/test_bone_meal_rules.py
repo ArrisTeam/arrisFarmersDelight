@@ -328,5 +328,29 @@ def testUnknownBlocksAreNotTargets():
     assert Bone.boneMeal(world, "arris:organic_compost_stage1", POS, ScriptRng()) == (False, [])
 
 
+def testHandlesNamesEveryBlockTheBoneMealKnowsAndNothingElse():
+    """handles（Server/Crops 据它决定这一下占不占交互冷却）：本包的方块里骨粉认的都算（熟了的也算），别的、原版的、下游的都不算；
+    凡是 boneMeal 有一次说合法的方块，handles 都得是真（不然玩家点了不长）。"""
+    import io as _io
+    import json
+    import os
+    names = set()
+    for root, _dirs, files in os.walk(os.path.join(fdtest.BP, "netease_blocks")):
+        for fileName in files:
+            if fileName.endswith(".json"):
+                with _io.open(os.path.join(root, fileName), encoding="utf-8-sig") as handle:
+                    names.add(json.load(handle)["minecraft:block"]["description"]["identifier"])
+    for name in sorted(names):
+        world = FakeWorld().put(POS, name)
+        valid = any(Bone.boneMeal(world, name, POS, ScriptRng(randoms=[roll], ints=[2] * 8))[0] for roll in (0.0, 0.5, 0.99))
+        assert not valid or Bone.handles(name), "骨粉认它、handles 却说不认：%s" % name
+    for name in (CABBAGE + "0", CABBAGE + "7", ONION + "3", BUDDING + "6", VINE + "3", RICE + "3", "arris:rice_supporting", PANICLE + "3",
+                 "arris:wild_onions", "arris:wild_rice", "arris:sandy_shrub", "arris:red_mushroom_colony"):
+        assert Bone.handles(name), name
+    for name in ("minecraft:wheat", "minecraft:grass_block", "minecraft:oak_sapling", "arris:rich_soil", "arris:organic_compost_stage1",
+                 "corn_delight:corn_stage0", "crabbersdelight:palm_sapling", "arris:tea_bush0 ", None, ""):
+        assert not Bone.handles(name), name
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

@@ -18,7 +18,7 @@ from .BoneMeal import ApplyBoneMeal
 from .MushroomColony import PlaceColony
 from ..Shared.Data import Tips
 from ..Shared.Data.Farming import cropsDict
-from ..Shared.Rules import CropPlanting, CropTick, FarmEdits, TomatoVine
+from ..Shared.Rules import BoneMealRules, CropPlanting, CropTick, FarmEdits, TomatoVine
 from ..Shared.Rules.ColonyRules import GROWABLE_ON, GROWTH_STATE, MUSHROOM_TO_COLONY, SPROUT_GROWTH
 from ..Shared.Rules.CropGrowth import splitStage
 from ..Shared.Rules.Ticks import probability
@@ -133,6 +133,8 @@ def OnServerItemUse(args):
     elif itemName == "minecraft:bone_meal":
         if blockName in _HARVESTABLE and not _sneaking(playerId):
             return                       # JE TomatoBlock.use：熟了的番茄右键是摘（方块的 use 先于骨粉），交给 OnTomatoUse
+        if not BoneMealRules.handles(blockName):
+            return                       # 农夫乐事的骨粉不认的方块（原版的、下游模组的作物）：这一下不归这里，不占交互冷却、不挥手
         if SetPlayerUsedCD(playerId) is True:
             return
         ApplyBoneMeal(playerId, itemDict, blockName, (x, y, z), dimensionId)
