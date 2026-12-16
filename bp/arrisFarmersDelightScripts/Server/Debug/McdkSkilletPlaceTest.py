@@ -27,6 +27,7 @@ collect 返回 cells：每一格的 placed / liquid / above，water 另有 after
 """
 import math
 
+from . import SceneUndo
 from .. import ItemToBlock
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetEngineTypeStr
 from ..Helpers.Player import ResetPlayerUsedCD
@@ -83,7 +84,7 @@ def mcdk_test_skillet_place_start():
     home = compFactory.CreatePos(playerId).GetFootPos()
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     cells, scene = _scene((int(math.floor(home[0])), int(math.floor(home[1])) + ABOVE, int(math.floor(home[2])) - NORTH))
-    original = [(pos, _info(pos, dim).get("name") or AIR, _info(pos, dim).get("aux") or 0) for pos, _name_, _aux in scene]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pos, _name_, _aux in scene]
     for pos, name, aux in scene:
         _put(pos, name, dim, aux)
     for cell in cells:
@@ -94,8 +95,7 @@ def mcdk_test_skillet_place_start():
     notPlaced += [(cell[6], cell[3]) for cell in cells
                   if cell[3] is not None and any(_states(cell[6], dim).get(key) != value for key, value in cell[3].items())]
     if notPlaced:
-        for pos, name, aux in original:
-            _put(pos, name, dim, aux)
+        SceneUndo.restore(original, dim, inOrder=True)
         return {"case": "skillet_place_start", "ok": False, "not_placed": notPlaced[:5]}
     item = compFactory.CreateItem(playerId)
     carried = item.GetPlayerItem(ItemPosType.CARRIED, 0, True)
@@ -161,7 +161,6 @@ def mcdk_test_skillet_place_collect():
         if label == "water":
             results[label]["after"] = _name(pos, dim)
         results[label]["ok"] = _EXPECTED[label](results[label])
-    for pos, name, aux in run["original"]:
-        _put(pos, name, dim, aux)
+    SceneUndo.restore(run["original"], dim, inOrder=True)
     cleared = _clearDrops(run["cells"], dim)
     return {"case": "skillet_place", "ok": all(row["ok"] for row in results.values()), "cells": results, "drops_cleared": cleared}

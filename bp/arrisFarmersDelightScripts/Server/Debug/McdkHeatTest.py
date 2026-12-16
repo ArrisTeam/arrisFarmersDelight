@@ -32,6 +32,7 @@ near_heat 是真，空的、盛水的是假；客户端那边 block 的 aux 和�
 """
 import math
 
+from . import SceneUndo
 from .. import HeatAux
 from ..Helpers.Engine import GetBlockAux, GetBlockEntityData, GetBlockName, compFactory, levelId, serverApi
 from ..Helpers.Heat import IsHeated, IsHeatSource, IsNearHeat
@@ -100,7 +101,7 @@ def mcdk_test_heat_cauldron_place(upto=RAW_UPTO):
     for name, east, states, _hot in CAULDRONS:
         cell = (origin[0] + east, origin[1], origin[2])
         before = blockInfo.GetBlockNew(cell, dim) or {}
-        _placed.append((cell, before.get("name") or "minecraft:air", before.get("aux") or 0, dim))
+        _placed.append((cell, SceneUndo.snapshot(cell, dim), dim))
         put = blockInfo.SetBlockNew(cell, {"name": CAULDRON, "aux": 0}, 0, dim)
         changed = blockState.SetBlockStates(cell, dict(states), dim)
         placed[name] = {"pos": cell, "was": before.get("name"), "setBlock": put, "setStates": changed}
@@ -122,7 +123,7 @@ def mcdk_test_heat_cauldron_read():
     blockInfo, blockState = compFactory.CreateBlockInfo(levelId), compFactory.CreateBlockState(levelId)
     table = list(HeatSourceAuxDict.get(CAULDRON) or [])
     cells = {}
-    for (name, _east, _states, hot), (cell, _was, _aux, dim) in zip(CAULDRONS, _placed):
+    for (name, _east, _states, hot), (cell, _was, dim) in zip(CAULDRONS, _placed):
         info = blockInfo.GetBlockNew(cell, dim) or {}
         states = blockState.GetBlockStates(cell, dim)
         row = {"pos": cell, "name": info.get("name"), "aux": info.get("aux"), "states": dict(states) if states else states,
@@ -135,10 +136,9 @@ def mcdk_test_heat_cauldron_read():
 
 
 def mcdk_test_heat_cauldron_clear():
-    """测试函数：摆过的格放回摆之前的方块（方块名 + aux）。"""
-    blockInfo = compFactory.CreateBlockInfo(levelId)
+    """测试函数：摆过的格放回摆之前的方块（方块名 + 方块状态，SceneUndo；读回核对，空气写进空气不算没放回）。"""
     restored = []
     while _placed:
-        cell, name, aux, dim = _placed.pop()
-        restored.append({"pos": cell, "block": name, "aux": aux, "ok": blockInfo.SetBlockNew(cell, {"name": name, "aux": aux}, 0, dim)})
+        cell, block, dim = _placed.pop()
+        restored.append({"pos": cell, "block": block["name"], "states": block["states"], "ok": SceneUndo.place(cell, block, dim)})
     return {"case": "heat_cauldron_clear", "ok": all(row["ok"] for row in restored), "restored": restored}

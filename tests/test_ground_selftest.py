@@ -12,6 +12,7 @@ ServerEntityTryPlaceBlockEvent（置 cancel 就不放、返回 False），放下
 from __future__ import print_function
 
 import fdtest
+import undokit
 import farmengine
 
 LEVEL = farmengine.Level()
@@ -176,6 +177,19 @@ def testTwoStartsInARowAreRefused():
     SelfTest.mcdk_test_ground_start()
     assert SelfTest.mcdk_test_ground_start()["error"] == "already running"
     SelfTest.mcdk_test_ground_collect()
+
+
+def testTheSceneComesBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：收场以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    watch = undokit.Watch(fdtest.load("Server.Debug.SceneUndo"), undokit.farmLevel(LEVEL))
+    try:
+        _fresh()
+        assert SelfTest.mcdk_test_ground_start()["ok"] is True
+        SelfTest.mcdk_test_ground_collect()
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()[:5]
 
 
 if __name__ == "__main__":

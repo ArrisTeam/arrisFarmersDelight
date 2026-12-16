@@ -36,10 +36,11 @@ def place(pos, block, dim):
     return matches(pos, block, dim)
 
 
-def restore(saved, dim):
-    """saved：[(坐标, snapshot 记下的), ...]，按摆的先后。倒着放回（先上面的东西、再地面）；返回没放回去的 [[坐标, 要的方块名, 读到的方块名]]。"""
+def restore(saved, dim, inOrder=False):
+    """saved：[(坐标, snapshot 记下的), ...]，按摆的先后。倒着放回（先上面的东西、再地面）；inOrder 为真时照 saved 的先后放（调用方自己排好了，
+    比如从上往下）。返回没放回去的 [[坐标, 要的方块名, 读到的方块名]]。"""
     failed = []
-    for pos, block in reversed(saved):
+    for pos, block in (saved if inOrder else reversed(saved)):
         if not place(pos, block, dim):
             failed.append([list(pos), block["name"], snapshot(pos, dim)["name"]])
     return failed

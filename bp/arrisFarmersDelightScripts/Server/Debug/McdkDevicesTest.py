@@ -16,6 +16,7 @@ board_recipes：同一样原料按工具分两条砧板配方（能力 cutting_b
 import math
 import time
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, System, DestroyEntity, GetBlockEntityData, GetEngineTypeStr
 from ...Api.ExtensionApi.Facade import getExtensionApi
 
@@ -64,7 +65,7 @@ def _build(run):
         pos = (base[0] + FIRST_X + GAP * index, base[1], base[2] + ROW_Z)
         run["cells"][label] = pos
         for cell, block in (((pos[0], pos[1] + 1, pos[2]), AIR), ((pos[0], pos[1] - 1, pos[2]), below), (pos, name)):
-            run["saved"].append((cell, _block(cell, run["dim"])))
+            run["saved"].append((cell, SceneUndo.snapshot(cell, run["dim"])))
             compFactory.CreateBlockInfo(levelId).SetBlockNew(cell, {"name": block}, 0, run["dim"])
             if _block(cell, run["dim"])["name"] != block:
                 missing.append((label, cell, block, _block(cell, run["dim"])["name"]))
@@ -204,11 +205,10 @@ def mcdk_test_devices_clean():
         elif label == "pot":
             for slot in range(9):
                 compFactory.CreateItem(levelId).SpawnItemToContainer({}, slot, pos, dim)
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    failed = SceneUndo.restore(run["saved"], dim)
     if run.get("maid"):
         DestroyEntity(run["maid"])
     dropped = _items(run["area"], dim) - run["items"]
     for entityId in dropped:
         DestroyEntity(entityId)
-    return {"case": "devices_clean", "ok": True, "restored": len(run["saved"]), "removed_items": len(dropped)}
+    return {"case": "devices_clean", "ok": True, "restored": len(run["saved"]), "not_restored": failed, "removed_items": len(dropped)}

@@ -79,5 +79,18 @@ def testABlockWithoutStatesIsJustPutBack():
     assert Undo.matches((3, 64, 3), {"name": Undo.AIR, "states": {}}, 0) and not Undo.matches((3, 64, 3), {"name": "minecraft:stone"}, 0)
 
 
+def testInOrderPutsBackInTheGivenOrder():
+    """inOrder：照 saved 的先后放（调用方排好了，比如从上往下）；不给是倒着放。"""
+    _reset()
+    saved = [((4, 63, 4), Undo.snapshot((4, 63, 4), 0)), ((4, 64, 4), Undo.snapshot((4, 64, 4), 0))]
+    world.setBlock(4, 63, 4, "minecraft:stone")
+    world.setBlock(4, 64, 4, "minecraft:stone")
+    assert Undo.restore(saved, 0, inOrder=True) == [] and [write[0] for write in WRITES] == [(4, 63, 4), (4, 64, 4)]
+    world.setBlock(4, 63, 4, "minecraft:stone")
+    world.setBlock(4, 64, 4, "minecraft:stone")
+    del WRITES[:]
+    assert Undo.restore(saved, 0) == [] and [write[0] for write in WRITES] == [(4, 64, 4), (4, 63, 4)]
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

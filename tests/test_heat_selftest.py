@@ -69,7 +69,7 @@ def _cauldron(aux):
 def testTheCauldronSelfTestPlacesReadsAndPutsBack():
     _setUp()
     world.auxStates["minecraft:cauldron"] = _cauldron
-    world.setBlock(3, 64, 0, "minecraft:dirt", aux=2)                     # 东边 3 格原来是一块泥土：清的时候放回去
+    world.setBlock(3, 64, 0, "minecraft:dirt", states={"dirt_type": "coarse"}, aux=2)   # 东边 3 格原来是一块砂土：清的时候按方块状态放回去
     placed = SELFTEST.mcdk_test_heat_cauldron_place(upto=26)
     assert placed["ok"] is True and placed["origin"] == (0, 64, 0) and sorted(placed["placed"]) == ["empty", "lava1", "lava6", "water6"], placed
     assert placed["placed"]["empty"]["was"] == "minecraft:dirt" and placed["placed"]["lava6"]["pos"] == (15, 64, 0)
@@ -90,6 +90,8 @@ def testTheCauldronSelfTestPlacesReadsAndPutsBack():
     cleared = SELFTEST.mcdk_test_heat_cauldron_clear()
     assert cleared["ok"] is True and len(cleared["restored"]) == 4
     assert world.blockName(3, 64, 0) == "minecraft:dirt" and world.blockName(15, 64, 0) == "minecraft:air", "放回原样"
+    assert world.blocks[(0, 3, 64, 0)]["states"] == {"dirt_type": "coarse"} and cleared["restored"][-1]["states"] == {"dirt_type": "coarse"}, \
+        "按方块状态放回（SceneUndo），不按 aux"
     assert SELFTEST.mcdk_test_heat_cauldron_read()["error"].startswith("还没摆")
     world.auxStates.clear()
 

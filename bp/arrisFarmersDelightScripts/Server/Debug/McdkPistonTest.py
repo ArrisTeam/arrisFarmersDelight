@@ -22,6 +22,7 @@ ok = 两排每一套都对（推不动的原地不动、事件全被取消，对
 """
 import time
 
+from . import SceneUndo
 from ..EventRegistry import handlerNames, registerHandler
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetBlockEntityData, GetBlockName, GetEngineTypeStr
 from ..Helpers.PotContainer import RESULT_SLOT
@@ -133,8 +134,7 @@ def _build(run, dim):
     info, failed = compFactory.CreateBlockInfo(levelId), []
     for box in run["boxes"]:
         for pos in _cells(box):
-            block = info.GetBlockNew(pos, dim) or {}
-            run["original"].append((pos, block.get("name") or AIR, block.get("aux") or 0))
+            run["original"].append((pos, SceneUndo.snapshot(pos, dim)))
             _put(pos, STONE if pos[1] == box[0][1] else AIR, dim)
         for entityId in _items(box, dim):
             DestroyEntity(entityId)
@@ -221,8 +221,7 @@ def _restore(run, dim):
     data = GetBlockEntityData(dim, run["skilletPos"])
     if data:
         data["cookingDict"] = None
-    for pos, name, aux in sorted(run["original"], key=lambda entry: -entry[0][1]):
-        _put(pos, name, dim, aux)
+    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)                # 从上往下
     for box in run["boxes"]:
         for entityId in _items(box, dim):
             DestroyEntity(entityId)

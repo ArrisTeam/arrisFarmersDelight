@@ -23,6 +23,7 @@ collect 返回每口锅 rigs[i]：slots（锅的 8 格 "名字 x 数量"）、ho
 """
 import time
 
+from . import SceneUndo
 from ...QuModLibs.Server import ListenForEvent
 from ..Helpers import PotContainer, PotUsed
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetBlockEntityData, GetBlockName, GetEngineTypeStr
@@ -116,8 +117,7 @@ def _build(run, dim):
     """记下原来的方块、清场、铺石头、摆锅和漏斗、放东西；返回读回来不对的格子。"""
     info, itemComp, wrong = compFactory.CreateBlockInfo(levelId), compFactory.CreateItem(levelId), []
     for pos in _cells(run["box"]):
-        block = info.GetBlockNew(pos, dim) or {}
-        run["original"].append((pos, block.get("name") or AIR, block.get("aux") or 0))
+        run["original"].append((pos, SceneUndo.snapshot(pos, dim)))
         _put(pos, STONE if pos[1] == run["box"][0][1] else AIR, dim)
     for kind in (ITEM_ENTITY, ORB):
         for entityId in _entities(run["box"], dim, kind):
@@ -227,8 +227,7 @@ def _restore(run, dim):
         if data:
             PotContainer.setPreview(data, None)
             PotContainer.forgetExperience(data)
-    for pos, name, aux in sorted(run["original"], key=lambda entry: -entry[0][1]):
-        _put(pos, name, dim, aux)
+    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)                # 从上往下
     for kind in (ITEM_ENTITY, ORB):
         for entityId in _entities(run["box"], dim, kind):
             DestroyEntity(entityId)

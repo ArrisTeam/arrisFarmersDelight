@@ -17,6 +17,7 @@ basic（几种方块 GetBlockBasicInfo 的 solid、blockLightAbsorption：菌落
 """
 import time
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, GetCarriedItem, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
 
@@ -83,8 +84,7 @@ def _reading(pos, dim):
 
 
 def _restore(saved, dim):
-    for pos, block in reversed(saved):
-        _set(pos, {"name": block["name"], "aux": block["aux"]}, dim)
+    return SceneUndo.restore(saved, dim)
 
 
 def mcdk_test_ground_start():
@@ -99,7 +99,7 @@ def mcdk_test_ground_start():
     saved, scene, missing = [], {}, []
     for cell, pos in sorted(cells.items()):
         blocks = _scene(cell, pos)
-        saved += [(where, _block(where, dim)) for where, _new in blocks]
+        saved += [(where, SceneUndo.snapshot(where, dim)) for where, _new in blocks]
         for where, new in blocks:
             _set(where, new, dim)
         for where, new in blocks:

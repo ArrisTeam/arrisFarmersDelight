@@ -24,6 +24,7 @@
 """
 import math
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, GetCarriedItem, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
 
@@ -67,8 +68,7 @@ def _clearHopper(pos, dim):
 
 
 def _restore(original, dim):
-    for pos, block in original:
-        _put(pos, block["name"], block["aux"], dim)
+    return SceneUndo.restore(original, dim, inOrder=True)
 
 
 def _origin(playerId):
@@ -84,7 +84,7 @@ def mcdk_test_composter_hopper_start():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     x, y, z = _origin(playerId)
     cells = [((x + 2 + 3 * k, y, z + 3), (x + 2 + 3 * k, y + 1, z + 3)) for k in range(len(CASES))]
-    original = [(pos, _block(pos, dim)) for pair in cells for pos in pair]
+    original = [(pos, SceneUndo.snapshot(pos, dim)) for pair in cells for pos in pair]
     problems = []
     for (key, itemName), (composter, hopper) in zip(CASES, cells):
         _put(composter, COMPOSTER, 0, dim)
@@ -125,11 +125,11 @@ def mcdk_test_composter_click():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     x, y, z = _origin(playerId)
     pos = (x + 3, y, z)
-    original = _block(pos, dim)
+    original = SceneUndo.snapshot(pos, dim)
     _put(pos, COMPOSTER, 0, dim)
     _setLevel(pos, 1, dim)
     if _block(pos, dim)["name"] != COMPOSTER or _level(pos, dim) != 1:
-        _put(pos, original["name"], original["aux"], dim)
+        SceneUndo.place(pos, original, dim)
         return {"case": "composter_click", "ok": False, "not_placed": [pos]}
     hand = GetCarriedItem(playerId, True)
     game = compFactory.CreateGame(levelId)
@@ -147,6 +147,6 @@ def mcdk_test_composter_click():
         compFactory.CreatePlayer(playerId).SetPlayerGameType(mode)
         ResetPlayerUsedCD(playerId)
         SetCarriedItem(playerId, hand or {"newItemName": "minecraft:air", "count": 0})
-        _put(pos, original["name"], original["aux"], dim)
+        SceneUndo.place(pos, original, dim)
     ok = all((took == 1 and rose in (0, 1)) if before < 7 else (took == 0 and rose == 0) for took, rose, before in steps)
     return {"case": "composter_click", "ok": ok, "steps": [step[:2] for step in steps], "used": used}

@@ -10,6 +10,7 @@ from __future__ import print_function
 import blockkit
 import fakeengine
 import fdtest
+import undokit
 import test_block_shapes
 
 world = fakeengine.install()
@@ -266,6 +267,17 @@ def testEveryCaseIsAPackBlockOrVanilla():
     for row in (Cases.PUSH, Cases.WATER_RIGS, Cases.SHAPES, Cases.AUX):
         for case in row:
             assert case[1] in ours or case[1].startswith("minecraft:"), case
+
+
+def testTheSceneComesBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：收场以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    watch = undokit.Watch(fdtest.load("Server.Debug.SceneUndo"), undokit.fakeWorld(world))
+    try:
+        _play()
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()[:5]
 
 
 if __name__ == "__main__":

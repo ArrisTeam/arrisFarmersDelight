@@ -16,6 +16,7 @@ water 的 mod_meal 0.0。声音本身要人站在旁边听：soup 那口约 3 �
 """
 import time
 
+from . import SceneUndo
 from ..Helpers import PotContainer
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetBlockEntityData, GetBlockName, GetEngineTypeStr
 
@@ -43,8 +44,7 @@ def mcdk_test_pot_boil_start():
     run = {"dim": dim, "pots": pots, "original": [], "started": time.time()}
     for pos in pots.values():
         for cell in ((pos[0], pos[1] - 1, pos[2]), pos, (pos[0], pos[1] + 1, pos[2])):
-            block = compFactory.CreateBlockInfo(levelId).GetBlockNew(cell, dim) or {}
-            run["original"].append((cell, block.get("name") or AIR, block.get("aux") or 0))
+            run["original"].append((cell, SceneUndo.snapshot(cell, dim)))
         _put((pos[0], pos[1] - 1, pos[2]), MAGMA, dim)
         _put((pos[0], pos[1] + 1, pos[2]), AIR, dim)
         _put(pos, POT, dim)
@@ -70,8 +70,7 @@ def mcdk_test_pot_boil_collect():
         rows[label] = {"pos": pos, "heatEnable": data["heatEnable"] if data else None, "mealEnable": data["mealEnable"] if data else None}
         if data:
             PotContainer.setPreview(data, None)
-    for pos, name, aux in sorted(run["original"], key=lambda entry: -entry[0][1]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name, "aux": aux}, 0, dim)
+    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), dim, inOrder=True)                # 从上往下
     for pos in run["pots"].values():                 # 锅拆掉时脚本掉的那口锅（Server/CookingPotItem）删掉
         low, high = (pos[0] - 1, pos[1] - 1, pos[2] - 1), (pos[0] + 2, pos[1] + 2, pos[2] + 2)
         for entityId in compFactory.CreateGame(levelId).GetEntitiesInSquareArea(None, low, high, dim) or []:

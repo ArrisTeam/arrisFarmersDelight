@@ -10,6 +10,7 @@ from __future__ import print_function
 
 import deviceskit as K
 import fdtest
+import undokit
 from deviceskit import world
 
 Stove = fdtest.load("Server.Stove")
@@ -84,6 +85,21 @@ def testWithoutAPlayerNothingStarts():
     K.reset()
     T._run.clear()
     assert T.mcdk_test_devices_start() == {"case": "devices_start", "ok": False, "error": "no player"}
+
+
+def testTheSceneComesBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：收场以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    watch = undokit.Watch(fdtest.load("Server.Debug.SceneUndo"), undokit.fakeWorld(world))
+    try:
+        K.reset()
+        world.addPlayer("p1", pos=(0.5, 64.0, 0.5))
+        T._run.clear()
+        assert T.mcdk_test_devices_start()["ok"] is True
+        assert T.mcdk_test_devices_clean()["not_restored"] == []
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()[:5]
 
 
 if __name__ == "__main__":

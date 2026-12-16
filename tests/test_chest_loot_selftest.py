@@ -14,6 +14,7 @@ import sys
 import types
 
 import fdtest
+import undokit
 
 ENGINE = fdtest.SCRIPTS + ".Server.Helpers.Engine"
 PLAYER = "p1"
@@ -102,7 +103,7 @@ class BlockInfo(object):
         return dict(WORLD.blocks.get(tuple(pos), {"name": AIR, "aux": 0}))
 
     def SetBlockNew(self, pos, blockDict, oldBlockHandling=0, dimensionId=0):
-        WORLD.blocks[tuple(pos)] = {"name": blockDict["name"], "aux": blockDict.get("aux", 0)}
+        WORLD.blocks[tuple(pos)] = {"name": blockDict["name"], "aux": blockDict.get("aux", 0), "states": {}}
         above = (pos[0], pos[1] + 1, pos[2])
         if blockDict["name"] == "minecraft:hopper" and above in WORLD.loot:
             WORLD.fill(above)
@@ -114,9 +115,23 @@ class BlockInfo(object):
         return True
 
 
+class BlockState(object):
+    """方块状态：SetBlockNew 放下的是缺省（空），SetBlockStates 写上去（自检收场时 SceneUndo 按方块状态放回原来的）。"""
+
+    def GetBlockStates(self, pos, dimensionId=0):
+        return dict((WORLD.blocks.get(tuple(pos)) or {}).get("states") or {})
+
+    def SetBlockStates(self, pos, states, dimensionId=0):
+        WORLD.blocks[tuple(pos)]["states"] = dict(states)
+        return True
+
+
 class Factory(object):
     def CreateItem(self, target):
         return ItemComp()
+
+    def CreateBlockState(self, target):
+        return BlockState()
 
     def CreateBlockInfo(self, target):
         return BlockInfo()
@@ -209,6 +224,25 @@ def testALostKnifeEnchantmentInTheChestIsCaught():
     collected = SelfTest.mcdk_test_chest_fill_collect()
     assert collected["ok"] is False and collected["checks"]["knife_enchants_kept"] is False, collected
     assert collected["checks"]["every_appended_item_arrived"] is True and collected["checks"]["vanilla_items_kept"] is True, collected
+
+
+def testTheChestAndTheHopperCellsComeBackByBlockStates():
+    """那两格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下之前换上）：collect 以后按方块状态放回（SceneUndo）。"""
+    _fresh()
+
+    def put(pos, dim):
+        WORLD.blocks[tuple(pos)] = {"name": undokit.LEAVES_NAME, "aux": undokit.LEAVES_AUX, "states": dict(undokit.LEAVES)}
+
+    def read(pos, dim):
+        block = WORLD.blocks.get(tuple(pos)) or {}
+        return block.get("name", AIR), dict(block.get("states") or {})
+    watch = undokit.Watch(fdtest.load("Server.Debug.SceneUndo"), (put, read))
+    try:
+        SelfTest.mcdk_test_chest_fill_start()
+        SelfTest.mcdk_test_chest_fill_collect()
+    finally:
+        watch.close()
+    assert len(watch.cells) == 2 and not watch.wrong(), watch.wrong()
 
 
 if __name__ == "__main__":

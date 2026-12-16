@@ -19,6 +19,7 @@ ok 只算厨锅：block_name、title 是名字，掉出来的那口锅叫这个�
 """
 import time
 
+from . import SceneUndo
 from ..CookingPotHost import titleOf
 from ...dolorContainer.Std.Block.Server import blockKey
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetBlockEntityData, GetBlockName, GetCarriedItem, \
@@ -57,8 +58,7 @@ def _place(run, label, block, dz):
     playerId, dim, (x, y, z) = run["player"], run["dim"], run["origin"]
     ground, pos = (x + 3, y - 1, z + dz), (x + 3, y, z + dz)
     for cell in (ground, pos, (pos[0], pos[1] + 1, pos[2])):
-        old = compFactory.CreateBlockInfo(levelId).GetBlockNew(cell, dim) or {}
-        run["original"].append((cell, old.get("name") or AIR, old.get("aux") or 0))
+        run["original"].append((cell, SceneUndo.snapshot(cell, dim)))
     _put(ground, STONE, dim)
     _put(pos, AIR, dim)
     _put((pos[0], pos[1] + 1, pos[2]), AIR, dim)
@@ -112,8 +112,7 @@ def mcdk_test_pot_name_collect():
         row["drops"] = [entry[:2] for entry in drops]
         for entry in drops:
             DestroyEntity(entry[2])
-    for pos, name, aux in sorted(run["original"], key=lambda entry: -entry[0][1]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name, "aux": aux}, 0, run["dim"])
+    SceneUndo.restore(sorted(run["original"], key=lambda entry: -entry[0][1]), run["dim"], inOrder=True)         # 从上往下
     pot = run["rows"][0]
     ok = pot["block_name"] == NAME and pot["title"] == [NAME] and [NAME] == [name for item, name in pot["drops"] if item == pot["block"]]
     return {"case": "pot_name_collect", "ok": ok, "rows": run["rows"]}

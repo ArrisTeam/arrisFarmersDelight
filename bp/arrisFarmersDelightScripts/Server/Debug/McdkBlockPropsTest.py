@@ -31,6 +31,7 @@ collect 返回（ok 只算 push、water、shapes、aux 四排；drops、may_plac
 """
 import time
 
+from . import SceneUndo
 from .BlockPropsCases import AUX, AUX_RECORDED, BREAKS, DIG, DROPS_AS, IN_WATER, PROBES, PUSH, SHAPES, STONE, WASHED, WATER_RIGS
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetEngineTypeStr
 
@@ -96,8 +97,7 @@ def _clear(run, dim):
     for (x0, y0, z0), (x1, y1, z1) in run["boxes"]:
         for pos in [(x, y, z) for y in range(y1, y0 - 1, -1) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1) if (x, y, z) not in seen]:
             seen.add(pos)
-            block = compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim) or {}
-            run["original"].append((pos, block.get("name") or AIR, block.get("aux") or 0))
+            run["original"].append((pos, SceneUndo.snapshot(pos, dim)))
             _put(pos, STONE if pos[1] <= y0 + 1 else AIR, dim)
 
 
@@ -219,8 +219,7 @@ def _aux(rig, run):
 
 
 def _restore(run, dim):
-    for pos, name, aux in run["original"]:
-        _put(pos, name, dim, aux)
+    SceneUndo.restore(run["original"], dim, inOrder=True)                 # 照记的先后：每一排从上往下
     for low, high in run["boxes"]:
         for entityId in _items(low, high, dim):
             DestroyEntity(entityId)

@@ -24,6 +24,7 @@
 """
 import time
 
+from . import SceneUndo
 from .. import ChestLoot as ServerChestLoot
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType
 from ...Shared.Data import ChestLoot as Data
@@ -119,7 +120,7 @@ def mcdk_test_chest_fill_start():
     dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
     chest = (int(x) + CHEST_OFFSET[0], int(y), int(z) + CHEST_OFFSET[1])
     hopper = (chest[0], chest[1] - 1, chest[2])
-    _run["fill"] = {"chest": chest, "hopper": hopper, "dim": dim, "saved": [(chest, _block(chest, dim)), (hopper, _block(hopper, dim))],
+    _run["fill"] = {"chest": chest, "hopper": hopper, "dim": dim, "saved": [(chest, SceneUndo.snapshot(chest, dim)), (hopper, SceneUndo.snapshot(hopper, dim))],
                     "handed": [], "started": time.time()}
     if "rollTable" not in _real:
         _real["rollTable"] = ServerChestLoot.rollTable
@@ -168,8 +169,7 @@ def mcdk_test_chest_fill_collect():
     for pos, slots in ((run["chest"], CHEST_SLOTS), (run["hopper"], HOPPER_SLOTS)):
         for slot in range(slots):
             itemComp.SpawnItemToContainer(dict(AIR), slot, pos, dim)
-    for pos, block in run["saved"]:
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    SceneUndo.restore(run["saved"], dim, inOrder=True)
     return {"case": "chest_fill", "ok": all(checks.values()), "checks": checks, "tries": [fill["tries"] for fill in run["handed"]],
             "handed": [(item["newItemName"], item["count"], _enchants(item)) for item in handed],
             "found": [(item["newItemName"], item["count"], _enchants(item)) for item in found],
