@@ -14,6 +14,7 @@ from .Helpers import PotContainer
 from .Helpers.Engine import compFactory
 from ..Shared.Rules import CookingPot as CookingPotRules
 from ..Shared.Rules import HandsOnMode, PotStation
+from ..Shared.Rules import HandsOnOptions as Options
 from ..Shared.Rules.HandsOn import PotCooking
 from ..Shared.Rules.HandsOn.PotBonus import openStars
 from ..Shared.Rules.HandsOn.Spoon import Spoon
@@ -64,8 +65,34 @@ def handOf(dimensionId, blockPos, blockEntityData=None):
     return hand
 
 
+def peek(dimensionId, blockPos):
+    """这口锅的 PotHand，还没建是 None（不建）。"""
+    return _hands.get((dimensionId, tuple(blockPos)))
+
+
 def forget(dimensionId, blockPos):
     _hands.pop((dimensionId, tuple(blockPos)), None)
+
+
+def fedAutomatically(dimensionId, blockPos, blockEntityData):
+    """设备接口（Server/DevicePot.py）往原料格放了料：锅的下一步按自动放进来的算（PotClock.feedAutomatically），FD 原样煮、不等勺子。
+    这口锅的 PotHand 还没建（重启后还没走过一步）就改存档里"料是手放的"那一项，建的时候读到的就是自动的。"""
+    hand = peek(dimensionId, blockPos)
+    if hand is not None:
+        hand.clock.feedAutomatically()
+    elif blockEntityData[BY_HAND_KEY] is True:
+        blockEntityData[BY_HAND_KEY] = False
+
+
+def waitsForStir(dimensionId, blockPos, now):
+    """这口锅现在是不是在等厨师搅（PotClock.advance 会回 WAITING 的那种：厨师在工位放的料、要求搅拌、这会儿没在搅、没人开着经典界面）。
+    不建 PotHand（设备接口的 view 用，读状态没有副作用）；还没建的锅第一步按 FD 原样煮，不算等。"""
+    hand = peek(dimensionId, blockPos)
+    if hand is None:
+        return False
+    clock = hand.clock
+    inMenu = (dimensionId, tuple(blockPos)) in _menus
+    return not clock.isStirred(now) and not clock.farmersDelightsWay(now, Options.stirringRequired(), inMenu)
 
 
 def setMenuViewers(dimensionId, blockPos, viewers):

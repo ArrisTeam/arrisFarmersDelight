@@ -97,6 +97,7 @@ class PotClock(object):
         self.savedAt = NEVER
         self._fed = -1               # 上一步锅里有几件料（-1：还没看过）
         self._handFed = False
+        self._autoFed = False        # 到这一步之前有自动化（设备接口 ext.devices）放进来的料
         self.leftovers = []          # 厨师在工位时用料剩下的空容器（奶桶的桶），等站点交给他（PotCooking.leftovers）
 
     def stir(self, now):
@@ -119,11 +120,20 @@ class PotClock(object):
         """厨师在工位往锅里放了料：到锅下一步之前进来的料算手放的。"""
         self._handFed = True
 
+    def feedAutomatically(self):
+        """设备接口（ext.devices，女仆这类执行者）往锅里放了料：到锅下一步之前进来的料按 FD 原样煮。执行者不会搅，
+        所以同一步里厨师也手放了料、或者接口取空又放回一样多的件数（件数没变），也都按自动的算，不让接口放的料等勺子。"""
+        self._autoFed = True
+
     def watchFood(self, count):
-        """锅每步调一次，count 是锅里料的总件数：多了就看是手放的还是自动进来的。"""
-        if self._fed >= 0 and count > self._fed:
+        """锅每步调一次，count 是锅里料的总件数：多了就看是手放的还是自动进来的；这一步之前设备接口放过料（feedAutomatically），
+        不管件数变没变都是自动的。"""
+        if self._autoFed:
+            self.byHand = False
+        elif self._fed >= 0 and count > self._fed:
             self.byHand = self._handFed
         self._handFed = False
+        self._autoFed = False
         self._fed = count
 
     def keepLeftover(self, item, now):

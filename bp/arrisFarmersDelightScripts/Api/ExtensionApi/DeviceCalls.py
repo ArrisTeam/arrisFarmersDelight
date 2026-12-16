@@ -12,6 +12,7 @@ bool 不算整数。action 是字、但认不出的不在这里拦：那是 bad_
 ext.recipes.toolFits 的物品字典也用 validItem 查（不合格的答 False），和这里同一个标准。
 """
 import copy
+import traceback
 
 from ...Shared.Rules.TableWire import isInt, toStr
 
@@ -190,6 +191,21 @@ def reply(ok, error=None, moved=0, items=(), said=(), toolDamage=0, experience=0
 def refused(error, said=()):
     """什么都没改的回答。"""
     return reply(False, error, said=said)
+
+
+def complain(what, raised=False):
+    """引擎没照做（写进去的读回来对不上）、或者做到一半出错：打一条带调用栈的日志（raised：正在处理的异常的；否则是这里的调用栈）。"""
+    print("[arrisFarmersDelight] ext.devices：%s" % what)
+    if raised:
+        traceback.print_exc()
+    else:
+        traceback.print_stack()
+
+
+def broken(what):
+    """什么都没做成的 internal（complain 打日志）。"""
+    complain(what)
+    return refused(INTERNAL)
 
 
 def partial(moved, wanted):
