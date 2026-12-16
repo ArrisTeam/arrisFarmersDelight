@@ -11,6 +11,14 @@
 
 新增：
 
+- **设备接口 `ext.devices`（服务端）**：读厨锅、砧板、煎锅、炉灶的状态，替不是玩家的执行者（女仆这类）放料、取东西、切菜（[EXTENSION-API.md](EXTENSION-API.md) §11）。
+  实现在农夫乐事的服务端模块导入时就交进门面，不用等 ready；客户端的 `ext.devices` 动作答 `server_only`。
+  - 能力名 `device_state_query`（服务端）：`ext.devices.blocks()`、`ext.devices.view(blockPos, dimensionId)`。
+  - 能力名 `device_intents`（服务端）：`ext.devices.insert` / `extract` / `operate`：九个键的回答、六道门、原因码（§11.5、§11.6）。
+  - 能力名 `heat_query`（服务端）：`ext.devices.isHeated(blockPos, dimensionId)`：这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则（§11.4）。
+- **`ext.recipes.toolFits(recipeId, item)`（两端）**：这件东西能不能当这条砧板配方的工具，和砧板自己判的同一条规则（§5.10）。能力名 `cutting_tool_check`（两端）。
+- **能力名表是公开的常量**：`arrisFarmersDelightScripts.Api.ExtensionApi.Events` 的 `SERVER_CAPABILITIES` / `CLIENT_CAPABILITIES`，
+  客户端可以读服务端那张判断装着的版本有没有某项服务端能力（EXTENSION-API.md §2，[COMPATIBILITY.md](COMPATIBILITY.md) §2）。
 - **作物 `ext.crops`**（给替玩家种地的模组用，车万女仆的种田模式靠它收、种农夫乐事的作物）：`matureState(方块名)`——农夫乐事该收的熟作物给
   `{"state": None, "value": None}`（熟不熟写在方块名里）；`seedPlanting(种子名)`——种成什么、能种的土壤、介质（稻米 `"water"`，原版种子只答沃土耕地上的种法）；
   `plant(种子名, 作物那一格, 维度, simulate=False)`——照玩家种的规矩种下（土壤、介质、亮度），不扣种子；`harvest(作物那一格, 维度, actorId=None, replant=True)`——

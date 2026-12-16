@@ -7,16 +7,21 @@
 - 交给实现的请求是规整过的（坐标元组、字换成 str、item 是拷贝），调用方的那件物品谁也不改；回答也是拷贝；
 - 实现抛了异常：打一条带调用栈的日志（前缀 [arrisFarmersDelight]），动作回 internal，view / blocks 回 None，isHeated 回 False；
 - 回答的九个键总是都在，原因码都在 ERRORS 里。
+- 文档（EXTENSION-API.md §11）的原因码表、动作表和这里一样，三个能力名只在服务端、toolFits 的两端都有。
 服务端的实现（门、四种设备）在 test_devices_*.py。
 """
 from __future__ import print_function
 
+import io
+import os
+import re
 import sys
 
 import fdtest
 
 Calls = fdtest.load("Api.ExtensionApi.DeviceCalls")
 Devices = fdtest.load("Api.ExtensionApi.Devices")
+Events = fdtest.load("Api.ExtensionApi.Events")
 Facade = fdtest.load("Api.ExtensionApi.Facade")
 
 POS = (1, 64, 2)
@@ -188,6 +193,34 @@ def testAnExceptionInsideIsLoggedAndAnsweredNotRaised():
 
 def _raise(*args):
     raise RuntimeError("inside")
+
+
+def _doc():
+    with io.open(os.path.join(fdtest.ROOT, "docs", "EXTENSION-API.md"), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _between(text, start, end):
+    """text 里从 start 起、到下一个 end 之前（没有就到末尾）。"""
+    begin = text.index(start)
+    stop = text.find(end, begin + len(start))
+    return text[begin:stop] if stop >= 0 else text[begin:]
+
+
+def testTheDocsListEveryReasonCodeEveryActionAndTheCapabilities():
+    """EXTENSION-API.md §11：原因码表 = DeviceCalls.ERRORS，动作表 = DeviceCalls.ACTIONS（每个动词各一行），三个能力名只在服务端登记；
+    toolFits 的 cutting_tool_check 两端都有（文档 §5.10）。能力名表本身和文档 §3 一致由 test_extension_docs 管。"""
+    section = _between(_doc(), u"## 11. ", u"\n## ")
+    codes = _between(section, u"### 11.6", u"### 11.7")
+    assert set(re.findall(u"^\\| `([a-z_]+)` \\|", codes, re.M)) == set(Calls.ERRORS)
+    actions = _between(section, u"**动作表**", u"### 11.6")
+    rows = re.findall(u"^\\| `([a-z.]+)` \\| (insert|extract|operate) \\|", actions, re.M)
+    assert sorted(rows) == sorted((action, verb) for verb, table in Calls.ACTIONS.items() for action in table), rows
+    for name in ("device_state_query", "device_intents", "heat_query"):
+        assert name in Events.SERVER_CAPABILITIES and name not in Events.CLIENT_CAPABILITIES and u"`%s`" % name in section, name
+        assert Facade.getExtensionApi("server").hasCapability(name) and not Facade.getExtensionApi("client").hasCapability(name)
+    assert "cutting_tool_check" in Events.SERVER_CAPABILITIES and "cutting_tool_check" in Events.CLIENT_CAPABILITIES
+    assert u"### 5.10 toolFits" in _doc() and u"SERVER_CAPABILITIES" in _between(_doc(), u"## 2. ", u"## 3. "), "能力名表是公开的常量（§2）"
 
 
 if __name__ == "__main__":

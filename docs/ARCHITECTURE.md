@@ -96,10 +96,13 @@ Api/
                         Registries（registerKnife / HeatSource / Stove / Compostable 和 ext.tags）；
                         Crops（ext.crops：作物熟没熟、种子怎么种、种下、收获的分发，农夫乐事自己的处理者由 Server/ExtensionCrops 导入时交进来、
                         下游的 registerHandler 登记）
+                        Devices（ext.devices 的门面）+ DeviceCalls（入参查成请求、九个键的回答、原因码、动作表），见「设备接口 ext.devices」
 Server/                 服务端
   ModServer.py          导入全部玩法模块；39 个引擎事件各只挂一次监听（一张事件表加一个循环），转给 EventRegistry
   ExtensionReady        LoadServerAddonScriptsAfter：发新联动接口的服务端 ready 事件（ExtensionSystem 是广播用的系统，要广播时才注册），
                         再读全部行为包里的 farmersdelight_recipes/（Helpers/PackJson 跨包读文件），最后调一次 onRecipesChanged 的处理函数
+  DeviceApi             ext.devices 的服务端：被 ModServer 导入时就把实现交进门面，认设备、过门，分给 DevicePot / DeviceBoard / DevicePan /
+                        DeviceStove（各管一种设备的状态和动作，见「设备接口 ext.devices」）
   ExtensionCrops        新联动接口 ext.crops 里农夫乐事自己的处理者（照玩家的规矩种下 / 收获；摘番茄和玩家右键共用 Crops.PickTomato）：被 ModServer 导入时就交给门面
   EventRegistry.py      registerHandler / dispatch：按方块 / 物品名匹配、优先级、短路、异常隔离
   Helpers/              Engine（引擎入口唯一出处）Player Fx Heat Items Placement BlockItems（方块上的物品：广播 + 清理旧展示实体）
@@ -110,6 +113,7 @@ Server/                 服务端
                         Deeds（玩家做成了某件事的登记点：砧板切开一件、手持煎锅煎好一件、脚本替玩家放下方块、右键采摘；玩法模块在做成的地方报一声，
                         想知道的订阅——成就联动 Compat/Advancements 用它；没人订阅时就是一次字典查找，核心里没有"成就"这回事）
   CookingPot Skillet Stove CuttingBoard ItemToBlock Crops BoneMeal RichSoil WildCrops
+  SkilletStock          放下的煎锅里那一叠的放进去 / 取出来（经典右键 Skillet.py 和设备接口 DevicePan 共用这一步）
   SkilletItem           煎锅物品：潜行才放成方块、方块实体里记着放下的那件煎锅（耐久 / 附魔 / 名字）、拆掉原样掉回、打一下只磨损 1 点
   SkilletHand           手持煎锅烹饪：一只手煎锅、另一只手原料，热源旁按住右键煎好一件（SkilletHold 是客户端右键上报的 RPC 端点）
   HeatConduct           下面是漏斗的厨锅 / 煎锅：热源在漏斗再下面一格，那一格变了没有邻居事件，每 0.5 秒自己重算、变了交给原来的邻居事件处理函数（热源规则在 Helpers/Heat，见"厨锅 / 煎锅下面的热源"）
@@ -493,6 +497,38 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
 下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；游戏内自检 `Server/Debug/McdkCropsTest.py`
 （`tests/test_crops_selftest.py` 离线跑一遍）。
+
+
+## 设备接口 ext.devices（给女仆这类非玩家执行者，2026-12-16）
+
+对外文档 docs/EXTENSION-API.md §11（能力 `device_state_query` / `device_intents` / `heat_query`），挑工具的 `ext.recipes.toolFits` 在 §5.10
+（能力 `cutting_tool_check`，两端）。给车万女仆点单用：女仆读厨锅 / 砧板 / 煎锅 / 炉灶的状态，按意图放料、取东西、切菜。
+
+**分层**：门面 `Api/ExtensionApi/Devices.py`（只导入 Shared）查入参（第一道门 `bad_args`，`DeviceCalls.request`）、把进出的东西拷一份、接住异常
+（打调用栈，动作回 `internal`、`view` / `blocks` 回 None、`isHeated` 回 False）。服务端 `Server/DeviceApi.py` 在**被 ModServer 导入时**就
+`Devices.provide(...)` 交进实现，不等 `LoadServerAddonScriptsAfter`（别的模组的那一刻和农夫乐事的谁先谁后没有保证，女仆可能比 ready 先用到它）；
+它过后五道门（not_a_device → bad_action → denied → wrong_dimension → too_far，执行者脚下到方块中心 7 格），再分给四个设备模块
+`DevicePot` / `DeviceBoard` / `DevicePan` / `DeviceStove`（各有 `BLOCKS`、`view`、`act`）。回答的九个键、原因码、动作表在 `Api/ExtensionApi/DeviceCalls.py`。
+
+**不另抄玩法**：放料、取料、切一件和玩家右键是同一步——砧板 `CuttingBoard.room / putOn / takeOff / cutOne`，煎锅 `SkilletStock.room / fill / takeOut`
+（Skillet.py 已到 250 行，这一步搬进了新模块），炉灶 `Stove.freeSlots / placeFood`；厨锅的格子直接是容器格（`Helpers/PotContainer`，和漏斗一样：
+锅照 FD 原样一份一份煮，开着经典界面的人由界面库按引擎的容器改动推过去），取成品的经验是 `PotContainer.takeExperience`
+（`awardExperience` = 它 + 放经验球）。经典右键调的就是这几步，声音、碎屑、广播、计时、HoD 手工状态的交接（`HandFrying.byFarmersDelight`、
+`grill.farmersDelightsWay`）都在里面。`isHeated` 是 `Helpers/Heat.IsHeatedAt`（区块没加载是 False，别的就是锅自己的 `IsHeated`），
+`view` 里厨锅 / 煎锅的 `heated` 也问它（现算，不读 heatEnable）。`toolFits` 是 `CuttingStation.fitsTool`，物品类型经 `ItemTags.typeOf`
+（两端的引擎口 `TagPort.EnginePort.itemType` = `GetItemBasicInfo` 的 itemType，答出来的记着）。
+
+**和玩家的出入**（执行者不一定是玩家）：不碰执行者的背包和手（物品只走字典：`moved` 是用掉几个、取出来 / 切出来的进 `items`），提示收进 `said`
+不发，不替他挥手（`swing` 报要不要挥），没有点击冷却（`Helpers/Player.SetPlayerUsedCD` 会 Call 玩家的客户端，非玩家不能走）；砧板只收切得了的东西、
+产物不弹到世界里、工具不扣耐久（报 `toolDamage`，执行者是创造模式的玩家才不磨）、不报 `Deeds.CUT_ON_BOARD`；厨锅取成品的经验交给调用方、
+不生成经验球、不记做过几份（`HandCooking.addMade`）；煎锅含水回 `waterlogged`；炉灶一次能放好几件。
+煎锅、炉灶烤好的和厨锅用料剩下的空容器照原玩法弹到世界里，接口不交给调用方。
+
+**测试**：`test_extension_devices`（门面：客户端、没交进来、bad_args、拷贝、异常、九个键、文档的原因码表和动作表）、`test_devices_gates`
+（blocks、view 的 None、五道门的先后、读状态没副作用、ModServer 导入时交进来）、`test_devices_pot` / `_board` / `_skillet` / `_stove`
+（各动作的成功、一部分、原因码、said、simulate 不改东西）、`test_devices_heat`（isHeated：正下方、隔漏斗、隔石头不算、点着 / 熄灭、没加载）、
+`test_extension_tool_fits`；假引擎是 `tests/deviceskit.py`（fakeengine + skilletkit 加容器格、执行者、区块加载、选取框，不要前置包）。
+游戏内自检 `Server/Debug/McdkDevicesTest.py`（文件头写着怎么调；还没进游戏跑过）。
 
 ## 联动（沉浸式交互前置）
 

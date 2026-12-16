@@ -37,6 +37,7 @@ RECIPE_JSON_FILES_VERIFIED = True
 # 两端各自的能力名（ext.hasCapability 查的就是这两张）：一项接口实现了、有测试、写进对外文档了才登记，按端分（只在一端有用的只登记那一端）。
 # 门面的标识（side、apiVersion、hostVersion、capabilities、hasCapability）是 apiVersion 1 起就有的，不单列能力名。
 # 每一项是什么、在哪一端：docs/EXTENSION-API.md §3（tests/test_extension_docs.py 核对两边一样）。
+# 这两张表本身也是公开的常量（EXTENSION-API.md §2）：客户端的界面问不到服务端的 hasCapability，直接读 SERVER_CAPABILITIES。
 SERVER_CAPABILITIES = frozenset([
     "cooking_recipes",           # ext.recipes 的 cooking 类型：厨锅配方的登记、覆盖、删除（Builder 和 JSON），原料能写标签
     "cutting_recipes",           # ext.recipes 的 cutting 类型：砧板配方（原料是物品或一个标签）
@@ -55,10 +56,15 @@ SERVER_CAPABILITIES = frozenset([
     "item_tags",                 # ext.tags（标签的只读查询、词表的名字常量）
     "crop_farming",              # ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获（替玩家种地的模组用）
     "crop_handlers",             # ext.crops.registerHandler：下游登记自己的作物（排在农夫乐事自己的后面）
-] +(["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）
+    "cutting_tool_check",        # ext.recipes.toolFits（只读：这件东西能不能当这条砧板配方的工具，和砧板自己判的一样）
+    "device_state_query",        # ext.devices.blocks / view（厨锅、砧板、煎锅、炉灶的状态）
+    "device_intents",            # ext.devices.insert / extract / operate（替不是玩家的执行者放料、取东西、切菜）
+    "heat_query",                # ext.devices.isHeated（这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则）
+] + (["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）
 CLIENT_CAPABILITIES = frozenset([
     "recipe_queries",            # 客户端读的是表同步过来的那一份
     "cooking_match",
     "recipe_lookup",
     "item_tags",
+    "cutting_tool_check",        # 客户端读的是表同步过来的配方，物品类型问本端的引擎
 ])

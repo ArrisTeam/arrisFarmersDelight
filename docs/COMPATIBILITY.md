@@ -21,8 +21,8 @@
 
 受本文承诺约束的：
 
-1. **新接口**：ready 事件和它的载荷（EXTENSION-API.md §2 的命名空间、系统名、事件名，`arrisFarmersDelightScripts.Api.ExtensionApi.Events` 里的常量），
-   `ext` 和 `ext.recipes`、`ext.tags`、`ext.crops` 上 EXTENSION-API.md 写明的成员（参数、返回值、错误码、行为；`ext.crops` 的处理者要有的四个方法和
+1. **新接口**：ready 事件和它的载荷（EXTENSION-API.md §2 的命名空间、系统名、事件名，`arrisFarmersDelightScripts.Api.ExtensionApi.Events` 里的常量，包括两端的能力名表 `SERVER_CAPABILITIES` / `CLIENT_CAPABILITIES`），
+   `ext` 和 `ext.recipes`、`ext.tags`、`ext.devices`、`ext.crops` 上 EXTENSION-API.md 写明的成员（参数、返回值、错误码、行为；`ext.crops` 的处理者要有的四个方法和
    门面交给它们的参数也算，§12.1），主动导入用的
    `arrisFarmersDelightScripts.Api.ExtensionApi.getExtensionApi`（和机械动力的兜底同一个写法）与原来的
    `arrisFarmersDelightScripts.Api.ExtensionApi.Facade.getExtensionApi`（EXTENSION-API.md §1.4）。
