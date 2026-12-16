@@ -12,6 +12,7 @@ import sys
 
 import fakeengine
 import fdtest
+import undokit
 import skilletkit
 
 world = fakeengine.install()
@@ -62,6 +63,7 @@ def _install():
 _install()
 Stove = fdtest.load("Server.Stove")
 T = fdtest.load("Server.Debug.McdkStoveCoverTest")
+Undo = fdtest.load("Server.Debug.SceneUndo")
 
 
 def _start(gone=("fire", "snow")):
@@ -98,6 +100,18 @@ def testAPlacedBlockThatStaysIsStillJudged():
     _start(gone=("snow",))
     collected = T.mcdk_test_stove_cover_collect()
     assert collected["skipped"] == ["snow"] and collected["cases"]["fire"]["ok"] is not None, collected["cases"]["fire"]
+
+
+def testTheSceneIsPutBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：collect 以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    watch = undokit.Watch(Undo, undokit.fakeWorld(world))
+    try:
+        _start()
+        T.mcdk_test_stove_cover_collect()
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()
 
 
 if __name__ == "__main__":

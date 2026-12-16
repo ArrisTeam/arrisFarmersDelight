@@ -12,6 +12,7 @@ Client/Debug/McdkCompostDustTest.py；这里只在第一个玩家脚边 +x 2..6�
 """
 import math
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi
 from ...Shared.Rules.CompostRules import COMPOST_STAGES
 
@@ -41,7 +42,7 @@ def mcdk_test_compost_dust_start():
         pos = (foot[0] + dx, foot[1], foot[2] + dz)
         name = COMPOST_STAGES[index % len(COMPOST_STAGES)]
         for cell, block in (((pos[0], pos[1] - 1, pos[2]), STONE), (pos, name)):
-            run["saved"].append((cell, _block(cell, dim)))
+            run["saved"].append((cell, SceneUndo.snapshot(cell, dim)))
             info.SetBlockNew(cell, {"name": block}, 0, dim)
             if _block(cell, dim)["name"] != block:
                 missing.append((cell, block, _block(cell, dim)["name"]))
@@ -58,6 +59,4 @@ def mcdk_test_compost_dust_collect():
     run = _run.pop("dust", None)
     if not run:
         return {"case": "compost_dust_collect", "ok": False, "error": "not started"}
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, run["dim"])
-    return {"case": "compost_dust_collect", "ok": True}
+    return {"case": "compost_dust_collect", "ok": True, "not_restored": SceneUndo.restore(run["saved"], run["dim"])}

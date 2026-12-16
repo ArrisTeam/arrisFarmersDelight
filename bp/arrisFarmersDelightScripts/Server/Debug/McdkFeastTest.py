@@ -30,6 +30,7 @@ place_side / pie_side 两项那次 PlayerUseItemToPos 回 False、西边那格�
 import math
 import time
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetCarriedItem, GetEngineTypeStr, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
 from ...Shared.Data.Food import pieList, platePackagedFoodDict
@@ -103,7 +104,7 @@ def mcdk_test_feast_support_start():
         pos = (base[0] + case[1], base[1], base[2])
         run["positions"][case[0]] = pos
         for cell, name in _cells(case, pos):
-            run["saved"].append((cell, _block(cell, dim)))
+            run["saved"].append((cell, SceneUndo.snapshot(cell, dim)))
             _set(cell, name, dim)
             if _block(cell, dim)["name"] != name:
                 missing.append((case[0], cell, name, _block(cell, dim)["name"]))
@@ -154,8 +155,7 @@ def _near(entityIds, pos):
 
 def _restore(run):
     dim = run["dim"]
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(run["player"], run["hand"])
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)

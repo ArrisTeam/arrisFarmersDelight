@@ -22,6 +22,7 @@
 import math
 import time
 
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetBlockEntityData, GetCarriedItem, \
     GetEngineTypeStr, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
@@ -70,14 +71,13 @@ def _player():
 
 
 def _save(run, pos, name):
-    run["saved"].append((pos, _block(pos, run["dim"])))
+    run["saved"].append((pos, SceneUndo.snapshot(pos, run["dim"])))
     _set(pos, name, run["dim"])
     return _block(pos, run["dim"])["name"] == name
 
 
 def _restore(run):
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, run["dim"])
+    SceneUndo.restore(run["saved"], run["dim"])
     SetCarriedItem(run["player"], run["hand"])
     compFactory.CreateRot(run["player"]).SetRot(run["rot"])
     for entityId in _items(run["area"], run["dim"]) - run["items"]:

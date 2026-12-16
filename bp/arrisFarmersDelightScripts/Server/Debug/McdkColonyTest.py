@@ -16,6 +16,7 @@ start 放完当场读一次（seen：每格的方块名和 growth）；约 3 秒
 """
 import time
 
+from . import SceneUndo
 from ..FarmWorld import FarmWorld
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, GetCarriedItem, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
@@ -76,7 +77,7 @@ def mcdk_test_colony_start():
     cells = dict((case, (int(x) + dx, int(y), int(z) + dz)) for case, (dx, dz) in CELLS)
     saved = []
     for case, pos in sorted(cells.items()):
-        saved += [(_below(pos), _block(_below(pos), dim)), (pos, _block(pos, dim))]
+        saved += [(_below(pos), SceneUndo.snapshot(_below(pos), dim)), (pos, SceneUndo.snapshot(pos, dim))]
         _set(pos, {"name": AIR}, dim)                                       # 先清上面那格，再换地面（上面的东西不会因为地面变了掉下来）
         _set(_below(pos), {"name": RICH_SOIL if case == "mushroom_on_rich_soil" else MYCELIUM}, dim)
     hand = GetCarriedItem(playerId, True)
@@ -101,6 +102,5 @@ def mcdk_test_colony_collect():
     seen = dict((case, _look(pos, dim)) for case, pos in run["cells"].items())
     result = {"case": "colony_collect", "seen": seen, "seconds": round(time.time() - run["started"], 1)}
     result.update(_verdict(seen))
-    for pos, block in reversed(run["saved"]):                               # 先换回上面那格，再换地面（菌落不会因为地面变了被打掉）
-        _set(pos, {"name": block["name"], "aux": block["aux"]}, dim)
+    result["not_restored"] = SceneUndo.restore(run["saved"], dim)          # 倒着放：先换回上面那格，再换地面（菌落不会因为地面变了被打掉）
     return result

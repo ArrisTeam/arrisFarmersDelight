@@ -21,6 +21,7 @@ expect、left（板上还剩几个，该是 1）、client（客户端照 ItemCru
 import math
 import time
 
+from . import SceneUndo
 from .. import BoardStock
 from ..Helpers import Fx
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetBlockEntityData, GetCarriedItem, \
@@ -75,7 +76,7 @@ def mcdk_test_board_crumbs_start():
            "saved": [], "started": time.time()}
     missing = []
     for cell, name in (((pos[0], pos[1] + 1, pos[2]), AIR), ((pos[0], pos[1] - 1, pos[2]), STONE), (pos, BOARD)):
-        run["saved"].append((cell, _block(cell, dim)))
+        run["saved"].append((cell, SceneUndo.snapshot(cell, dim)))
         compFactory.CreateBlockInfo(levelId).SetBlockNew(cell, {"name": name}, 0, dim)
         if _block(cell, dim)["name"] != name:
             missing.append((cell, name, _block(cell, dim)["name"]))
@@ -133,8 +134,7 @@ def _restore(run):
     data = GetBlockEntityData(dim, run["pos"])
     if data and _block(run["pos"], dim)["name"] == BOARD:
         data["cuttingDict"] = None            # 板上剩下的不让拆板时撒出来
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(run["player"], run["hand"])
     for entityId in _items(run["area"], dim) - run["items"]:
         DestroyEntity(entityId)

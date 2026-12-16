@@ -34,6 +34,7 @@ collect 先换回方块、再删新掉的东西：换掉煎锅那一格时它会
 import math
 import time
 
+from . import SceneUndo
 from .. import StoveFire
 from ..Helpers import Fx
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetBlockEntityData, GetCarriedItem, \
@@ -144,7 +145,7 @@ def _build(cells, dim):
     for case in CASES:
         pos = cells[case[0]]
         below = (pos[0], pos[1] - 1, pos[2])
-        saved += [(below, _block(below, dim)), (pos, _block(pos, dim))]
+        saved += [(below, SceneUndo.snapshot(below, dim)), (pos, SceneUndo.snapshot(pos, dim))]
         _set(pos, "minecraft:air", dim)
         _set(below, case[3], dim)
         want = "minecraft:air" if case[2] in CHESTS else case[2]
@@ -214,8 +215,7 @@ def _restore(run):
     """先换回原来的方块、手上的东西，再删这一排上新掉的东西（换掉煎锅那一格会掉一把新煎锅）。"""
     playerId, dim = run["player"], run["dim"]
     run["done"] = True
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(playerId, run["hand"])
     compFactory.CreateEffect(playerId).RemoveEffectFromEntity("speed")
     for entityId in _items(run["row"], dim) - run["items"]:

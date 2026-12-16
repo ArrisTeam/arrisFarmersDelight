@@ -9,6 +9,7 @@ from __future__ import print_function
 
 import fakeengine
 import fdtest
+import undokit
 import skilletkit
 
 world = fakeengine.install()
@@ -60,6 +61,7 @@ def _install():
 _install()
 Board = fdtest.load("Server.CuttingBoard")
 T = fdtest.load("Server.Debug.McdkBoardCrumbsTest")
+Undo = fdtest.load("Server.Debug.SceneUndo")
 ItemCrumbs = fdtest.load("Shared.Rules.ItemCrumbs")
 HAND = {"newItemName": "minecraft:apple", "newAuxValue": 0, "count": 3}
 
@@ -108,6 +110,21 @@ def testTheSelfTestIsStillLooseWithoutAScene():
     _setUp()
     assert T.mcdk_test_board_crumbs_use()["ok"] is False and T.mcdk_test_board_crumbs_puff()["ok"] is False
     assert T.mcdk_test_board_crumbs_collect()["error"] == "not started"
+
+
+def testTheSceneIsPutBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：collect 以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    _setUp()
+    watch = undokit.Watch(Undo, undokit.fakeWorld(world))
+    try:
+        assert T.mcdk_test_board_crumbs_start()["ok"]
+        T.mcdk_test_board_crumbs_use()
+        world.runTimers()
+        assert T.mcdk_test_board_crumbs_collect()["ok"]
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()
 
 
 if __name__ == "__main__":

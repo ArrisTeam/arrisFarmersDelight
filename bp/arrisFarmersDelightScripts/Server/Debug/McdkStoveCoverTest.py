@@ -21,6 +21,7 @@ collect 时上面那格已经不是摆上去的方块的项量不了：标成 sk
 import math
 import time
 
+from . import SceneUndo
 from .. import Stove
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity, GetBlockEntityData, GetEngineTypeStr
 from ...Shared.Rules import BoardSupport
@@ -90,7 +91,7 @@ def mcdk_test_stove_cover_start():
         stove = (base[0] + 2 * index, base[1], base[2])
         run["stoves"][case[0]] = stove
         for pos, name in (((stove[0], stove[1] - 1, stove[2]), STONE), (stove, STOVE), ((stove[0], stove[1] + 1, stove[2]), case[1])):
-            run["saved"].append((pos, _block(pos, dim)))
+            run["saved"].append((pos, SceneUndo.snapshot(pos, dim)))
             _set(pos, name, dim)
             if _block(pos, dim)["name"] != name:
                 missing.append((case[0], pos, name, _block(pos, dim)["name"]))
@@ -110,8 +111,7 @@ def mcdk_test_stove_cover_start():
 
 def _restore(run):
     dim = run["dim"]
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    SceneUndo.restore(run["saved"], dim)
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)
 

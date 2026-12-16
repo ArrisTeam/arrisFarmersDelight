@@ -9,6 +9,7 @@ test_farm_misc_rules.py），是保证自检代码没有拼写错误、返回里
 from __future__ import print_function
 
 import fdtest
+import undokit
 import farmengine
 
 LEVEL = farmengine.Level()
@@ -74,6 +75,7 @@ PLAYER.ResetPlayerUsedCD = lambda playerId: None
 Registry = fdtest.load("Server.EventRegistry")
 Crops = fdtest.load("Server.Crops")                       # 玩家拿蘑菇点沃土：ServerItemUseOnEvent 的处理函数在这里
 SelfTest = fdtest.load("Server.Debug.McdkColonyTest")
+Undo = fdtest.load("Server.Debug.SceneUndo")
 BROWN, RED = "arris:brown_mushroom_colony", "arris:red_mushroom_colony"
 
 
@@ -136,6 +138,20 @@ def testTwoStartsInARowAreRefused():
     SelfTest.mcdk_test_colony_start()
     assert SelfTest.mcdk_test_colony_start()["error"] == "already running"
     SelfTest.mcdk_test_colony_collect()
+
+
+def testTheSceneIsPutBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：collect 以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    _fresh()
+    watch = undokit.Watch(Undo, undokit.farmLevel(LEVEL))
+    try:
+        assert SelfTest.mcdk_test_colony_start()["ok"] is True
+        collected = SelfTest.mcdk_test_colony_collect()
+    finally:
+        watch.close()
+    assert collected["not_restored"] == [], collected["not_restored"]
+    assert watch.cells and not watch.wrong(), watch.wrong()
 
 
 if __name__ == "__main__":

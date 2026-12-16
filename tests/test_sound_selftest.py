@@ -11,6 +11,7 @@ import sys
 
 import fakeengine
 import fdtest
+import undokit
 import skilletkit
 
 world = fakeengine.install()
@@ -36,6 +37,7 @@ world._Game, world._Effect = _game, _effect
 Fx = fdtest.load("Server.Helpers.Fx")
 Mix = fdtest.load("Shared.Rules.SoundMix")
 T = fdtest.load("Server.Debug.McdkSoundTest")
+Undo = fdtest.load("Server.Debug.SceneUndo")
 APPLE = {"newItemName": "minecraft:apple", "newAuxValue": 0, "count": 3}
 
 
@@ -180,6 +182,18 @@ def testAMissingSceneIsReportedAndNothingIsTriggered():
     finally:
         world._BlockInfo = original
     assert result["ok"] is False and result["missing"] and "sound" not in T._run
+
+
+def testTheSceneIsPutBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：collect 以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    _setUp()
+    watch = undokit.Watch(Undo, undokit.fakeWorld(world))
+    try:
+        _run(_playing())
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()
 
 
 if __name__ == "__main__":

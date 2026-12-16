@@ -26,6 +26,7 @@ slots（背包里多出卷心菜的格子号和数量）、expect（[[0, 5]]）�
 import math
 import time
 
+from . import SceneUndo
 from .. import Skillet
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetBlockEntityData, GetCarriedItem, \
     GetEngineTypeStr, SetCarriedItem
@@ -109,7 +110,7 @@ def mcdk_test_classic_use_start():
         pos = (base[0] + case[1], base[1], base[2])
         run["cells"][case[0]] = pos
         for cell, name in (((pos[0], pos[1] + 1, pos[2]), AIR), ((pos[0], pos[1] - 1, pos[2]), case[2]), (pos, case[3])):
-            run["saved"].append((cell, _block(cell, dim)))
+            run["saved"].append((cell, SceneUndo.snapshot(cell, dim)))
             compFactory.CreateBlockInfo(levelId).SetBlockNew(cell, {"name": name}, 0, dim)
             if _block(cell, dim)["name"] != name:
                 missing.append((case[0], cell, name, _block(cell, dim)["name"]))
@@ -157,8 +158,7 @@ def mcdk_test_classic_use_use():
 
 
 def _restore(run):
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, run["dim"])
+    SceneUndo.restore(run["saved"], run["dim"])
     restored = _restorePlayer(run)
     for entityId in _items(run["area"], run["dim"]) - run["items"]:
         DestroyEntity(entityId)

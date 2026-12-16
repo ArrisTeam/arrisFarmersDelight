@@ -19,6 +19,7 @@ arris:budding_tomatoes_stage5；截图里 stage2、age3、地上 0 龄三株并�
 """
 import math
 
+from . import SceneUndo
 from .. import BoneMeal
 from ..Helpers.Engine import compFactory, levelId, serverApi
 from ...Shared.Rules import BoardSupport
@@ -59,7 +60,7 @@ def mcdk_test_budding_start():
         pos = (base[0] + dx, base[1], base[2])
         run["positions"][case] = pos
         for cell, block, aux in (((pos[0], pos[1] - 2, pos[2]), STONE, 0), ((pos[0], pos[1] - 1, pos[2]), FARMLAND, 7), (pos, name, 0)):
-            run["saved"].append((cell, _block(cell, dim)))
+            run["saved"].append((cell, SceneUndo.snapshot(cell, dim)))
             info.SetBlockNew(cell, {"name": block, "aux": aux}, 0, dim)
             if _block(cell, dim)["name"] != block:
                 missing.append((case, cell, block, _block(cell, dim)["name"]))
@@ -83,6 +84,4 @@ def mcdk_test_budding_collect():
     run = _run.pop("budding", None)
     if not run:
         return {"case": "budding_collect", "ok": False, "error": "not started"}
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, run["dim"])
-    return {"case": "budding_collect", "ok": True}
+    return {"case": "budding_collect", "ok": True, "not_restored": SceneUndo.restore(run["saved"], run["dim"])}

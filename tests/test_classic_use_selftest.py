@@ -14,6 +14,7 @@ import sys
 
 import fakeengine
 import fdtest
+import undokit
 import skilletkit
 from skilletkit import ItemPos
 
@@ -111,6 +112,7 @@ def _install():
 _install()
 Board = fdtest.load("Server.CuttingBoard")
 T = fdtest.load("Server.Debug.McdkClassicUseTest")
+Undo = fdtest.load("Server.Debug.SceneUndo")
 
 
 def _setUp(creative, selected):
@@ -160,6 +162,18 @@ def testCabbagesThatLandInTheHandAreNotTakenForTheInventory():
     board = collected["cases"]["board"]
     assert not board["ok"] and board["hand"] and board["hand"]["newItemName"] == CABBAGE, board
     assert not world.players["p1"]["creative"], "原来是生存模式：还原成生存"
+
+
+def testTheSceneIsPutBackByBlockStates():
+    """场地里每一格原来是置了 update_bit 的橡木树叶（undokit.Watch 在自检记下它之前换上）：collect 以后按方块状态放回（SceneUndo），
+    名字、方块状态都一样——按 (名字, aux) 放回会写成别的树叶。"""
+    _setUp(creative=True, selected=7)
+    watch = undokit.Watch(Undo, undokit.fakeWorld(world))
+    try:
+        _run()
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()
 
 
 if __name__ == "__main__":

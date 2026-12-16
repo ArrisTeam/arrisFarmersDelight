@@ -24,6 +24,7 @@ use 的返回：cases 里每一项 used（PlayerUseItemToPos 的返回，只记�
 import math
 import time
 
+from . import SceneUndo
 from .. import FoodBlocks, MushroomColony
 from ..Helpers import Fx
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetCarriedItem, GetEngineTypeStr, SetCarriedItem
@@ -88,7 +89,7 @@ def mcdk_test_crumbs_start():
         pos = (base[0] + case[1], base[1], base[2])
         run["positions"][case[0]] = pos
         for cell, name in (((pos[0], pos[1] - 1, pos[2]), case[3]), (pos, case[2])):
-            run["saved"].append((cell, _block(cell, dim)))
+            run["saved"].append((cell, SceneUndo.snapshot(cell, dim)))
             if not _place(cell, name, dim):
                 missing.append((case[0], cell, name, _block(cell, dim)["name"]))
         if case[7]:
@@ -148,8 +149,7 @@ def mcdk_test_crumbs_puff():
 
 def _restore(run):
     dim = run["dim"]
-    for pos, block in reversed(run["saved"]):
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": block["aux"]}, 0, dim)
+    SceneUndo.restore(run["saved"], dim)
     SetCarriedItem(run["player"], run["hand"])
     for entityId in _items(run["row"], dim) - run["items"]:
         DestroyEntity(entityId)
