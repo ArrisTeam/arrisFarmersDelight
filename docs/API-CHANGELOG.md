@@ -11,6 +11,7 @@
 
 新增：
 
+- **`ext.isKnife(物品)`（两端）**：这件东西算不算刀，和农夫乐事自己问的同一条规则（`knifeList`，或带 `arris:knife` / `common:knife` 标签；物品字典照 `ext.devices` 的 `item` 查，不是一件物品是 `False`）。能力名 `knife_query`（两端）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.2。
 - **同一样原料按工具分几条砧板配方**（JE 的砧板按"原料 + 工具"认配方；末地乐事拿刀切末影珍珠、末影乐事拿圆石砸它，两条都要）：能力 `cutting_by_tool`（两端）。
   - 登记砧板配方时，这样原料已经有配方、工具和其中哪一条都不重，就收下当第二条起的（以前一律 `input_taken`）；工具重了照旧 `input_taken`（`by` 是重了的那条）。
     重的意思是有一件东西两条都认：列出的工具有同一件、要求同一种物品类型、一条刀切另一条也刀切或列着刀（[EXTENSION-API.md](EXTENSION-API.md) §5.2）。

@@ -208,6 +208,7 @@ except Exception:
 | `recipe_lookup` | 两端 | `ext.recipes.findRecipe`：一件东西在砧板 / 营火上按哪条配方做（§5.5） |
 | `cutting_by_tool` | 两端 | 同一样原料按工具分几条砧板配方（JE 按"原料 + 工具"认）：服务端登记工具不重的第二条起（§5.2）；`ext.recipes.findRecipe(..., tool=)`、`findRecipes`（§5.5）；`ext.devices` 砧板的 `recipes` 键、`board.cut` 按工具挑（§11.3、§11.5） |
 | `knives` | 服务端 | `ext.registerKnife`（§6） |
+| `knife_query` | 两端 | `ext.isKnife(物品)`：这件东西算不算刀，和农夫乐事自己问的同一条规则（§6.2） |
 | `heat_sources` | 服务端 | `ext.registerHeatSource`（§6） |
 | `heat_source_states` | 服务端 | `ext.registerHeatSource(方块名, states=...)`：带状态条件的热源（§6.1） |
 | `stoves` | 服务端 | `ext.registerStove`（§6） |
@@ -498,6 +499,18 @@ if ext.hasCapability("heat_source_states"):
   登记以后最晚约 5 秒到客户端，`ext.recipes.syncToClients()` 现在就发；到之前客户端当它不热（服务端照条件判，不受影响）。
   服务端一个状态也问不出来的方块（方块不存在……），客户端一直当它不热。
 - 只看点燃状态（`lit` / `*:lit` / `extinguished`）的方块不用写条件：进 `farmersdelight:heat_sources` 标签就是"点着才热"（TAGS.md）。
+
+### 6.2 认刀：ext.isKnife（两端，能力 `knife_query`）
+
+```python
+ext.isKnife("mymod:jade_knife")            # True / False；也收物品字典、(物品名, aux)
+```
+
+这件东西算不算刀，和农夫乐事自己问的是**同一条规则**（砧板的刀切配方认什么刀、刀切蛋糕、刀收稻草、炉灶站点开不开……）：在 `knifeList` 里
+（`ext.registerKnife` 登记的也在），或者带 `arris:knife` / `common:knife` 物品标签（TAGS.md）。`ext.recipes.toolFits` 对刀切的配方认的刀也是这一条。
+给的不是一件物品（物品字典照 §11.5 的 `item` 查：`count` 是 0、`newAuxValue` 不是整数……）是 `False`，不抛。客户端也能问：刀表是表同步过来的
+（玩家进服之后才有别的模组经 `registerKnife` 加的刀），标签问本端的引擎。别再自己读兼容入口的 `knifeList`、自己拼标签判断：农夫乐事以后认刀的规矩变了，
+问这里的跟着变。
 
 ---
 

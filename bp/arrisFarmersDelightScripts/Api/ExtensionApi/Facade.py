@@ -13,6 +13,7 @@
     ext.recipes              配方：厨锅、砧板、营火烹饪的登记 / 查询 / 删除（Recipes.py）
     ext.registerKnife(物品名) / registerHeatSource(方块名, states=None) / registerStove(方块名) / registerCompostable(物品名, 概率, aux=0)
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）
+    ext.isKnife(物品)        这件东西算不算刀（两端，能力 knife_query）：和砧板、刀切蛋糕、刀收稻草……问的同一条规则（Shared/Rules/Knives.isKnife）
     ext.tags                 标签的只读查询和词表的名字（Registries.TagView）
     ext.devices              设备：厨锅 / 砧板 / 煎锅 / 炉灶的状态（blocks / view）、某一格下面热不热（isHeated）和替非玩家执行者放料、
                              取东西、切菜（insert / extract / operate），只在服务端（Devices.py；客户端答 server_only）
@@ -22,9 +23,10 @@
 from . import Events
 from .Crops import Crops
 from .Devices import Devices
-from .Recipes import Recipes
+from .Recipes import Recipes, asTool
 from .Registries import Registries, TagView
 from .Version import HOST_VERSION
+from ...Shared.Rules import Knives
 
 try:
     _STRING_TYPES = (basestring,)  # noqa: F821 - py2
@@ -88,6 +90,13 @@ class ExtensionApiFacade(object):
 
     def registerCompostable(self, itemName, chance, aux=0):
         return self._registries.registerCompostable(itemName, chance, aux)
+
+    def isKnife(self, item):
+        """这件东西（物品字典、(物品名, aux) 或物品名）算不算刀：knifeList（registerKnife 登记的也在里面）、带 arris:knife / common:knife 标签的
+        （Shared/Rules/Knives.isKnife，砧板的刀切配方、刀切蛋糕、刀收稻草、炉灶站点开不开问的都是它；toolFits 对刀切配方认的刀也是它）。
+        物品字典照 ext.devices 的 item 查（count 0、aux 不是整数……都不算一件物品）；不是一件物品是 False，不抛。两端都能问（客户端的刀表是表同步过来的）。"""
+        held = asTool(item)
+        return held is not None and bool(Knives.isKnife(held[0]))
 
     def hasCapability(self, name):
         """这一端有没有这项能力。名字不是字符串（None、列表……）就是没有，不抛。"""
