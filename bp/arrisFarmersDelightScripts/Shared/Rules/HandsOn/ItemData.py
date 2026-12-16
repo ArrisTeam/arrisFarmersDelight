@@ -8,6 +8,8 @@ isSameItemSameTags 才叠在一起。基岩的物品字典 {"newItemName", "newA
 所以元组换成列表、py2 的 unicode 换成 str；读回来时附魔列表换回 (类型, 等级) 元组再交给引擎。
 存不住的（键不是 str、列表里类型混着、非有限小数、嵌套太深、太大、引擎对象之类）storable 说"否"，板就不收（和 carve 的守卫一个意思），
 绝不悄悄丢数据。showInHand 这类只管怎么显示的键不算物品的数据，不存。
+耐久 0 照样是数据（剩 0 耐久的刀还能再用一次，降到 0 以下才碎；丢了它，取回来的刀下一刀就不掉耐久了）：会不会坏由用的一方按最大耐久判
+（KnifeWear.hurt）。引擎把不会坏的东西的耐久也读作 0，所以比"是不是同一种"（same）时耐久 0 和没有耐久算一样。
 """
 import copy
 
@@ -32,12 +34,10 @@ def _plain(value):
     return value
 
 
-def _blank(key, value):
-    """没设置的数据：None、空串、空列表 / 字典；耐久 0 是"不会坏的物品"（引擎读出来是 0）。"""
+def _blank(value):
+    """没设置的数据：None、空串、空列表 / 字典。耐久 0 不算没设置（见模块说明）。"""
     if value is None:
         return True
-    if key == "durability":
-        return not value
     return isinstance(value, (list, tuple, dict, str, _TEXT)) and len(value) == 0
 
 
@@ -46,7 +46,7 @@ def dataOf(item):
     found = {}
     for key in KEYS:
         value = item.get(key) if item else None
-        if not _blank(key, value):
+        if not _blank(value):
             found[key] = _plain(value)
     return found
 
@@ -119,9 +119,17 @@ def _normal(key, value):
     return value
 
 
+def _compared(item):
+    """比较用的数据：耐久 0 当没有（引擎把不会坏的东西的耐久也读作 0，它和不带耐久的同一种东西要叠得起来）。"""
+    found = dataOf(item)
+    if found.get("durability") == 0:
+        del found["durability"]
+    return found
+
+
 def same(a, b):
     """两件东西的数据一样吗（JE 的 isSameItemSameTags 里"tags"那一半；名字和 aux 另外比）。"""
-    left, right = dataOf(a), dataOf(b)
+    left, right = _compared(a), _compared(b)
     if set(left) != set(right):
         return False
     return all(_normal(key, left[key]) == _normal(key, right[key]) for key in left)
@@ -133,7 +141,7 @@ def copyOf(item, count=None):
            "count": int(item.get("count") or 1) if count is None else int(count)}
     for key in KEYS:
         value = item.get(key)
-        if not _blank(key, value):
+        if not _blank(value):
             out[key] = copy.deepcopy(value)
     return out
 

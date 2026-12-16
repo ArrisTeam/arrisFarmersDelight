@@ -18,8 +18,9 @@ def _item(name="minecraft:leather_chestplate", count=1, **extra):
 
 def testItemsWithoutDataHaveNoDataAndAreAlwaysStorable():
     assert ItemData.dataOf(_item()) == {} and ItemData.dataOf(None) == {} and ItemData.storable(_item()) and ItemData.storable(None)
-    plain = _item(durability=0, customTips="", extraId="", userData={}, enchantData=[], modEnchantData=[], showInHand=True)
-    assert ItemData.dataOf(plain) == {}, "没设置的（空串、空列表、耐久 0）不算数据；showInHand 只管显示，不算"
+    plain = _item(customTips="", extraId="", userData={}, enchantData=[], modEnchantData=[], showInHand=True, durability=None)
+    assert ItemData.dataOf(plain) == {}, "没设置的（None、空串、空列表）不算数据；showInHand 只管显示，不算"
+    assert ItemData.dataOf(_item(durability=0)) == {"durability": 0}, "耐久 0 照样是数据：剩 0 耐久的刀还能再用一次"
 
 
 def testTheDataOfAnItemIsPlainListsAndStrings():
@@ -67,7 +68,7 @@ def testCopyOfIsDeepAndKeepsTuples():
     copy["userData"]["list"].append(3)
     copy["enchantData"].append((1, 1))
     assert item["userData"]["list"] == [1, 2] and item["enchantData"] == [(9, 1)], "深拷贝：改副本不碰原件"
-    assert "durability" not in ItemData.copyOf(_item(durability=0)), "耐久 0（不会坏的）不带"
+    assert ItemData.copyOf(_item(durability=0))["durability"] == 0, "耐久 0 也带着（会不会坏由用的一方按最大耐久判）"
 
 
 def testOnlyTheSameNameAuxAndDataStacksUp():
@@ -75,9 +76,16 @@ def testOnlyTheSameNameAuxAndDataStacksUp():
     assert ItemData.same(plain, _item("arris:cabbage", 5)) and not ItemData.same(plain, named)
     assert ItemData.same(_item(enchantData=[(9, 1), (17, 3)]), _item(enchantData=[[17, 3], [9, 1]])), "附魔按内容比：不看顺序、不分元组和列表"
     assert not ItemData.same(_item(enchantData=[(9, 1)]), _item(enchantData=[(9, 2)]))
-    assert ItemData.same(_item(durability=0), _item()), "耐久 0 和没有耐久是一回事"
+    assert ItemData.same(_item(durability=0), _item()), "比是不是同一种时耐久 0 和没有耐久是一回事（引擎把不会坏的东西读作 0）"
     assert not ItemData.same(_item(durability=10), _item(durability=11))
     assert ItemData.same(_item(userData={"a": [1]}), _item(userData={"a": [1]})) and not ItemData.same(_item(userData={"a": [1]}), _item(userData={"a": [2]}))
+
+
+def testAToolLeftWithZeroDurabilityKeepsItThroughTheBlock():
+    """剩 0 耐久的刀存进方块实体数据再读回来，耐久 0 还在（丢了它下一刀就不掉耐久、永远用不坏）。"""
+    knife = _item("arris:iron_knife", durability=0)
+    back = ItemData.restored(ItemData.stored(knife))
+    assert back["durability"] == 0 and ItemData.stored(knife)["durability"] == 0 and ItemData.light(knife) == _item("arris:iron_knife")
 
 
 def testTheEventCopyCarriesNoDataButTheDurability():

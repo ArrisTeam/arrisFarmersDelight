@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""砧板的结算顺序（审计 2026-12-16 第 3、4、5、6 条的回归）：玩家右键和设备接口共用的那一步（Server/BoardStock）先结算、再表现。
+"""砧板的结算顺序（审计 2026-12-16 第 3、4、5、6、11 条的回归）：玩家右键和设备接口共用的那一步（Server/BoardStock）先结算、再表现。
 
 - 先改板上的数据，再扣玩家手里的 / 给玩家；手里的没写成（引擎的 SetEntityItem 返回 False）就把板改回去（Helpers/Settle）：不能板上有了、手里的还在；
 - 声音、碎屑、广播出错（注入异常）不影响结算：板上的、手里的、产物都已经对上，设备接口照样回 ok；
 - 玩家切一件：先扣板上的、磨刀，再弹产物，最后碎屑和声音；刀没磨上（写不回手里）板也改回去、不弹产物；
-- 设备接口切一件：这一刀的磨损在改板之前算好，耐久写错的在门面就挡掉（bad_args）。
+- 设备接口切一件：这一刀的磨损在改板之前算好，耐久写错的在门面就挡掉（bad_args）；
+- 剩 0 耐久的刀放上板、取回来耐久 0 还在，下一刀照样掉 1 点（不会变成永远用不坏的刀）。
 引擎是 deviceskit（fakeengine + skilletkit）里的假的，故障注入用 deviceskit.refusingHand / failingCalls / patched。
 """
 from __future__ import print_function
@@ -179,6 +180,19 @@ def testTheDeviceCutWorksOutTheWearBeforeTouchingTheBoard():
         with _Capture():
             answer = devices.operate(MAID, POS, 0, "board.cut", item=item(KNIFE, 1, durability=5))
     assert answer["error"] == "internal" and _board(data) == (CABBAGE, 2) and world.calls == [], "算磨损出错：板上什么都没少"
+
+
+def testAKnifeLeftWithZeroDurabilityKeepsItAndBreaksOnTheNextCut():
+    """第 11 条：剩 0 耐久的刀插上板、再取下来，耐久 0 还在；拿它切一件报 toolDamage 1（降到 0 以下就碎了），原来取回来没有耐久、下一刀报 0。"""
+    K.reset()
+    data = K.placeBoard()
+    _player(item(KNIFE, 1, durability=0))
+    assert Board.carve("p1", POS, 0) is True and data["cuttingDict"]["durability"] == 0
+    answer = devices.extract(MAID, POS, 0, "board.item")
+    knife = answer["items"][0]
+    assert knife["durability"] == 0, answer
+    K.placeBoard(board=item(CABBAGE, 2))
+    assert devices.operate(MAID, POS, 0, "board.cut", item=knife)["toolDamage"] == 1
 
 
 def _unicode(text):
