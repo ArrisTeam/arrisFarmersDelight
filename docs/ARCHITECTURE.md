@@ -106,7 +106,8 @@ Server/                 服务端
   ExtensionCrops        新联动接口 ext.crops 里农夫乐事自己的处理者（照玩家的规矩种下 / 收获；摘番茄和玩家右键共用 Crops.PickTomato）：被 ModServer 导入时就交给门面
   EventRegistry.py      registerHandler / dispatch：按方块 / 物品名匹配、优先级、短路、异常隔离
   Helpers/              Engine（引擎入口唯一出处）Player Fx Heat Items Placement BlockItems（方块上的物品：广播 + 清理旧展示实体）
-                        Drops（东西从方块里掉出来 / 弹出去：位置照 JE 的 dropItemStack，初速经 SetMotion 给；PopFromBoard / PopFromPan 读方块朝向往侧面弹）
+                        Drops（东西从方块里掉出来 / 弹出去：位置照 JE 的 dropItemStack，初速经 SetMotion 给——设不上只打日志；PopFromBoard / PopFromPan 读方块朝向往侧面弹）
+                        Settle（设备上东西的结算：方块实体数据几个键的快照 / 撤回、扣手给手没成就撤回、表现层出错只打一次日志，见「设备接口 ext.devices」）
                         PotContainer（厨锅容器格与预览槽的读写：出一份、加份数、装碗转出）
                         BoardDish（砧板摆盘的存档：叠着的层、做好的那叠；经典右键还回、拆板掉落）
                         PackJson（读全部行为包里某个目录下的 JSON：引擎内部的 server_resource，经 traceback.sys.modules 取，只在这里碰它；2026-11-26 游戏里核过）
@@ -114,6 +115,8 @@ Server/                 服务端
                         想知道的订阅——成就联动 Compat/Advancements 用它；没人订阅时就是一次字典查找，核心里没有"成就"这回事）
   CookingPot Skillet Stove CuttingBoard ItemToBlock Crops BoneMeal RichSoil WildCrops
   SkilletStock          放下的煎锅里那一叠的放进去 / 取出来（经典右键 Skillet.py 和设备接口 DevicePan 共用这一步）
+  BoardStock StoveStock 砧板上那一叠的放上去 / 取下来 / 切一件，炉灶六个烤位的缺省数据 / 空烤位 / 放上去（经典右键 CuttingBoard.py、Stove.py 和
+                        设备接口 DeviceBoard、DeviceStove 共用这一步；每一步分"结算"和"表现"两半，见「设备接口 ext.devices」）
   SkilletItem           煎锅物品：潜行才放成方块、方块实体里记着放下的那件煎锅（耐久 / 附魔 / 名字）、拆掉原样掉回、打一下只磨损 1 点
   SkilletHand           手持煎锅烹饪：一只手煎锅、另一只手原料，热源旁按住右键煎好一件（SkilletHold 是客户端右键上报的 RPC 端点）
   HeatConduct           下面是漏斗的厨锅 / 煎锅：热源在漏斗再下面一格，那一格变了没有邻居事件，每 0.5 秒自己重算、变了交给原来的邻居事件处理函数（热源规则在 Helpers/Heat，见"厨锅 / 煎锅下面的热源"）
@@ -518,11 +521,32 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 它过后五道门（not_a_device → bad_action → denied → wrong_dimension → too_far，执行者脚下到方块中心 7 格），再分给四个设备模块
 `DevicePot` / `DeviceBoard` / `DevicePan` / `DeviceStove`（各有 `BLOCKS`、`view`、`act`）。回答的九个键、原因码、动作表在 `Api/ExtensionApi/DeviceCalls.py`。
 
-**不另抄玩法**：放料、取料、切一件和玩家右键是同一步——砧板 `CuttingBoard.room / putOn / takeOff / cutOne`，煎锅 `SkilletStock.room / fill / takeOut`
-（Skillet.py 已到 250 行，这一步搬进了新模块），炉灶 `Stove.freeSlots / placeFood`；厨锅的格子直接是容器格（`Helpers/PotContainer`，和漏斗一样：
-锅照 FD 原样一份一份煮，开着经典界面的人由界面库按引擎的容器改动推过去），取成品的经验是 `PotContainer.takeExperience`
-（`awardExperience` = 它 + 放经验球）。经典右键调的就是这几步，声音、碎屑、广播、计时、HoD 手工状态的交接（`HandFrying.byFarmersDelight`、
-`grill.farmersDelightsWay`）都在里面。`isHeated` 是 `Helpers/Heat.IsHeatedAt`（区块没加载是 False，别的就是锅自己的 `IsHeated`），
+**不另抄玩法**：放料、取料、切一件和玩家右键是同一步——砧板 `BoardStock.room / putOn / takeOff / cutOne`，煎锅 `SkilletStock.room / fill / takeOut`，
+炉灶 `StoveStock.freeSlots / placeFood`（CuttingBoard.py、Skillet.py、Stove.py 都快到 250 行，这几步各搬进了一个模块，Stove 照旧导出它们）；
+厨锅的格子直接是容器格（`Helpers/PotContainer`，和漏斗一样：锅照 FD 原样一份一份煮，开着经典界面的人由界面库按引擎的容器改动推过去），
+取成品的经验是 `PotContainer.rollExperience`（先算）+ `forgetExperience`（真取出来了才清零；`takeExperience` = 两个连着，`awardExperience` = 它 + 放经验球）。
+经典右键调的就是这几步，声音、碎屑、广播、计时、HoD 手工状态的交接（`HandFrying.byFarmersDelight`、`grill.farmersDelightsWay`）都在里面。
+
+**结算顺序**（2026-12-16 审计后改，`Server/Helpers/Settle.py`）：每一步分两半。前一半只改方块实体数据（`putOn / takeOff / cutOne`、`fill / takeOut`、
+`placeFood`），返回改之前的那几个键（`Settle.keep`）；玩家右键接着扣他手里的 / 把东西给他（`Settle.settle`：`Engine.SetCarriedItem` 现在返回引擎
+`SetEntityItem` 的结果，`Player.SetNotCreateItem / SetCarriedDurability / GiveOrDropItem` 也报成没成），没成（返回 False、抛异常）就 `Settle.undo` 把设备改回去；
+都结算好了才调后一半（`showPut / showTake / showCut`、`filled / tookOut`、`placed`）：声音、碎屑、广播、世界外观、提示，每一样用 `Settle.show` 包着，
+出错同一处只打一次调用栈、不往外抛。原来先写设备、再发声音广播、最后才扣手：广播一出错，设备收了东西、手里的还在（玩家自己右键也能刷），
+反过来取出时设备空了、人没拿到。玩家切一件也是先扣板上的、磨刀（磨不上就撤回），再弹产物，最后碎屑和声音；设备接口切一件在改板之前算好这一刀的磨损。
+煎锅煎好一件、炉灶盖住了丢出来、煎锅泡水浮出来：先把那一件从方块里扣掉（新字典整个赋值落盘），再生成掉落物（`Drops.PopItem` 设初速出错只打日志）——
+原来先弹再扣，初速设不上时一件牛肉弹两次；生成掉落物的那一刻有人来取锅里剩下的，原来锅的这一步最后又把旧数据写回去。
+厨锅的容器格写完都读回来核对（`DevicePot._write`：按名字和 aux 认那一格现在有几个），按实际变了几个算 moved / items；取几格先读完、算好再一格一格写，
+哪一格没写成就停在那里，前面取成的照样交出去（ok 为真、error `internal`）；成品真取出来了才结算经验。
+煎锅、炉灶也照砧板整件存（`ItemData.stored`：py2 的 unicode 换成 str、元组换成列表，方块实体数据只收这些），拿出来交给引擎时换回 `ItemData.restored`；
+存不进去的（`ItemData.storable` 说否）不收：设备接口 `wrong_item`，玩家那一下什么也不发生。炉灶只缺几个烤位键时逐格补缺省值（`StoveStock.EnsureStoveData`），
+原来只看 "5"、缺了就六格全清（0 号位的东西没了）。炉灶刚点着 / 熄灭、带过去的快照还没写进新方块实体时（`StoveSwap.pending`），
+设备接口当这一格读不到设备（view None、`not_a_device`），玩家右键不放：这时放上去的会被随后写进去的快照盖掉。
+`/setblock`、结构放出的煎锅没走放置事件、没有 `heatEnable`，第一次 tick 补上热源（同厨锅），原来 view 说热、锅却一直不煎。
+厨锅接口放进原料格的料记成自动放进来的（`HandCooking.fedAutomatically` → `PotClock.feedAutomatically`）：同一步里厨师也在工位手放了料、或者接口取空又放回一样多，
+锅都按 FD 原样煮，不等勺子；锅在等厨师搅的时候（`HandCooking.waitsForStir`，不建 PotHand）view 的 `cooking` 是 None。
+门面的第一道门把物品字典查全（`DeviceCalls.validItem`：耐久是整数、附魔是 [(编号, 等级), ...]、嵌套不过 32 层 / 4096 个值，不递归地数），
+查入参、拷贝也在异常边界里（嵌套很深的 userData 原来在门外 deepcopy 时递归出错、异常逃出接口）；`ext.recipes.toolFits` 的物品字典用同一个 `validItem`。
+剩 0 耐久的刀是"还能再用一次"：`ItemData` 不再把耐久 0 当成没有（比是不是同一种时 0 和没有算一样），放上板再取回耐久 0 还在、下一刀照样掉 1 点。`isHeated` 是 `Helpers/Heat.IsHeatedAt`（区块没加载是 False，别的就是锅自己的 `IsHeated`），
 `view` 里厨锅 / 煎锅的 `heated` 也问它（现算，不读 heatEnable）。`toolFits` 是 `CuttingStation.fitsTool`，物品类型经 `ItemTags.typeOf`
 （两端的引擎口 `TagPort.EnginePort.itemType` = `GetItemBasicInfo` 的 itemType，答出来的记着）。
 
@@ -532,11 +556,23 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 不生成经验球、不记做过几份（`HandCooking.addMade`）；煎锅含水回 `waterlogged`；炉灶一次能放好几件。
 煎锅、炉灶烤好的和厨锅用料剩下的空容器照原玩法弹到世界里，接口不交给调用方。
 
-**测试**：`test_extension_devices`（门面：客户端、没交进来、bad_args、拷贝、异常、九个键、文档的原因码表和动作表）、`test_devices_gates`
-（blocks、view 的 None、五道门的先后、读状态没副作用、ModServer 导入时交进来）、`test_devices_pot` / `_board` / `_skillet` / `_stove`
+**测试**：`test_extension_devices`（门面：客户端、没交进来、bad_args（连耐久、附魔、嵌套）、拷贝、异常（查入参也在边界里）、九个键、文档的原因码表和动作表）、
+`test_devices_gates`（blocks、view 的 None、五道门的先后、读状态没副作用、ModServer 导入时交进来）、`test_devices_pot` / `_board` / `_skillet` / `_stove`
 （各动作的成功、一部分、原因码、said、simulate 不改东西）、`test_devices_heat`（isHeated：正下方、隔漏斗、隔石头不算、点着 / 熄灭、没加载）、
-`test_extension_tool_fits`；假引擎是 `tests/deviceskit.py`（fakeengine + skilletkit 加容器格、执行者、区块加载、选取框，不要前置包）。
-游戏内自检 `Server/Debug/McdkDevicesTest.py`（文件头写着怎么调；还没进游戏跑过）。
+`test_extension_tool_fits`；审计（2026-12-16）的回归：`test_devices_settle_board` / `_settle_pan_stove`（玩家右键和设备接口的结算顺序、手里写不上撤回、
+广播 / 声音 / 初速出错、整件存、炉灶缺键、换方块的快照、第一次 tick 补热源、剩 0 耐久的刀）、`test_devices_pot_faults`（厨锅写不进去、读格子出错、
+取到一半停下、经验、接口放的料不等勺子、等搅时 cooking 是 None）。假引擎是 `tests/deviceskit.py`（fakeengine + skilletkit 加容器格、执行者、区块加载、选取框，
+不要前置包；故障注入 `patched` / `refusingHand` / `failingCalls`）。游戏内自检 `Server/Debug/McdkDevicesTest.py`（文件头写着怎么调；还没进游戏跑过）。
+
+待实机核实（2026-12-16 审计后改的，离线假引擎里注入故障核过）：
+- `SpawnItemToContainer` 之后马上 `GetContainerItem` 读得到新值：厨锅的读回核对靠它，读到的要是旧值，写成了也会当成没写进去（回 `internal`、调用方不扣，东西却进了锅）；
+- `SetEntityItem` 换不上时返回 False、手里不变（马铠、狼铠实机量过），别的东西换不上是不是也这样：玩家右键的撤回靠它；
+- 生成掉落物（`CreateEngineItemEntity`）时引擎会不会同步发事件、别的模组在那一刻重入设备接口（审计第 17 条；已改成先扣后弹）；
+- 炉灶换方块到快照写进新方块实体之间有没有窗口（第 18 条）：有的话这一刻 view 是 None、动作回 `not_a_device`，玩家右键不放；
+- `/setblock` 放的煎锅、设备自检（McdkDevicesTest）摆的煎锅第一次 tick 补上热源、照样煎（第 19 条）；
+- 带改名（userData 里是 py2 的 unicode）的牛肉放进煎锅 / 炉灶、区块卸载再加载以后还在（第 7 条：现在整件存成 str）；
+- 这次没改、顺带记下：`Helpers/Player.GiveOrDropItem` 在 `SpawnItemToPlayerInv` 返回 False 时把整叠掉在脚下，引擎要是背包只放得下一部分时
+  先放进去再返回 False（车万女仆工程的说明里记着这么一条），就多出一份（砧板空手取回、盛菜都走它）；是的话改成先数放得下几个、剩下的才掉（同机械动力 ArrisKit 的 giveItemToPlayer）。
 
 ## 联动（沉浸式交互前置）
 

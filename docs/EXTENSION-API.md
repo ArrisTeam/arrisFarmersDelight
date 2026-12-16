@@ -434,7 +434,9 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 只读：这件东西能不能当这条砧板配方的工具，和砧板自己判的**同一条规则**：配方列出的工具（刀切的配方就是 `knifeList`，`ext.registerKnife`
 登记的也在里面）；配方要求的物品类型（斧头削皮、镐敲碎……按引擎的 `itemType` 认，所以别的模组的斧头也算）；刀切的配方另认任何刀
 （带 `arris:knife` 或 `common:knife` 标签的）。配方 ID 从 `findRecipe` / `getRecipesOfType("cutting")` 拿。
-配方不是砧板配方、没有这条（删了也算）、给的不是一件物品，都是 `False`，不抛。两端都能用：客户端读表同步过来的配方，物品类型问本端的引擎。
+配方不是砧板配方、没有这条（删了也算）、给的不是一件物品，都是 `False`，不抛。物品字典和 `ext.devices` 的 `item` 用**同一套查法**（§11.5 入参）：
+`count` 是正整数（不写算 1）、`newAuxValue` 是整数（不写算 0）、`durability` 是整数、附魔是 `[(编号, 等级), ...]`，写得不对（`count` 是 0、`newAuxValue` 是 `[]`……）
+就是 `False`——`board.cut` 拿它会回 `bad_args`，这里不会说它切得了。两端都能用：客户端读表同步过来的配方，物品类型问本端的引擎。
 用处：执行者走过去之前先挑身上哪件工具切得了（板还空着时 `ext.devices.operate(..., "board.cut", simulate=True)` 先回 `empty`，试不了刀）。
 
 ---
@@ -613,7 +615,8 @@ ext.devices.blocks()
 
 ### 11.3 view(blockPos, dimensionId)
 
-这一格设备现在的状态（新字典）。返回 `None`：这一格不是上表的方块；区块没加载；入参不对；方块实体数据读不到。**读状态没有副作用**：不写存档、不弹提示、不建任何状态。
+这一格设备现在的状态（新字典）。返回 `None`：这一格不是上表的方块；区块没加载；入参不对；方块实体数据读不到（炉灶刚点着 / 熄灭、换方块带过去的东西
+还没写进新方块实体的那一刻也算，通常不到一刻）。**读状态没有副作用**：不写存档、不弹提示、不建任何状态。
 
 共同的键：`kind`（`"cooking_pot"` / `"cutting_board"` / `"skillet"` / `"stove"`）、`block`（方块名）、`pos`（元组）、`dimensionId`、
 `idle`（空闲：能从头开始一单，各设备的定义在下面）。
@@ -627,12 +630,14 @@ ext.devices.blocks()
 | `container` | 容器格（6 号）的物品，空是 `None` |
 | `output` | 成品格（7 号）的物品，空是 `None` |
 | `pending` | 煮好了、还没装进容器的成品（预览槽，带 count），没有是 `None` |
-| `cooking` | 正在煮：`{"result": 一份的成品物品字典, "recipeId": 配方 ID, "remaining": 这一份还剩几秒, "total": 一份几秒, "container": 盛这道菜要的容器 (物品名, aux) 或 None}`；没在煮（没热源、料对不上、预览槽被别的菜占着、成品放不下）是 `None` |
+| `cooking` | 正在煮：`{"result": 一份的成品物品字典, "recipeId": 配方 ID, "remaining": 这一份还剩几秒, "total": 一份几秒, "container": 盛这道菜要的容器 (物品名, aux) 或 None}`；没在煮（没热源、料对不上、预览槽被别的菜占着、成品放不下、锅在等沉浸式交互前置的厨师搅）是 `None` |
 | `match` | 现在的原料会煮成什么（`ext.recipes.matchCooking` 的样子，§5.7），对不上任何配方是 `None` |
 | `idle` | 6 个原料格、预览槽、成品格都空（容器格不算：看 `container` 自己决定） |
 
 煮的规矩照锅自己的：同一格叠 N 个就煮 N 份，每份依次 `total` 秒（配方的时间乘整合包配置的倍率）；煮好进预览槽，容器格有对的容器（只比物品名）时
-一份一份转进成品格。用这里的动作放进去的料不算厨师手放的（和漏斗放的一样），照农夫乐事原样一份一份煮，不用搅。
+一份一份转进成品格。用这里的动作放进去的料不算厨师手放的（和漏斗放的一样），照农夫乐事原样一份一份煮，不用搅；同一步里厨师也在工位手放了料、
+或者你取空又放回一样多，也都按自动放进来的算（整锅照原样煮，不会让你放的料等勺子）。锅里只有厨师手放的料、他站在工位上等着搅的时候，
+锅不往前煮，`cooking` 是 `None`。
 
 **cutting_board**
 
@@ -692,6 +697,10 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 
 入参：
 
+- `item`：物品字典，`newItemName` 是字，`newAuxValue` 是整数（可以不写），`count` 是正整数（不写算 1），`durability` 是整数（可以不写），
+  `enchantData` 是 `[(附魔编号, 等级), ...]`、`modEnchantData` 是 `[(名字, 等级), ...]`（元组、列表都收，可以不写）；整个字典嵌套不超过 32 层、
+  不超过 4096 个值。写得不对就是 `bad_args`（砧板切菜要拿耐久、附魔算这一刀的磨损和时运，写错的在门口挡掉，不会切到一半才出错）。
+  `ext.recipes.toolFits` 的物品字典也照这个查（§5.10）。
 - `count`（insert）：这次最多放几个，正整数；手上那件不够时放到用完为止（用完了停下不算错）。`count`（extract）：最多取几个，`None` 是全部。
 - `slot`：只有 `pot.ingredient` 收（0–5）；别的动作给了 `slot` 回 `bad_args`。
 - `simulate=True`：只算这一下会怎样，不改任何东西、不出声、不发广播；`moved` / `items` / `error` / `said` 是预测值，算不算数以真做为准。
@@ -699,8 +708,8 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 
 **门**（按顺序，第一个不过的就是 `error`）：
 
-1. 入参（坐标、维度、执行者不是字、action 不是字、item 不是物品字典、count 不是正整数、slot 不对……）→ `bad_args`
-2. 这一格不是设备（不是 `blocks()` 的方块、区块没加载、方块实体数据读不到）→ `not_a_device`
+1. 入参（坐标、维度、执行者不是字、action 不是字、item 不是物品字典或写得不对、count 不是正整数、slot 不对……）→ `bad_args`
+2. 这一格不是设备（不是 `blocks()` 的方块、区块没加载、方块实体数据读不到；炉灶刚换过方块、带过去的东西还没写进来）→ `not_a_device`
 3. action 认不出、和这种设备对不上 → `bad_action`
 4. 执行者不存在 / 死了 → `denied`
 5. 执行者不在 `dimensionId` → `wrong_dimension`
@@ -709,7 +718,9 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 **结果**：
 
 - `ok`：insert / extract 至少做成一个时为真；operate 做成时为真。**`ok` 为真时 `error` 也可能有值，表示只做了一部分**
-  （要放 3 个、放进 2 个就满了：`ok=True`、`moved=2`、`error="full"`）。`ok` 为假时什么都没改，`error` 是原因。
+  （要放 3 个、放进 2 个就满了：`ok=True`、`moved=2`、`error="full"`；从厨锅取好几格、取到一半引擎没照做：`ok=True`、`error="internal"`，
+  已经取出来的照样在 `items` 里、`moved` 是它们的件数）。`ok` 为假时什么都没改，`error` 是原因。
+- 数都按设备里**实际**变了多少算：厨锅的格子写完会读回来核对，引擎没写进去就是 `ok=False`、`internal`（锅里的东西、经验记着的份数都没动），不会按想写的数报成功。
 - `moved`：insert 是从 `item` 上用掉几个；extract 是取出的件数；operate 恒为 0（工具不消耗，只掉耐久，见 `toolDamage`）。
 - `result`：只有 operate 用，做成时是动作的词（`board.cut` 是 `"cut"`）；别的情况是 `None`。
 - `said`：换成玩家来做这一下时农夫乐事会弹的提示（语言文件里的中文，带不带 `§` 颜色码照原文），按顺序收在这里，不发给任何人。
@@ -720,6 +731,7 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
   （每道菜"煮了几份 × 一份的经验"，整数部分照给、零头按概率进一），记着的份数照常清零（第一次取走时一并给完，之后再取是 0）。
   农夫乐事不生成经验球，你自己决定给谁。其余动作是 0。
 - 设备的外观、声音、广播照玩家做同一下时一样更新（放上去的声音、切菜声和碎屑、锅里的显示、炉灶上的显示……），开着厨锅界面的玩家看到的格子跟着变。
+  东西先结算、声音和广播最后发：声音、广播出了错只打一条日志，回答照样是做成了的那个（不会东西进了设备、回答却是 `internal`）。
 
 **动作表**
 
@@ -733,9 +745,9 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 | `board.item` | insert | 砧板 | 把 `item` 最多 `count` 个放上砧板（空的，或者同样的东西叠上去，叠到堆叠上限）；只收切得了的东西（有砧板配方） | `no_recipe`、`occupied`（插着工具、摆着菜、是别的东西）、`full`、`wrong_item`（数据存不进方块） |
 | `board.item` | extract | 砧板 | 取回板上的东西（插着的工具也算）进 `items` | `empty` |
 | `board.cut` | operate | 砧板 | 拿 `item`（工具）切一件：配方要的工具对得上才切，板上的东西少一个，这一件的产物（按配方的数量和概率）进 `items`，`toolDamage` 是这一刀的耐久 | `empty`、`no_recipe`、`need_tool`（工具不对、没给工具）、`occupied`（插着的是工具、摆着菜） |
-| `skillet.item` | insert | 煎锅 | 把 `item` 最多 `count` 个放进锅里（空的，或者同样的东西叠上去）；只收煎得了的东西（营火配方：表或引擎的） | `wrong_item`、`waterlogged`、`occupied`、`full` |
+| `skillet.item` | insert | 煎锅 | 把 `item` 最多 `count` 个放进锅里（空的，或者同样的东西叠上去）；只收煎得了的东西（营火配方：表或引擎的） | `wrong_item`（煎不了、数据存不进方块）、`waterlogged`、`occupied`、`full` |
 | `skillet.item` | extract | 煎锅 | 取回锅里的那一叠进 `items` | `empty` |
-| `stove.item` | insert | 炉灶 | 把 `item` 最多 `count` 个一个一个放进空烤位（一个烤位一件，序号从小到大）；只收烤得了的东西；上面盖住了不放 | `wrong_item`、`covered`、`full` |
+| `stove.item` | insert | 炉灶 | 把 `item` 最多 `count` 个一个一个放进空烤位（一个烤位一件，序号从小到大）；只收烤得了的东西；上面盖住了不放 | `wrong_item`（烤不了、数据存不进方块）、`covered`、`full` |
 
 - 煎锅、炉灶烤好的东西照原玩法弹出来（掉在世界里），接口不另外交给你：自己去捡。煎锅煎好的一件从锅心往上、往侧面带着初速弹出去
   （侧面是锅柄朝向逆时针转 90° 的那一边），炉灶烤好的从灶面正中往上弹出去（带一点随机的横向初速）。沉浸式交互前置的手动翻面模式里，烤好的东西留在烤位上
@@ -755,18 +767,18 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 | 原因码 | 什么时候 |
 | --- | --- |
 | `bad_args` | 入参不对：坐标、维度、执行者、action 不是字、item 不是物品字典、count 不是正整数、slot 不对 |
-| `not_a_device` | 这一格不是设备、区块没加载、方块实体数据读不到 |
+| `not_a_device` | 这一格不是设备、区块没加载、方块实体数据读不到（炉灶刚点着 / 熄灭、换方块带过去的东西还没写进新方块实体也算） |
 | `bad_action` | action 认不出，或者和这种设备、这个动词对不上 |
 | `denied` | 执行者不存在、已死亡 |
 | `wrong_dimension` | 执行者不在 `dimensionId` |
 | `too_far` | 执行者脚下到方块中心超过 7 格 |
-| `internal` | 农夫乐事内部出错（记了带调用栈的日志） |
+| `internal` | 农夫乐事内部出错、引擎没照做（写进去读回来对不上），记了带调用栈的日志；`ok` 为真时带它是做到一半停下，做成的那部分照样算数 |
 | `server_only` | 在客户端调了动作 |
 | `unavailable` | 服务端的实现还没交进门面（只导入了 Api 包的离线环境） |
 | `full` | 装满了：那一格放不下、没有空格、没有空烤位（放了一部分时 `ok` 为真也会带它） |
 | `empty` | 没有可取、可切的东西 |
 | `occupied` | 那一格是别的东西；砧板上插着工具、摆着沉浸式交互前置的菜 |
-| `wrong_item` | 这里不收这件：煎锅、炉灶煎烤不了；砧板上存不下它的数据（附魔、改名这类存不进方块的） |
+| `wrong_item` | 这里不收这件：煎锅、炉灶煎烤不了；砧板、煎锅、炉灶存不下它的数据（附魔、改名这类存不进方块实体数据的；煎锅、炉灶的 `said` 是空的） |
 | `no_recipe` | 砧板：这件东西没有砧板配方 |
 | `need_tool` | 砧板：工具不对，或者没给工具 |
 | `covered` | 炉灶：上面那格盖住了烤架 |
@@ -781,6 +793,7 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 - **砧板**：玩家什么都能放上板，这里只收切得了的东西（`no_recipe`）；产物进 `items`，不从板的侧面弹出去；工具不扣耐久，只报 `toolDamage`；
   不算玩家"在砧板上切了东西"（成就）。取下来的东西进 `items`，不进谁的背包；沉浸式交互前置摆着菜的层不动。
 - **煎锅**：东西不从执行者手里扣、不往他手里塞；含水时回 `waterlogged`（玩家那一下弹"被水泡着可没法烹饪啊……"，在 `said` 里）。
+  数据存不进方块的东西玩家也放不进去（什么也不发生），这里回 `wrong_item`、`said` 是空的；炉灶一样。
 - **炉灶**：一次能放好几件（玩家一下一件）；放不上去照 JE 什么也不说（`said` 是空的）。
 - 都没有点击冷却：节奏由你掌握。玩家和执行者同时操作同一台设备时以先到的为准，没有预约。
 
@@ -793,27 +806,37 @@ if not (ext.hasCapability("device_state_query") and ext.hasCapability("device_in
 # 一单 N 份番茄酱：找一口 idle、heated 的锅
 view = devices.view(pos, dim)
 if view and view["kind"] == "cooking_pot" and view["idle"] and view["heated"]:
+    placed = True
     for stack in plan:                                       # 每格一件原料（女仆背包里那一格的物品字典）
         answer = devices.insert(maid, pos, dim, "pot.ingredient", item=stack, count=N)
-        if not answer["ok"]:
+        takeFromMaid(stack, answer["moved"])                 # 每一次都按 moved 扣（ok 为假时 moved 是 0）
+        if not answer["ok"] or answer["moved"] < N:
+            placed = False                                   # 没放够：停下，别再放碗（已经放进去的要就 extract 取回来）
             break
-        takeFromMaid(stack, answer["moved"])                 # 按 moved 自己扣
-    answer = devices.insert(maid, pos, dim, "pot.container", item=bowl, count=N)
+    if placed:
+        answer = devices.insert(maid, pos, dim, "pot.container", item=bowl, count=N)
+        takeFromMaid(bowl, answer["moved"])                  # 碗也按 moved 扣
 # 之后每秒 view：output 的 count 到 N 了（或者 cooking、pending 都是 None）就取
 answer = devices.extract(maid, pos, dim, "pot.output", count=N)
-giveToMaid(answer["items"])
+giveToMaid(answer["items"])                                  # ok 为真、error 有值（只取出一部分）时 items 照样是你的
 addMaidExperience(maid, answer["experience"])
 
 # 切菜：先挑身上切得了的工具（能力 cutting_tool_check，§5.10），板上放卷心菜，一件一件切
 recipe = ext.recipes.findRecipe("cutting", "arris:cabbage")
-knife = next((tool for tool in maidTools if ext.recipes.toolFits(recipe["id"], tool)), None) if recipe else None
-devices.insert(maid, boardPos, dim, "board.item", item=cabbages, count=4)
-while knife:
+pickKnife = lambda: next((tool for tool in maidTools if ext.recipes.toolFits(recipe["id"], tool)), None) if recipe else None
+knife = pickKnife()
+answer = devices.insert(maid, boardPos, dim, "board.item", item=cabbages, count=4)
+takeFromMaid(cabbages, answer["moved"])                      # 放上去几个就扣几个
+while knife and answer["ok"]:
     answer = devices.operate(maid, boardPos, dim, "board.cut", item=knife)
     if not answer["ok"]:
         break                                                # empty：切完了；need_tool：换把刀
     giveToMaid(answer["items"])
-    knife["durability"] -= answer["toolDamage"]              # 你的刀，你自己扣
+    if knife.get("durability") is not None:
+        knife["durability"] -= answer["toolDamage"]          # 你的刀，你自己扣（写回它在女仆身上的那一格）
+        if knife["durability"] < 0:                          # 降到 0 以下就碎了（照引擎的约定）：拿掉它，换一把
+            breakMaidTool(knife)
+            knife = pickKnife()
 
 # 自己的茶壶问"我下面热不热"（能力 heat_query）
 if ext.hasCapability("heat_query") and ext.devices.isHeated(teapotPos, dim):

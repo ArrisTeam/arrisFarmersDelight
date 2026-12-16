@@ -16,7 +16,14 @@
   - 能力名 `device_state_query`（服务端）：`ext.devices.blocks()`、`ext.devices.view(blockPos, dimensionId)`。
   - 能力名 `device_intents`（服务端）：`ext.devices.insert` / `extract` / `operate`：九个键的回答、六道门、原因码（§11.5、§11.6）。
   - 能力名 `heat_query`（服务端）：`ext.devices.isHeated(blockPos, dimensionId)`：这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则（§11.4）。
+  - 审计（2026-12-16）后改的，照草案写了调用方的要跟上：`item` 的耐久（整数）、附魔（`[(编号, 等级), ...]`）、嵌套（不超过 32 层 / 4096 个值）在第一道门就查，
+    写错是 `bad_args`（查入参也在异常边界里，不会再有异常逃出接口）；煎锅、炉灶不收数据存不进方块实体数据的东西（`wrong_item`、`said` 空，
+    玩家那一下也放不进去），收进去的整件存（py2 的 unicode 换成 str）；厨锅的格子写完读回来核对，引擎没写进去回 `ok=False`、`internal`，
+    取几格取到一半停下回 `ok=True`、`error="internal"`、`items` 是已经取出来的，成品真取出来了才结算经验；炉灶刚换过方块、快照还没写进来的那一刻
+    `view` 是 `None`、动作回 `not_a_device`；厨锅等沉浸式交互前置的厨师搅时 `view` 的 `cooking` 是 `None`，接口放的料同一步里有厨师手放也按自动的算；
+    声音、广播出错不再让动作回 `internal`（东西照样结算）。玩家右键这几样设备也改成先结算再表现，手里的东西写不上时设备改回去。
 - **`ext.recipes.toolFits(recipeId, item)`（两端）**：这件东西能不能当这条砧板配方的工具，和砧板自己判的同一条规则（§5.10）。能力名 `cutting_tool_check`（两端）。
+  物品字典和 `ext.devices` 的 `item` 用同一套查法（`count` 是 0、`newAuxValue` 不是整数、耐久 / 附魔写错的答 `False`）。
 - **能力名表是公开的常量**：`arrisFarmersDelightScripts.Api.ExtensionApi.Events` 的 `SERVER_CAPABILITIES` / `CLIENT_CAPABILITIES`，
   客户端可以读服务端那张判断装着的版本有没有某项服务端能力（EXTENSION-API.md §2，[COMPATIBILITY.md](COMPATIBILITY.md) §2）。
 - **作物 `ext.crops`**（给替玩家种地的模组用，车万女仆的种田模式靠它收、种农夫乐事的作物）：`matureState(方块名)`——农夫乐事该收的熟作物给

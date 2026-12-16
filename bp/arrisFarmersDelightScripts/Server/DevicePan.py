@@ -4,8 +4,8 @@
 放进去、取出来走经典右键的同一步（Server/SkilletStock 的 room / fill + filled / takeOut + tookOut）：这锅回到 FD 原样、广播、计时、声音和玩家做同一下一样，
 也是先结算（改锅里的数据）、再表现（广播、声音出错不影响回答，Helpers/Settle）。
 和玩家的出入：东西不从执行者手里扣、不往他手里塞（放进去的个数在 moved，取出来的进 items）；煎不了、含水回 wrong_item / waterlogged，
-said 是玩家那一下的提示；数据存不进方块实体数据的（ItemData.storable：py2 里转不成 str 的、键不是字的……）回 wrong_item、said 是空的
-（玩家那一下也放不进去，不弹提示）。锅里的东西整件存（ItemData.stored），读出来换回物品字典的样子（ItemData.restored）。
+said 是玩家那一下的提示；数据存不进方块实体数据的（ItemData.storable：键不是字的、列表里类型混着的、嵌套太深的……；py2 的 unicode 不算，
+存的时候换成 str）回 wrong_item、said 是空的（玩家那一下也放不进去，不弹提示）。锅里的东西整件存（ItemData.stored），读出来换回物品字典的样子（ItemData.restored）。
 煎好的照原玩法从锅里弹出来（Server/Skillet 的 tick），接口不另外交给调用方。
 "这一件还剩几秒"只对 FD 原样煎的那一叠有数（Server/Skillet：计时从起点倒数到 1，起点 = 一件几秒 + 1）；沉浸式交互前置的厨师颠过的那一锅
 （HandFrying：两面分开煎、等人颠）是 None。
