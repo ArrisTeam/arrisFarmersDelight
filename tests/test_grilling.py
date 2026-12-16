@@ -174,10 +174,37 @@ def testAThreadRemembersWhichSideAnswersThere():
     client.answers = False
     server.recipes["mymod:late"] = [{"output": "mymod:late_done"}]
     assert Grilling.resultOf("mymod:late") == "mymod:late_done" and (server.calls, client.calls) == (4, 4), "记着的那一端答不了了：照旧挨个问"
-    Grilling.setPort("client", client)                     # 换了口：记着的全丢，照 SIDES 从头问
+    _onThread("loader")
+    Grilling.setPort("client", client)                     # 换了口（在别的线程里装的）：记着的全丢，照 SIDES 从头问
+    _onThread("client")
     client.answers, server.answers = True, False
     assert Grilling.resultOf(RAW) == STEAK and (server.calls, client.calls) == (5, 5)
     _reset()
+
+
+def testAThreadFirstAsksTheSideThatInstalledItsPortThere():
+    """2026-12-17 第七轮 A 局：客户端线程头一回问一样表里没有的东西，还是先问了服务端的口，日志里记了那两行 ERROR 各一次。
+    各端的口是它自己的入口在自己的线程里装的：记下装口的线程，这个线程还没记着谁答得出时先问在这里装口的那一端；
+    别的线程照 SIDES；卸下一端的口，它装口的线程也不记了。"""
+    _reset()
+    server = RecipePort({}, answers=False)                 # 客户端线程里的服务端口：什么都给 None
+    client = RecipePort({RAW: [{"output": STEAK}]})
+    _onThread("server-thread")
+    Grilling.setPort("server", server)
+    _onThread("client-thread")
+    Grilling.setPort("client", client)
+    assert Grilling.resultOf(RAW) == STEAK and (server.calls, client.calls) == (0, 1), "客户端线程头一回就问客户端的口"
+    _onThread("server-thread")
+    server.answers = True
+    server.recipes["mymod:meat"] = [{"output": "mymod:cooked_meat"}]
+    assert Grilling.resultOf("mymod:meat") == "mymod:cooked_meat" and (server.calls, client.calls) == (1, 1), "服务端线程先问服务端的口"
+    _onThread("someone-else")
+    server.recipes["mymod:fish"] = [{"output": "mymod:cooked_fish"}]
+    assert Grilling.resultOf("mymod:fish") == "mymod:cooked_fish" and (server.calls, client.calls) == (2, 1), "别的线程照 SIDES"
+    Grilling.setPort("client", None)
+    assert Grilling._homes == {"server-thread": "server"}, "卸下客户端的口：它装口的线程不记了"
+    _reset()
+    assert Grilling._homes == {}
 
 
 def testTheRealThreadIdentityTellsThreadsApart():

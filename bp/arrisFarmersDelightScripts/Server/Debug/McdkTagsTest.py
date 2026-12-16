@@ -26,6 +26,9 @@
    item_matches_ingredient 认不认农夫乐事登记进去的每件东西（refused 是不认的）、反例（火腿当猪肉、河豚当鱼、生意面当面条）认没认（acceptedWrongly）、
    它按标签名缓存的成员（第一次问时建、之后不再问引擎）调之前有哪些、和引擎现在的对不上的（stale）。客户端另有同名函数报客户端引擎和森罗 JEI 的缓存。
 8. 反方向（森罗把自己的十样东西登记进农夫乐事读的细标签以后，农夫乐事认不认）在 Server/Debug/McdkKcTagsTest.mcdk_test_kc_tags()。
+9. mcdk_test_tags_grill_threads()：Grilling 记着的装口线程（homes：线程号 -> 端）、这个线程的线程号（here）和它记着的答话端（answers）；
+   ok = 这个线程（服务端）记成了 server。客户端 Client/Debug/McdkTagsTest 有同名的一份（该是 client）：两份都 ok 就是各端的口在自己的线程里装的，
+   客户端线程头一回问表里没有的东西不再先白问服务端的口（2026-12-17 第七轮 A 局那两行 ERROR）。
     from arrisFarmersDelightScripts.Server.Debug import McdkTagsTest as T
     return T.mcdk_test_tags_members()
 """
@@ -125,6 +128,14 @@ def mcdk_test_tags_probe_grill():
     result = Grilling.resultOf(name, 0)
     return {"case": "tags_probe_grill", "thread": "server", "ok": result == expected, "result": result, "expected": expected,
             "raw": raw, "cachedBefore": before, "cachedAfter": repr(Grilling._cache.get((name, 0), "<没记>"))}
+
+
+def mcdk_test_tags_grill_threads():
+    """测试函数：Grilling 记着的装口线程、这个线程（服务端）的线程号和它记着的答话端；ok = 这个线程记成了 server。"""
+    here = Grilling._thread()
+    return {"case": "tags_grill_threads", "thread": "server", "ok": Grilling._homes.get(here) == "server", "here": str(here),
+            "homes": dict((str(thread), side) for thread, side in Grilling._homes.items()),
+            "answers": dict((str(thread), side) for thread, side in Grilling._answers.items())}
 
 
 def _standardRows(port):

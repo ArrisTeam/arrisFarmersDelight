@@ -11,6 +11,9 @@
 mcdk_test_tags_probe_grill()：探针包的番茄（fdprobe:tomato，表里没有，只靠探针包的营火配方烤成铁粒）在客户端线程里 Grilling.resultOf 给什么、
 两个口（Grilling 装着的，单机时两个都在）各自的原始答案、缓存里调之前 / 之后记着什么；没装探针包时跳过。先在客户端线程调这个，再在服务端线程调
 Server/Debug/McdkTagsTest 的同名函数：两边都该是 minecraft:iron_nugget（GetRecipesByInput 只在自己那一端的线程里答得出，2026-11-26 实机）。
+mcdk_test_tags_grill_threads()：Grilling 记着的装口线程（homes：线程号 -> 端）、这个线程的线程号（here）和它记着的答话端（answers）；
+ok = 这个线程（客户端）记成了 client——客户端线程头一回问表里没有的东西就直接问客户端的口，不再先白问服务端的口、往引擎日志里记
+"Not on server thread" / "get_client_recipes_by_input error: level is null" 两行。服务端 Server/Debug/McdkTagsTest 有同名的一份（该是 server）。
 mcdk_test_tags_standard()：团队烹饪原料标签规范的 18 个标签（Tags.COOKING_STANDARD）客户端引擎里现在的成员（members / missing / extra，
 同服务端的同名函数）；装了森罗物语厨房时报它客户端 JEI 按标签名缓存的成员（第一次问时建、之后不再问引擎）调之前有哪些、和客户端引擎现在的
 对不上的（stale：客户端的标签进世界后才全，太早问过的会一直缺东西）。只读它的缓存，不替它问。
@@ -60,6 +63,14 @@ def mcdk_test_tags_probe_grill():
     result = Grilling.resultOf(name, 0)
     return {"case": "tags_probe_grill", "thread": "client", "ok": result == expected, "result": result, "expected": expected,
             "raw": raw, "cachedBefore": before, "cachedAfter": repr(Grilling._cache.get((name, 0), "<没记>"))}
+
+
+def mcdk_test_tags_grill_threads():
+    """测试函数：Grilling 记着的装口线程、这个线程（客户端）的线程号和它记着的答话端；ok = 这个线程记成了 client。"""
+    here = Grilling._thread()
+    return {"case": "tags_grill_threads", "thread": "client", "ok": Grilling._homes.get(here) == "client", "here": str(here),
+            "homes": dict((str(thread), side) for thread, side in Grilling._homes.items()),
+            "answers": dict((str(thread), side) for thread, side in Grilling._answers.items())}
 
 
 def _kaleidoscopeJei(port):

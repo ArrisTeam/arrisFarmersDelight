@@ -172,6 +172,28 @@ def testTheProbeGrillSelfTestOnBothThreads():
         _reset()
 
 
+def testTheGrillThreadsSelfTestTellsWhichThreadInstalledWhichPort():
+    """mcdk_test_tags_grill_threads（两端各一份）：这个线程装口时记成了哪一端（单机两端各在自己的线程里装口，离线用线程名顶替）。"""
+    real = Grilling._thread
+    _reset()
+    try:
+        Grilling._thread = lambda: "server-thread"
+        Grilling.setPort("server", FullPort())
+        Grilling._thread = lambda: "client-thread"
+        Grilling.setPort("client", FullPort())
+        client = ClientTest.mcdk_test_tags_grill_threads()
+        assert client["ok"] is True and client["here"] == "client-thread", client
+        assert client["homes"] == {"server-thread": "server", "client-thread": "client"}, client
+        Grilling._thread = lambda: "server-thread"
+        server = ServerTest.mcdk_test_tags_grill_threads()
+        assert server["ok"] is True and server["thread"] == "server" and server["answers"] == {}, server
+        Grilling._thread = lambda: "someone-else"
+        assert ServerTest.mcdk_test_tags_grill_threads()["ok"] is False, "装口不在这个线程里：不算"
+    finally:
+        Grilling._thread = real
+        _reset()
+
+
 class ModuleApi(object):
     """serverApi / clientApi 的替身：ImportModule(名字) 给 modules 里的（没有给 None），记下问过的名字。"""
 

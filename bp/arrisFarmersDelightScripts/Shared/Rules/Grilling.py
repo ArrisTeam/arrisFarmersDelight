@@ -18,7 +18,9 @@ GetBlockTags）跨线程照常答，ItemTags 照旧用排在前面的口。
 哪一端在这个线程里答得出，记着（_answers：线程 -> 端），下次在这个线程里先问它：客户端线程里去问服务端的口，引擎除了给 None 还往日志里
 记两行 ERROR（"Not on server thread" / "get_client_recipes_by_input error: level is null"；2026-11-28 前置包那边的会话实机：每问一种表里
 没有的东西两行，玩家看不见、不费时间，只是日志脏）。记着以后一个线程一局里至多白问那一次；记着的那一端后来答不了了（None）照旧挨个问。
-换了口（setPort）记着的全丢。
+换了口（setPort）记着的全丢。那"一次"也省掉：各端的口是它自己的入口导入时装的（Server/Helpers/Tags、Client/Tags），装口的线程记着
+（_homes：线程 -> 端），一个线程还没记着答得出的那一端时先问在这里装口的那一端——客户端线程头一回就问客户端的口（2026-12-17 第七轮 A 局：
+往玩家手里塞了一样表里没有的东西，客户端线程头一回问，日志里还是记了这两行各一次）。装口的线程要不是那一端自己的线程，至多照旧白问一次。
 "准备好没有"照旧看排在前面的那个口（单机是服务端的：它探的是标签反查，跨线程也答得对）：没有口（离线、沙箱）或者没准备好（客户端
 进世界之前：配方随进世界才到，和标签同一个时候）时只认表，和以前一样；准备好的那一刻缓存清空。
 返回值的形状（3.10 实机，2026-11-26，两端一样）：一个列表，每条是带 input / output 两个字符串键的 dict，output 是产物名——
@@ -40,6 +42,7 @@ _ports = {}                           # 端 -> 口
 _state = {"ready": False}
 _cache = {}                           # (名字, aux) -> 产物名或 None：只在口准备好、有口答得出时写
 _answers = {}                         # 线程 -> 上次在这个线程里答得出的那一端：下次先问它（见模块说明）
+_homes = {}                           # 线程 -> 在这个线程里装口的那一端：这个线程还没记着谁答得出时先问它（见模块说明）
 
 
 def setPort(side, port):
@@ -48,8 +51,11 @@ def setPort(side, port):
         raise ValueError("side 只能是 %s，给的是 %r" % ("、".join(SIDES), side))
     if port is None:
         _ports.pop(side, None)
+        for thread in [thread for thread, home in _homes.items() if home == side]:
+            del _homes[thread]
     else:
         _ports[side] = port
+        _homes[_thread()] = side
     _state["ready"] = False
     _cache.clear()
     _answers.clear()
@@ -87,8 +93,8 @@ def _thread():
 
 
 def _order(thread):
-    """这个线程里按什么先后问：上次在这里答得出的那一端排最前，别的照 SIDES；没记着照 SIDES。"""
-    first = _answers.get(thread)
+    """这个线程里按什么先后问：上次在这里答得出的那一端排最前（还没有的话是在这个线程里装口的那一端），别的照 SIDES；都没有照 SIDES。"""
+    first = _answers.get(thread) or _homes.get(thread)
     if first not in _ports:
         return SIDES
     return (first,) + tuple(side for side in SIDES if side != first)
