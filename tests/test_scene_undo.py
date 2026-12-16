@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""自检摆场景前记下、收的时候放回原来的方块（Server/Debug/SceneUndo.py；GrowthScene、CabinetScene 用它）。
+"""自检摆场景前记下、收的时候放回原来的方块（Server/Debug/SceneUndo.py；GrowthScene、CabinetScene、McdkSelfTest 用它）。
 
 - 按方块名 + 方块状态记、按方块状态放回，不按 aux：树叶置了 update_bit 以后 GetBlockNew 读回 aux 1，按 (名字, aux) 写回去成了深色橡木树叶
   （2026-12-17 核对员在农夫暇事的 SceneUndo 上实测）。放回时 SetBlockNew 只给方块名（aux 0），状态再用 SetBlockStates 写；

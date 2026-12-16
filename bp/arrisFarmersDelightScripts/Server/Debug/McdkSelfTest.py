@@ -6,7 +6,8 @@
     from arrisFarmersDelightScripts.Server.Debug import McdkSelfTest as T
     return T.mcdk_test_run()          # 同步用例的结果；同时启动需要等待的用例
     return T.mcdk_test_collect()      # 约 15 秒后再调：取异步用例的结果，并清理测试方块
-测试区域在第一个玩家脚下往 +x / +z 偏 6 格的地方，会把那里的方块换成测试方块，结束时换回空气。
+测试区域在第一个玩家脚下往 +x / +z 偏 6 格的地方（站点那一例在玩家身边 +x 2 格），会把那里的方块换成测试方块；collect 照原样放回（SceneUndo：
+方块名 + 方块状态；原来一律换回空气，地面也成了坑），再删掉这一片新出来的掉落物（拆锅、煎锅掉的，切出来、煎出来的），run 之前就在那里的不动。
 """
 import math
 import time
@@ -15,12 +16,14 @@ from ..EventRegistry import handlerNames
 from ..Helpers.Engine import compFactory, levelId, serverApi, GetBlockEntityData, GetBlockName, ItemPosType
 from ..Helpers import BlockItems, PotContainer
 from ..Helpers.Player import ResetPlayerUsedCD
+from . import GrowthScene, SceneUndo
 from .. import CuttingBoard, Skillet
 from ..BoneMeal import ApplyBoneMeal
 from ...Api import LegacyModAttr
 
 _async = {}
-_placed = []
+_placed = []        # [(坐标, 维度, 原来的样子)]：每一格第一次放东西之前记下（SceneUndo.snapshot），collect 倒着放回
+_area = {}          # "box": (低角, 高角, 维度) 测试那一片；"known": run 之前那一片里已有的掉落物 id（collect 不删）
 
 
 # ServerItemUseOnEvent 的处理函数按执行先后（ModServer.py 模块说明里的优先级表）；加了、删了处理函数要跟着改，
@@ -42,8 +45,18 @@ def _base(playerId):
 
 
 def _set(pos, name, dimensionId):
+    if not any(placed == pos and dim == dimensionId for placed, dim, _block in _placed):
+        _placed.append((pos, dimensionId, SceneUndo.snapshot(pos, dimensionId)))
     compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": name}, 0, dimensionId)
-    _placed.append((pos, dimensionId))
+
+
+def _remember(playerId):
+    """记下测试那一片（玩家脚下 -2..+12 格、上下 -2..+3：各用例的格子都在里面）和那里已有的掉落物；上一次没 collect 的还记着就不重记。"""
+    if not _placed and not _area:
+        x, y, z = [int(math.floor(value)) for value in compFactory.CreatePos(playerId).GetFootPos()]
+        dim = compFactory.CreateDimension(playerId).GetEntityDimensionId()
+        low, high = (x - 2, y - 2, z - 2), (x + 12, y + 3, z + 12)
+        _area.update(box=(low, high, dim), known=set(GrowthScene.entitiesIn(low, high, dim, GrowthScene.ITEM_ENTITY)))
 
 
 def _carry(playerId, name, count=1, aux=0):
@@ -190,6 +203,7 @@ def mcdk_test_run():
     if playerId is None:
         return {"ok": False, "error": "no player"}
     base = _base(playerId)
+    _remember(playerId)
     results = [caseRegistryOrder(), caseLegacyModAttr()]
     for case in (caseBoneMeal, caseCuttingBoard, caseCuttingBoardStation, caseSkillet, caseCookingPot):
         try:
@@ -200,8 +214,18 @@ def mcdk_test_run():
     return {"ok": all(r.get("ok") for r in results), "results": results, "collect_after_seconds": 15}
 
 
+def _tidy():
+    """照原样放回摆过的格子（倒着放：先上面的东西，再地面），再删掉这一片新出来的掉落物。返回 (没放回去的 [[坐标, 方块名]], 删了几个)。"""
+    failed = []
+    while _placed:
+        pos, dim, block = _placed.pop()
+        failed += [] if SceneUndo.place(pos, block, dim) else [[list(pos), block["name"]]]
+    low, high, dim = _area.pop("box", (None, None, None))
+    return failed, GrowthScene.sweep(low, high, dim, _area.pop("known", set())) if low else 0
+
+
 def mcdk_test_collect():
-    """测试函数：取异步用例的结果（煎锅煎出 1 份、厨锅煮好并装碗），然后清理测试方块。"""
+    """测试函数：取异步用例的结果（煎锅煎出 1 份、厨锅煮好并装碗），然后照原样放回测试方块、删掉这一片新出来的掉落物。"""
     results = []
     skillet = _async.pop("skillet", None)
     if skillet:
@@ -219,7 +243,5 @@ def mcdk_test_collect():
         ok = bool(result and result["newItemName"] == "minecraft:mushroom_stew" and vessel and vessel["count"] == 3)
         results.append({"case": "cooking_pot_served", "ok": ok, "result": result and (result["newItemName"], result["count"]),
                         "bowls_left": vessel and vessel["count"], "seconds": int(time.time() - pot["started"])})
-    while _placed:
-        pos, dim = _placed.pop()
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": "minecraft:air"}, 0, dim)
-    return {"ok": bool(results) and all(r["ok"] for r in results), "results": results}
+    failed, swept = _tidy()
+    return {"ok": bool(results) and all(r["ok"] for r in results), "results": results, "not_restored": failed, "swept_items": swept}

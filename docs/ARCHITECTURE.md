@@ -2382,7 +2382,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   铁砧的名字栏、悬浮提示也显示它；`minecraft:display_name` 的 `value` 写语言键（`item.<identifier>.name`）就读出那句话，直接写字也行、但不跟着语言走。
 - 按 `(方块名, aux)` 把方块放回去不可靠：树叶被邻格变动置了 `update_bit` 以后 `GetBlockNew` 读回 aux 1，照它 `SetBlockNew` 写回去成了深色橡木树叶
   （2026-12-17 核对员在农夫暇事的场景还原上实测）——aux 拼方块状态的规矩读、写两头对不上。自检摆场景记方块名 + 方块状态（`GetBlockStates`），
-  放回时先放方块名（aux 0）、再 `SetBlockStates`，读回核对（`Server/Debug/SceneUndo`；GrowthScene、CabinetScene 用它）。
+  放回时先放方块名（aux 0）、再 `SetBlockStates`，读回核对（`Server/Debug/SceneUndo`；GrowthScene、CabinetScene、McdkSelfTest 用它）。
   另外 `SetBlockNew` 往本来就是空气的格子写空气返回 False，不是没写上：要知道放没放回，读回来看。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
@@ -2580,7 +2580,8 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   `transport()` 先过前置包 `Shared/Wire.py` 的规矩、再 JSON 来回，py2 里字符串变 `unicode`、元组变列表，和网络上一样）；`test_table_wire.py`（编码）、`test_table_sync.py`（一份包当服务端、
   一份当客户端：内容一致、`tool` 引用、幂等、`AddCookingPotRecipe`、之后追加的只补变了的表、传不了的跳过、不是同一版不并、坏消息不理）、`test_table_sync_stations.py`（真的客户端类：
   砧板 / 煎锅 / 炉灶 / 厨锅 / 四本书对着下游追加的东西，并表前说不认、并表后认）、`test_table_sync_server.py`（进服发一次、定时补发只发变了的表）、`test_table_sync_selftest.py`（游戏内自检的两半）。
-- 游戏内自检：`Server/Debug/McdkSelfTest.py`（`mcdk_test_run()` / 约 15 秒后 `mcdk_test_collect()`），含切菜板站点用例
+- 游戏内自检：`Server/Debug/McdkSelfTest.py`（`mcdk_test_run()` / 约 15 秒后 `mcdk_test_collect()`；collect 照原样放回摆过的格子（`SceneUndo`）、
+  删掉那一片新出来的掉落物，run 之前就在的不动，`tests/test_selftest_collect.py`），含切菜板站点用例
   （直接驱动前置包的 Manager，与客户端点击走同一条校验路径；前置没装时跳过）。同目录还有 `McdkDishTest`（砧板摆盘、一桶水揉一叠面团）、
   `McdkBookTest`（食谱书放料）、`McdkPotTest` / `McdkPanTest` / `McdkGrillTest`（三个站点的烹饪；`McdkGrillTest` 还有炉灶四个朝向的自检：服务端读 direction 状态 / aux /
   站点朝向钩子，客户端 `Client/Debug/McdkGrillTest` 读同一格的 aux 和客户端的钩子，在游戏里对起来）、`McdkStoveFireTest`（点火 / 灭火换方块：记下引擎事件到的先后、核对东西带过去，`start` / `collect`）、`McdkPistonTest`（活塞推 / 拉带方块实体的方块：两排活塞，`start` / `collect`）、`McdkBlockPropsTest`（方块 JSON 的属性：活塞推就碎、流水冲掉、放不放得进水里、

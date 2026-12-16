@@ -129,6 +129,14 @@ def dropsIn(low, high, dim):
     return counts
 
 
+def sweep(low, high, dim, known, identifier=ITEM_ENTITY):
+    """删掉盒子里新出来的 identifier 实体（不在 known 里的：开始之前就在那里的不动）；返回删了几个。"""
+    entityIds = [entityId for entityId in entitiesIn(low, high, dim, identifier) if entityId not in known]
+    for entityId in entityIds:
+        DestroyEntity(entityId)
+    return len(entityIds)
+
+
 def removeEntities(low, high, dim, identifier):
     entityIds = entitiesIn(low, high, dim, identifier)
     for entityId in entityIds:
