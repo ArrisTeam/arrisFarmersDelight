@@ -839,7 +839,7 @@ if ext.hasCapability("crop_farming"):
 
 | 方法 | 做什么 |
 | --- | --- |
-| `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
+| `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟：你找活时照这条判那一格，`harvest` 交出去之前门面也现读核对一遍）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
 | `seedPlanting(种子名)` | 这颗种子怎么种：`{"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}`；没人种的是 `None`。每次给新的字典、列表 |
 | `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`；种不下，或者放作物那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……），是 `False`、不响声。**不扣种子**、不发成就 |
 | `harvest(作物那一格, 维度, actorId=None, replant=True)` | 照玩家收的规矩收那一株熟作物，掉落物掉在世界里、声音照常；收了是 `True`。没熟、没人认的，打掉 / 摘的那一下没写进世界（引擎写方块答 `False`）的，是 `False`、什么都不动：不掉东西、不补种、不出稻草 |
@@ -878,6 +878,10 @@ if ext.hasCapability("crop_farming"):
 - 不查领地、冒险模式这些，调用方自己判；不发成就（农夫乐事的成就是玩家做的事）。
 - 农夫乐事的服务端一导入就接上自己的那一半，不等 `LoadServerAddonScriptsAfter`：什么时候拿到 `ext` 都能用；接上之前四个方法答 `None` / `False`。
 - 处理者（农夫乐事自己的、登记进来的）抛了异常、答案写法不对：接住、日志里只打一次，当它不认识（`plant` / `harvest` 答 `False`），不连累你。
+  写法不对的有：`matureState` 的答案少了 `state` / `value` 哪个键（`{}` 也是，不算"熟了"）；`plant` / `harvest` 答的不是 `True` / `False` / `None`
+  （字符串 `"false"`、`1` 这些当没成）。
+- `harvest` 交给看方块状态的作物（`state` 是状态名）之前，门面现读那一格的方块状态：状态值 ≥ `value` 才交；没有这个状态、读不到、
+  状态值不是数都当没熟，答 `False`、不调处理者（布尔的状态按 0 / 1 比）。
 - 下游往兼容入口的 `cropsDict` 里加的作物不在这里：要让替玩家种地的模组收、种你的作物，照 §12.1 登记处理者。
 
 ### 12.1 登记自己的作物（能力 `crop_handlers`）
@@ -887,9 +891,12 @@ if ext.hasCapability("crop_farming"):
 返回 `{"ok": bool, "error": 错误码或 None}`：缺方法是 `invalid_handler`，在客户端调是 `server_only`；同一个对象再登记不重复加，照样 `ok`。没有注销，登记一次管整局。
 
 - 门面替你把参数规整好再交给你：名字是 `str`、坐标是整数元组、维度是整数、`actorId` 是字符串或 `None`、`replant` / `simulate` 是布尔。
-- `matureState` 答 `{"state": None, "value": None}`（熟不熟看方块名）或 `{"state": 状态名, "value": 最小值}`；`seedPlanting` 答 `{"crop", "soils", "medium"}`，
-  `soils` 不能空、`medium` 是 `"air"` 或 `"water"`。写法不对的答案当你不认识，日志里打一次。
-- `harvest` 只在那一格的方块你的 `matureState` 答了熟时才调到你；`plant` 只在你的 `seedPlanting` 认这颗种子时才调到你。两格高的作物在 `plant` / `harvest` 里
+- `matureState` 答 `{"state": None, "value": None}`（熟不熟看方块名）或 `{"state": 状态名, "value": 最小值}`（有限的数），两个键都要写：
+  `{}`、少一个键是写法不对，不是"熟了"；`seedPlanting` 答 `{"crop", "soils", "medium"}`，`soils` 不能空、`medium` 是 `"air"` 或 `"water"`。
+  写法不对的答案当你不认识，日志里打一次。
+- `plant` / `harvest` 答布尔：`True` 是成了，`False`（或 `None`）是没成；别的写法（字符串 `"false"`、`1`……）当没成，日志里打一次。
+- `harvest` 只在那一格的方块你的 `matureState` 答了熟时才调到你：写了状态名的，门面先现读那一格的方块状态，状态值 ≥ 最小值才调
+  （没有这个状态、读不到、不是数都当没熟，不调你）；`plant` 只在你的 `seedPlanting` 认这颗种子时才调到你。两格高的作物在 `plant` / `harvest` 里
   自己处理上下两格，调用方只知道"那一格"。
 - 规矩照玩家在你的模组里种、收的样子（亮度、土壤、介质、掉落、声音、收完退回哪一阶）；不扣种子（调用方扣）、不发成就、不查领地。
 - 改世界看引擎的回答：`SetBlockNew` 在区块没加载、离玩家太远时答 `False`、世界不动。种下 / 打掉那一下没写上就答 `False`，别接着掉东西、

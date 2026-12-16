@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """ExtensionCrops - 新联动接口 ext.crops 里农夫乐事自己的作物：分发里的第一个处理者，照玩家的规矩种下、收获（服务端）
 
-被 ModServer 导入时就把处理者和读方块名的函数交给 Api/ExtensionApi/Crops（provide）：各模组 LoadServerAddonScriptsAfter 的先后没有保证，
+被 ModServer 导入时就把处理者和读方块名、方块状态的函数交给 Api/ExtensionApi/Crops（provide）：各模组 LoadServerAddonScriptsAfter 的先后没有保证，
 别的模组什么时候拿到 ext，接口都已经能用。下游登记的处理者排在它后面（ext.crops.registerHandler）。规矩和玩家同一份：
 - 种（plant）：种子种在什么地上、种成什么、作物那一格要空着还是有水看 Shared/Rules/CropPlanting（玩家种的 Server/Crops、RichSoil 读同一张表）；
   要看光的作物那一格原始亮度确定不到 8 种不下（CropTick.tooDark，JE 的 canSurvive；稻苗不看光、不读亮度）。种下照脚本种的样子放（不通知邻居），
@@ -126,5 +126,10 @@ def _nameAt(pos, dimensionId):
     return FarmWorld(dimensionId).nameAt(pos)
 
 
+def _statesAt(pos, dimensionId):
+    """那一格的方块状态（读不到是空字典）：门面核对下游写了状态名的作物熟没熟用。"""
+    return FarmWorld(dimensionId).statesAt(pos)
+
+
 OWN = FarmersDelightCrops()
-CropsApi.provide(own=OWN, nameAt=_nameAt)
+CropsApi.provide(own=OWN, nameAt=_nameAt, statesAt=_statesAt)

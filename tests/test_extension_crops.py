@@ -5,7 +5,8 @@
 - 表：熟了该收的是哪几阶、怎么收、种回 / 退回哪一阶（对着 CropGrowth 的阶段表和方块定义）；种子种在什么地上、种成什么、介质；
   玩家种（Server/Crops、RichSoil）读的就是这几张表（同一个对象）；
 - 门面：服务端有 ext.crops 和能力 crop_farming；客户端、实现还没交进来时四个方法都答 None / False、不抛；参数写法不对也是；
-  实现出错接住、只打一次调用栈；
+  实现出错接住、只打一次调用栈；答案写法不对（matureState 的 {} / 缺键、plant / harvest 答 "false" 这类）当不认识 / 没成、只打一次；
+  看方块状态的作物现读状态 ≥ 最小值才交给 harvest；
 - 假引擎（tests/farmengine.py）里真跑一遍：照玩家的规矩种（土壤、介质、亮度、模拟不动世界）、收（打掉 + 种回、右键摘番茄连同头顶的藤、
   熟稻穗打掉以后下半回到成熟的稻苗、拿刀收的稻米和稻草、没熟的不动）；摘番茄（和玩家右键共用一步）现读那一格核对：玩家的点击事件
   在接口摘过以后才处理到不再掉一次；写方块没成（注入 SetBlockNew 答 False）的种、收、摘都不结算（FarmWorld.apply 停在没写上的那一条）；
@@ -346,7 +347,7 @@ def testTheFirstHandlerThatKnowsANameDecidesAndFarmersDelightComesFirst():
     stale = _Claims(("arris:cabbages_stage7", "arris:cabbage_seeds"), {"state": "x:age", "value": 3}, BERRY_PLANTING)
     first = _Claims(("x:berry", "x:berry_seed"), {"state": "x:age", "value": 3}, BERRY_PLANTING, result=False)
     second = _Claims(("x:berry", "x:berry_seed"), {"state": None, "value": None}, dict(BERRY_PLANTING, crop="x:other0"))
-    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7").put((2, 1, 0), "x:berry")
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7").put((2, 1, 0), "x:berry", **{"x:age": 3})
     with _Registered(stale, first, second):
         assert CROPS.matureState("arris:cabbages_stage7") == {"state": None, "value": None}, "农夫乐事自己的先"
         assert CROPS.seedPlanting("arris:cabbage_seeds")["crop"] == "arris:cabbages_stage0"
@@ -410,6 +411,75 @@ def testAHandlerThatRaisesOrAnswersBadlyIsSkippedAndReportedOnce():
         with _Capture() as captured:
             assert CROPS.plant("x:seed", (0, 1, 0), 0) is False
         assert "RuntimeError: plant boom" in captured.text()
+
+
+def testAMaturityAnswerMissingAKeyIsABadAnswerNotRipeForEverything():
+    """matureState 答 {}（缺 state / value 键也一样）：写法不对，打一次、当它不认识、问下一个。原来 {} 被规整成 {"state": None, "value": None}
+    ——无条件熟了：抢走后面认这种方块的处理者，什么时候都交给它收。最小值是 NaN、无穷的也算写法不对。"""
+    CropsApi._reported.clear()
+    empties = [_Claims(("x:berry",), answer) for answer in ({}, {"state": None}, {"value": None}, {"state": "x:age", "value": float("nan")})]
+    honest = _Claims(("x:berry",), {"state": None, "value": None})
+    _fresh().put((2, 1, 0), "x:berry")
+    with _Registered(*(empties + [honest])):
+        with _Capture() as captured:
+            assert CROPS.matureState("x:berry") == {"state": None, "value": None} and CROPS.matureState("x:berry") == {"state": None, "value": None}
+            assert CROPS.harvest((2, 1, 0), 0) is True
+        assert [empty.calls for empty in empties] == [[], [], [], []] and honest.calls == [("harvest", (2, 1, 0), 0, None, True)]
+        assert captured.text().count("的 matureState 答的不是") == 4, "四个答错的各打一次：%s" % captured.text()
+    with _Registered(_Claims(("x:berry",), {})):
+        with _Capture():
+            assert CROPS.matureState("x:berry") is None and CROPS.harvest((2, 1, 0), 0) is False, "只有它认：没人认"
+
+
+def testAStateBasedCropIsHandedToHarvestOnlyOnceItsStateReachesTheValue():
+    """matureState 答 {"state": "x:age", "value": 3}：harvest 交给它之前门面现读那一格的方块状态，≥ 3 才交（原来年龄 0 也交：没熟的被收了）。
+    没有这个状态、读不到、状态值不是数都当没熟，答 False、不调处理者（也不往后问：这种方块归它）；布尔的状态按 0 / 1 比。"""
+    CropsApi._reported.clear()
+    berry = _Claims(("x:berry",), {"state": "x:age", "value": 3})
+    bush = _Claims(("x:bush",), {"state": "x:ripe", "value": 1})
+    later = _Claims(("x:berry", "x:bush"), {"state": None, "value": None})
+    level = _fresh()
+    ages = [0, 2, 3, 5, None, "3", 3.5]
+    for index, age in enumerate(ages):
+        level.put((2 * index, 1, 0), "x:berry", **({} if age is None else {"x:age": age}))
+    level.put((20, 1, 0), "x:berry", **{"x:other": 9}).put((22, 1, 0), "x:bush", **{"x:ripe": True}).put((24, 1, 0), "x:bush", **{"x:ripe": False})
+    with _Registered(berry, bush, later):
+        answers = [CROPS.harvest((2 * index, 1, 0), 0) for index in range(len(ages))] + [CROPS.harvest((20, 1, 0), 0)]
+        assert answers == [False, False, True, True, False, False, True, False], answers
+        assert [call[1] for call in berry.calls] == [(4, 1, 0), (6, 1, 0), (12, 1, 0)], "没熟的不交给它：%r" % berry.calls
+        assert CROPS.harvest((22, 1, 0), 0) is True and CROPS.harvest((24, 1, 0), 0) is False and [call[1] for call in bush.calls] == [(22, 1, 0)]
+        assert later.calls == [], "这种方块归第一个认的：没熟也不往后问"
+        reader = CropsApi._services["statesAt"]
+
+        def broken(pos, dimensionId):
+            raise RuntimeError("states boom")
+
+        CropsApi._services["statesAt"] = broken
+        try:
+            with _Capture() as captured:
+                assert CROPS.harvest((4, 1, 0), 0) is False and CROPS.harvest((6, 1, 0), 0) is False, "读状态出错：当没熟"
+            assert captured.text().count("RuntimeError: states boom") == 1 and len(berry.calls) == 3, captured.text()
+        finally:
+            CropsApi._services["statesAt"] = reader
+
+
+def testOnlyARealTrueFromPlantOrHarvestCountsAsDone():
+    """处理者的 plant / harvest 答真正的 True 才算成。字符串 "false" / "true"、1、0 这些写法不对：打一次、当没成（原来 bool("false") 是真，
+    调用方按种下了扣种子、按收了记活）；False、None 是没成，不打。"""
+    CropsApi._reported.clear()
+    _fresh().put((2, 1, 0), "x:berry")
+    kept = []                                                       # 留着引用：id 不重用，每个处理者各打各的
+    for answer, done, bad in (("false", False, True), ("true", False, True), (1, False, True), (0, False, True), ([True], False, True),
+                              (None, False, False), (False, False, False), (True, True, False)):
+        claims = _Claims(("x:berry", "x:berry_seed"), {"state": None, "value": None}, BERRY_PLANTING, result=answer)
+        kept.append(claims)
+        with _Registered(claims):
+            with _Capture() as captured:
+                assert [CROPS.plant("x:berry_seed", (2, 2, 0), 0), CROPS.harvest((2, 1, 0), 0)] == [done, done], answer
+                assert [CROPS.plant("x:berry_seed", (2, 2, 0), 0, True), CROPS.harvest((2, 1, 0), 0)] == [done, done], answer
+            text = captured.text()
+            assert len(claims.calls) == 4, claims.calls
+            assert (text.count("的 plant 答的不是 True / False"), text.count("的 harvest 答的不是 True / False")) == ((1, 1) if bad else (0, 0)), text
 
 
 # ---------------- 种 ----------------
@@ -625,8 +695,17 @@ def testModServerImportsItAndItHandsTheImplementationInAtImport():
     CropsApi._services.clear()
     del sys.modules[fdtest.SCRIPTS + ".Server.ExtensionCrops"]
     fresh = fdtest.load("Server.ExtensionCrops")                                  # 再导入一次（同 ModServer 导入它）：导入完就交好了
-    assert CropsApi._services == {"own": fresh.OWN, "nameAt": fresh._nameAt}
+    assert CropsApi._services == {"own": fresh.OWN, "nameAt": fresh._nameAt, "statesAt": fresh._statesAt}
+    assert sorted(CropsApi._services) == sorted(CropsApi.SERVICES), "门面要的几样一样不少"
     assert all(callable(getattr(fresh.OWN, method)) for method in CropsApi.METHODS), "农夫乐事自己的也是一个处理者：四个方法一个不少"
+    LEVEL.__init__()
+    LEVEL.put((0, 1, 0), "arris:cabbages_stage7", **{"x:age": 4})
+    assert fresh._statesAt((0, 1, 0), 0) == {"x:age": 4} and fresh._statesAt((2, 1, 0), 0) == {}, "读方块状态：读不到是空字典"
+    del CropsApi._services["statesAt"]
+    try:
+        assert CROPS.matureState("arris:cabbages_stage7") is None, "少交一样也当还没交进来"
+    finally:
+        CropsApi._services["statesAt"] = fresh._statesAt
 
 
 if __name__ == "__main__":

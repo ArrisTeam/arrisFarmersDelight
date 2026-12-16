@@ -484,8 +484,11 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 种子怎么种，照玩家的规矩种下、收获；下游模组（玉米乐事的两格高玉米、农夫暇事的茶树 / 咖啡……）能 `registerHandler` 登记自己的作物。
 门面 `Api/ExtensionApi/Crops.py` 是一条分发（只导入 `Shared`）：处理者是带同样四个方法的对象，农夫乐事自己的是第一个（`Server/ExtensionCrops.FarmersDelightCrops`），
 下游的按登记先后排在后面；`matureState` / `seedPlanting` 第一个不是 `None` 的算数，`plant` 交给第一个认这颗种子的、`harvest` 交给第一个认那一格方块的
-（读方块名用交进来的 `nameAt`）。处理者抛了异常、答案写法不对：接住、按 (处理者, 方法, 哪种错) 只打一次、当它不认识；门面替处理者把参数规整好、
-把答案规整成新字典（调用方改了不影响处理者）。`Server/ExtensionCrops.py` 被 ModServer **导入时**就 `Crops.provide(own=…, nameAt=…)`，
+（读方块名用交进来的 `nameAt`）；`matureState` 写了状态名的（下游看方块状态的作物），`harvest` 交出去之前用交进来的 `statesAt` 现读那一格，
+状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
+不能当"无条件熟了"抢走后面的处理者；`plant` / `harvest` 答的不是 `True` / `False` / `None`，只认真的 `True`）：接住、按 (处理者, 方法, 哪种错)
+只打一次、当它不认识 / 没成；门面替处理者把参数规整好、把答案规整成新字典（调用方改了不影响处理者）。
+`Server/ExtensionCrops.py` 被 ModServer **导入时**就 `Crops.provide(own=…, nameAt=…, statesAt=…)`（三样交齐才算接上），
 不挂在 `LoadServerAddonScriptsAfter` 上（各模组这个事件的先后没有保证，别的模组什么时候拿到 ext 都要能用），交进来之前四个方法答 `None` / `False`。
 农夫乐事自己的表是纯规则、玩家和接口读同一份：`Shared/Rules/CropPlanting`（种子 → 种成的方块、土壤、介质：引擎替种子种的三样、稻米、
 沃土耕地上的原版种子；`Server/Crops` 的 `SEED_CROPS` / `SEED_GROUND` / `_RICE_GROUND`、`Server/RichSoil.SEEDS` 就是这里的对象）、
@@ -500,8 +503,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 不掉稻米 / 稻草 / 番茄、不补种；补种、稻穗下半回到稻苗是打掉以后的事，没写上不改答案。
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
 接口摘过以后才处理到的玩家点击、写方块没成（注入 SetBlockNew 答 False）的种、收、摘和 `FarmWorld.apply` 停在哪、
-下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）；
-游戏内自检 `Server/Debug/McdkCropsTest.py`（`tests/test_crops_selftest.py` 离线跑一遍）。
+下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错（`{}` 和缺键、`"false"` 这类答案）、看方块状态的作物没熟不交、
+重复登记、缺方法、接线）；游戏内自检 `Server/Debug/McdkCropsTest.py`（`tests/test_crops_selftest.py` 离线跑一遍）。
 
 
 ## 设备接口 ext.devices（给女仆这类非玩家执行者，2026-12-16）

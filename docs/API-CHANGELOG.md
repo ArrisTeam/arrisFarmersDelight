@@ -28,6 +28,8 @@
 - **登记自己的作物 `ext.crops.registerHandler(处理者)`**：处理者带和 `ext.crops` 一样的四个方法，不认识的答 `None` / `False`；`ext.crops` 先问农夫乐事自己的、
   再按登记先后问下游的，`matureState` / `seedPlanting` 第一个不是 `None` 的算数，`plant` / `harvest` 交给第一个认这颗种子 / 这一格方块的处理者。
   处理者抛了异常、答得不对接住、只打一次、当它不认识；同一个对象不重复加。返回 `{"ok", "error"}`（缺方法 `invalid_handler`，客户端 `server_only`）。
+  `matureState` 的答案两个键都要写（`{}`、少一个键算答得不对，不是"熟了"）；写了状态名的，`harvest` 交给它之前门面现读那一格的方块状态，
+  状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）；`plant` / `harvest` 只认 `True`，字符串 `"false"`、`1` 这些当没成、只打一次。
   能力 `crop_handlers`（服务端）。见 EXTENSION-API.md §12.1。
 
 ---
