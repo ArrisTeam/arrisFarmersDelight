@@ -8,6 +8,7 @@
 """
 import math
 
+from . import SceneUndo
 from .. import CabinetDoors
 from ..Helpers import Fx
 from ..Helpers.Engine import compFactory, levelId, DestroyEntity, GetEngineTypeStr, SetCarriedItem
@@ -177,7 +178,8 @@ def putBack(run):
 
 
 def restore(run):
-    """柜里的东西先清空（拆的时候不往外掉），方块、手里的东西、朝向（被挪过的玩家还有位置）放回去，场地里新出来的掉落物删掉。"""
+    """柜里的东西先清空（拆的时候不往外掉），方块（按方块状态，SceneUndo）、手里的东西、朝向（被挪过的玩家还有位置）放回去，
+    场地里新出来的掉落物删掉。返回没放回去的格子 [[坐标, 要的方块名, 读到的方块名]]。"""
     putBack(run)
     itemComp, dim = compFactory.CreateItem(levelId), run["dim"]
     for label in LABELS:
@@ -185,9 +187,9 @@ def restore(run):
         if block(pos, dim)["name"] == CABINET:
             for slot in range(CabinetLook.SLOTS):
                 itemComp.SpawnItemToContainer({"newItemName": AIR, "count": 0}, slot, pos, dim)
-    for pos, original in reversed(run["saved"]):
-        put(pos, original["name"], dim, original["aux"])
+    failed = SceneUndo.restore(run["saved"], dim)
     for entityId in itemsIn(run):
         DestroyEntity(entityId)
     SetCarriedItem(run["player"], run["hand"])
     compFactory.CreateRot(run["player"]).SetRot(run["rot"])
+    return failed

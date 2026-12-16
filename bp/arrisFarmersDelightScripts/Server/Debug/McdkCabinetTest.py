@@ -29,6 +29,7 @@ import time
 
 from .. import CabinetDoors, CabinetStates
 from . import CabinetScene as Scene
+from . import SceneUndo
 from ..Helpers import Fx
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, GetCarriedItem, SetCarriedItem
 from ..Helpers.Player import ResetPlayerUsedCD
@@ -50,7 +51,7 @@ def _build(run):
     """清场地、垫石头；返回没摆上的格子。"""
     missing = []
     for pos, name in Scene.layout(run):
-        run["saved"].append((pos, Scene.block(pos, run["dim"])))
+        run["saved"].append((pos, SceneUndo.snapshot(pos, run["dim"])))
         Scene.put(pos, name, run["dim"])
         if Scene.block(pos, run["dim"])["name"] != name:
             missing.append((pos, name, Scene.block(pos, run["dim"])["name"]))
@@ -179,5 +180,5 @@ def mcdk_test_cabinet_collect():
         result.update(broken_drops=Scene.describe(inBroken), strays=Scene.describe(Scene.strays(run)))
         result["ok"] = run["ok"] and result["broken_drops"] == want and not result["strays"]
     CabinetDoors.openers.clear()
-    Scene.restore(run)
+    result["not_restored"] = Scene.restore(run)                  # 按方块状态放回（SceneUndo）；没放回去的格子列在这里，不影响 ok
     return result

@@ -98,7 +98,7 @@ class _Tidy(object):
 
     def __init__(self, playerId, cells, box, dim):
         self.playerId, self.box, self.dim = playerId, box, dim
-        self.saved = [(pos,) + Scene.block(pos, dim) for pos in cells]
+        self.saved = [(pos, Scene.snapshot(pos, dim)) for pos in cells]
         self.known = set(_items(box, dim))
         self.mode = compFactory.CreateGame(levelId).GetPlayerGameType(playerId)
         self.held = compFactory.CreateItem(playerId).GetPlayerItem(_enum().ItemPosType.CARRIED, 0, True)
@@ -109,11 +109,10 @@ class _Tidy(object):
         compFactory.CreatePlayer(playerId).SetPlayerGameType(self.mode)
         compFactory.CreateItem(playerId).SetEntityItem(_enum().ItemPosType.CARRIED, self.held or None, 0)
         compFactory.CreateRot(playerId).SetRot(self.rot)
-        Scene.restore(self.saved, dim)
+        wrong = Scene.restore(self.saved, dim)
         swept = [entityId for entityId in _items(self.box, dim) if entityId not in self.known]
         for entityId in swept:
             DestroyEntity(entityId)
-        wrong = [[list(pos), name, Scene.nameAt(pos, dim)] for pos, name, _aux in self.saved if Scene.nameAt(pos, dim) != (name or AIR)]
         mode = [self.mode, compFactory.CreateGame(levelId).GetPlayerGameType(playerId)]
         held = [(self.held or {}).get("newItemName"), _carried(playerId)[0]]
         return {"clean": not wrong and mode[0] == mode[1] and held[0] == held[1], "blocks_wrong": wrong, "swept": len(swept), "mode": mode, "held": held}

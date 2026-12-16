@@ -131,9 +131,11 @@ Engine.serverApi = fakeengine._Comp({"GetPlayerList": lambda: sorted(world.playe
                                      "GetSystem": lambda namespace, name: NS(CreateEngineEntityByTypeStr=_spawn)})
 T = fdtest.load("Server.Debug.McdkKnifeTest")
 
-# 场景里原来就有的东西：玩家脚下 (10, 64, 20)；wear 动 (11, 63|64, 16|20)，carve 动 (13, 64, 16..24)
-BEFORE = {(11, 63, 16): ("minecraft:dirt", 0), (11, 64, 16): ("minecraft:tallgrass", 2), (11, 63, 20): ("minecraft:stone", 3),
-          (13, 64, 18): ("minecraft:snow_layer", 1), (13, 63, 18): ("minecraft:stone", 0)}
+# 场景里原来就有的东西：玩家脚下 (10, 64, 20)；wear 动 (11, 63|64, 16|20)，carve 动 (13, 64, 16..24)。(方块名, 方块状态)：自检按方块状态
+# 放回（Server/Debug/SceneUndo），不按 aux——树叶这种读回的 aux 写回去会变成别的方块
+BEFORE = {(11, 63, 16): ("minecraft:dirt", {}), (11, 64, 16): ("minecraft:tallgrass", {"tall_grass_type": "fern"}),
+          (11, 63, 20): ("minecraft:stone", {"stone_type": "diorite"}), (13, 64, 18): ("minecraft:snow_layer", {"height": 1, "covered_bit": False}),
+          (13, 63, 18): ("minecraft:stone", {})}
 OLD_DROPS = {"wear": (11.5, 64.2, 17.5), "carve": (14.5, 64.5, 19.5)}        # 开始前就躺在自检范围里的苹果
 
 
@@ -144,15 +146,15 @@ def _setup(case):
     del world.destroyed[:]
     world.addPlayer("p1", hand=dict(STICK), creative=False, pos=(10.5, 64.0, 20.5))
     world.entities["p1"]["rot"] = START_ROT
-    for (x, y, z), (name, aux) in BEFORE.items():
-        world.setBlock(x, y, z, name, aux=aux)
+    for (x, y, z), (name, states) in BEFORE.items():
+        world.setBlock(x, y, z, name, states=dict(states) or None, aux=7)        # aux 随便写一个对不上的：放回不看它
     world.entities["apple"] = {"type": ITEM, "pos": OLD_DROPS[case]}
     world.itemEntities["apple"] = {"newItemName": "minecraft:apple", "newAuxValue": 0, "count": 1}
 
 
 def _leftAsFound():
-    blocks = dict((key[1:], (block["name"], block.get("aux", 0))) for key, block in world.blocks.items())
-    assert blocks == BEFORE, sorted(set(blocks.items()) ^ set(BEFORE.items()))
+    blocks = dict((key[1:], (block["name"], block["states"] or {})) for key, block in world.blocks.items())
+    assert blocks == BEFORE, sorted((pos, blocks.get(pos), BEFORE.get(pos)) for pos in set(blocks) | set(BEFORE) if blocks.get(pos) != BEFORE.get(pos))
     assert "apple" not in world.destroyed, "开始前就在的掉落物不能删"
     left = [eid for eid, entity in world.entities.items() if entity.get("type") == ITEM and eid not in world.destroyed]
     assert left == ["apple"], "这次掉出来的都要删掉：%r" % left

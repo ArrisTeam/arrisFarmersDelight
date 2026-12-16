@@ -2380,6 +2380,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   报整件物品解析失败，实机物品照样注册得上，以实机为准。
   名字：组件式物品缺省的名字键是 `item.<identifier>`（旧格式是 `item.<identifier>.name`），语言文件里没有这个键时 `GetItemBasicInfo` 的 `itemName` 两端读出来就是它，
   铁砧的名字栏、悬浮提示也显示它；`minecraft:display_name` 的 `value` 写语言键（`item.<identifier>.name`）就读出那句话，直接写字也行、但不跟着语言走。
+- 按 `(方块名, aux)` 把方块放回去不可靠：树叶被邻格变动置了 `update_bit` 以后 `GetBlockNew` 读回 aux 1，照它 `SetBlockNew` 写回去成了深色橡木树叶
+  （2026-12-17 核对员在农夫暇事的场景还原上实测）——aux 拼方块状态的规矩读、写两头对不上。自检摆场景记方块名 + 方块状态（`GetBlockStates`），
+  放回时先放方块名（aux 0）、再 `SetBlockStates`，读回核对（`Server/Debug/SceneUndo`；GrowthScene、CabinetScene 用它）。
+  另外 `SetBlockNew` 往本来就是空气的格子写空气返回 False，不是没写上：要知道放没放回，读回来看。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。

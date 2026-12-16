@@ -174,7 +174,7 @@ def _setUp():
     T._run.clear()
     Doors.openers.clear()
     world.setBlock(-2, 63, 4, "minecraft:dirt")               # 场地里原来的方块：还原时要放回去
-    world.setBlock(4, 64, 4, "minecraft:torch", aux=5)
+    world.setBlock(4, 64, 4, "minecraft:torch", states={"torch_facing_direction": "top"}, aux=5)   # 还原按方块状态（SceneUndo），不按 aux
     world.addPlayer("p1", hand=dict(HAND), pos=(0.5, 64.0, 0.5))
     world.entities["p1"]["rot"] = (10.0, 45.0)
 
@@ -215,7 +215,8 @@ def testTheWholeRunPassesWhenTheEngineDoesWhatTheGameDid():
                                                ["arris:cabbage", 0, 16], ["minecraft:oak_log", 0, 1], ["minecraft:potion", 4, 1]])
     assert collected["strays"] == []
     assert world.blockName(-2, 63, 4) == "minecraft:dirt" and world.blockName(-2, 64, 4) == AIR, "场地还原"
-    assert world.blockName(4, 64, 4) == "minecraft:torch" and world.blockAux(4, 64, 4) == 5 and world.blockName(4, 63, 4) == AIR
+    assert world.blockName(4, 64, 4) == "minecraft:torch" and world.blocks[(0, 4, 64, 4)]["states"] == {"torch_facing_direction": "top"}
+    assert world.blockName(4, 63, 4) == AIR and collected["not_restored"] == [], "按方块状态放回；往空气写空气不算没放回"
     assert world.players["p1"]["hand"] == HAND and world.entities["p1"]["rot"] == (10.0, 45.0)
     assert [eid for eid in POSITIONS if eid not in world.destroyed] == [], "场地里新出来的掉落物都删了"
     assert T._run == {}

@@ -2,8 +2,10 @@
 """GrowthScene - 作物自检（McdkGrowthTest / McdkFarmlandTest）摆场景、数方块、找实体的小工具（服务端，只给 Debug 用）
 
 场景都摆在第一个玩家附近（刚进世界时离玩家 5 个区块以外 SetBlockNew 会悄悄失败）；摆之前记下原来的方块、摆完逐格读回核对
-（进世界头几秒写方块也会丢），收的时候换回原来的。
+（进世界头几秒写方块也会丢），收的时候换回原来的：按方块名 + 方块状态记、按方块状态放回（SceneUndo；按 (名字, aux) 放回，
+置了 update_bit 的树叶会变成另一种树叶），restore 返回没放回去的格子。
 """
+from . import SceneUndo
 from ..Helpers.Engine import compFactory, levelId, serverApi, DestroyEntity
 
 AIR, STONE, GLASS, FARMLAND = "minecraft:air", "minecraft:stone", "minecraft:glass", "minecraft:farmland"
@@ -50,6 +52,11 @@ def put(pos, name, dim, aux=0):
     return compFactory.CreateBlockInfo(levelId).SetBlockNew(tuple(pos), {"name": name, "aux": aux}, 0, dim)
 
 
+def snapshot(pos, dim):
+    """这一格原来的样子（SceneUndo.snapshot：方块名、方块状态）：restore 按它放回。"""
+    return SceneUndo.snapshot(pos, dim)
+
+
 def box(low, high):
     """low..high（两头都含）里的每一格。"""
     return [(x, y, z) for x in range(low[0], high[0] + 1) for y in range(low[1], high[1] + 1) for z in range(low[2], high[2] + 1)]
@@ -78,8 +85,8 @@ def walledPatch(x0, y, z0, size, crop, groundAux, wall):
 
 
 def build(plan, dim):
-    """plan：[(坐标, 方块名, aux)]。先记下这些格子原来的方块，再依次放下；返回 (原来的 [(坐标, 名, aux)], 读回来不对的 [[坐标, 要的, 读到的]])。"""
-    saved = [(pos,) + block(pos, dim) for pos, _name, _aux in plan]
+    """plan：[(坐标, 方块名, aux)]。先记下这些格子原来的方块，再依次放下；返回 (原来的 [(坐标, snapshot)], 读回来不对的 [[坐标, 要的, 读到的]])。"""
+    saved = [(pos, snapshot(pos, dim)) for pos, _name, _aux in plan]
     for pos, name, aux in plan:
         put(pos, name, dim, aux)
     wrong = [[list(pos), name, nameAt(pos, dim)] for pos, name, _aux in plan if nameAt(pos, dim) != name]
@@ -87,9 +94,8 @@ def build(plan, dim):
 
 
 def restore(saved, dim):
-    """换回 build 记下的原来的方块（倒着放：先上面的东西，再地面）。"""
-    for pos, name, aux in reversed(saved):
-        put(pos, name or AIR, dim, aux)
+    """换回 build 记下的原来的方块（倒着放：先上面的东西，再地面；按方块状态放回，SceneUndo.restore）。返回没放回去的 [[坐标, 要的, 读到的]]。"""
+    return SceneUndo.restore(saved, dim)
 
 
 def tally(cells, dim):
