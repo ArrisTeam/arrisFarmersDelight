@@ -14,6 +14,7 @@ from ...Shared.Data.Cooking import (CanProvideHeatBlockList, HeatSourceStateDict
                                     StoveStillList, StoveUnlitDict)
 from ...Shared.Data.Cutting import knifeList
 from ...Shared.Data.Farming import ComposterItemDict
+from ...Shared.Data.Remainders import CRAFT
 from ...Shared.Rules import BoardStation, GrillBlocks, HeatStates, ItemTags
 from ...Shared.Rules.TableWire import INT_TYPES, isInt
 
@@ -109,6 +110,18 @@ class Registries(object):
         for wanted, names in ((coverCheck, StoveCoverList), (not flame, StoveOwnFlameList), (not unlitTicks, StoveStillList)):
             if wanted and found not in names:
                 names.append(found)
+        return _answer(True, None, found)
+
+    def registerRemainder(self, itemName, remainderName):
+        """itemName 用掉以后剩下 remainderName（JE 的物品属性 getCraftingRemainingItem：紫颂酱剩碗、奶瓶剩玻璃瓶）：写进 Shared/Data/Remainders.CRAFT
+        （同一件物品再登记换成新的）。厨锅用掉它时从锅边吐出这件容器、砧板摆盘还它、农夫乐事自己的无序工作台配方还它、之后登记的厨锅配方成品是它时
+        缺省要它当容器。客户端随表同步拿到。只在服务端（客户端 server_only）；两个名字写法不对是 invalid_name。"""
+        if self._side != "server":
+            return _answer(False, "server_only", itemName)
+        found, left = _name(itemName), _name(remainderName)
+        if found is None or left is None:
+            return _answer(False, "invalid_name", itemName if found is None else found)
+        CRAFT[found] = left
         return _answer(True, None, found)
 
     def registerCompostable(self, itemName, chance, aux=0):

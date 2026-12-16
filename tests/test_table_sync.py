@@ -204,7 +204,7 @@ def testTheSyncerNeverTouchesTheTablesItWatches():
     syncer.refresh()
     assert [(name, id(container)) for name, _kind, container in tables] == ids and K.snapshot(server) == before
     legacy, outside = server.load("Api.LegacyModAttr"), server.load("Shared.Rules.SyncTables").OUTSIDE_CONTRACT
-    homes = [server.load("Shared.Data." + module) for module in ("Cooking", "Cutting")]
+    homes = [server.load("Shared.Data." + module) for module in ("Cooking", "Cutting", "Remainders")]
     for name, _kind, container in tables:
         if name in outside:
             assert any(getattr(home, name, None) is container for home in homes), "契约之外的表登记的也是 Shared/Data 里的那个对象：%s" % name
@@ -273,8 +273,8 @@ def testEveryWhitelistedTableIsEitherSyncedOrExplained():
     synced, explained = set(tables.BY_NAME) - outside, set(tables.NOT_SYNCED)
     assert synced | explained == names and not (synced & explained), (sorted(names - synced - explained), sorted((synced | explained) - names))
     assert outside <= set(tables.BY_NAME) and not outside & names, "契约之外的表要真的同步、又不在白名单里"
-    assert outside == set(["HeatSourceStateDict", "HeatSourceAuxDict", "CuttingVariantDict", "StoveUnlitDict", "StoveCoverList", "StoveOwnFlameList"]) \
-        and all(tables.OUTSIDE_CONTRACT[name] for name in outside)
+    assert outside == set(["HeatSourceStateDict", "HeatSourceAuxDict", "CuttingVariantDict", "StoveUnlitDict", "StoveCoverList", "StoveOwnFlameList",
+                           "RemainderDict"]) and all(tables.OUTSIDE_CONTRACT[name] for name in outside)
     for name in synced:
         assert tables.BY_NAME[name][1] is legacy._TARGETS[name], name
         assert tables.NOT_SYNCED.get(name) is None

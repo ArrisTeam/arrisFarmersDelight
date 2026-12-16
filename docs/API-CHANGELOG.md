@@ -11,6 +11,9 @@
 
 新增：
 
+- **合成剩余物的登记和查询**：`ext.registerRemainder(物品名, 剩下的)`（服务端，能力 `remainders`）把下游物品用掉以后剩下的容器写进农夫乐事的剩余物表
+  （厨锅从锅边吐出、砧板摆盘还、农夫乐事自己的无序工作台配方还、之后登记的厨锅配方缺省要它当容器）；`ext.remainderOf(物品, pot=False)`（两端，能力
+  `remainder_queries`）查一件东西用掉以后剩下什么（`pot=True` 再加厨锅另认的）。剩余物表随表同步给客户端。见 [EXTENSION-API.md](EXTENSION-API.md) §6.4。
 - **下游炉灶的熄灭版**：`ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)`（末尾加的四个可选参数，不给照旧）。给了 `unlit`，农夫乐事替这座炉灶点火 / 灭火
   （打火石、火焰弹、铲子、水桶，照 JE），换方块时六个烤位、烤到哪、手放进度、朝向原样带过去；熄着的也收食物、开站点、拆了掉东西，只是不烤、不烫脚、不给热。
   `coverCheck=True`：上面盖住了照农夫乐事自己的炉灶处理。`unlit` 和已有的炉灶对不上是新的错误码 `invalid_twin`（带 `message`）。

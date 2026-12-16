@@ -16,6 +16,8 @@
                              炉灶（Registries.py）：熄灭版、盖住判定、火口自己画、熄着时走不走一步（能力 stove_twins）
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）
     ext.isKnife(物品)        这件东西算不算刀（两端，能力 knife_query）：和砧板、刀切蛋糕、刀收稻草……问的同一条规则（Shared/Rules/Knives.isKnife）
+    ext.registerRemainder(物品名, 剩下的) / remainderOf(物品, pot=False)
+                             合成剩余物（Shared/Data/Remainders）：登记只在服务端（能力 remainders），查两端都能（能力 remainder_queries）
     ext.tags                 标签的只读查询和词表的名字（Registries.TagView）
     ext.devices              设备：厨锅 / 砧板 / 煎锅 / 炉灶的状态（blocks / view）、某一格下面热不热（isHeated）和替非玩家执行者放料、
                              取东西、切菜（insert / extract / operate），只在服务端（Devices.py；客户端答 server_only）
@@ -28,6 +30,7 @@ from .Devices import Devices
 from .Recipes import Recipes, asTool
 from .Registries import Registries, TagView
 from .Version import HOST_VERSION
+from ...Shared.Data import Remainders
 from ...Shared.Rules import Knives
 
 try:
@@ -92,6 +95,18 @@ class ExtensionApiFacade(object):
 
     def registerCompostable(self, itemName, chance, aux=0):
         return self._registries.registerCompostable(itemName, chance, aux)
+
+    def registerRemainder(self, itemName, remainderName):
+        return self._registries.registerRemainder(itemName, remainderName)
+
+    def remainderOf(self, item, pot=False):
+        """这件东西（物品字典、(物品名, aux) 或物品名）用掉以后剩下什么（物品名）：工作台、砧板摆盘按的那张（Remainders.craftRemainderOf）；
+        pot 为真时按厨锅的（再加 JE 厨锅另认的鱼桶、原版的汤、药水……，Remainders.potRemainderOf）。没有、不是一件物品是 None，不抛。
+        比物品名，不看 aux（药水的种类在 aux 里，都剩玻璃瓶）。两端都能问（客户端的表是表同步过来的）。"""
+        held = asTool(item)
+        if held is None:
+            return None
+        return Remainders.potRemainderOf(held[0]) if pot else Remainders.craftRemainderOf(held[0])
 
     def isKnife(self, item):
         """这件东西（物品字典、(物品名, aux) 或物品名）算不算刀：knifeList（registerKnife 登记的也在里面）、带 arris:knife / common:knife 标签的

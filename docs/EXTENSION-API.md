@@ -214,6 +214,8 @@ except Exception:
 | `stoves` | 服务端 | `ext.registerStove`（§6） |
 | `stove_twins` | 服务端 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)`：农夫乐事替下游炉灶点火 / 灭火、换方块时带着烤位上的东西；盖住判定照 JE 只对要判的炉灶；火口的火、烟和噼啪声谁画；熄着时走不走一步（§6.3） |
 | `compostables` | 服务端 | `ext.registerCompostable`（§6） |
+| `remainders` | 服务端 | `ext.registerRemainder(物品名, 剩下的)`：你的物品用掉以后剩下的容器（§6.4） |
+| `remainder_queries` | 两端 | `ext.remainderOf(物品, pot=False)`：这件东西用掉以后剩下什么（§6.4） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
 | `cutting_tool_check` | 两端 | `ext.recipes.toolFits(recipeId, item)`：这件东西能不能当这条砧板配方的工具，和砧板自己判的同一条规则（§5.10） |
@@ -470,6 +472,7 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 | `ext.registerHeatSource(方块名, states=None)` | 这个方块给厨锅、煎锅加热。不给 `states`：不看方块状态，追加进 `CanProvideHeatBlockList`；给了 `states`：只在满足状态条件时热（§6.1） |
 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)` | 这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它），追加进 `StoveList`；方块要像农夫乐事的炉灶一样带方块实体。后面四个可选参数见 §6.3（能力 `stove_twins`） |
 | `ext.registerCompostable(物品名, 概率, aux=0)` | 这件物品能放进原版堆肥桶，概率是让桶升一层的百分数（大于 0、不超过 100），写进 `ComposterItemDict` |
+| `ext.registerRemainder(物品名, 剩下的)` | 这件物品用掉以后剩下的容器（JE 的物品属性 `craftRemainder`：紫颂酱剩碗、奶瓶剩玻璃瓶），见 §6.4（能力 `remainders`） |
 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
@@ -555,6 +558,30 @@ JE 的炉灶是一个方块，点没点着是方块状态 `LIT`；基岩版的�
 点着以后照常。`ext.devices.view` 里它的 `remaining` 也停住。
 
 `coverCheck`、`flame`、`unlitTicks` 都**只能从缺省改过去、不能改回来**：之后再登记一次不带它们，不会把已经改过的改回去（农夫乐事自己的炉灶也不会被谁关掉盖住判定）。
+
+### 6.4 合成剩余物：registerRemainder / remainderOf
+
+```python
+if ext.hasCapability("remainders"):
+    ext.registerRemainder("ends_delight:chorus_sauce", "minecraft:bowl")     # 紫颂酱用掉以后剩一个碗
+ext.remainderOf("arris:milk_bottle")              # "minecraft:glass_bottle"（两端，能力 remainder_queries）
+ext.remainderOf("minecraft:cod_bucket", pot=True)  # "minecraft:bucket"：厨锅另认的
+```
+
+JE 里"用掉以后剩下什么"是物品自己的属性（`Item.getCraftingRemainingItem`：碗装的菜剩碗、饮料剩玻璃瓶、奶桶剩桶），农夫乐事的工作台、砧板摆盘、厨锅都按它还。
+基岩版的物品没有这个属性，农夫乐事自己记了一张表（`Shared/Data/Remainders.py`），`registerRemainder` 把你的物品写进去（同一件再登记换成新的；比物品名，不看 aux）：
+
+- **厨锅**：用掉它的那一份出锅时，从锅的侧面吐出这件容器（JE 的 `ejectIngredientRemainder`，§11.5 的末尾那一条；`ext.recipes.matchCooking` 的 `pushItems` 里也有它）；
+  沉浸式交互前置的厨锅站点里，它悬着的样子是这件容器。
+- **砧板摆盘**（沉浸式交互前置的砧板站点）：用它摆的那一层，摆完还这件容器。
+- **农夫乐事自己的无序工作台配方**（按标签收料的那些）用到它时还它；你自己的工作台配方农夫乐事认不出、不还，要还就自己做（问 `remainderOf`）。
+- **厨锅配方的缺省容器**：登记厨锅配方没写 `container` 时，成品在这张表里就要那件当容器（JE 的 `CookingPotBlockEntity.getContainer`）。
+  这一条是登记配方那一刻算的：**先登记剩余物，再登记配方**（或者在配方里写明 `container`）。
+- 只在服务端登记（客户端 `server_only`）；写法不对 `invalid_name`。随表同步给客户端（约 5 秒，`ext.recipes.syncToClients()` 现在就发）。
+
+`remainderOf(物品, pot=False)`：这件东西（物品字典、`(物品名, aux)` 或物品名，字典照 §11.5 的 `item` 查）用掉以后剩下什么，物品名或 `None`。
+不给 `pot` 是工作台、砧板按的那张；`pot=True` 是厨锅按的：再加 JE 厨锅另认的几样（`INGREDIENT_REMAINDER_OVERRIDES`：鱼桶、细雪桶剩空桶，
+原版的炖菜和汤剩碗，药水、附魔之瓶剩玻璃瓶）。做自己的合成剩余物（工作台还容器）时问它，别把农夫乐事的物品写死在自己的表里。
 
 ---
 

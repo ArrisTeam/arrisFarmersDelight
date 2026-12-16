@@ -4,7 +4,8 @@
 照 JE：物品自带的合成剩余物（Item.getCraftingRemainingItem）。原版是奶桶 / 水桶 / 岩浆桶剩空桶、蜂蜜瓶 / 龙息剩玻璃瓶；
 FD 1.20 的 ModItems 里碗装食物（bowlFoodItem）和番茄酱剩碗，饮料（drinkItem）和发光浆果蛋奶沙司剩玻璃瓶。
 工作台合成（ResultSlot：剩余物放回原来那格，那格没空就进背包）、砧板摆盘（Hands-On Delight 的 Assembling）、
-厨锅（CookingPotBlockEntity）都按它还。厨锅另有 INGREDIENT_REMAINDER_OVERRIDES：鱼桶 / 细雪桶剩空桶，
+厨锅（CookingPotBlockEntity）都按它还。下游模组的东西经新接口 ext.registerRemainder 写进 CRAFT（JE 里是它们自己的物品属性），
+随表同步给客户端（表同步的名字是 RemainderDict，同一个对象；不在联动契约里）。厨锅另有 INGREDIENT_REMAINDER_OVERRIDES：鱼桶 / 细雪桶剩空桶，
 原版的炖菜和汤剩碗，药水、附魔之瓶剩玻璃瓶（POT_OVERRIDES）。物品名比较，不看 aux（药水的种类在 aux 里，都剩玻璃瓶）。
 """
 _BUCKET, _BOWL, _BOTTLE = "minecraft:bucket", "minecraft:bowl", "minecraft:glass_bottle"
@@ -54,6 +55,9 @@ CRAFT = {
     "arris:gleaming_salad": _BOWL,
     "arris:dog_food": _BOWL,
 }
+
+# 同一张表的另一个名字：表同步按它登记（Shared/Rules/SyncTables.OUTSIDE_CONTRACT），新接口 ext.registerRemainder 往里写
+RemainderDict = CRAFT
 
 # 厨锅额外认的（JE CookingPotBlockEntity.INGREDIENT_REMAINDER_OVERRIDES）
 POT_OVERRIDES = {

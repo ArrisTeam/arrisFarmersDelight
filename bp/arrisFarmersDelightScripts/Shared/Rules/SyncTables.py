@@ -9,7 +9,7 @@
 三种表：ITEMS 名字列表（只追加）、MAP 字典（键可以是 (物品名, aux) 元组；删掉的键也同步）、ROWS 按下标对应的列表（厨锅配方：书页的键就是下标，
 两端必须一一对上；删配方是打墓碑）。
 """
-from ..Data import Cooking, CookingPotRecipes, Cutting, Dishes, Food
+from ..Data import Cooking, CookingPotRecipes, Cutting, Dishes, Food, Remainders
 from . import BoardStation, CookingPot, DishStation
 from .TableWire import Codec
 
@@ -37,6 +37,7 @@ TABLES = (
     ("StoveUnlitDict", MAP, Cooking.StoveUnlitDict),                        # 炉灶的熄灭版：哪些方块是熄着的炉灶（摆烤位、开站点、画烤架）
     ("StoveCoverList", ITEMS, Cooking.StoveCoverList),                      # 照 JE 判盖住的炉灶：站点开不开（GrillView.opensStation）
     ("StoveOwnFlameList", ITEMS, Cooking.StoveOwnFlameList),                # 火口自己画的炉灶：客户端不放它火口的烟、火、噼啪声
+    ("RemainderDict", MAP, Remainders.RemainderDict),                       # 合成剩余物（Remainders.CRAFT）：厨锅 / 砧板站点里悬着的空容器、ext.remainderOf
 )
 BY_NAME = dict((name, (kind, container)) for name, kind, container in TABLES)
 
@@ -49,6 +50,7 @@ OUTSIDE_CONTRACT = {
     "StoveUnlitDict": "炉灶的熄灭版（新接口 registerStove 的 unlit）：客户端也要认熄着的那个方块是炉灶",
     "StoveCoverList": "照 JE 判盖住的炉灶（新接口 registerStove 的 coverCheck）：客户端的站点开不开也看它",
     "StoveOwnFlameList": "火口自己画的炉灶（新接口 registerStove 的 flame=False）：放火口粒子的是客户端",
+    "RemainderDict": "合成剩余物（Shared/Data/Remainders.CRAFT，新接口 registerRemainder 往里写）：站点画悬着的空容器、客户端的 ext.remainderOf 要它",
 }
 
 # 砧板配方的 tool 引用的就是这几个列表本身（Shared/Data/Cutting.py；下游按 obtain("knifeList") 拿到的也是它）：
