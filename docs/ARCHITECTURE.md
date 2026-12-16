@@ -1728,6 +1728,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     `SetBlockStates`、原样放回；放回某一格返回 False（实机没碰到过）的那件照原样掉在橱柜上面、打一行日志。只动"是橱柜、有要改的那几个方块态、值不一样"的：
     下游加进 `cabinetList` 的旧格式橱柜没有这两个方块态，只响声音、样子归引擎。放下时写朝向也走它（空柜子一样）。`tests/test_cabinet_states.py`（假引擎照实机把东西倒出来）、
     `tests/test_cabinet_doors.py` 守着。
+  - 下游的柜子（2026-12-16，新联动接口的能力 `cabinets`；蟹农乐事的棕榈木橱柜照本包做成新格式）：认橱柜一律问 `Shared/Rules/CabinetLook.isCabinet`
+    （`cabinetList` ∪ 方块标签 `farmersdelight:cabinets`，JE 的 cabinets 只 `#` 引 cabinets/wooden，下游登记进哪个都行）——开 / 关的报告和数人头、
+    放下写朝向（`CabinetStates.OnCabinetPlaced`）、随机刻关门（`CabinetDoors.OnCabinetRandomTick`，两个都是 `match=isCabinet`）、右键占交互冷却
+    （`Storage.OnOpenCabinet`）、活塞（`PistonPush`）、拿着榻榻米点它不放榻榻米（`TatamiMat.usesTheClick`）。以前放下、随机刻只认本包的 11 种（`CabinetLook.CABINETS`），
+    活塞、交互冷却、榻榻米只认 `cabinetList`。带 `arris:facing` / `arris:open` 的才换样子（`toChange`），规矩同本包的；没有的只响声音。
+    随机刻要方块 JSON 自己写 `netease:random_tick`。没进游戏核过（下游的柜子还没做出来）。
   - 2026-12-10 实机（3.10.0.467018，单机；主会话照橱柜写的新格式 block_chest 探针，format 1.21.90、`minecraft:geometry.full_block` + `material_instances`）：
     取出—清空—改—放回做了几十次，逐格一模一样（附魔、耐久、改过的名字、装着 5 个钻石的潜影盒），旁边没有掉落物，一次约 2 毫秒，中间不来 `BlockRemoveServerEvent` /
     `DestroyBlockEvent` / `ServerPlaceBlockEntityEvent`；玩家开着箱子界面时这样改，界面不关（`GetTopUI()` 还是 `netease_custom_chest_screen`），之后服务端往柜里放的东西

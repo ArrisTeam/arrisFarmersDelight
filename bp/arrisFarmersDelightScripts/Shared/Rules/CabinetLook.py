@@ -12,9 +12,15 @@ query.block_state is making use of non-registered block state），所以放下�
 读回就是这样，facing_direction 0）。
 下游往联动表 cabinetList 里加的旧格式橱柜没有这两个方块态：样子归引擎（旧格式按 facing_direction 转），这边不动它们的方块态（toChange），
 柜门照旧按 aux 读（doorFront：旧格式的 aux 就是 facing_direction）。
+认橱柜一律问 isCabinet：联动表 cabinetList ∪ 方块标签 farmersdelight:cabinets（JE 的 cabinets 只用 # 引 cabinets/wooden，下游在自己的 netease_tags 里
+把柜子登记进 cabinets/wooden 就算；2026-12-16 起，新联动接口的能力 cabinets）。下游的柜子带 arris:facing / arris:open 两个方块态（取值同上）的，
+和本包的一样换开门样子、放下写朝向、随机刻关门；没有的只有开关门声。右键占交互冷却、活塞推不动、拿着榻榻米点它不放榻榻米（不潜行时柜子先接这一下），三样都认。
 改方块态一律走 Server/CabinetStates.apply（新格式的 block_chest 直接 SetBlockStates 会把柜里的东西倒出来，见那里的说明）。
 """
+from . import ItemTags
 from .Placement import chestFrontOfAux
+from ..Data import Tags
+from ..Data.Blocks import cabinetList
 
 FACING = "arris:facing"
 FACINGS = ("north", "south", "west", "east")
@@ -22,11 +28,16 @@ OPEN = "arris:open"
 CLOSED, OPENED = 0, 1
 OPENS = (CLOSED, OPENED)
 WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
-CABINETS = tuple("arris:%s_cabinet" % wood for wood in WOODS)          # 带这两个方块态的：本包自己的 11 种
+CABINETS = tuple("arris:%s_cabinet" % wood for wood in WOODS)          # 本包自己的 11 种（生成方块 JSON、测试用；认橱柜问 isCabinet）
 SLOTS = 27                                                             # netease:block_chest 的 chest_capacity 3 行 × 9 格
 CHEST_FACING = "facing_direction"                                      # 引擎给箱子式方块的朝向（原版箱子那一套）
 _FACING_OF_CHEST = {2: "north", 3: "south", 4: "west", 5: "east"}      # facing_direction -> arris:facing（柜门那一面）
 _FRONT = {"north": 2, "south": 0, "west": 1, "east": 3}                # arris:facing -> Placement.FACING_VECTORS 的下标（0 南 1 西 2 北 3 东）
+
+
+def isCabinet(blockName):
+    """橱柜：联动表 cabinetList（活的，兼容入口的下游可以追加）∪ 方块标签 farmersdelight:cabinets（含 # 引的 cabinets/wooden）。两端都能问。"""
+    return ItemTags.blockListed(blockName, cabinetList, Tags.CABINETS)
 
 
 def placedStates(states):

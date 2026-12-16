@@ -7,10 +7,12 @@ JE：原版 PistonBaseBlock.isPushable 的最后一句是 !state.hasBlockEntity(
 照样是 EntityBlock），还有帆布告示牌（这边没做）。这边对应的方块，名单不另抄，用各自现成的表（下游往表里追加的方块一样推不动）：
 - 厨锅 PotItem.POT、煎锅 SkilletRules.SKILLET_BLOCK；
 - 炉灶 GrillBlocks.isGrill：联动表 StoveList 里点着的，加上熄着的孪生方块（JE 的炉灶是一个方块，点没点着是 LIT 状态）；
-- 砧板 CuttingStation.BOARD_BLOCKS；橱柜：联动表 cabinetList；篮子 Data/Blocks.basketList（JE 的竹篮是这边的 arris:basket）。
+- 砧板 CuttingStation.BOARD_BLOCKS；橱柜 CabinetLook.isCabinet（联动表 cabinetList ∪ 方块标签 farmersdelight:cabinets：下游的柜子在 JE 里也是
+  CabinetBlock）；篮子 Data/Blocks.basketList（JE 的竹篮是这边的 arris:basket）。
 基岩版的引擎照推不误，服务端在活塞事件里整个取消（Server/Pistons.py）。
 """
-from ..Data.Blocks import basketList, cabinetList
+from ..Data.Blocks import basketList
+from .CabinetLook import isCabinet
 from .CuttingStation import BOARD_BLOCKS
 from .GrillBlocks import isGrill
 from .PotItem import POT
@@ -20,7 +22,7 @@ from .SkilletRules import SKILLET_BLOCK
 def unpushable(blockName):
     """活塞推不动、也拉不走这个方块（JE 里它带方块实体）。"""
     return blockName == POT or blockName == SKILLET_BLOCK or isGrill(blockName) or blockName in BOARD_BLOCKS \
-        or blockName in cabinetList or blockName in basketList
+        or blockName in basketList or isCabinet(blockName)
 
 
 def anyUnpushable(blockNames):

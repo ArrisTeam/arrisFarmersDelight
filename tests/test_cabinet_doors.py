@@ -31,6 +31,9 @@ Placement = fdtest.load("Shared.Rules.Placement")
 Doors = fdtest.load("Server.CabinetDoors")
 Registry = fdtest.load("Server.EventRegistry")
 Blocks = fdtest.load("Shared.Data.Blocks")
+Tags = fdtest.load("Shared.Data.Tags")
+ItemTags = fdtest.load("Shared.Rules.ItemTags")
+Look = fdtest.load("Shared.Rules.CabinetLook")
 
 POS = (3, 64, 3)
 HERE = (0, POS)
@@ -42,6 +45,33 @@ CHEST = {"north": 2, "south": 3, "west": 4, "east": 5}         # 放下时引擎
 # 柜门在北 / 南 / 西 / 东面、朝着玩家；SetBlockNew 不给 aux 是 0，四个侧面都没有柜门）-> 声音在哪：柜门那一面的中心，0 / 1 在方块中心
 DOORS = {0: (3.5, 64.5, 3.5), 1: (3.5, 64.5, 3.5), 2: (3.5, 64.5, 3.0), 3: (3.5, 64.5, 4.0), 4: (3.0, 64.5, 3.5), 5: (4.0, 64.5, 3.5)}
 OLD = "mymod:old_cabinet"
+PALM = "crabbersdelight:palm_cabinet"        # 下游照本包做的新格式柜（arris:facing / arris:open），登记进方块标签 farmersdelight:cabinets/wooden
+
+
+class CabinetTagPort(object):
+    """引擎口：方块标签 farmersdelight:cabinets 反查多出 names（下游在自己的 netease_tags 里把柜子登记进 cabinets/wooden，
+    引擎把 cabinets 里 # 引的展开以后反查得到；2026-11-26 实机：跨包、两层 # 都展开）。"""
+
+    def __init__(self, *names):
+        self.names = list(names)
+
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return self.names if tag == Tags.CABINETS else None
+
+    def blockTagsOf(self, blockName):
+        return None
+
+
+def _withTag(*names):
+    ItemTags.setPort("server", CabinetTagPort(*names))
+
+
+def _noTag():
+    for side in ItemTags.SIDES:
+        ItemTags.setPort(side, None)
 
 
 def _install():
@@ -278,6 +308,50 @@ def testARandomTickShutsADoorNobodyHasOpen():
     assert cabinetkit.slots(world, POS) == before and world.spawned == [] and _heard() == [], "东西都在、不响"
     _tick()
     assert len(world.stateWrites) == 1, "已经关着：不再动"
+
+
+def _tickOn(name):
+    args = {"posX": POS[0], "posY": POS[1], "posZ": POS[2], "dimensionId": 0, "fullName": name, "brightness": 15}
+    Registry.dispatch("BlockRandomTickServerEvent", args, name)
+
+
+def _setUpPalm(opened=0):
+    """POS 摆下游的新格式柜（柜门朝南、开没开着照 opened），里面放着几样东西；返回放进去以后的 27 格。"""
+    _setUp()
+    cabinetkit.cabinet(world, POS, name=PALM, facing="south", opened=opened, chest=CHEST["south"])
+    cabinetkit.fill(world, POS, cabinetkit.GOODS)
+    return cabinetkit.slots(world, POS)
+
+
+def testADownstreamCabinetInTheTagOpensAndShutsLikeOurs():
+    """能力 cabinets：方块标签 farmersdelight:cabinets 里的下游柜子带 arris:facing / arris:open 的，和本包的一样：响声音（在柜门那一面）、换开门的样子、
+    东西一件不少；随机刻里没人开着的关上。"""
+    before = _setUpPalm()
+    _withTag(PALM)
+    try:
+        assert Look.isCabinet(PALM) and not Look.isCabinet("crabbersdelight:palm_planks")
+        _call("p1", {"open": True, "pos": list(POS)})
+        assert _opened() == 1 and len(world.stateWrites) == 1, "第一个人打开：换成开着门的样子"
+        _call("p1", {"open": False})
+        assert _opened() == 0 and len(world.stateWrites) == 2, "最后一个人离开：换回关门"
+        assert [(name, pos) for name, pos, _volume in _heard()] == [("block.barrel.open", FACING_DOORS["south"]),
+                                                                    ("block.barrel.close", FACING_DOORS["south"])]
+        assert cabinetkit.slots(world, POS) == before and world.spawned == [], "取出—改—放回：一件不少、没有掉落物"
+        world.blocks[(0,) + POS]["states"]["arris:open"] = 1
+        _tickOn(PALM)
+        assert _opened() == 0 and cabinetkit.slots(world, POS) == before, "随机刻：没人开着的关上"
+    finally:
+        _noTag()
+
+
+def testWithoutTheTagADownstreamCabinetIsLeftAlone():
+    """没登记进标签（也不在 cabinetList 里）的下游柜子不是橱柜：报了也不算、不响，随机刻不动它。"""
+    _setUpPalm(opened=1)
+    _noTag()
+    assert not Look.isCabinet(PALM)
+    _call("p1", {"open": True, "pos": list(POS)})
+    _tickOn(PALM)
+    assert _heard() == [] and world.stateWrites == [] and Doors.openers.openers() == []
 
 
 def testARandomTickLeavesAnOpenedCabinetOpen():

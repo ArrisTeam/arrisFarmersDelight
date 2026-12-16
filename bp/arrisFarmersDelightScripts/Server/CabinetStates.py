@@ -9,21 +9,20 @@ minecraft:air、0 个）→ SetBlockStates → 原样放回（SpawnItemToContain
 放回某一格返回 False 时（实机没碰到过）把那件东西照原样掉在橱柜上面、打一行日志：东西丢了救不回来。清空以后中途出错（SetBlockStates
 抛异常）也一样：放回写在 finally 里，先放回（放不回的照旧掉在上面），再把异常抛出去。
 只动"是橱柜、有要改的那几个方块态、值不一样"的（Shared/Rules/CabinetLook.toChange）：下游加进 cabinetList 的旧格式橱柜没有这两个方块态，不动。
+是不是橱柜问 CabinetLook.isCabinet（cabinetList ∪ 方块标签 farmersdelight:cabinets）：下游带这两个方块态的新格式柜和本包的一样改。
 放下（EntityPlaceBlockAfterServerEvent，玩家放的才来）：引擎给的 facing_direction 2 / 3 / 4 / 5 照写成 arris:facing（规则 CabinetLook.placedStates）；
 命令、结构、脚本 SetBlockNew 摆的不来这个事件，留着缺省的朝北。
 """
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, System, GetBlockName
-from ..Shared.Data import Tags
-from ..Shared.Data.Blocks import cabinetList
-from ..Shared.Rules import CabinetLook, ItemTags
+from ..Shared.Rules import CabinetLook
 
 EMPTY = {"newItemName": "minecraft:air", "count": 0}
 
 
 def isCabinet(blockName):
-    """橱柜：名单（活的，下游可追加）∪ 方块标签 farmersdelight:cabinets。"""
-    return ItemTags.blockListed(blockName, cabinetList, Tags.CABINETS)
+    """橱柜：名单（活的，下游可追加）∪ 方块标签 farmersdelight:cabinets（Shared/Rules/CabinetLook.isCabinet）。"""
+    return CabinetLook.isCabinet(blockName)
 
 
 def _putBack(itemComp, pos, dimensionId, saved):
@@ -57,7 +56,7 @@ def apply(pos, dimensionId, wanted):
     return done is True
 
 
-@registerHandler("EntityPlaceBlockAfterServerEvent", match=CabinetLook.CABINETS)
+@registerHandler("EntityPlaceBlockAfterServerEvent", match=isCabinet)
 def OnCabinetPlaced(args):
     # JE：FACING = 放的人水平朝向的反面（柜门朝着他）。引擎给的 facing_direction 就是这个朝向（2026-12-10 实机），只是不按它转新格式的模型：照它写柜门
     pos, dimensionId = (args["x"], args["y"], args["z"]), args["dimensionId"]

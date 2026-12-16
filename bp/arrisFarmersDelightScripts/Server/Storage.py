@@ -11,11 +11,11 @@
 import random
 
 from . import Basket  # noqa: F401 - 导入即登记
+from .CabinetStates import isCabinet
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, GetCarriedItem
 from .Helpers.Fx import ToAllPlayerBurst, ToAllPlayerPlaySound
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
-from ..Shared.Data.Blocks import cabinetList
 from ..Shared.Data.Farming import ComposterItemDict
 from ..Shared.Rules import Composter, UseBursts
 from ..Shared.Rules.Ticks import probability
@@ -27,9 +27,10 @@ FILL = "composter_fill_level"
 compFactory.CreateBlockUseEventWhiteList(levelId).AddBlockItemListenForUseEvent(COMPOSTER + ":*")
 
 
-@registerHandler("ServerBlockUseEvent", match=cabinetList)
+@registerHandler("ServerBlockUseEvent", match=isCabinet)
 def OnOpenCabinet(args):
-    # JE 的 CabinetBlock.use 总是 CONSUME：这一下归橱柜（开界面是引擎的事），占住交互冷却、别的处理不再接。开门 / 关门声在 CabinetDoors 按人头放
+    # JE 的 CabinetBlock.use 总是 CONSUME：这一下归橱柜（开界面是引擎的事），占住交互冷却、别的处理不再接。开门 / 关门声在 CabinetDoors 按人头放。
+    # 橱柜 = cabinetList ∪ 方块标签 farmersdelight:cabinets（下游的柜子也是：不然拿着派点它，柜子开了、派也放到了旁边）
     SetPlayerUsedCD(args["playerId"])
 
 

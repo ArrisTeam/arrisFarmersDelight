@@ -44,7 +44,7 @@ def testRightClickingACabinetPlaysNothingByItself():
     """开门 / 关门声改成按开着它的人数放（Server/CabinetDoors.py，tests/test_cabinet_doors.py；对照表 A-194、C-232）：
     右键橱柜这一下只占交互冷却（JE 的 CabinetBlock.use 总是 CONSUME），不再每次都响开门声。"""
     Registry.clearAll()
-    Registry.registerHandler("ServerBlockUseEvent", match=Storage.cabinetList)(Storage.OnOpenCabinet)
+    Registry.registerHandler("ServerBlockUseEvent", match=Storage.isCabinet)(Storage.OnOpenCabinet)
     _setUp()
     world.setBlock(POS[0], POS[1], POS[2], "arris:oak_cabinet")
     args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "playerId": "p1", "blockName": "arris:oak_cabinet", "aux": 0, "cancel": False}

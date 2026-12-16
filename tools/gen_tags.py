@@ -6,7 +6,7 @@
 item_<标签名里的 : 和 / 换成 _>.json、block_<同上>.json。引擎把各模组登记的同名标签（type 和 identifier 都一样）合并去重。
 原版自带的标签（VANILLA_TAGS）不生成文件。目录里不是这里生成的文件也算不一致（--check 失败，生成时删掉），词表是唯一的出处。
 docs/TAGS.md 的词表（两行标记之间）也从词表生成：标签、意思、对应 JE、农夫乐事登记的、农夫乐事在哪里读；"意思"和"在哪里读"写在下面的
-MEANINGS / READS 里（文档的话，不进游戏；和物品标签同名的方块标签，方块那一行的意思写在 BLOCK_MEANINGS），词表加了标签这里没写意思时生成失败。"在哪里读"里配方读的那部分不手写，从配方表里数
+MEANINGS / READS 里（文档的话，不进游戏；和物品标签同名的方块标签，方块那一行的意思写在 BLOCK_MEANINGS、只有方块那一行读的写在 BLOCK_READS），词表加了标签这里没写意思时生成失败。"在哪里读"里配方读的那部分不手写，从配方表里数
 （recipeReaders：厨锅每道菜的 Slots 里写着的 #标签、砧板的 CuttingTagDict、bp/recipes 里工作台配方写的 {"tag": ...}）：
 改了这几处要重新生成（测试核对文档是最新的）。
 用法：py -3 tools/gen_tags.py            生成 / 更新 bp/netease_tags/ 和 docs/TAGS.md 的词表
@@ -88,6 +88,12 @@ READS = {
     "farmersdelight:drops_cake_slice": "拿刀右键切蛋糕（Server/KnifeSlicing.cutsLikeACake）",
     "farmersdelight:ropes": "番茄藤往上爬、骨粉催熟番茄时看上面是不是绳子（Shared/Rules/CropTick.canClimb）",
     "farmersdelight:mineable/knife": "五把刀的挖掘速度（bp/items 里物品 JSON 的 minecraft:digger 用 q.any_tag 认它，不是脚本读）",
+}
+# 和物品标签同名的方块标签：只有方块那一行读的另写在这里（物品那一行照旧"—"）
+BLOCK_READS = {
+    "farmersdelight:cabinets": "是不是橱柜（Shared/Rules/CabinetLook.isCabinet：开关门声、开门的样子、放下写朝向、随机刻关门、右键占交互冷却、"
+                               "活塞推不动；下游的柜子登记进来就算）",
+    "farmersdelight:cabinets/wooden": "经 farmersdelight:cabinets 的 # 一起读（下游的木头柜子登记进它就算橱柜）",
 }
 
 
@@ -189,7 +195,8 @@ def docTable(tags=None):
         for tag, members in table.items():
             if tag not in MEANINGS:
                 raise SystemExit("tools/gen_tags.py 的 MEANINGS 里没写 %s 的意思" % tag)
-            reads = ([READS[tag]] if tag in READS else []) + (readers.get(tag, []) if kind.startswith("物品") else [])
+            reads = ([READS[tag]] if tag in READS else []) + (readers.get(tag, []) if kind.startswith("物品") else []) \
+                + ([BLOCK_READS[tag]] if kind == "方块" and tag in BLOCK_READS else [])
             names = tags.JE_NAMES.get(tag, ())
             meaning = BLOCK_MEANINGS.get(tag) if kind == "方块" else None
             rows.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (tag, kind, meaning or MEANINGS[tag], _codes(_jeNames(names, "1.20.1")),

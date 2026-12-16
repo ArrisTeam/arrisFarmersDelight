@@ -19,6 +19,8 @@ PistonPush = fdtest.load("Shared.Rules.PistonPush")
 Cooking = fdtest.load("Shared.Data.Cooking")
 Blocks = fdtest.load("Shared.Data.Blocks")
 CuttingStation = fdtest.load("Shared.Rules.CuttingStation")
+Tags = fdtest.load("Shared.Data.Tags")
+ItemTags = fdtest.load("Shared.Rules.ItemTags")
 
 CABINETS = ["arris:%s_cabinet" % wood for wood in ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo",
                                                    "crimson", "warped")]
@@ -75,6 +77,26 @@ def testBlocksOtherModsAppendToTheLiveTablesAreUnpushableToo():
         finally:
             table.remove(name)
         assert not PistonPush.unpushable(name), name
+
+
+class _CabinetTag(object):
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return ["crabbersdelight:palm_cabinet"] if tag == Tags.CABINETS else None
+
+
+def testADownstreamCabinetInTheCabinetTagIsUnpushable():
+    """能力 cabinets：下游登记进方块标签 farmersdelight:cabinets（含 cabinets/wooden）的柜子也推不动（JE 里它也是 CabinetBlock）。"""
+    assert not PistonPush.unpushable("crabbersdelight:palm_cabinet")
+    ItemTags.setPort("server", _CabinetTag())
+    try:
+        assert PistonPush.unpushable("crabbersdelight:palm_cabinet")
+        assert not PistonPush.unpushable("crabbersdelight:palm_planks")
+    finally:
+        ItemTags.setPort("server", None)
+    assert not PistonPush.unpushable("crabbersdelight:palm_cabinet")
 
 
 def _read(*parts):

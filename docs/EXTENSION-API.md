@@ -218,6 +218,7 @@ except Exception:
 | `remainder_queries` | 两端 | `ext.remainderOf(物品, pot=False)`：这件东西用掉以后剩下什么（§6.4） |
 | `villager_food` | 服务端 | `ext.registerVillagerFood(物品名)`：村民把它当吃的（照胡萝卜：会捡、多了分给别的村民）（§6.5） |
 | `bee_flowers` | 服务端 | `ext.registerBeeFlower(方块名, 物品名=None)`：蜜蜂把它当花（照虞美人：找它采蜜、被它的物品吸引、拿它繁殖和喂小蜜蜂）（§6.6） |
+| `cabinets` | 服务端 | 下游的柜子（没有新方法，靠方块标签）：登记进 `farmersdelight:cabinets` / `cabinets/wooden` 的方块当橱柜，带 `arris:facing` / `arris:open` 的和农夫乐事的橱柜一样换样子（§6.7） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
 | `cutting_tool_check` | 两端 | `ext.recipes.toolFits(recipeId, item)`：这件东西能不能当这条砧板配方的工具，和砧板自己判的同一条规则（§5.10） |
@@ -626,6 +627,26 @@ JE 里蜜蜂认花靠标签：方块标签 `minecraft:flowers`（包括 `small_f
 - 两个名字都写 `命名空间:名字`，哪个写法不对都是 `invalid_name`，什么都不改；只在服务端（客户端 `server_only`）；再登记不重复加，照样 `ok`。
   返回 §4 的字典，`"id"` 是方块名。
 - 别自己给蜜蜂 `AddActorComponent` 打这几个组件：两家照定义整份打会互相盖掉，交给这里合并。
+
+### 6.7 下游的柜子（能力 `cabinets`）
+
+没有登记方法：在你自己行为包的 `netease_tags` 里把柜子登记进**方块标签** `farmersdelight:cabinets/wooden`（木头的；JE 的 `farmersdelight:cabinets`
+只用 `#` 引它，农夫乐事问的是 `farmersdelight:cabinets`，两个登记哪个都行），农夫乐事就把它当橱柜（JE 里下游的柜子也是 FD 的 `CabinetBlock`）：
+
+```json
+{"type": "block", "identifier": "farmersdelight:cabinets/wooden", "items": ["crabbersdelight:palm_cabinet"]}
+```
+
+| 方块是什么样的 | 农夫乐事替它做的 |
+| --- | --- |
+| 箱子式方块（`netease:block_chest`），新格式（`format_version` 1.21.90）带方块态 `arris:facing`（`north` / `south` / `west` / `east`）和 `arris:open`（`0` / `1`），照农夫乐事自己的 11 种橱柜做 | 全套：第一个人打开、最后一个人离开时响木桶的开 / 关声（在柜门那一面），`arris:open` 换成 1 / 0；玩家放下时照引擎给的 `facing_direction` 写 `arris:facing`（柜门朝着他）；随机刻里没人开着却还开着门的换回关门（方块 JSON 要写 `netease:random_tick`，`tick_to_script` 为真）；右键占交互冷却；活塞推不动、粘性活塞拉不走 |
+| 没有这两个方块态（旧格式的箱子式方块） | 只有开 / 关声（柜门那一面照 aux 读：旧格式的 aux 就是 `facing_direction`）、交互冷却、活塞推不动；样子归引擎 |
+
+- 改方块态一律"先把 27 格取出来、改、原样放回"（新格式的箱子式方块直接 `SetBlockStates` 会把东西倒出来，见 ARCHITECTURE「橱柜的朝向和开着门的样子」）：
+  别自己改这两个方块态；开着门的样子（`arris:open` 为 1 的那面贴图）、柜门画在哪一面（按 `arris:facing` 的 permutation）是你的方块 JSON 的事。
+- 声音的开 / 关靠客户端的箱子界面事件，客户端也按这个方块标签认（远端的客户端也认得到，只追加进兼容入口 `cabinetList` 的不行：那张表不同步）。
+- 兼容入口的 `cabinetList` 照旧算橱柜，规则一样（带不带那两个方块态）。
+- 同时登记同名的**物品标签**（JE 的 `farmersdelight:cabinets/wooden` 物品标签，给别的模组认），农夫乐事不读它。
 
 ---
 

@@ -295,7 +295,8 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 分类的物品标签有十一个，农夫乐事自己不读，给别的模组认农夫乐事的东西：`farmersdelight:meals`（饭菜）、`snacks`（小吃）、`sweets`（甜食）、
 `drinks`（饮料）、`feasts`（大餐）、`pies`（派）、`wild_crops`（野生作物）、`mushroom_colonies`（蘑菇菌落）、`cabinets`（橱柜）、
 `cabinets/wooden`（木头的橱柜；`cabinets` 照 JE 只用 `#` 引它）、`serving_containers`（盛饭菜的容器）。成员见下面的词表，原版的蘑菇煲、蛋糕、南瓜派、碗这些也在里面。
-其中 `feasts`、`pies`、`wild_crops`、`mushroom_colonies`、`cabinets`、`cabinets/wooden` 照 JE 还各有一个同名的方块标签（同样不读），成员是方块：
+其中 `feasts`、`pies`、`wild_crops`、`mushroom_colonies`、`cabinets`、`cabinets/wooden` 照 JE 还各有一个同名的方块标签（只有 `cabinets` 的方块标签读：
+是不是橱柜，下游的柜子登记进 `cabinets/wooden` 就算，见 EXTENSION-API.md §6.7；别的同样不读），成员是方块：
 JE 的一种盛宴是一个方块，这边每一份、空盘各是一个方块，都在 `feasts` 里；`pies` 里是四种派的方块（含农夫乐事自己的南瓜派方块，原版的南瓜派基岩版放不成方块）。
 JE 的刀标签 `farmersdelight:tools/knives` 就是这边的 `common:knife`，不另登记。
 JE 另外几个方块标签这边没有登记：
@@ -397,8 +398,8 @@ JE 另外几个方块标签这边没有登记：
 | `farmersdelight:pies` | 方块 | 派的方块（含农夫乐事的南瓜派方块） | `farmersdelight:pies` | `farmersdelight:pies` | `arris:apple_pie`、`arris:sweet_berry_cheesecake`、`arris:chocolate_pie`、`arris:pumpkin_pie` | — |
 | `farmersdelight:wild_crops` | 方块 | 野生作物的方块 | `farmersdelight:wild_crops` | `farmersdelight:wild_crops` | `arris:wild_carrots`、`arris:wild_potatoes`、`arris:wild_beetroots`、`arris:wild_cabbages`、`arris:wild_tomatoes`、`arris:wild_onions`、`arris:wild_rice` | — |
 | `farmersdelight:mushroom_colonies` | 方块 | 蘑菇菌落的方块 | `farmersdelight:mushroom_colonies` | `farmersdelight:mushroom_colonies` | `arris:brown_mushroom_colony`、`arris:red_mushroom_colony` | — |
-| `farmersdelight:cabinets` | 方块 | 橱柜的方块 | `farmersdelight:cabinets` | `farmersdelight:cabinets` | `#farmersdelight:cabinets/wooden` | — |
-| `farmersdelight:cabinets/wooden` | 方块 | 木头的橱柜的方块 | `farmersdelight:cabinets/wooden` | `farmersdelight:cabinets/wooden` | `arris:oak_cabinet`、`arris:spruce_cabinet`、`arris:birch_cabinet`、`arris:jungle_cabinet`、`arris:acacia_cabinet`、`arris:dark_oak_cabinet`、`arris:mangrove_cabinet`、`arris:cherry_cabinet`、`arris:bamboo_cabinet`、`arris:crimson_cabinet`、`arris:warped_cabinet` | — |
+| `farmersdelight:cabinets` | 方块 | 橱柜的方块 | `farmersdelight:cabinets` | `farmersdelight:cabinets` | `#farmersdelight:cabinets/wooden` | 是不是橱柜（Shared/Rules/CabinetLook.isCabinet：开关门声、开门的样子、放下写朝向、随机刻关门、右键占交互冷却、活塞推不动；下游的柜子登记进来就算） |
+| `farmersdelight:cabinets/wooden` | 方块 | 木头的橱柜的方块 | `farmersdelight:cabinets/wooden` | `farmersdelight:cabinets/wooden` | `arris:oak_cabinet`、`arris:spruce_cabinet`、`arris:birch_cabinet`、`arris:jungle_cabinet`、`arris:acacia_cabinet`、`arris:dark_oak_cabinet`、`arris:mangrove_cabinet`、`arris:cherry_cabinet`、`arris:bamboo_cabinet`、`arris:crimson_cabinet`、`arris:warped_cabinet` | 经 farmersdelight:cabinets 的 # 一起读（下游的木头柜子登记进它就算橱柜） |
 | `minecraft:egg` | 物品（原版自带，不生成文件） | 蛋（原版自带的标签） | `forge:eggs` | `c:eggs` | `minecraft:egg`、`minecraft:blue_egg`、`minecraft:brown_egg` | 厨锅的格子：炒饭、烘焙鳕鱼炖、面条汤、发光浆果蛋奶沙司（Shared/Data/CookingPotRecipes 的 Slots）；工作台：`minecraft:cake`、`minecraft:pumpkin_pie`、`arris:roast_chicken_block_stage0`、`arris:wheat_dough`（bp/recipes） |
 | `common:fruit` | 物品（农夫乐事没有成员，不生成文件） | 水果 | — | — | — | — |
 | `common:wheat_flour` | 物品（农夫乐事没有成员，不生成文件） | 小麦粉（机械动力的） | — | — | — | — |

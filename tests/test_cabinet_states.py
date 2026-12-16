@@ -20,10 +20,39 @@ world = fakeengine.install()
 cabinetkit.extend(world)
 Look = fdtest.load("Shared.Rules.CabinetLook")
 Blocks = fdtest.load("Shared.Data.Blocks")
+Tags = fdtest.load("Shared.Data.Tags")
+ItemTags = fdtest.load("Shared.Rules.ItemTags")
 Registry = fdtest.load("Server.EventRegistry")
 States = fdtest.load("Server.CabinetStates")
 
 POS = (4, 64, -2)
+PALM = "crabbersdelight:palm_cabinet"        # 下游照本包做的新格式柜，登记进方块标签 farmersdelight:cabinets/wooden
+
+
+class CabinetTagPort(object):
+    """引擎口：方块标签 farmersdelight:cabinets 反查多出 names（下游在自己的 netease_tags 里把柜子登记进 cabinets/wooden，
+    引擎把 cabinets 里 # 引的展开以后反查得到；2026-11-26 实机：跨包、两层 # 都展开）。"""
+
+    def __init__(self, *names):
+        self.names = list(names)
+
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return self.names if tag == Tags.CABINETS else None
+
+    def blockTagsOf(self, blockName):
+        return None
+
+
+def _withTag(*names):
+    ItemTags.setPort("server", CabinetTagPort(*names))
+
+
+def _noTag():
+    for side in ItemTags.SIDES:
+        ItemTags.setPort(side, None)
 try:
     from StringIO import StringIO           # py2：print 的字节串、unicode 都收
 except ImportError:
@@ -184,6 +213,21 @@ def testAPlacedCabinetFacesThePlayerWhoPlacedIt():
     assert [_place(chest) for chest in (2, 3, 4, 5)] == ["north", "south", "west", "east"]
     assert _place(0) == "north" and world.stateWrites == [], "facing_direction 不是 2..5：不写，留着缺省"
     assert _place(3, "arris:warped_cabinet") == "south", "十一种都是"
+
+
+def testADownstreamCabinetInTheTagFacesThePlayerToo():
+    """能力 cabinets：方块标签 farmersdelight:cabinets 里的下游新格式柜放下时一样照 facing_direction 写 arris:facing；不在标签里的不动。"""
+    _withTag(PALM)
+    try:
+        assert [_place(chest, PALM) for chest in (2, 3, 4, 5)] == ["north", "south", "west", "east"]
+        _setUp()
+        world.setBlock(POS[0], POS[1], POS[2], "mymod:old_cabinet", states={"facing_direction": 3}, aux=3)
+        Registry.dispatch("EntityPlaceBlockAfterServerEvent", {"x": POS[0], "y": POS[1], "z": POS[2], "fullName": "mymod:old_cabinet",
+                                                               "dimensionId": 0}, "mymod:old_cabinet")
+        assert world.stateWrites == [], "不是橱柜的（不在标签、名单里）不动"
+    finally:
+        _noTag()
+    assert _place(3, PALM) == "north" and world.stateWrites == [], "标签里没有它（引擎口卸了）：不是橱柜，留着缺省"
 
 
 def testThePlacementGoesThroughApply():

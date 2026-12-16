@@ -13,6 +13,8 @@ Client/CabinetDoors.py 收到是橱柜就报到端点 CabinetDoorReport：玩家
 每 0.25 秒（JE 每 5 刻）重数一遍：下线了、换了维度、走出方块往外扩 5 格的盒子的玩家不算了（到 0 也响关门声、换回关门）；那一格不是橱柜了（被拆）就不算、不响。
 没人开着却还开着门的（服务器停掉、崩掉时有人开着，存档里留着开门的样子）：随机刻（netease:random_tick）里这一格没人开着就换回关门、不响
 （OnCabinetRandomTick；JE 没有这一步）。默认的随机刻速度下一格平均约 87 秒轮到一次（2.35 / 4096 每刻，见 docs/ARCHITECTURE.md「作物生长与耕地」）。
+下游的柜子（cabinetList 或方块标签 farmersdelight:cabinets 里的，CabinetStates.isCabinet）一样数人头、响声音；带 arris:open 的也换样子，
+方块 JSON 写了 netease:random_tick（tick_to_script）的随机刻里也关门。
 """
 import random
 
@@ -103,7 +105,7 @@ def OnCabinetOpenerLeft(args):
     _doors(openers.drop(args.get("id")))
 
 
-@registerHandler("BlockRandomTickServerEvent", match=CabinetLook.CABINETS)
+@registerHandler("BlockRandomTickServerEvent", match=isCabinet)
 def OnCabinetRandomTick(args):
     # 这一格没人开着、样子却还开着门（存档里留下的）：换回关门，不响。有人开着的不动
     blockPos, dimensionId = (args["posX"], args["posY"], args["posZ"]), args["dimensionId"]
