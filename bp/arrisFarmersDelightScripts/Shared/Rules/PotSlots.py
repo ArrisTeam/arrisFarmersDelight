@@ -10,6 +10,7 @@ JE 的厨锅就是这么认的（CookingPotRecipe.matches：RecipeMatcher.findMa
 """
 import itertools
 
+from . import ItemIds
 from .TableWire import isInt as _isInt      # py2 的 long 也算整数（引擎给的 aux 可能是 long），bool 不算
 
 TAG_MARK = "#"
@@ -27,10 +28,10 @@ def parseOption(option):
         if option.startswith(TAG_MARK):
             tag = option[len(TAG_MARK):]
             return ("tag", tag) if ":" in tag and " " not in tag else None
-        return ("item", (option, 0)) if ":" in option and " " not in option else None
+        return ("item", (option, 0)) if ":" in option and not ItemIds.spaced(option) else None     # 物品名末尾的空格原样认（ItemIds）
     if isinstance(option, (tuple, list)) and len(option) == 2 and isinstance(option[0], _TEXT) and _isInt(option[1]):
         name = option[0]
-        if ":" in name and not name.startswith(TAG_MARK) and " " not in name and option[1] >= 0:
+        if ":" in name and not name.startswith(TAG_MARK) and not ItemIds.spaced(name) and option[1] >= 0:
             return "item", (name, option[1])
     return None
 

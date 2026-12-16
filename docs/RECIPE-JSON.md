@@ -85,6 +85,8 @@ mymod_bp/
 
 - 物品名只能有一个冒号（`命名空间:名字`）。别的多冒号写法（`{"item": "minecraft:potion:4"}`、`"a:b:c"`）报 `invalid_recipe`，
   不会被当成一个永远配不上的物品名收下；带 aux 写 `"data"`，或者用上面的字符串简写。
+- 物品名末尾的空格原样收、不去掉：有的 ID 引擎里注册的就是末尾带空格的（农夫暇事的茶籽 `"arris:tea_seeds "`、绿茶饼干 `"arris:green_tea_cookie "`，
+  老存档里也是它们），去掉了对不上。开头、中间有空格的报 `invalid_recipe`。
 
 - 标签写农夫乐事词表里的 `common:` 名（[TAGS.md](TAGS.md)）。JE 的标签名（1.20.1 的 `forge:raw_beef`、`forge:vegetables/tomato`，
   1.21 的 `c:foods/raw_beef`、`c:crops/tomato`……）按 TAGS.md 的对照表自动换成 `common:` 名，认不出的标签名原样用（可能是别的模组登记的标签）。

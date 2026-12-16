@@ -22,6 +22,7 @@ import math
 
 from ..Data.Remainders import CRAFT
 from ..Data.Tags import ITEM_TAGS, JE_NAMES, VANILLA_TAGS, WITHOUT_MEMBERS
+from . import ItemIds
 from .TableWire import INT_TYPES
 
 _NUMBER = INT_TYPES + (float,)      # py2 的 long 也算
@@ -84,7 +85,7 @@ def _number(value, default, what):
 
 def _name(value, what):
     value = text(value)
-    if not isinstance(value, str) or value.count(":") != 1 or " " in value or value.startswith("#"):
+    if not isinstance(value, str) or value.count(":") != 1 or ItemIds.spaced(value) or value.startswith("#"):   # 末尾的空格原样收（ItemIds）
         raise _Bad("%s 要是 ns:name 这样的物品名（一个冒号；带 aux 写 \"data\" 或 \"ns:name:aux\"），给的是 %r" % (what, value))
     return value
 

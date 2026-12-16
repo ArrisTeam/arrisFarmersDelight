@@ -16,7 +16,7 @@ from ...Shared.Data.Cutting import knifeList
 from ...Shared.Data.Farming import ComposterItemDict
 from ...Shared.Data.Mobs import ANIMAL_FOOD, SHAREABLES, VILLAGER, VILLAGER_FOOD_LIKE
 from ...Shared.Data.Remainders import CRAFT
-from ...Shared.Rules import BoardStation, GrillBlocks, HeatStates, ItemTags
+from ...Shared.Rules import BoardStation, GrillBlocks, HeatStates, ItemIds, ItemTags
 from ...Shared.Rules.TableWire import INT_TYPES, isInt
 
 try:
@@ -45,10 +45,11 @@ def _answer(ok, error, name):
 
 
 def _name(value):
-    """"ns:name" 的物品 / 方块名（py2 的 unicode 换成 str）；写法不对是 None。"""
+    """"ns:name" 的物品 / 方块名（py2 的 unicode 换成 str）；写法不对是 None。末尾的空格原样留着（Shared/Rules/ItemIds：有的 ID 引擎里注册的
+    就是末尾带空格的，农夫暇事的 "arris:tea_seeds "），开头、中间有空格的照旧不认。"""
     if isinstance(value, _TEXT) and not isinstance(value, str):
         value = value.encode("utf-8")
-    if not isinstance(value, str) or value.count(":") != 1 or " " in value or value.startswith("#") or not all(value.split(":")):
+    if not ItemIds.wellFormed(value) or value.startswith("#"):
         return None
     return value
 

@@ -479,6 +479,8 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
 - 名字写 `命名空间:名字`；已经在表里的不重复加，照样返回 `ok`。返回 §4 的字典，`"id"` 是登记的名字。
+  名字末尾的空格原样收、存进表里的也是原样（有的 ID 引擎里注册的就是末尾带空格的：农夫暇事的 `"arris:tea_seeds "`，去掉了对不上）；
+  开头、中间有空格的是 `invalid_name`。配方里的物品名同一条规则（[RECIPE-JSON.md](RECIPE-JSON.md) §3），`ext.crops` 也是（§12.1）。
 - 炉灶不给 `unlit` 时只登记点着的那个方块（和以前一样）：没有熄灭版，农夫乐事不替它点火、灭火。给了见 §6.3。
 
 ### 6.1 带状态条件的热源（能力 `heat_source_states`）

@@ -31,8 +31,9 @@ def testOptionsAreItemsItemsWithAuxOrTags():
     assert Slots.parseOption(["minecraft:dye", 4]) == ("item", ("minecraft:dye", 4)), "过了线的元组是列表"
     assert Slots.parseOption("#common:raw_beef") == ("tag", "common:raw_beef")
     for bad in ("carrot", "#raw_beef", "", "#", None, 3, ("minecraft:dye",), ("minecraft:dye", -1), ("minecraft:dye", True),
-                ("#common:raw_beef", 0), "minecraft:carrot ", {"item": "minecraft:carrot"}):
+                ("#common:raw_beef", 0), "minecraft:car rot", " minecraft:carrot", {"item": "minecraft:carrot"}):
         assert Slots.parseOption(bad) is None, bad
+    assert Slots.parseOption("arris:tea_seeds ") == ("item", ("arris:tea_seeds ", 0)), "物品名末尾的空格原样认（引擎就是带着空格注册的，Shared/Rules/ItemIds）"
 
 
 def testSlotsProblemNamesWhatIsWrong():
