@@ -2137,6 +2137,12 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
   arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
+- 附属包的村民 / 流浪商人交易交给农夫乐事合并（2026-12-16 附属包重构时查的，蟹农乐事 JE 有渔夫 5 笔、流浪商人 3 笔）：做不到，没加接口。
+  交易表只能是行为包里的整份文件——引擎只在进世界时读被实体定义（含组件组）引用的表（Strata 引擎研究 `06_loot/LOADING.md` §2.1，`ServerLevel::initialize`），
+  同一路径取包栈最上面的一份、整份替换；网易 3.10 的 ModAPI 里跟交易有关的只有 `GetTradeLevel` / `SetTradeLevel`，没有加交易项、换交易列表的接口，
+  也没有交易相关的事件（官方文档、Strata 的 ModAPI 索引都查过）；`AddActorComponent` 换 `minecraft:economy_trade_table` 的 `table` 只能指向另一张
+  进世界时已经读过的整表，合并不了几家的交易。农夫乐事自己整份覆盖的是 `farmer_trades.json` 和 `wandering_trader_trades.json`（`tools/gen_vanilla_overrides.py`），
+  附属包再覆盖这两张就把农夫乐事的交易整个换掉。写进了 EXTENSION-API.md 的常见问题。
 - 帆布地毯不画挖掘裂纹（JE `HideBlockBreakProgressMixin`）：引擎没有按方块关掉裂纹的开关。
 - 漏斗送不进堆肥桶的（对照表 C-122）：沙地灌木、七种野生作物、稻米捆、填馅南瓜、两种菌落是方块物品，没有物品 JSON，写不了 `netease:compostable`；
   下游往 `ComposterItemDict` / `ext.registerCompostable` 登记的东西也一样。这些只能右键放（脚本），漏斗往原版容器送东西没有能接的事件。

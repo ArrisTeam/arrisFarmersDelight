@@ -33,7 +33,6 @@
   - `getRecipeById` / `getRecipesOfType` / `toolFits` / `removeRecipe` 认第二条起的 ID；JEI 和砧板站点的食谱书每条都列。
   - 兼容入口的 `CuttingBoardDict` / `CuttingTagDict` 结构不变：一样原料还是只放一条，就是现在的第一条（删了由第二条顶上，ID 不变）；
     第二条起的在农夫乐事自己的表里（随表同步），只读兼容入口的下游看不到它们。
-
 - **设备接口 `ext.devices`（服务端）**：读厨锅、砧板、煎锅、炉灶的状态，替不是玩家的执行者（女仆这类）放料、取东西、切菜（[EXTENSION-API.md](EXTENSION-API.md) §11）。
   实现在农夫乐事的服务端模块导入时就交进门面，不用等 ready；客户端的 `ext.devices` 动作答 `server_only`。
   - 能力名 `device_state_query`（服务端）：`ext.devices.blocks()`、`ext.devices.view(blockPos, dimensionId)`。
