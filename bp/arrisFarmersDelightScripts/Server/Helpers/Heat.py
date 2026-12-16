@@ -52,6 +52,18 @@ def IsHeated(belowPos, dimensionId, belowName=None):
     return HeatSources.conducts(belowName) and IsHeatSource((belowPos[0], belowPos[1] - 1, belowPos[2]), dimensionId)
 
 
+def IsHeatedAt(blockPos, dimensionId):
+    """blockPos 这一格下面热不热：厨锅 / 煎锅判自己的同一条规则（IsHeated），这一格本身是什么方块都行。区块没加载是 False
+    （没加载的区块里读到的全是空气，只有 CheckChunkState 分得出来）。设备接口 ext.devices.isHeated 和它的 view 里的 heated 都问它；
+    锅 / 煎锅自己用的是存在方块实体数据里的 heatEnable（RefreshHeat 和 Server/HeatConduct 刷新），平时和这里一样，下面刚变的那一下可能晚一步。"""
+    if not compFactory.CreateChunkSource(levelId).CheckChunkState(dimensionId, tuple(blockPos)):
+        return False
+    belowPos = (blockPos[0], blockPos[1] - 1, blockPos[2])
+    below = compFactory.CreateBlockInfo(levelId).GetBlockNew(belowPos, dimensionId)
+    name = below.get("name") if below else None
+    return bool(name) and IsHeated(belowPos, dimensionId, name)
+
+
 def SupportOf(blockEntityData):
     """厨锅现在的支架（PotSupport.NONE / TRAY / HANDLE），从方块实体数据里的两个旗读（世界外观广播 Server/PotLook 用）。"""
     return PotSupport.kindOf(blockEntityData["handleEnable"] == 1.0, blockEntityData["shelfEnable"] == 1.0)

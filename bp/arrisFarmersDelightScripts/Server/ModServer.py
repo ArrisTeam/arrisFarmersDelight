@@ -54,6 +54,7 @@ from . import PumpkinCarving  # noqa: F401
 from . import ChestLoot  # noqa: F401
 from . import DisplayGuard  # noqa: F401
 from . import Pistons  # noqa: F401
+from . import DeviceApi  # noqa: F401  新联动接口 ext.devices 的服务端：导入时就把实现交进门面（不等 LoadServerAddonScriptsAfter）
 
 
 def _itemName(args):
