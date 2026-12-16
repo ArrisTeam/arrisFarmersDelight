@@ -1872,7 +1872,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （真调 `Hurt` 2 秒 8 ~ 9 次）；没改成数满 20 次，免得正好第 10 刻才调、撞上引擎的无敌帧还没过，成了 20 刻一下。
   每次站立事件只判便宜的几条（`StoveBurn.hotFloor`：烤架区、潜行、防火），冰霜行者到真要扎的那一刻才读脚上那件（`Stove._frostWalker`：
   `GetEntityItem(ARMOR, 3)`，看物品字典的 `enchantData`）：以前每个踩炉事件都调 `GetEquItemEnchant(3)`，脚上没东西时引擎每调一次往调试日志写一行
-  `get_item_damaged_value_by_equ armor item none`（2026-12-17 第七轮 A 局、第八轮：4 秒 322 / 328 行，正好是玩家、猪的踩炉事件数；先以为是 `Hurt` 写的，第八轮对上了数才认出来）。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
+  `get_item_damaged_value_by_equ armor item none`（2026-12-17 第七轮 A 局、第八轮：4 秒 322 / 328 行，正好是玩家、猪的踩炉事件数；先以为是 `Hurt` 写的，第八轮对上了数才认出来）。
+  `GetEntityItem` 和别的读法（`GetPlayerItem`、`GetPlayerAllItems`）空脚时写不写这一行还没量：探针 `Server/Debug/McdkBootsReadTest`（每种连读 50 次，
+  前后数 Debug_Log 里的行数）。点燃的炉灶 JSON 带 `netease:on_stand_on`（熄灭的 `arris:stove_extinguish` 是另一个方块，不带），
   事件 `OnStandOnBlockServerEvent` 在 `ModServer.py` 里挂了监听（第 31 个）。点燃亮度 13、硬度 2.0（copy BRICKS）也照 JE 改了。
   - 伤害类型：JE 的 `stove_burn`（死亡信息 `death.attack.farmersdelight.stove`：%1$s被烤的酥脆）基岩版给不出。引擎的死亡信息是 `ActorDamageSource::getDeathMessage` 按 cause 查固定的表，
     `magma`、`custom` 等表外的 cause 一律落到 `death.attack.generic`（"死了"），网易的 `Hurt(…, "custom", customTag)` 只是给伤害事件打个标记、不改消息，也没有找到换死亡消息的接口。
