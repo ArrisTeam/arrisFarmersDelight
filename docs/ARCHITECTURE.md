@@ -58,7 +58,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         GrowthRates（JE 作物的生长概率 -> 基岩随机刻的概率，换算只在这里） CropTick（一次随机刻长不长、长几级）
                         FarmEdits（随机刻 / 骨粉要改哪些方块） BoneMealRules（骨粉照 JE） WildSpread（野生作物骨粉蔓延）
                         CompostRules（有机肥堆沤） CompostDust（有机肥顶上冒菌丝：1/10、冒在哪） ColonyRules（蘑菇菌落） RichSoilRules（沃土催熟与湿度） StrawRules（刀收草秆）
-                        CropPlanting（种子种在什么地上、种成什么、作物那一格要空着还是有水：玩家种和 ext.crops 共用） CropHarvest（哪一阶算熟、怎么收：ext.crops）
+                        CropPlanting（种子种在什么地上、种成什么、作物那一格要空着还是水源：玩家种和 ext.crops 共用） CropHarvest（哪一阶算熟、怎么收：ext.crops）
                         BlockCrumbs（盛菜、吃 / 切派、收菌落时飞的方块碎屑：JE 的 sendParticles(BLOCK) 在哪、几颗、散多开，哪块方块用 JE 的哪张粒子贴图）
                         ItemCrumbs（经典砧板切一件时飞的物品碎片：JE 的 sendParticles(ITEM) 在哪、几颗、散多开、给的速度多大）
                         Sparkle（闪亮沙拉的闪光粒子：哪些阶段冒、概率 0.05 × 份数、冒在哪）
@@ -501,13 +501,19 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 响声，玩家那边摘成了才记 `Deeds.HARVESTED`（成就）；打掉的走 `FarmEdits.destroy`（照战利品表掉）再放第 0 阶；
 熟稻穗打掉以后当场把下半 `rice_supporting` 换回 `rice_stage3`（不等邻居事件）；收的实体主手拿着刀时照 `Server/Straw`
 换成稻米、掉稻草。种下不扣种子、收获不发成就、都不查领地（调用方的事）；种下要看光的作物照 `CropTick.tooDark`（稻苗不看光、不读亮度）。
+稻米的介质是水源（`CropPlanting.waterSource`：`minecraft:water`、方块状态 `liquid_depth` 是 0；JE `RiceBlock.getStateForPlacement` 要那一格的流体是水、
+`getAmount() == 8`；流水、往下落的水、读不到状态的都不算）：玩家拿稻米种（`Server/Crops._plantRice`，`GetBlockStates`）和 `plant`（交进来的 `statesAt`）
+都是那一格是水才读状态。只管种下那一刻：稻苗活着（`OnCropNeighborChanged`）只看脚下、不看水源——JE 的稻苗 `getFluidState` 自己报满格的水源，
+`canSurvive` 的水那一半对种下了的稻苗永远成立；这边照着改的话，以前只按方块名种进流水里的稻苗下一次邻居更新就被冲掉。
 菌落、野生作物不收（JE 的车万女仆也不收）。改世界的那一下写上了才结算：`FarmWorld.apply` 看引擎的回答（`SetBlockNew` / `SetBlockStates`
 在区块没加载、离玩家太远时答 False），有一条没写上就停下、答 False、后面的不写不掉；种下没写上答 False、不响声，打掉 / 摘没写上答 False、
 不掉稻米 / 稻草 / 番茄、不补种；补种、稻穗下半回到稻苗是打掉以后的事，没写上不改答案。
 测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
 接口摘过以后才处理到的玩家点击、写方块没成（注入 SetBlockNew 答 False）的种、收、摘和 `FarmWorld.apply` 停在哪、
 下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错（`{}` 和缺键、`"false"` 这类答案）、看方块状态的作物没熟不交、
-重复登记、缺方法、接线）；游戏内自检 `Server/Debug/McdkCropsTest.py`（`tests/test_crops_selftest.py` 离线跑一遍）。
+重复登记、缺方法、接线；稻米只种水源：流水、`liquid_depth` 不是 0、读不到状态的不种，接口和玩家两条路）；
+游戏内自检 `Server/Debug/McdkCropsTest.py`（`refused_rice_flowing`：写 aux 3 的水、读 `liquid_depth`、种不下；
+`tests/test_crops_selftest.py` 离线跑一遍）。
 
 
 ## 设备接口 ext.devices（给女仆这类非玩家执行者，2026-12-16）

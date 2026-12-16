@@ -46,6 +46,8 @@ def _acting(self, pos, blockDict, handling=0, dimensionId=0, isLegacy=False, upd
         return False
     before = LEVEL.nameAt(pos, dimensionId)
     _setBlockNew(self, pos, blockDict, handling, dimensionId, isLegacy, updateNeighbors)
+    if blockDict["name"] == WATER:                              # 水的 aux 就是 liquid_depth（2026-12-10 实机：aux 3 读回 liquid_depth 3）
+        LEVEL.put(pos, WATER, dimensionId, liquid_depth=blockDict.get("aux") or 0)
     if before == WATER and blockDict["name"] in WATERLOGGED:
         LEVEL.water.add((dimensionId,) + tuple(pos))
     if handling == 1:
@@ -88,8 +90,12 @@ def testEverythingPassesWhenTheEngineDoesWhatTheInterfaceSays():
     start = SelfTest.mcdk_test_crops_start()
     assert start["ok"] is True and start["capability"] is True, start
     assert sorted(start["cases"]) == ["harvest_cabbage", "harvest_rice", "harvest_tomato", "plant_cabbage", "plant_rice", "plant_wheat",
-                                      "refused", "unripe"], sorted(start["cases"])
+                                      "refused", "refused_rice_flowing", "unripe"], sorted(start["cases"])
     assert start["cases"]["plant_rice"]["water_kept"] is True and start["cases"]["harvest_rice"]["column"] == ["arris:rice_stage3", "minecraft:air"]
+    assert start["cases"]["plant_rice"]["states"] == {"liquid_depth": 0}, "种之前那格是水源"
+    assert start["cases"]["refused_rice_flowing"] == {"ok": True, "answer": False, "states": {"liquid_depth": 3}}, "流水（aux 3）种不下稻米"
+    flowing = _cell("refused_rice_flowing")
+    assert level.nameAt(flowing) == WATER and level.nameAt((flowing[0] - 1, flowing[1], flowing[2])) == "minecraft:stone"
     rice = _cell("harvest_rice")
     assert level.nameAt((rice[0] + 1, rice[1], rice[2])) == "minecraft:stone", "水那一格四面围着石头"
     collect = SelfTest.mcdk_test_crops_collect()
@@ -114,6 +120,29 @@ def testAFailedCaseIsReported():
     start = SelfTest.mcdk_test_crops_start()
     assert start["ok"] is False and start["cases"]["plant_cabbage"]["ok"] is False, start
     assert start["cases"]["plant_cabbage"]["simulated"] is False and start["cases"]["plant_rice"]["ok"] is True
+    SelfTest.mcdk_test_crops_collect()
+
+
+def testAFlowingCellThatReadsAsASourceIsReported():
+    """实机要是写 aux 3 的水读回来还是水源（liquid_depth 0）：稻米种得下去，这一项不算过、states 里看得出是怎么读的。"""
+    level = _fresh()
+    flowing = _cell("refused_rice_flowing")
+    real = farmengine._BlockInfo.SetBlockNew
+
+    def _sourceOnly(self, pos, blockDict, handling=0, dimensionId=0, isLegacy=False, updateNeighbors=True):
+        written = real(self, pos, blockDict, handling, dimensionId, isLegacy, updateNeighbors)
+        if tuple(pos) == flowing and blockDict["name"] == WATER:
+            LEVEL.put(pos, WATER, dimensionId)                  # aux 没写进去：读回来 liquid_depth 0
+        return written
+
+    farmengine._BlockInfo.SetBlockNew = _sourceOnly
+    try:
+        start = SelfTest.mcdk_test_crops_start()
+    finally:
+        farmengine._BlockInfo.SetBlockNew = real
+    case = start["cases"]["refused_rice_flowing"]
+    assert start["ok"] is False and case["ok"] is False and case["answer"] is True and case["states"] == {"liquid_depth": 0}, case
+    assert level.nameAt(flowing) == "arris:rice_stage0"
     SelfTest.mcdk_test_crops_collect()
 
 

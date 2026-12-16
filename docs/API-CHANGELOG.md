@@ -28,7 +28,9 @@
   客户端可以读服务端那张判断装着的版本有没有某项服务端能力（EXTENSION-API.md §2，[COMPATIBILITY.md](COMPATIBILITY.md) §2）。
 - **作物 `ext.crops`**（给替玩家种地的模组用，车万女仆的种田模式靠它收、种农夫乐事的作物）：`matureState(方块名)`——农夫乐事该收的熟作物给
   `{"state": None, "value": None}`（熟不熟写在方块名里）；`seedPlanting(种子名)`——种成什么、能种的土壤、介质（稻米 `"water"`，原版种子只答沃土耕地上的种法）；
-  `plant(种子名, 作物那一格, 维度, simulate=False)`——照玩家种的规矩种下（土壤、介质、亮度），不扣种子；`harvest(作物那一格, 维度, actorId=None, replant=True)`——
+  `plant(种子名, 作物那一格, 维度, simulate=False)`——照玩家种的规矩种下（土壤、介质、亮度），不扣种子；`"water"` 是水源：`minecraft:water`、方块状态
+  `liquid_depth` 是 0（JE 的 `RiceBlock` 要满格的水源），流水（`minecraft:flowing_water`、`liquid_depth` 不是 0 的水）和读不到状态的都种不下，
+  玩家拿稻米种也一起改成只认水源（以前两边都只看方块名是不是 `minecraft:water`）；只在种下那一刻看，已经种下的稻苗不因为水变了掉；`harvest(作物那一格, 维度, actorId=None, replant=True)`——
   照玩家收的规矩收：番茄右键摘、熟稻穗打掉以后下半回到成熟的稻苗、卷心菜 / 洋葱 / 沃土作物打掉以后可以种回第 0 阶，收的人拿着刀照玩家拿刀收。
   种下、打掉 / 摘的那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……）时 `plant` / `harvest` 答 `False`，不掉东西、不补种、
   不出稻草、不响声。客户端一律 `None` / `False`。能力 `crop_farming`（服务端）。见 [EXTENSION-API.md](EXTENSION-API.md) §12。

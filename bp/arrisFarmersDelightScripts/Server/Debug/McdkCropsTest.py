@@ -9,8 +9,11 @@
 摆之前记下原来的方块、摆完逐格读回（GrowthScene.build；读回不对报 not_placed、整个收回：进世界头几秒、离玩家太远写方块会悄悄失败，过一会儿再调）。
 start 里调 ext.crops，各项（都算进 ok）：
 - plant_cabbage / plant_wheat / plant_rice：先 simulate（该是 True、方块不变）再真种，读回作物：卷心菜种子种在耕地上、小麦种子种在湿的沃土耕地上
-  （arris:rich_soil_wheat0）、稻米种在泥土上一格的水里（种完那一格的液体层还是水：water_kept）。
+  （arris:rich_soil_wheat0）、稻米种在泥土上一格的水源里（种完那一格的液体层还是水：water_kept；种之前那格水读到的方块状态记在 states，
+  该是 liquid_depth 0）。
 - refused：稻米种在上面是空气的耕地上、卷心菜种子种在泥土上，都该是 False、方块不变。
+- refused_rice_flowing：泥土上一格写 minecraft:water、aux 3（流水；2026-12-10 实机写 flowing_water aux 3 读回 water、liquid_depth 3），
+  稻米种不下（False、还是水）；states 是种之前读到的方块状态，该是 liquid_depth 3——这一项顺带在实机核对 liquid_depth 的读法。
 - harvest_cabbage：熟卷心菜收了种回 arris:cabbages_stage0。
 - harvest_tomato：地上那株熟番茄头顶两节藤、上面那节熟了（再上面是绳子）：先收上面那节、再收地上那株，各退回藤第 0 龄 / 番茄第 0 龄，
   绳子还在、中间那节没熟的藤没动。
@@ -33,7 +36,11 @@ LAYOUT = {
     "refused_rice": (FARMLAND, (), False), "refused_cabbage": (DIRT, (), False), "harvest_cabbage": (FARMLAND, ("arris:cabbages_stage7",), False),
     "harvest_tomato": (FARMLAND, ("arris:budding_tomatoes_stage6", "arris:tomatoes_vine_stage1", "arris:tomatoes_vine_stage3", ROPE), False),
     "harvest_rice": (DIRT, (WATER,), True), "unripe": (FARMLAND, ("arris:cabbages_stage6",), False),
+    "refused_rice_flowing": (DIRT, (WATER,), True),
 }
+# 作物那一格写的 aux（没写的是 0）：水的 aux 就是 liquid_depth，3 是流水
+CELL_AUX = {"refused_rice_flowing": 3}
+LIQUID_DEPTH = "liquid_depth"
 # 第二趟摆（第一趟的水放好以后）：稻穗那一格先放泡在水里的 rice_supporting、再在上面放熟稻穗——稻穗在 cropsDict 里，下面那一格后变成
 # rice_supporting 的话邻居事件会当它站不住拆掉（Crops.OnCropNeighborChanged），所以下面先放
 SECOND = {"harvest_rice": ("arris:rice_supporting", "arris:rice_upper_crop_stage3")}
@@ -44,7 +51,7 @@ def _cells(foot):
     """各格作物那一格的坐标：两排，隔一格摆一格（水的格子四面围的石头不碰到邻格）。"""
     x, y, z = foot
     first = ("plant_cabbage", "plant_wheat", "plant_rice", "refused_rice", "refused_cabbage", "harvest_cabbage")
-    second = ("harvest_tomato", "harvest_rice", "unripe")
+    second = ("harvest_tomato", "harvest_rice", "unripe", "refused_rice_flowing")
     cells = dict((name, (x + 2 * index, y, z + ROW_Z)) for index, name in enumerate(first))
     cells.update((name, (x + 3 * index, y, z + ROW_Z + 3)) for index, name in enumerate(second))
     return cells
@@ -59,7 +66,7 @@ def _plan(cells):
         if walled:
             plan += [((x + dx, y, z + dz), STONE, 0) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))]
         column = list(stack) + [AIR] * (4 - len(stack))
-        plan += [((x, y + up, z), block, 0) for up, block in enumerate(column)]
+        plan += [((x, y + up, z), block, CELL_AUX.get(name, 0) if up == 0 else 0) for up, block in enumerate(column)]
     second = []
     for name, stack in sorted(SECOND.items()):
         x, y, z = cells[name]
@@ -70,6 +77,11 @@ def _plan(cells):
 def _water(pos, dim):
     liquid = compFactory.CreateBlockInfo(levelId).GetLiquidBlock(tuple(pos), dim)
     return bool(liquid) and liquid.get("name") == WATER
+
+
+def _states(pos, dim):
+    """那一格 GetBlockStates 读到的（读不到是空字典）：水的 liquid_depth 在这里。"""
+    return compFactory.CreateBlockState(levelId).GetBlockStates(tuple(pos), dim) or {}
 
 
 def _above(pos, up=1):
@@ -90,10 +102,17 @@ def _cases(crops, cells, dim):
     result = {}
     result["plant_cabbage"] = _plantCase(crops, "arris:cabbage_seeds", cells["plant_cabbage"], dim, "arris:cabbages_stage0")
     result["plant_wheat"] = _plantCase(crops, "minecraft:wheat_seeds", cells["plant_wheat"], dim, "arris:rich_soil_wheat0")
+    states = _states(cells["plant_rice"], dim)
     rice = _plantCase(crops, "arris:rice", cells["plant_rice"], dim, "arris:rice_stage0")
     rice["water_kept"] = _water(cells["plant_rice"], dim)
-    rice["ok"] = rice["ok"] and rice["water_kept"]
+    rice["states"] = states
+    rice["ok"] = rice["ok"] and rice["water_kept"] and states.get(LIQUID_DEPTH) == 0
     result["plant_rice"] = rice
+    flowing = cells["refused_rice_flowing"]
+    states = _states(flowing, dim)
+    answer = crops.plant("arris:rice", flowing, dim)
+    result["refused_rice_flowing"] = {"ok": answer is False and Scene.nameAt(flowing, dim) == WATER and states.get(LIQUID_DEPTH) == 3,
+                                      "answer": answer, "states": states}
     refused = [crops.plant("arris:rice", cells["refused_rice"], dim), crops.plant("arris:cabbage_seeds", cells["refused_cabbage"], dim)]
     blocks = [Scene.nameAt(cells["refused_rice"], dim), Scene.nameAt(cells["refused_cabbage"], dim)]
     result["refused"] = {"ok": refused == [False, False] and blocks == [AIR, AIR], "answers": refused, "blocks": blocks}

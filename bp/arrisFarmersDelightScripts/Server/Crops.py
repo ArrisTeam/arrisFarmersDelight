@@ -67,6 +67,8 @@ def OnCropNeighborChanged(args):
     if name in TomatoVine.VINES:
         holds = TomatoVine.holds(below)
     elif name in _RICE_STAGES:
+        # 稻苗活着只看脚下、不看水源：JE 的稻苗自己报满水源（RiceBlock.getFluidState 恒是水源），canSurvive 的水那一半在种下的稻苗上不会不满足；
+        # 这边要是改看那一格的水，老存档里按旧规矩（只看名字是 minecraft:water）种在流水里的稻苗下一次邻居更新就被冲掉。水源只在种下那一刻看
         holds = below in _RICE_GROUND
     elif FarmlandKeep.mayHaveDriedOut(args):
         FarmlandKeep.wait(args, _CROP_GROUND)
@@ -171,8 +173,11 @@ def _plantRice(playerId, itemDict, blockName, face, pos, dimensionId):
     x, y, z = pos
     if blockName not in _RICE_GROUND or face != 1:
         return                           # 和 JE 的 RiceItem 一样：不是泥土类 / 耕地的顶面就不提示
-    if not CropPlanting.holds(CropPlanting.WATER, GetBlockName((x, y + 1, z), dimensionId)):
-        ShowTip(playerId, Tips.RICE_INVALID_PLACEMENT)
+    above = (x, y + 1, z)
+    cell = GetBlockName(above, dimensionId)
+    states = compFactory.CreateBlockState(levelId).GetBlockStates(above, dimensionId) if cell == CropPlanting.WATER_BLOCK else None
+    if not CropPlanting.holds(CropPlanting.WATER, cell, states):
+        ShowTip(playerId, Tips.RICE_INVALID_PLACEMENT)   # JE：不是水源 getStateForPlacement 给 null、放置失败，同样提示
         return
     SetNotCreateItem(playerId, itemDict)
     ToAllPlayerPlaySound(dimensionId, (x + 0.5, y + 1, z + 0.5), "dig.grass")

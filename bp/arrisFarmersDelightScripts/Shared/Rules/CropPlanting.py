@@ -5,15 +5,18 @@
 - 引擎替种子种的三样（物品 JSON 的 minecraft:seed：卷心菜种子、番茄种子、洋葱）种在原版耕地、沃土耕地（干、湿）上，作物那一格要是空气
   （tests/test_crop_light.py 对着物品 JSON 核 SEED_CROPS 和 FARMLANDS）；
 - 稻米（arris:rice）是脚本种的：点泥土类 / 耕地（RICE_GROUND：JE 的 minecraft:dirt 方块标签，FD 把沃土加了进去，再加上耕地，
-  RiceBlock.mayPlaceOn）的顶面、上面一格是水时，那一格种成稻苗（稻苗泡在水里，方块带 netease:water_source）；
+  RiceBlock.mayPlaceOn）的顶面、上面一格是水源时，那一格种成稻苗（稻苗泡在水里，方块带 netease:water_source）；
 - 原版种子在沃土耕地上种成一阶一个方块的沃土作物（Server/RichSoil.OnPlantOnRichFarmland）；原版耕地上照旧是原版作物，不归农夫乐事管。
-JE 种稻要满的水源（RiceBlock.getStateForPlacement：流体是水、amount 8）；这边玩家种只看那一格是不是 minecraft:water，接口照玩家。
+水源照 JE（RiceBlock.getStateForPlacement：那一格的流体是水、amount 8）：基岩里是 minecraft:water、方块状态 liquid_depth 为 0
+（waterSource；2026-12-10 实机：水源读回 liquid_depth 0，流水 1–7、往下落的 8 起）。流动的 minecraft:flowing_water、liquid_depth 不是 0 的水、
+读不到状态的都不算。只管种下那一刻；稻苗活着不看水（Server/Crops.OnCropNeighborChanged：JE 的稻苗自己报满水源，getFluidState 恒是水源）。
 要看光的作物种下时原始亮度确定不到 8 种不下（CropTick.tooDark），亮度要读世界，由调用的服务端模块判。
 """
 from . import FarmEdits
 
-AIR, WATER = "air", "water"                 # 介质：作物那一格要是空气 / 水
+AIR, WATER = "air", "water"                 # 介质：作物那一格要是空气 / 水源
 WATER_BLOCK = "minecraft:water"
+LIQUID_DEPTH = "liquid_depth"               # 水的方块状态：水源 0，流水 1–7，往下落的 8 起
 FARMLANDS = ("minecraft:farmland", "arris:rich_soil_farmland_moist", "arris:rich_soil_farmland")
 RICH_FARMLANDS = ("arris:rich_soil_farmland", "arris:rich_soil_farmland_moist")
 # 稻米脚下：JE 的 minecraft:dirt 方块标签（FD 把沃土也加了进去）加上耕地（RiceBlock.mayPlaceOn）；稻苗活着也看它（Server/Crops）
@@ -34,7 +37,6 @@ RICH_SOIL_SEEDS = {
     "minecraft:pumpkin_seeds": "arris:rich_soil_pumpkin_stem0",
     "minecraft:melon_seeds": "arris:rich_soil_melon_stem0",
 }
-_CELL = {AIR: FarmEdits.AIR, WATER: WATER_BLOCK}
 
 
 def plantingOf(seedName):
@@ -54,6 +56,14 @@ def cropAt(seedName, soilName):
     return planting[0] if planting is not None and soilName in planting[1] else None
 
 
-def holds(medium, cellName):
-    """作物那一格（cellName）是不是这种介质：空气，或者水。"""
-    return cellName == _CELL.get(medium)
+def waterSource(cellName, states):
+    """这一格是水源：minecraft:water、方块状态（states，GetBlockStates 读的）liquid_depth 是 0。flowing_water、liquid_depth 不是 0、
+    读不到状态（None、没有这个键）都不算。"""
+    return cellName == WATER_BLOCK and isinstance(states, dict) and states.get(LIQUID_DEPTH) == 0
+
+
+def holds(medium, cellName, states=None):
+    """作物那一格（cellName，方块状态 states）是不是这种介质：空气；或者水源（waterSource，要给 states）。"""
+    if medium == WATER:
+        return waterSource(cellName, states)
+    return medium == AIR and cellName == FarmEdits.AIR

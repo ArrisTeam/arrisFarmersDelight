@@ -864,7 +864,7 @@ if ext.hasCapability("crop_farming"):
 | --- | --- |
 | `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟：你找活时照这条判那一格，`harvest` 交出去之前门面也现读核对一遍）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
 | `seedPlanting(种子名)` | 这颗种子怎么种：`{"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}`；没人种的是 `None`。每次给新的字典、列表 |
-| `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`；种不下，或者放作物那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……），是 `False`、不响声。**不扣种子**、不发成就 |
+| `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水源）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`；种不下，或者放作物那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……），是 `False`、不响声。**不扣种子**、不发成就 |
 | `harvest(作物那一格, 维度, actorId=None, replant=True)` | 照玩家收的规矩收那一株熟作物，掉落物掉在世界里、声音照常；收了是 `True`。没熟、没人认的，打掉 / 摘的那一下没写进世界（引擎写方块答 `False`）的，是 `False`、什么都不动：不掉东西、不补种、不出稻草 |
 
 四个方法是一条分发：农夫乐事自己的作物是第一个处理者，登记进来的按登记先后排在后面。`matureState` / `seedPlanting` 按这个顺序问，第一个不是 `None` 的算数；
@@ -887,10 +887,13 @@ if ext.hasCapability("crop_farming"):
 | 种子 | 种成 | 土壤 `soils` | 介质 `medium` |
 | --- | --- | --- | --- |
 | `arris:cabbage_seeds`、`arris:tomato_seeds`、`arris:onion` | `arris:cabbages_stage0`、`arris:budding_tomatoes_stage0`、`arris:onions_stage0` | 原版耕地、沃土耕地（干、湿） | `"air"` |
-| `arris:rice` | `arris:rice_stage0` | 泥土类（泥土、草方块、灰化土、砂土、菌丝、缠根泥土、苔藓块、泥巴、沾泥的红树根、沃土）和三种耕地 | `"water"`：那一格要是 `minecraft:water`（同玩家拿稻米种的判法） |
+| `arris:rice` | `arris:rice_stage0` | 泥土类（泥土、草方块、灰化土、砂土、菌丝、缠根泥土、苔藓块、泥巴、沾泥的红树根、沃土）和三种耕地 | `"water"`：那一格要是水源——`minecraft:water`、方块状态 `liquid_depth` 是 0（同玩家拿稻米种的判法） |
 | 原版的小麦种子、甜菜种子、土豆、胡萝卜、火把花种子、南瓜种子、西瓜种子 | `arris:rich_soil_wheat0` 这一类沃土作物 | 只有沃土耕地（干、湿） | `"air"` |
 
 - 原版种子种在原版耕地上是原版作物，不归农夫乐事：`seedPlanting` 只答沃土耕地上的种法。同一颗种子你自己也会种的，按脚下的土壤选谁来种：土壤在 `soils` 里就交给 `plant`。
+- `"water"` 是水源（JE 的 `RiceBlock` 要那一格的流体是水、`getAmount() == 8`）：`minecraft:flowing_water`、`liquid_depth` 不是 0 的 `minecraft:water`
+  （流水、往下落的水）都不算，读不到方块状态当不是水源。你找活时照这条判那一格，`plant` 自己也现读核对。只在种下那一刻看：种下以后那一格的水
+  变成流水，稻苗照样活着（JE 的稻苗自己就报满格的水源）。
 - `plant` 只管世界：放下作物（同玩家种的不通知邻居；稻苗是含水的方块，种进水里水还在），在作物那一格底下响 `dig.grass`。扣种子是你的事：
   先 `simulate=True` 问一次，种得下再扣种子、真种，真种没成（`False`：比如那一格写不上）把种子退回去。
 - 打掉写进世界了就算收了：补种、熟稻穗下半回到稻苗是打掉以后的事，它们没写上也答 `True`（那一格是空气，东西已经掉了）。
@@ -915,7 +918,8 @@ if ext.hasCapability("crop_farming"):
 
 - 门面替你把参数规整好再交给你：名字是 `str`、坐标是整数元组、维度是整数、`actorId` 是字符串或 `None`、`replant` / `simulate` 是布尔。
 - `matureState` 答 `{"state": None, "value": None}`（熟不熟看方块名）或 `{"state": 状态名, "value": 最小值}`（有限的数），两个键都要写：
-  `{}`、少一个键是写法不对，不是"熟了"；`seedPlanting` 答 `{"crop", "soils", "medium"}`，`soils` 不能空、`medium` 是 `"air"` 或 `"water"`。
+  `{}`、少一个键是写法不对，不是"熟了"；`seedPlanting` 答 `{"crop", "soils", "medium"}`，`soils` 不能空、`medium` 是 `"air"` 或 `"water"`
+  （`"water"` 是水源，调用方照上面那条判，你的 `plant` 也照它核对）。
   写法不对的答案当你不认识，日志里打一次。
 - `plant` / `harvest` 答布尔：`True` 是成了，`False`（或 `None`）是没成；别的写法（字符串 `"false"`、`1`……）当没成，日志里打一次。
 - `harvest` 只在那一格的方块你的 `matureState` 答了熟时才调到你：写了状态名的，门面先现读那一格的方块状态，状态值 ≥ 最小值才调

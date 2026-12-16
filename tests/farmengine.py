@@ -19,6 +19,8 @@ _DEFAULT_STATES = {
     "minecraft:farmland": {"moisturized_amount": 0},
     "arris:brown_mushroom_colony": {"arris:growth": 0},
     "arris:red_mushroom_colony": {"arris:growth": 0},
+    # 引擎的水一定带 liquid_depth：SetBlockNew 放 aux 0 的 minecraft:water 读回 0（水源，2026-12-10 实机）；流水 put 时另给 liquid_depth
+    "minecraft:water": {"liquid_depth": 0},
 }
 
 
