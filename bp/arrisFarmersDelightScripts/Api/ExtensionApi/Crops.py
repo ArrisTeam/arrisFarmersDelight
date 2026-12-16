@@ -1,0 +1,188 @@
+# -*- coding: utf-8 -*-
+"""Crops - 门面上的作物接口 ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获；下游模组能登记自己的作物（双端，不碰引擎）
+
+给替玩家种地的模组用（车万女仆的种田模式……；docs/EXTENSION-API.md「作物：ext.crops」）：
+    matureState(方块名)                                  熟了、该收的作物：{"state": None 或状态名, "value": None 或最小值}；别的是 None
+    seedPlanting(种子名)                                 {"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}；没人种的是 None
+    plant(种子名, 作物那一格, 维度, simulate=False)       照玩家种的规矩种下，不扣种子；种下了（simulate：种得下）是 True
+    harvest(作物那一格, 维度, actorId=None, replant=True)  照玩家收的规矩收，掉落物掉在世界里；收了是 True
+    registerHandler(处理者)                               下游登记自己的作物（能力 crop_handlers）：{"ok", "error"}
+四个方法是一条分发：处理者是带上面同样四个方法（签名、返回值、语义都一样，不认识的答 None / False）的对象。农夫乐事自己的作物是第一个处理者
+（服务端模块 Server/ExtensionCrops 被 ModServer 导入时交进来：provide(own=…, nameAt=…)，不等 LoadServerAddonScriptsAfter），
+下游登记的按登记先后排在后面。matureState / seedPlanting 按这个顺序问、第一个不是 None 的算数；plant 交给第一个认这颗种子的
+（它的 seedPlanting 不是 None）、harvest 交给第一个认那一格方块的（它的 matureState 不是 None），由它说成没成，不再往后问。
+处理者抛了异常、答案写法不对：接住、只打一次、当它不认识。只在服务端（能力 crop_farming）：客户端一律 None / False、登记答 server_only，不抛；
+农夫乐事那一半交进来之前四个方法也答 None / False。参数写法不对（名字不是 "ns:name"、坐标不是三个数、维度不是整数）同样。
+"""
+import math
+import traceback
+
+from ...Shared.Rules.RecipeJson import text
+from ...Shared.Rules.TableWire import INT_TYPES, TEXT, isInt
+
+METHODS = ("matureState", "seedPlanting", "plant", "harvest")
+MEDIA = ("air", "water")
+_services = {}                 # 服务端入口交进来的：{"own": 农夫乐事自己的处理者, "nameAt": nameAt(坐标, 维度) -> 方块名}
+_handlers = []                 # registerHandler 登记的下游处理者（按登记的先后，同一个对象不重复）
+_reported = set()              # 出过错的 (处理者, 方法, 哪种错)：同一个只打一次
+
+
+def provide(**services):
+    """服务端模块（Server/ExtensionCrops.py）被导入时交进来：own=农夫乐事自己的处理者、nameAt=读方块名的函数。"""
+    _services.update(services)
+
+
+def _answer(ok, error):
+    return {"ok": ok, "error": error}
+
+
+def _name(value):
+    """"ns:name" 的方块 / 物品名（py2 的 unicode 换成 str）；写法不对是 None。"""
+    value = text(value)
+    if not isinstance(value, str) or value.count(":") != 1 or " " in value or not all(value.split(":")):
+        return None
+    return value
+
+
+def _pos(value):
+    """三个数的坐标 → 整数元组（小数往下取整，同方块坐标）；写法不对是 None。"""
+    if not isinstance(value, (tuple, list)) or len(value) != 3:
+        return None
+    cells = []
+    for part in value:
+        if isInt(part):
+            cells.append(int(part))
+        elif isinstance(part, float) and not (math.isnan(part) or math.isinf(part)):
+            cells.append(int(math.floor(part)))
+        else:
+            return None
+    return tuple(cells)
+
+
+def _report(owner, method, kind, message):
+    """同一个处理者的同一个方法、同一种错只打一次（kind 是 "raised" 时带调用栈）。"""
+    key = (id(owner), method, kind)
+    if key in _reported:
+        return
+    _reported.add(key)
+    print("[arrisFarmersDelight] 新联动接口：ext.crops 里 %r 的 %s %s（当它不认识，之后再这样不再打印）" % (owner, method, message))
+    if kind == "raised":
+        traceback.print_exc()
+
+
+def _ask(handler, method, *args):
+    """调一个处理者的方法；抛了异常接住、只打一次调用栈，当它不认识（None）：下游的错不连累农夫乐事和调用的模组。"""
+    try:
+        return getattr(handler, method)(*args)
+    except Exception:  # noqa: BLE001 - 处理者（多半是别的模组的）出错不能拖垮分发
+        _report(handler, method, "raised", "出错")
+        return None
+
+
+def _blockAt(pos, dimensionId):
+    """那一格的方块名（农夫乐事交进来的 nameAt 读）；读出错打一次调用栈、当读不到（None）。"""
+    reader = _services["nameAt"]
+    try:
+        return _name(reader(pos, dimensionId))
+    except Exception:  # noqa: BLE001 - 读世界出错：这一次当作没有作物
+        _report(reader, "nameAt", "raised", "出错")
+        return None
+
+
+def _number(value):
+    return isinstance(value, INT_TYPES + (float,)) and not isinstance(value, bool)
+
+
+def _mature(handler, answer):
+    """matureState 的答案规整成新字典 {"state", "value"}：两个都是 None（熟不熟看方块名），或者状态名 + 最小值。不认识、写法不对是 None。"""
+    if answer is None:
+        return None
+    if isinstance(answer, dict):
+        state, value = text(answer.get("state")), answer.get("value")
+        if (state is None and value is None) or (isinstance(state, str) and state and _number(value)):
+            return {"state": state, "value": value}
+    _report(handler, "matureState", "bad", "答的不是 {\"state\", \"value\"}：%r" % (answer,))
+    return None
+
+
+def _planting(handler, answer):
+    """seedPlanting 的答案规整成新字典 {"crop", "soils": [...], "medium"}。不认识、写法不对是 None。"""
+    if answer is None:
+        return None
+    if isinstance(answer, dict):
+        crop, soils, medium = _name(answer.get("crop")), answer.get("soils"), text(answer.get("medium"))
+        if isinstance(soils, (set, frozenset)):
+            soils = sorted(soils)
+        names = [_name(soil) for soil in soils] if isinstance(soils, (list, tuple)) else []
+        if crop is not None and medium in MEDIA and names and None not in names:
+            return {"crop": crop, "soils": names, "medium": medium}
+    _report(handler, "seedPlanting", "bad", "答的不是 {\"crop\", \"soils\", \"medium\"}：%r" % (answer,))
+    return None
+
+
+class Crops(object):
+    """一端的 ext.crops。"""
+
+    def __init__(self, side):
+        self._side = side
+
+    def _live(self):
+        """在服务端、农夫乐事那一半已经交进来了。"""
+        return self._side == "server" and "own" in _services and "nameAt" in _services
+
+    @staticmethod
+    def _chain():
+        """问的顺序：农夫乐事自己的处理者，再是下游按登记先后的。"""
+        return [_services["own"]] + list(_handlers)
+
+    def _owner(self, method, normalize, name):
+        """第一个对 name 给出（写法对的）答案的处理者和它的答案；都不认识是 (None, None)。"""
+        for handler in self._chain():
+            found = normalize(handler, _ask(handler, method, name))
+            if found is not None:
+                return handler, found
+        return None, None
+
+    def matureState(self, blockName):
+        """熟了、该收的作物：{"state": None, "value": None}——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块）；下游的作物要看
+        方块状态时 state 写状态名、value 写最小值（状态 ≥ value 算熟）。没熟、没人收、写法不对是 None。每次给一个新字典。"""
+        name = _name(blockName) if self._live() else None
+        return self._owner("matureState", _mature, name)[1] if name is not None else None
+
+    def seedPlanting(self, seedName):
+        """这颗种子怎么种：{"crop": 缺省种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}（稻米种在水里）；
+        农夫乐事答原版种子时只答沃土耕地上的种法（原版耕地上的原版作物不归它）；没人种的是 None。每次给新的字典、列表。"""
+        name = _name(seedName) if self._live() else None
+        return self._owner("seedPlanting", _planting, name)[1] if name is not None else None
+
+    def plant(self, seedName, blockPos, dimensionId, simulate=False):
+        """在 blockPos（作物那一格）照玩家种的规矩种下：交给第一个认这颗种子的处理者，由它判土壤、介质、亮度、种成什么。
+        不扣种子、不发成就，扣种子是调用方的事。simulate 为真时只看种不种得下、不动世界。"""
+        name, pos = _name(seedName), _pos(blockPos)
+        if not self._live() or name is None or pos is None or not isInt(dimensionId):
+            return False
+        handler = self._owner("seedPlanting", _planting, name)[0]
+        return handler is not None and bool(_ask(handler, "plant", name, pos, dimensionId, bool(simulate)))
+
+    def harvest(self, blockPos, dimensionId, actorId=None, replant=True):
+        """收 blockPos 那一株熟作物：交给第一个认那一格方块的处理者（它的 matureState 不是 None），照玩家收的规矩收。农夫乐事自己的：
+        番茄照右键摘、稻穗照打掉上半（下半回到成熟的稻苗）、卷心菜 / 洋葱 / 沃土上的原版作物照打掉的掉落，replant 为真时原地种回第 0 阶；
+        actorId（谁收的，可以不给）主手拿着刀时照玩家拿刀收。没熟、没人认的返回 False、什么都不动。不查领地，不发成就。"""
+        pos = _pos(blockPos)
+        if not self._live() or pos is None or not isInt(dimensionId):
+            return False
+        name = _blockAt(pos, dimensionId)
+        handler = self._owner("matureState", _mature, name)[0] if name is not None else None
+        actor = text(actorId) if isinstance(actorId, TEXT) else None
+        return handler is not None and bool(_ask(handler, "harvest", pos, dimensionId, actor, bool(replant)))
+
+    def registerHandler(self, handler):
+        """登记下游的处理者（能力 crop_handlers）：带 matureState / seedPlanting / plant / harvest 四个方法的对象，排在农夫乐事自己的和先登记的
+        后面；同一个对象再登记不重复加，照样 ok。返回 {"ok", "error"}：缺方法 invalid_handler，客户端 server_only。"""
+        if self._side != "server":
+            return _answer(False, "server_only")
+        if not all(callable(getattr(handler, method, None)) for method in METHODS):
+            return _answer(False, "invalid_handler")
+        if handler is not _services.get("own") and not any(handler is known for known in _handlers):
+            _handlers.append(handler)
+        return _answer(True, None)

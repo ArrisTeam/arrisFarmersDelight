@@ -53,7 +53,9 @@ SERVER_CAPABILITIES = frozenset([
     "stoves",                    # ext.registerStove（点着的炉灶方块）
     "compostables",              # ext.registerCompostable
     "item_tags",                 # ext.tags（标签的只读查询、词表的名字常量）
-] + (["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）
+    "crop_farming",              # ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获（替玩家种地的模组用）
+    "crop_handlers",             # ext.crops.registerHandler：下游登记自己的作物（排在农夫乐事自己的后面）
+] +(["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）
 CLIENT_CAPABILITIES = frozenset([
     "recipe_queries",            # 客户端读的是表同步过来的那一份
     "cooking_match",

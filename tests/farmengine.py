@@ -127,11 +127,22 @@ class _BlockInfo(object):
 
 
 class _Item(object):
-    def __init__(self, level):
+    def __init__(self, level, entityId=None):
         self.level = level
+        self.entityId = entityId
 
     def GetItemBasicInfo(self, itemName, auxValue=0, isEnchanted=False):
         return {"itemName": itemName, "maxDurability": self.level.maxDurability.get(itemName, 0)}
+
+    def GetEntityItem(self, posType, slotPos=0, getUserData=False):
+        """实体（玩家、生物）身上的东西：只做主手（ItemPosType.CARRIED），读 level.hands（和 GetCarriedItem 同一份）。"""
+        item = self.level.hands.get(self.entityId) if posType == ItemPosType.CARRIED else None
+        return dict(item) if item else None
+
+
+class ItemPosType(object):
+    """引擎的 ItemPosType（Helpers/Engine 交出去的那一个）：背包 0、副手 1、主手 2、盔甲 3。"""
+    INVENTORY, OFFHAND, CARRIED, ARMOR = 0, 1, 2, 3
 
 
 class _BlockState(object):
@@ -238,8 +249,8 @@ class _CompFactory(object):
     def CreateActorMotion(self, entityId):
         return _Actor(self.level, entityId)
 
-    def CreateItem(self, levelId):
-        return _Item(self.level)
+    def CreateItem(self, entityId):
+        return _Item(self.level, entityId)
 
 
 def install(level):
@@ -251,6 +262,7 @@ def install(level):
     engine = types.ModuleType(PACKAGE + ".Engine")
     engine.compFactory = factory
     engine.levelId = "level"
+    engine.ItemPosType = ItemPosType
 
     class System(object):
         @staticmethod

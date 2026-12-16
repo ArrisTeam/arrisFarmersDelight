@@ -208,6 +208,8 @@ except Exception:
 | `compostables` | 服务端 | `ext.registerCompostable`（§6） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
+| `crop_farming` | 服务端 | `ext.crops`：作物熟没熟、种子怎么种，照玩家的规矩种下、收获（§12） |
+| `crop_handlers` | 服务端 | `ext.crops.registerHandler`：下游登记自己的作物，`ext.crops` 问完农夫乐事自己的再问它（§12.1） |
 
 ---
 
@@ -218,7 +220,7 @@ except Exception:
 
 | 错误码 | 什么时候 | 另带的键 |
 | --- | --- | --- |
-| `server_only` | 在客户端调了登记、删除、`syncToClients`、`onRecipesChanged` | |
+| `server_only` | 在客户端调了登记、删除、`syncToClients`、`onRecipesChanged`、`ext.crops.registerHandler` | |
 | `invalid_id` | 配方 ID 不是 `命名空间:路径` 的写法 | |
 | `reserved_namespace` | ID 是 `legacy:`，或者是 `farmersdelight:` 却不是覆盖农夫乐事已有的配方 | |
 | `invalid_recipe` | 配方的格式不对 | `message`：哪里不对 |
@@ -227,7 +229,7 @@ except Exception:
 | `input_mismatch` | 用农夫乐事自带的砧板 / 营火配方的 ID 登记（覆盖，或删掉以后加回来）时，原料不是这个 ID 原来的那一样 | |
 | `input_taken` | 砧板 / 营火：这样原料已经有一条别的 ID 的配方（一样原料只有一条） | `by`：占着它的配方 ID |
 | `not_found` | 删除时没有这个 ID（或者已经删了） | |
-| `invalid_handler` | `onRecipesChanged` 给的不是函数 | |
+| `invalid_handler` | `onRecipesChanged` 给的不是函数；`ext.crops.registerHandler` 给的对象缺 §12 的四个方法 | |
 | `invalid_recipe_types` | `syncToClients` 给的类型不认识 | |
 | `invalid_name` | §6 的登记口：名字不是 `命名空间:名字`（或 aux 不对） | |
 | `invalid_chance` | `registerCompostable` 的概率不在 (0, 100] 里 | |
@@ -551,3 +553,121 @@ def register(ext):
 | `removeRecipe` 返回布尔，`removeAllOfType` | `removeRecipe` 返回回答字典；没有 `removeAllOfType` | 厨锅删了留墓碑（§5.6） |
 | 客户端调 `ext.recipes` 的任何方法抛 `RuntimeError` | 客户端能查；登记类的答 `server_only`，不抛 | 两端可以共用一份登记代码（§4） |
 | `syncToClients(类型, ID)`、`onRecipesChanged(handler)` | 一样 | 不调也会在 5 秒内补发（§5.8） |
+
+---
+
+## 12. 作物：ext.crops（服务端）
+
+给替玩家种地的模组用（车万女仆的种田模式就靠它收、种农夫乐事的作物）：作物哪一阶算熟、种子怎么种，以及照玩家的规矩种下、收获。
+能力 `crop_farming`，只在服务端；客户端的 `ext.crops` 四个方法一律答 `None` / `False`、`registerHandler` 答 `server_only`，不抛。
+别的模组能把自己的作物登记进来（§12.1，能力 `crop_handlers`）：调用方照样只问 `ext.crops`，登记进来的作物自动就能收能种。
+
+```python
+if ext.hasCapability("crop_farming"):
+    crops = ext.crops
+    crops.matureState("arris:cabbages_stage7")                          # {"state": None, "value": None}：熟了、该收
+    crops.seedPlanting("arris:rice")                                    # {"crop": "arris:rice_stage0", "soils": [...], "medium": "water"}
+    crops.plant("arris:rice", (x, y, z), dimensionId, simulate=True)    # (x, y, z) 是作物那一格：种得下是 True（不动世界）
+    crops.harvest((x, y, z), dimensionId, actorId=maidId)               # 收了是 True
+```
+
+| 方法 | 做什么 |
+| --- | --- |
+| `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
+| `seedPlanting(种子名)` | 这颗种子怎么种：`{"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}`；没人种的是 `None`。每次给新的字典、列表 |
+| `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`。**不扣种子**、不发成就 |
+| `harvest(作物那一格, 维度, actorId=None, replant=True)` | 照玩家收的规矩收那一株熟作物，掉落物掉在世界里、声音照常；收了是 `True`，没熟、没人认的是 `False`、什么都不动 |
+
+四个方法是一条分发：农夫乐事自己的作物是第一个处理者，登记进来的按登记先后排在后面。`matureState` / `seedPlanting` 按这个顺序问，第一个不是 `None` 的算数；
+`plant` 交给第一个认这颗种子的处理者（它的 `seedPlanting` 不是 `None`），`harvest` 交给第一个认那一格方块的（它的 `matureState` 不是 `None`），
+由它说成没成，不再往后问。所以一颗种子、一种方块只归一个处理者：农夫乐事自己的（下面两张表）登记进来的抢不走。
+
+农夫乐事自己的作物，哪些、怎么收：
+
+| 熟了的方块 | 收法 | 收完 |
+| --- | --- | --- |
+| `arris:cabbages_stage7`、`arris:onions_stage3`，沃土耕地上的 `arris:rich_soil_wheat7`、`arris:rich_soil_beetroot3`、`arris:rich_soil_carrots3`、`arris:rich_soil_potatoes3` | 打掉，照战利品表掉东西 | `replant` 为真时原地种回这一族的第 0 阶（`arris:cabbages_stage0`……），为假时是空气 |
+| `arris:budding_tomatoes_stage6`（地上那株）、`arris:tomatoes_vine_stage3`（绳上的藤，可能在地上那株头顶 1–3 格） | 照玩家右键摘：掉 1–2 个番茄、5% 再掉一个烂番茄，响摘番茄的声音 | 地上那株退回 `arris:budding_tomatoes_stage3`、藤退回 `arris:tomatoes_vine_stage0`，株子留着；`replant` 不管 |
+| `arris:rice_upper_crop_stage3`（熟稻穗，稻苗上面那一格） | 打掉，照战利品表掉稻穗 | 下半从 `arris:rice_supporting` 当场回到 `arris:rice_stage3`，过一阵再长穗：不用补种，`replant` 不管 |
+
+- `actorId`（谁收的：玩家、女仆这类生物都行，可以不给）主手拿着刀时照玩家拿刀收：熟稻穗掉稻米、不掉稻穗；熟稻穗和沃土上的熟小麦另掉稻草（JE 的 `straw_from_*`）。摘番茄不算打掉，拿刀也不出稻草。
+- 不收的：开了花的火把花（JE 里是花，不是作物）、南瓜 / 西瓜茎（结的瓜是原版方块）、蘑菇菌落、野生作物（JE 的车万女仆也不收）。原版作物（`minecraft:wheat`……）不归农夫乐事。
+
+农夫乐事自己的种子怎么种：
+
+| 种子 | 种成 | 土壤 `soils` | 介质 `medium` |
+| --- | --- | --- | --- |
+| `arris:cabbage_seeds`、`arris:tomato_seeds`、`arris:onion` | `arris:cabbages_stage0`、`arris:budding_tomatoes_stage0`、`arris:onions_stage0` | 原版耕地、沃土耕地（干、湿） | `"air"` |
+| `arris:rice` | `arris:rice_stage0` | 泥土类（泥土、草方块、灰化土、砂土、菌丝、缠根泥土、苔藓块、泥巴、沾泥的红树根、沃土）和三种耕地 | `"water"`：那一格要是 `minecraft:water`（同玩家拿稻米种的判法） |
+| 原版的小麦种子、甜菜种子、土豆、胡萝卜、火把花种子、南瓜种子、西瓜种子 | `arris:rich_soil_wheat0` 这一类沃土作物 | 只有沃土耕地（干、湿） | `"air"` |
+
+- 原版种子种在原版耕地上是原版作物，不归农夫乐事：`seedPlanting` 只答沃土耕地上的种法。同一颗种子你自己也会种的，按脚下的土壤选谁来种：土壤在 `soils` 里就交给 `plant`。
+- `plant` 只管世界：放下作物（同玩家种的不通知邻居；稻苗是含水的方块，种进水里水还在），在作物那一格底下响 `dig.grass`。扣种子是你的事：
+  先 `simulate=True` 问一次，种得下再扣种子、真种，真种没成把种子退回去。
+
+约定：
+
+- 位置一律是作物那一格的方块坐标（三个数，小数往下取整），维度是整数；写法不对返回 `None` / `False`，不抛。
+- 不查领地、冒险模式这些，调用方自己判；不发成就（农夫乐事的成就是玩家做的事）。
+- 农夫乐事的服务端一导入就接上自己的那一半，不等 `LoadServerAddonScriptsAfter`：什么时候拿到 `ext` 都能用；接上之前四个方法答 `None` / `False`。
+- 处理者（农夫乐事自己的、登记进来的）抛了异常、答案写法不对：接住、日志里只打一次，当它不认识（`plant` / `harvest` 答 `False`），不连累你。
+- 下游往兼容入口的 `cropsDict` 里加的作物不在这里：要让替玩家种地的模组收、种你的作物，照 §12.1 登记处理者。
+
+### 12.1 登记自己的作物（能力 `crop_handlers`）
+
+`ext.crops.registerHandler(处理者)`：处理者是带 `matureState` / `seedPlanting` / `plant` / `harvest` 四个方法的对象（类的实例、模块都行），
+签名、返回值、语义和上面 `ext.crops` 的一模一样，**不认识的方块 / 种子答 `None` / `False`**（别抛异常，也别答别人的作物）。
+返回 `{"ok": bool, "error": 错误码或 None}`：缺方法是 `invalid_handler`，在客户端调是 `server_only`；同一个对象再登记不重复加，照样 `ok`。没有注销，登记一次管整局。
+
+- 门面替你把参数规整好再交给你：名字是 `str`、坐标是整数元组、维度是整数、`actorId` 是字符串或 `None`、`replant` / `simulate` 是布尔。
+- `matureState` 答 `{"state": None, "value": None}`（熟不熟看方块名）或 `{"state": 状态名, "value": 最小值}`；`seedPlanting` 答 `{"crop", "soils", "medium"}`，
+  `soils` 不能空、`medium` 是 `"air"` 或 `"water"`。写法不对的答案当你不认识，日志里打一次。
+- `harvest` 只在那一格的方块你的 `matureState` 答了熟时才调到你；`plant` 只在你的 `seedPlanting` 认这颗种子时才调到你。两格高的作物在 `plant` / `harvest` 里
+  自己处理上下两格，调用方只知道"那一格"。
+- 规矩照玩家在你的模组里种、收的样子（亮度、土壤、介质、掉落、声音、收完退回哪一阶）；不扣种子（调用方扣）、不发成就、不查领地。
+
+```python
+# 服务端：在 ready 事件里登记（例子是两格高的玉米，熟了的是上半那一格）
+import mod.server.extraServerApi as serverApi
+
+_blocks = serverApi.GetEngineCompFactory().CreateBlockInfo(serverApi.GetLevelId())
+
+
+def _name(pos, dimensionId):
+    block = _blocks.GetBlockNew(pos, dimensionId)
+    return block["name"] if block else None
+
+
+class CornCrops(object):
+    def matureState(self, blockName):
+        return {"state": None, "value": None} if blockName == "mymod:corn_upper_ripe" else None
+
+    def seedPlanting(self, seedName):
+        if seedName == "mymod:corn_seeds":
+            return {"crop": "mymod:corn_lower0", "soils": ["minecraft:farmland"], "medium": "air"}
+        return None
+
+    def plant(self, seedName, pos, dimensionId, simulate=False):
+        """pos 是下半那一格：下面是耕地、这一格和上面一格都空着才种得下（上半等长到那一阶再长出来）。"""
+        above = (pos[0], pos[1] + 1, pos[2])
+        if seedName != "mymod:corn_seeds" or _name((pos[0], pos[1] - 1, pos[2]), dimensionId) != "minecraft:farmland" \
+                or _name(pos, dimensionId) != "minecraft:air" or _name(above, dimensionId) != "minecraft:air":
+            return False
+        if not simulate:
+            _blocks.SetBlockNew(pos, {"name": "mymod:corn_lower0", "aux": 0}, 0, dimensionId)
+        return True
+
+    def harvest(self, pos, dimensionId, actorId=None, replant=True):
+        """pos 是熟了的上半：打掉它（照战利品表掉玉米），下半退回还在长的那一阶；replant 为假时下半也拆掉。"""
+        if _name(pos, dimensionId) != "mymod:corn_upper_ripe":
+            return False
+        below = (pos[0], pos[1] - 1, pos[2])
+        _blocks.SetBlockNew(pos, {"name": "minecraft:air", "aux": 0}, 1, dimensionId)
+        _blocks.SetBlockNew(below, {"name": "mymod:corn_lower3" if replant else "minecraft:air", "aux": 0}, 0, dimensionId)
+        return True
+
+
+def register(ext):
+    if ext.hasCapability("crop_handlers"):
+        ext.crops.registerHandler(CornCrops())
+```

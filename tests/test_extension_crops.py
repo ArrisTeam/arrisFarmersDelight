@@ -1,0 +1,484 @@
+# -*- coding: utf-8 -*-
+# runner: both
+"""新联动接口的作物 ext.crops（Api/ExtensionApi/Crops.py；服务端实现 Server/ExtensionCrops.py；表在 Shared/Rules/CropPlanting、CropHarvest）。
+
+- 表：熟了该收的是哪几阶、怎么收、种回 / 退回哪一阶（对着 CropGrowth 的阶段表和方块定义）；种子种在什么地上、种成什么、介质；
+  玩家种（Server/Crops、RichSoil）读的就是这几张表（同一个对象）；
+- 门面：服务端有 ext.crops 和能力 crop_farming；客户端、实现还没交进来时四个方法都答 None / False、不抛；参数写法不对也是；
+  实现出错接住、只打一次调用栈；
+- 假引擎（tests/farmengine.py）里真跑一遍：照玩家的规矩种（土壤、介质、亮度、模拟不动世界）、收（打掉 + 种回、右键摘番茄连同头顶的藤、
+  熟稻穗打掉以后下半回到成熟的稻苗、拿刀收的稻米和稻草、没熟的不动）；
+- 接线：ModServer 导入 ExtensionCrops，它导入时就把实现交给门面（不等 LoadServerAddonScriptsAfter）。
+"""
+from __future__ import print_function
+
+import io
+import os
+import random
+import re
+import sys
+
+import blockkit
+import fdtest
+import farmengine
+import modserverkit
+from farmkit import ScriptRng
+
+LEVEL = farmengine.Level()
+farmengine.install(LEVEL)
+
+Crops = fdtest.load("Server.Crops")
+RichSoil = fdtest.load("Server.RichSoil")
+ExtensionCrops = fdtest.load("Server.ExtensionCrops")
+CropsApi = fdtest.load("Api.ExtensionApi.Crops")
+Events = fdtest.load("Api.ExtensionApi.Events")
+Facade = fdtest.load("Api.ExtensionApi.Facade")
+CropHarvest = fdtest.load("Shared.Rules.CropHarvest")
+CropPlanting = fdtest.load("Shared.Rules.CropPlanting")
+CropGrowth = fdtest.load("Shared.Rules.CropGrowth")
+SERVER, CLIENT = Facade.getExtensionApi("server"), Facade.getExtensionApi("client")
+CROPS = SERVER.crops
+FARMLAND, RICH, RICH_MOIST = "minecraft:farmland", "arris:rich_soil_farmland", "arris:rich_soil_farmland_moist"
+MIDNIGHT = 18000
+SCRIPTS = os.path.join(fdtest.BP, fdtest.SCRIPTS)
+
+try:
+    _UNICODE = unicode  # noqa: F821 - py2
+except NameError:
+    _UNICODE = str
+
+
+class _Capture(object):
+    """临时顶替 sys.stdout / sys.stderr，收下打印的东西。"""
+
+    def __init__(self):
+        self.parts = []
+        self.saved = None
+
+    def write(self, value):
+        if str is bytes and isinstance(value, _UNICODE):
+            value = value.encode("utf-8")
+        self.parts.append(value)
+
+    def flush(self):
+        pass
+
+    def __enter__(self):
+        self.saved = (sys.stdout, sys.stderr)
+        sys.stdout = sys.stderr = self
+        return self
+
+    def __exit__(self, *exc):
+        sys.stdout, sys.stderr = self.saved
+        return False
+
+    def text(self):
+        return "".join(self.parts)
+
+
+def _fresh():
+    LEVEL.__init__()
+    return LEVEL
+
+
+def _source(*parts):
+    with io.open(os.path.join(SCRIPTS, *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+# ---------------- 表 ----------------
+
+def testTheHarvestTable():
+    expected = {
+        "arris:cabbages_stage7": ("break", "arris:cabbages_stage0"),
+        "arris:onions_stage3": ("break", "arris:onions_stage0"),
+        "arris:rich_soil_wheat7": ("break", "arris:rich_soil_wheat0"),
+        "arris:rich_soil_beetroot3": ("break", "arris:rich_soil_beetroot0"),
+        "arris:rich_soil_carrots3": ("break", "arris:rich_soil_carrots0"),
+        "arris:rich_soil_potatoes3": ("break", "arris:rich_soil_potatoes0"),
+        "arris:budding_tomatoes_stage6": ("pick", "arris:budding_tomatoes_stage3"),
+        "arris:tomatoes_vine_stage3": ("pick", "arris:tomatoes_vine_stage0"),
+        "arris:rice_upper_crop_stage3": ("panicle", None),
+    }
+    assert CropHarvest.HARVESTS == expected, CropHarvest.HARVESTS
+    defined = blockkit.blockDefinitions()
+    for name, (kind, after) in expected.items():
+        prefix, stage = CropGrowth.splitStage(name)
+        assert stage == CropGrowth.lastStage(prefix), "熟的是这一族的最后一阶：%s" % name
+        assert name in defined and (after is None or after in defined), name
+        if kind == "break":
+            assert CropGrowth.splitStage(after) == (prefix, 0), "种回这一族的第 0 阶：%s" % name
+    assert CropHarvest.PANICLE_BASE == ("arris:rice_supporting", "arris:rice_stage3")
+    for name in ("arris:cabbages_stage6", "arris:rich_soil_torchflower2", "arris:rich_soil_pumpkin_stem7", "arris:rich_soil_attached_melon_stem_east",
+                 "arris:rice_stage3", "arris:rice_supporting", "arris:brown_mushroom_colony", "arris:wild_cabbages", "arris:tomatoes_vine_stage2",
+                 "arris:budding_tomatoes_stage5", "minecraft:wheat", "minecraft:air"):
+        assert CropHarvest.harvestOf(name) is None, name
+
+
+def testThePlantingTableIsWhatPlayersPlantBy():
+    assert Crops.SEED_CROPS is CropPlanting.SEED_CROPS and Crops.SEED_GROUND is CropPlanting.FARMLANDS, "玩家拿种子种（引擎）读同一张表"
+    assert Crops._RICE_GROUND is CropPlanting.RICE_GROUND and RichSoil.SEEDS is CropPlanting.RICH_SOIL_SEEDS, "种稻、沃土耕地上种原版种子也是"
+    assert CropPlanting.plantingOf("arris:cabbage_seeds") == ("arris:cabbages_stage0", CropPlanting.FARMLANDS, "air")
+    assert CropPlanting.plantingOf("arris:rice") == ("arris:rice_stage0", CropPlanting.RICE_GROUND, "water")
+    assert CropPlanting.plantingOf("minecraft:wheat_seeds") == ("arris:rich_soil_wheat0", (RICH, RICH_MOIST), "air")
+    assert CropPlanting.plantingOf("minecraft:diamond") is None and CropPlanting.plantingOf("arris:cabbage") is None
+    assert CropPlanting.cropAt("minecraft:wheat_seeds", FARMLAND) is None, "原版耕地上的原版作物不归农夫乐事"
+    assert CropPlanting.cropAt("arris:tomato_seeds", RICH) == "arris:budding_tomatoes_stage0"
+    defined = blockkit.blockDefinitions()
+    seeds = list(CropPlanting.SEED_CROPS) + [CropPlanting.RICE_SEED] + list(CropPlanting.RICH_SOIL_SEEDS)
+    assert all(CropPlanting.plantingOf(seed)[0] in defined for seed in seeds), "种成的都是农夫乐事的方块"
+    assert CropPlanting.holds("air", "minecraft:air") and CropPlanting.holds("water", "minecraft:water")
+    assert not CropPlanting.holds("water", "minecraft:flowing_water") and not CropPlanting.holds("air", "minecraft:water"), "照玩家种稻：只认 minecraft:water"
+
+
+# ---------------- 门面 ----------------
+
+def testOnlyTheServerHasItAndTheCapabilityIsServerOnly():
+    assert "crop_farming" in Events.SERVER_CAPABILITIES and "crop_farming" not in Events.CLIENT_CAPABILITIES
+    assert SERVER.hasCapability("crop_farming") and not CLIENT.hasCapability("crop_farming")
+    assert SERVER.crops is CROPS and CLIENT.crops is not CROPS
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7")
+    client = CLIENT.crops
+    assert client.matureState("arris:cabbages_stage7") is None and client.seedPlanting("arris:cabbage_seeds") is None
+    assert client.plant("arris:cabbage_seeds", (0, 2, 0), 0) is False and client.harvest((0, 1, 0), 0) is False
+    assert level.setCalls == [] and level.entities == []
+
+
+def testNothingAnswersBeforeTheServerHandsItsImplementationIn():
+    saved = dict(CropsApi._services)
+    CropsApi._services.clear()
+    try:
+        _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7")
+        assert CROPS.matureState("arris:cabbages_stage7") is None and CROPS.seedPlanting("arris:cabbage_seeds") is None
+        assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0) is False and CROPS.harvest((0, 1, 0), 0) is False
+        assert LEVEL.setCalls == []
+    finally:
+        CropsApi._services.update(saved)
+
+
+def testTheAnswersAreFreshDictsAndTakeUnicode():
+    ripe = CROPS.matureState(u"arris:cabbages_stage7")
+    assert ripe == {"state": None, "value": None}
+    ripe["state"] = "x"
+    assert CROPS.matureState("arris:cabbages_stage7") == {"state": None, "value": None}, "每次给一个新字典"
+    for name in ("arris:cabbages_stage6", "minecraft:wheat", None, 3, "", "arris", "a:b:c", ["arris:cabbages_stage7"]):
+        assert CROPS.matureState(name) is None, name
+    rice = CROPS.seedPlanting(u"arris:rice")
+    assert rice == {"crop": "arris:rice_stage0", "soils": list(CropPlanting.RICE_GROUND), "medium": "water"}
+    rice["soils"].append("minecraft:stone")
+    assert "minecraft:stone" not in CROPS.seedPlanting("arris:rice")["soils"]
+    assert CROPS.seedPlanting("arris:onion") == {"crop": "arris:onions_stage0", "soils": list(CropPlanting.FARMLANDS), "medium": "air"}
+    assert CROPS.seedPlanting("minecraft:carrot") == {"crop": "arris:rich_soil_carrots0", "soils": [RICH, RICH_MOIST], "medium": "air"}
+    for name in ("minecraft:diamond", None, {"a": 1}):
+        assert CROPS.seedPlanting(name) is None, name
+
+
+def testBadArgumentsAreRefusedWithoutTouchingTheWorld():
+    level = _fresh().put((0, 0, 0), FARMLAND)
+    for args in ((None, (0, 1, 0), 0), ("arris:cabbage_seeds", (0, 1), 0), ("arris:cabbage_seeds", "0,1,0", 0),
+                 ("arris:cabbage_seeds", (0, True, 0), 0), ("arris:cabbage_seeds", (0, 1, 0), "0"), ("arris:cabbage_seeds", (0, float("nan"), 0), 0)):
+        assert CROPS.plant(*args) is False, args
+    assert level.nameAt((0, 1, 0)) == "minecraft:air" and level.setCalls == []
+    level.put((0, 1, 0), "arris:cabbages_stage7")
+    assert CROPS.harvest([0, 1], 0) is False and CROPS.harvest((0, 1, 0), None) is False and level.setCalls == []
+    assert CROPS.plant("arris:cabbage_seeds", [0.5, 2.9, 0.5], 0) is False, "小数往下取整：(0, 2, 0) 下面不是耕地"
+
+
+def testFarmersDelightsOwnErrorIsCaughtAndReportedOnce():
+    own = CropsApi._services["own"]
+
+    def broken(*args):
+        raise RuntimeError("boom")
+
+    own.harvest = broken                                         # 实例上的属性盖住类上的方法
+    try:
+        _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7")
+        with _Capture() as captured:
+            assert CROPS.harvest((0, 1, 0), 0) is False
+            assert CROPS.harvest((0, 1, 0), 0) is False
+        assert captured.text().count("RuntimeError: boom") == 1, captured.text()
+        assert LEVEL.nameAt((0, 1, 0)) == "arris:cabbages_stage7"
+    finally:
+        del own.harvest
+
+
+# ---------------- 下游登记的处理者 ----------------
+
+CORN_SEED, CORN_LOWER, CORN_UPPER, CORN_RIPE = "corn:seeds", "corn:lower", "corn:upper", "corn:upper_ripe"
+
+
+class _Corn(object):
+    """下游的两格高作物（像玉米乐事的玉米）：熟了的是上半那一格，收的时候上下两格一起处理；种的时候下半种在耕地上、上面一格要空着。"""
+
+    def __init__(self):
+        self.calls = []
+
+    def matureState(self, blockName):
+        return {"state": None, "value": None} if blockName == CORN_RIPE else None
+
+    def seedPlanting(self, seedName):
+        return {"crop": CORN_LOWER, "soils": [FARMLAND], "medium": "air"} if seedName == CORN_SEED else None
+
+    def plant(self, seedName, pos, dimensionId, simulate=False):
+        self.calls.append(("plant", seedName, pos, dimensionId, simulate))
+        above = (pos[0], pos[1] + 1, pos[2])
+        if LEVEL.nameAt((pos[0], pos[1] - 1, pos[2])) != FARMLAND or LEVEL.nameAt(pos) != "minecraft:air" or LEVEL.nameAt(above) != "minecraft:air":
+            return False
+        if not simulate:
+            LEVEL.put(pos, CORN_LOWER).put(above, CORN_UPPER)
+        return True
+
+    def harvest(self, pos, dimensionId, actorId=None, replant=True):
+        self.calls.append(("harvest", pos, dimensionId, actorId, replant))
+        if LEVEL.nameAt(pos) != CORN_RIPE:
+            return False
+        LEVEL.put(pos, CORN_UPPER if replant else "minecraft:air")
+        if not replant:
+            LEVEL.put((pos[0], pos[1] - 1, pos[2]), "minecraft:air")
+        return True
+
+
+class _Registered(object):
+    """with 块里登记的下游处理者，出来时去掉（_handlers 原地改回去）。"""
+
+    def __init__(self, *handlers):
+        self.handlers = handlers
+
+    def __enter__(self):
+        self.saved = list(CropsApi._handlers)
+        for handler in self.handlers:
+            assert CROPS.registerHandler(handler) == {"ok": True, "error": None}
+        return self
+
+    def __exit__(self, *exc):
+        CropsApi._handlers[:] = self.saved
+        return False
+
+
+BERRY_PLANTING = {"crop": "x:berry0", "soils": [FARMLAND], "medium": "air"}
+
+
+class _Claims(object):
+    """认几个名字的处理者：names 里的方块 matureState 答 mature、种子 seedPlanting 答 planting（给 None 就是不认），
+    plant / harvest 记下被调、答 result。"""
+
+    def __init__(self, names, mature=None, planting=None, result=True):
+        self.names, self.mature, self.planting, self.result, self.calls = names, mature, planting, result, []
+
+    def matureState(self, blockName):
+        return dict(self.mature) if blockName in self.names and self.mature is not None else None
+
+    def seedPlanting(self, seedName):
+        return dict(self.planting) if seedName in self.names and self.planting is not None else None
+
+    def plant(self, *args):
+        self.calls.append(("plant",) + args)
+        return self.result
+
+    def harvest(self, *args):
+        self.calls.append(("harvest",) + args)
+        return self.result
+
+
+def testADownstreamCropIsAskedAfterFarmersDelightAndHarvestedByItsOwnHandler():
+    corn = _Corn()
+    level = _fresh().put((0, 0, 0), FARMLAND).put((2, 0, 0), FARMLAND).put((2, 1, 0), CORN_LOWER).put((2, 2, 0), CORN_RIPE)
+    assert CROPS.matureState(CORN_RIPE) is None and CROPS.seedPlanting(CORN_SEED) is None, "登记之前没人认"
+    with _Registered(corn):
+        assert CROPS.matureState(CORN_RIPE) == {"state": None, "value": None} and CROPS.matureState(CORN_UPPER) is None
+        assert CROPS.seedPlanting(CORN_SEED) == {"crop": CORN_LOWER, "soils": [FARMLAND], "medium": "air"}
+        assert CROPS.matureState("arris:cabbages_stage7") == {"state": None, "value": None}, "农夫乐事的照旧"
+        assert CROPS.plant(CORN_SEED, (0, 1, 0), 0, simulate=True) is True and level.nameAt((0, 1, 0)) == "minecraft:air"
+        assert CROPS.plant(CORN_SEED, (0, 1, 0), 0) is True and (level.nameAt((0, 1, 0)), level.nameAt((0, 2, 0))) == (CORN_LOWER, CORN_UPPER)
+        assert CROPS.harvest((2, 2, 0), 0, "maid") is True and level.nameAt((2, 2, 0)) == CORN_UPPER
+        assert corn.calls[-1] == ("harvest", (2, 2, 0), 0, "maid", True), corn.calls
+        assert CROPS.harvest((2, 2, 0), 0) is False, "没熟（上半不是熟的那一格）：没人认，不交给它"
+        assert [call[0] for call in corn.calls] == ["plant", "plant", "harvest"], corn.calls
+        assert CROPS.plant("arris:onion", (0, 1, 0), 0) is False and corn.calls[-1][0] == "harvest", "农夫乐事认的种子不问下游"
+    assert CROPS.matureState(CORN_RIPE) is None, "去掉以后不再认"
+
+
+def testTheFirstHandlerThatKnowsANameDecidesAndFarmersDelightComesFirst():
+    stale = _Claims(("arris:cabbages_stage7", "arris:cabbage_seeds"), {"state": "x:age", "value": 3}, BERRY_PLANTING)
+    first = _Claims(("x:berry", "x:berry_seed"), {"state": "x:age", "value": 3}, BERRY_PLANTING, result=False)
+    second = _Claims(("x:berry", "x:berry_seed"), {"state": None, "value": None}, dict(BERRY_PLANTING, crop="x:other0"))
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7").put((2, 1, 0), "x:berry")
+    with _Registered(stale, first, second):
+        assert CROPS.matureState("arris:cabbages_stage7") == {"state": None, "value": None}, "农夫乐事自己的先"
+        assert CROPS.seedPlanting("arris:cabbage_seeds")["crop"] == "arris:cabbages_stage0"
+        assert CROPS.harvest((0, 1, 0), 0) is True and stale.calls == []
+        assert CROPS.matureState("x:berry") == {"state": "x:age", "value": 3}, "下游的按登记先后"
+        assert CROPS.seedPlanting("x:berry_seed") == BERRY_PLANTING
+        assert CROPS.harvest((2, 1, 0), 0, None, False) is False, "第一个认的说没成就是没成，不再往后问"
+        assert first.calls == [("harvest", (2, 1, 0), 0, None, False)] and second.calls == []
+        assert CROPS.plant("x:berry_seed", (2, 2, 0), 0, True) is False and first.calls[-1] == ("plant", "x:berry_seed", (2, 2, 0), 0, True)
+        assert second.calls == [] and level.nameAt((2, 1, 0)) == "x:berry"
+
+
+def testRegisteringNeedsTheFourMethodsHappensOnceAndOnlyOnTheServer():
+    corn = _Corn()
+
+    class _NoHarvest(object):
+        matureState = seedPlanting = plant = staticmethod(lambda *args: None)
+
+    class _NotCallable(_NoHarvest):
+        harvest = "harvest"
+
+    with _Registered(corn):
+        assert CROPS.registerHandler(corn) == {"ok": True, "error": None} and CropsApi._handlers.count(corn) == 1, "同一个对象不重复加"
+        assert CROPS.registerHandler(CropsApi._services["own"])["ok"] and CropsApi._services["own"] not in CropsApi._handlers
+        for bad in (None, 3, "corn", _NoHarvest(), _NotCallable(), {"matureState": len}):
+            assert CROPS.registerHandler(bad) == {"ok": False, "error": "invalid_handler"}, bad
+        assert CLIENT.crops.registerHandler(_Corn()) == {"ok": False, "error": "server_only"}
+        assert [handler for handler in CropsApi._handlers if handler is not corn] == [], "拒掉的、客户端的都没进表"
+    assert corn not in CropsApi._handlers
+
+
+def testAHandlerThatRaisesOrAnswersBadlyIsSkippedAndReportedOnce():
+    class _Raising(_Claims):
+        def matureState(self, blockName):
+            raise ValueError("bad handler")
+
+        def seedPlanting(self, seedName):
+            return ["x:berry"]                                    # 写法不对：不是 {"crop", "soils", "medium"}
+
+    raising = _Raising(("x:berry",))
+    honest = _Claims(("x:berry", "x:berry_seed"), {"state": None, "value": None}, BERRY_PLANTING)
+    wrong = _Claims(("x:melon", "x:melon_seed"), {"state": "x:age"}, {"crop": "x:melon0", "soils": [], "medium": "air"})   # 缺最小值；没有土壤
+    _fresh().put((2, 1, 0), "x:berry")
+    with _Registered(raising, honest, wrong):
+        with _Capture() as captured:
+            assert CROPS.matureState("x:berry") == {"state": None, "value": None}, "抛了异常的当它不认识，问下一个"
+            assert CROPS.matureState("x:berry") == {"state": None, "value": None}
+            assert CROPS.seedPlanting("x:berry_seed") == BERRY_PLANTING, "答得不对的当它不认识，问下一个"
+            assert CROPS.matureState("x:melon") is None and CROPS.seedPlanting("x:melon_seed") is None
+            assert CROPS.harvest((2, 1, 0), 0) is True and honest.calls == [("harvest", (2, 1, 0), 0, None, True)]
+        text = captured.text()
+        assert text.count("ValueError: bad handler") == 1 and text.count("Traceback") == 1, text
+        assert text.count("的 matureState 出错") == 1 and text.count("的 matureState 答的不是") == 1, text
+        assert text.count("的 seedPlanting 答的不是") == 2, "两个答错的处理者各打一次：%s" % text
+
+    class _PlantRaises(_Claims):
+        def plant(self, *args):
+            raise RuntimeError("plant boom")
+
+    with _Registered(_PlantRaises(("x:seed",), None, {"crop": "x:crop", "soils": [FARMLAND], "medium": "air"})):
+        with _Capture() as captured:
+            assert CROPS.plant("x:seed", (0, 1, 0), 0) is False
+        assert "RuntimeError: plant boom" in captured.text()
+
+
+# ---------------- 种 ----------------
+
+def testSeedsArePlantedLikeAPlayerPlantsThem():
+    level = _fresh().put((0, 0, 0), FARMLAND).put((2, 0, 0), RICH).put((4, 0, 0), "minecraft:dirt").put((4, 1, 0), "minecraft:water")
+    level.put((6, 0, 0), RICH_MOIST).put((8, 0, 0), FARMLAND).put((8, 1, 0), "minecraft:stone")
+    assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0, simulate=True) is True and level.setCalls == [], "模拟：种得下，世界不动"
+    assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0) is True and level.nameAt((0, 1, 0)) == "arris:cabbages_stage0"
+    assert level.setCalls[-1] == ((0, 1, 0), "arris:cabbages_stage0", 0, 0, False), "照脚本种的样子放：不通知邻居"
+    assert level.sounds[-1] == (0, (0.5, 1, 0.5), "dig.grass")
+    assert CROPS.plant("arris:tomato_seeds", (2, 1, 0), 0) is True and level.nameAt((2, 1, 0)) == "arris:budding_tomatoes_stage0"
+    assert CROPS.plant("arris:rice", (4, 1, 0), 0) is True and level.nameAt((4, 1, 0)) == "arris:rice_stage0", "稻米种进水里"
+    assert CROPS.plant("minecraft:wheat_seeds", (6, 1, 0), 0) is True and level.nameAt((6, 1, 0)) == "arris:rich_soil_wheat0"
+    assert CROPS.plant("minecraft:wheat_seeds", (0, 1, 0), 0) is False, "那一格已经种上了"
+    assert CROPS.plant("arris:onion", (8, 1, 0), 0) is False, "上面压着石头"
+    assert len(level.setCalls) == 4
+
+
+def testWrongGroundWrongMediumAndDarknessAreRefused():
+    level = _fresh().put((0, 0, 0), "minecraft:dirt").put((2, 0, 0), FARMLAND).put((4, 0, 0), "minecraft:sand").put((4, 1, 0), "minecraft:water")
+    level.put((6, 0, 0), FARMLAND).put((6, 1, 0), "minecraft:water").put((8, 0, 0), FARMLAND).put((10, 0, 0), RICH)
+    assert CROPS.plant("arris:cabbage_seeds", (0, 1, 0), 0) is False, "泥土上种不了卷心菜"
+    assert CROPS.plant("arris:rice", (2, 1, 0), 0) is False, "上面是空气：稻米种不了"
+    assert CROPS.plant("arris:rice", (4, 1, 0), 0) is False, "沙子不是稻米的地"
+    assert CROPS.plant("arris:cabbage_seeds", (6, 1, 0), 0) is False, "水里种不了卷心菜"
+    assert CROPS.plant("arris:rice", (6, 1, 0), 0) is True and level.nameAt((6, 1, 0)) == "arris:rice_stage0", "水下的耕地能种稻"
+    assert CROPS.plant("minecraft:wheat_seeds", (8, 1, 0), 0) is False, "原版耕地上的原版种子不归农夫乐事种"
+    level.light[(0, 8, 1, 0)] = level.light[(0, 10, 1, 0)] = 0                  # 正午读到 0：原始亮度确定不到 8
+    assert CROPS.plant("arris:onion", (8, 1, 0), 0) is False and CROPS.plant("minecraft:carrot", (10, 1, 0), 0) is False
+    level.time = MIDNIGHT                                                        # 夜里估成 11（RawLight 只估高）：放行
+    assert CROPS.plant("arris:onion", (8, 1, 0), 0, simulate=True) is True
+    level.time = 6000
+    level.put((0, 0, 0), "minecraft:mud").put((0, 1, 0), "minecraft:water")
+    level.light[(0, 0, 1, 0)] = 0
+    assert CROPS.plant("arris:rice", (0, 1, 0), 0) is True, "稻苗不看光（RiceBlock.canSurvive）"
+
+
+# ---------------- 收 ----------------
+
+def testBrokenCropsDropTheirLootAndAreReplanted():
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:cabbages_stage7").put((2, 0, 0), RICH).put((2, 1, 0), "arris:rich_soil_carrots3")
+    level.put((4, 0, 0), FARMLAND).put((4, 1, 0), "arris:onions_stage3").put((6, 0, 0), FARMLAND).put((6, 1, 0), "arris:cabbages_stage6")
+    assert CROPS.harvest((0, 1, 0), 0) is True and level.nameAt((0, 1, 0)) == "arris:cabbages_stage0"
+    assert level.setCalls == [((0, 1, 0), "minecraft:air", 0, 1, True), ((0, 1, 0), "arris:cabbages_stage0", 0, 0, False)], \
+        "照战利品表打掉（旧方块处理 1、通知邻居），再种回第 0 阶"
+    assert CROPS.harvest((2, 1, 0), 0, "maid", True) is True and level.nameAt((2, 1, 0)) == "arris:rich_soil_carrots0"
+    assert CROPS.harvest((4, 1, 0), 0, replant=False) is True and level.nameAt((4, 1, 0)) == "minecraft:air", "不种回"
+    del level.setCalls[:]
+    assert CROPS.harvest((6, 1, 0), 0) is False and CROPS.harvest((8, 1, 0), 0) is False and level.setCalls == [], "没熟的、空地不动"
+    assert level.entities == [], "掉落是引擎照战利品表掉的，接口自己不另掉东西"
+
+
+def testTomatoesArePickedLikeARightClickWithTheVineOverhead():
+    level = _fresh().put((0, 0, 0), FARMLAND).put((0, 1, 0), "arris:budding_tomatoes_stage6")
+    level.put((0, 2, 0), "arris:tomatoes_vine_stage1").put((0, 3, 0), "arris:tomatoes_vine_stage3").put((0, 4, 0), "arris:rope")
+    Crops.random = ScriptRng(randoms=[0.5], ints=[2])
+    Crops.probability = lambda percent: percent == Crops.ROTTEN_TOMATO_PERCENT
+    try:
+        assert CROPS.harvest((0, 3, 0), 0, "maid", replant=False) is True, "头顶绳上的熟藤照摘"
+        assert level.nameAt((0, 3, 0)) == "arris:tomatoes_vine_stage0" and level.nameAt((0, 4, 0)) == "arris:rope"
+        assert [(item["itemName"], item["count"], pos) for item, _dim, pos in level.entities] == \
+            [("arris:tomato", 2, (0.5, 3, 0.5)), ("arris:rotten_tomato", 1, (0.5, 3, 0.5))]
+        assert level.sounds == [(0, (0.5, 3.5, 0.5), "block.sweet_berry_bush.pick")]
+        Crops.probability = lambda percent: False
+        assert CROPS.harvest((0, 1, 0), 0) is True and level.nameAt((0, 1, 0)) == "arris:budding_tomatoes_stage3", "地上那株退回番茄第 0 龄"
+        assert level.nameAt((0, 2, 0)) == "arris:tomatoes_vine_stage1" and len(level.entities) == 3
+        assert CROPS.harvest((0, 2, 0), 0) is False, "没熟的藤不摘"
+        assert all(handling == 0 and not notify for _pos, _name, _dim, handling, notify in level.setCalls), "摘不是打掉：不掉战利品、不通知邻居"
+    finally:
+        Crops.random, Crops.probability = random, fdtest.load("Shared.Rules.Ticks").probability
+
+
+def testARipePanicleIsCutAndTheLowerHalfGoesBackToRipeRice():
+    level = _fresh().put((0, 0, 0), "minecraft:dirt").put((0, 1, 0), "arris:rice_supporting").put((0, 2, 0), "arris:rice_upper_crop_stage3")
+    assert CROPS.harvest((0, 2, 0), 0) is True
+    assert level.nameAt((0, 2, 0)) == "minecraft:air" and level.nameAt((0, 1, 0)) == "arris:rice_stage3", "不用补种：下半再长穗"
+    assert level.setCalls == [((0, 2, 0), "minecraft:air", 0, 1, True), ((0, 1, 0), "arris:rice_stage3", 0, 0, False)]
+    assert level.entities == []
+    level.put((0, 1, 0), "arris:rice_supporting").put((0, 2, 0), "arris:rice_upper_crop_stage2")
+    assert CROPS.harvest((0, 2, 0), 0) is False and level.nameAt((0, 1, 0)) == "arris:rice_supporting", "没熟的稻穗不收"
+
+
+def testAKnifeInTheHarvestersHandGivesRiceAndStrawLikeAPlayersKnife():
+    level = _fresh().put((0, 0, 0), "minecraft:dirt").put((0, 1, 0), "arris:rice_supporting").put((0, 2, 0), "arris:rice_upper_crop_stage3")
+    level.put((2, 0, 0), RICH).put((2, 1, 0), "arris:rich_soil_wheat7").put((4, 0, 0), FARMLAND).put((4, 1, 0), "arris:cabbages_stage7")
+    level.hands["maid"] = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
+    assert CROPS.harvest((0, 2, 0), 0, "maid") is True
+    assert level.setCalls[:2] == [((0, 2, 0), "minecraft:air", 0, 0, False), ((0, 1, 0), "arris:rice_stage3", 0, 0, False)], "不照战利品表掉稻穗"
+    assert [item["itemName"] for item, _dim, _pos in level.entities] == ["arris:rice", "arris:straw"], "稻米、稻草（成熟稻穗 100%）"
+    del level.entities[:]
+    assert CROPS.harvest((2, 1, 0), 0, u"maid") is True and [item["itemName"] for item, _dim, _pos in level.entities] == ["arris:straw"]
+    del level.entities[:]
+    assert CROPS.harvest((4, 1, 0), 0, "maid") is True and level.entities == [], "卷心菜不出稻草"
+    level.put((4, 1, 0), "arris:cabbages_stage7")
+    level.hands["maid"] = {"newItemName": "minecraft:iron_hoe", "newAuxValue": 0, "count": 1}
+    level.put((0, 1, 0), "arris:rice_supporting").put((0, 2, 0), "arris:rice_upper_crop_stage3")
+    assert CROPS.harvest((0, 2, 0), 0, "maid") is True and level.entities == [], "拿锄头：照战利品表掉稻穗"
+
+
+# ---------------- 接线 ----------------
+
+def testModServerImportsItAndItHandsTheImplementationInAtImport():
+    assert re.search(r"^from \. import ExtensionCrops\b", _source("Server", "ModServer.py"), re.M), "ModServer 导入它（导入即交）"
+    assert "ExtensionCrops" in modserverkit.run().imported
+    source = _source("Server", "ExtensionCrops.py")
+    assert not re.search(r"^\s*@(registerHandler|Listen)\b", source, re.M), "不挂任何事件：导入时就交"
+    CropsApi._services.clear()
+    del sys.modules[fdtest.SCRIPTS + ".Server.ExtensionCrops"]
+    fresh = fdtest.load("Server.ExtensionCrops")                                  # 再导入一次（同 ModServer 导入它）：导入完就交好了
+    assert CropsApi._services == {"own": fresh.OWN, "nameAt": fresh._nameAt}
+    assert all(callable(getattr(fresh.OWN, method)) for method in CropsApi.METHODS), "农夫乐事自己的也是一个处理者：四个方法一个不少"
+
+
+if __name__ == "__main__":
+    raise SystemExit(fdtest.run(globals()))

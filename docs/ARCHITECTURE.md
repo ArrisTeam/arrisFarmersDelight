@@ -58,6 +58,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         GrowthRates（JE 作物的生长概率 -> 基岩随机刻的概率，换算只在这里） CropTick（一次随机刻长不长、长几级）
                         FarmEdits（随机刻 / 骨粉要改哪些方块） BoneMealRules（骨粉照 JE） WildSpread（野生作物骨粉蔓延）
                         CompostRules（有机肥堆沤） CompostDust（有机肥顶上冒菌丝：1/10、冒在哪） ColonyRules（蘑菇菌落） RichSoilRules（沃土催熟与湿度） StrawRules（刀收草秆）
+                        CropPlanting（种子种在什么地上、种成什么、作物那一格要空着还是有水：玩家种和 ext.crops 共用） CropHarvest（哪一阶算熟、怎么收：ext.crops）
                         BlockCrumbs（盛菜、吃 / 切派、收菌落时飞的方块碎屑：JE 的 sendParticles(BLOCK) 在哪、几颗、散多开，哪块方块用 JE 的哪张粒子贴图）
                         ItemCrumbs（经典砧板切一件时飞的物品碎片：JE 的 sendParticles(ITEM) 在哪、几颗、散多开、给的速度多大）
                         Sparkle（闪亮沙拉的闪光粒子：哪些阶段冒、概率 0.05 × 份数、冒在哪）
@@ -92,11 +93,14 @@ Api/
                         Ready（每端广播一次，别的模组的处理函数出错不连累农夫乐事）；广播用的系统在 Server/ExtensionSystem、Client/ExtensionSystem；
                         Recipes（ext.recipes）+ RecipeBuilder（一句一句写成 JE 写法的 JSON）+ RecipeTables（配方存进那几张契约表、覆盖、删、写成 JE 写法）+
                         RecipeIds（配方 ID 的规矩、旧接口追加的配方的 legacy: 派生 ID）+ RecipeFiles（行为包里 farmersdelight_recipes/ 的文件定 ID、登记）；
-                        Registries（registerKnife / HeatSource / Stove / Compostable 和 ext.tags）
+                        Registries（registerKnife / HeatSource / Stove / Compostable 和 ext.tags）；
+                        Crops（ext.crops：作物熟没熟、种子怎么种、种下、收获的分发，农夫乐事自己的处理者由 Server/ExtensionCrops 导入时交进来、
+                        下游的 registerHandler 登记）
 Server/                 服务端
   ModServer.py          导入全部玩法模块；39 个引擎事件各只挂一次监听（一张事件表加一个循环），转给 EventRegistry
   ExtensionReady        LoadServerAddonScriptsAfter：发新联动接口的服务端 ready 事件（ExtensionSystem 是广播用的系统，要广播时才注册），
                         再读全部行为包里的 farmersdelight_recipes/（Helpers/PackJson 跨包读文件），最后调一次 onRecipesChanged 的处理函数
+  ExtensionCrops        新联动接口 ext.crops 里农夫乐事自己的处理者（照玩家的规矩种下 / 收获；摘番茄和玩家右键共用 Crops.PickTomato）：被 ModServer 导入时就交给门面
   EventRegistry.py      registerHandler / dispatch：按方块 / 物品名匹配、优先级、短路、异常隔离
   Helpers/              Engine（引擎入口唯一出处）Player Fx Heat Items Placement BlockItems（方块上的物品：广播 + 清理旧展示实体）
                         Drops（东西从方块里掉出来 / 弹出去：位置照 JE 的 dropItemStack，初速经 SetMotion 给；PopFromBoard / PopFromPan 读方块朝向往侧面弹）
@@ -471,6 +475,23 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 `test_recipe_files`（行为包 JSON、PackJson、先广播再读再通知）、`test_extension_docs`（能力名和文档一致）、`test_pot_slots`、`test_cooking_pot_data`、
 `test_cooking_pot_match`（和原来的索引逐种写法同一结果）、`test_pot_slot_readers`、`test_cutting_tags`、`test_table_sync_deletions`。
 游戏内自检 `Server/Debug/McdkExtApiTest.py`（文件头写着怎么调）。
+
+**作物 `ext.crops`**（能力 `crop_farming`、`crop_handlers`，只在服务端；EXTENSION-API.md §12）：给替玩家种地的模组（车万女仆的种田）问熟没熟、
+种子怎么种，照玩家的规矩种下、收获；下游模组（玉米乐事的两格高玉米、农夫暇事的茶树 / 咖啡……）能 `registerHandler` 登记自己的作物。
+门面 `Api/ExtensionApi/Crops.py` 是一条分发（只导入 `Shared`）：处理者是带同样四个方法的对象，农夫乐事自己的是第一个（`Server/ExtensionCrops.FarmersDelightCrops`），
+下游的按登记先后排在后面；`matureState` / `seedPlanting` 第一个不是 `None` 的算数，`plant` 交给第一个认这颗种子的、`harvest` 交给第一个认那一格方块的
+（读方块名用交进来的 `nameAt`）。处理者抛了异常、答案写法不对：接住、按 (处理者, 方法, 哪种错) 只打一次、当它不认识；门面替处理者把参数规整好、
+把答案规整成新字典（调用方改了不影响处理者）。`Server/ExtensionCrops.py` 被 ModServer **导入时**就 `Crops.provide(own=…, nameAt=…)`，
+不挂在 `LoadServerAddonScriptsAfter` 上（各模组这个事件的先后没有保证，别的模组什么时候拿到 ext 都要能用），交进来之前四个方法答 `None` / `False`。
+农夫乐事自己的表是纯规则、玩家和接口读同一份：`Shared/Rules/CropPlanting`（种子 → 种成的方块、土壤、介质：引擎替种子种的三样、稻米、
+沃土耕地上的原版种子；`Server/Crops` 的 `SEED_CROPS` / `SEED_GROUND` / `_RICE_GROUND`、`Server/RichSoil.SEEDS` 就是这里的对象）、
+`Shared/Rules/CropHarvest`（熟了的方块 → 收法：BREAK 打掉可种回第 0 阶、PICK 照右键摘番茄（`TomatoVine.PICKED`）、PANICLE 打掉熟稻穗、
+下半回到成熟的稻苗）。摘番茄和玩家右键共用 `Server/Crops.PickTomato`（掉落、5% 烂番茄、声音、退回的那一阶一样）；打掉的走 `FarmEdits.destroy`
+（照战利品表掉）再放第 0 阶；熟稻穗打掉以后当场把下半 `rice_supporting` 换回 `rice_stage3`（不等邻居事件）；收的实体主手拿着刀时照 `Server/Straw`
+换成稻米、掉稻草。种下不扣种子、收获不发成就、都不查领地（调用方的事）；种下要看光的作物照 `CropTick.tooDark`（稻苗不看光、不读亮度）。
+菌落、野生作物不收（JE 的车万女仆也不收）。
+测试 `tests/test_extension_crops.py`（表对着阶段表和方块定义、门面两端、实现没交之前、参数写法、假引擎里种和收的每一种、拿刀、
+下游登记：两格高的作物、先后、第一个认的说了算、抛异常 / 答错、重复登记、缺方法、接线）。
 
 ## 联动（沉浸式交互前置）
 

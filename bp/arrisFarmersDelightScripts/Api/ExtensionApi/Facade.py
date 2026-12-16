@@ -14,8 +14,11 @@
     ext.registerKnife(物品名) / registerHeatSource(方块名, states=None) / registerStove(方块名) / registerCompostable(物品名, 概率, aux=0)
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）
     ext.tags                 标签的只读查询和词表的名字（Registries.TagView）
+    ext.crops                作物：熟没熟、种子怎么种、照玩家的规矩种下和收获，下游能登记自己的作物（Crops.py；只在服务端，
+                             能力 crop_farming、crop_handlers）
 """
 from . import Events
+from .Crops import Crops
 from .Recipes import Recipes
 from .Registries import Registries, TagView
 from .Version import HOST_VERSION
@@ -36,6 +39,7 @@ class ExtensionApiFacade(object):
         self._recipes = Recipes(side)
         self._registries = Registries(side)
         self._tags = TagView()
+        self._crops = Crops(side)
 
     @property
     def side(self):
@@ -60,6 +64,10 @@ class ExtensionApiFacade(object):
     @property
     def tags(self):
         return self._tags
+
+    @property
+    def crops(self):
+        return self._crops
 
     def registerKnife(self, itemName):
         return self._registries.registerKnife(itemName)

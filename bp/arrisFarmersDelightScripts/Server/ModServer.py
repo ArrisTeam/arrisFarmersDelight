@@ -32,6 +32,7 @@ from . import StoveFire  # noqa: F401
 from . import CuttingBoard  # noqa: F401
 from . import ItemToBlock  # noqa: F401
 from . import Crops  # noqa: F401
+from . import ExtensionCrops  # noqa: F401  新联动接口 ext.crops 的种下 / 收获：导入时就交给门面（不等 LoadServerAddonScriptsAfter）
 from . import BoneMeal  # noqa: F401
 from . import RichSoil  # noqa: F401
 from . import WildCrops  # noqa: F401
