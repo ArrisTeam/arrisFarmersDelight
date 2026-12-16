@@ -499,6 +499,40 @@ def testAStateBasedCropIsHandedToHarvestOnlyOnceItsStateReachesTheValue():
             CropsApi._services["statesAt"] = reader
 
 
+def testACropWithSeveralRipeStatesIsRipeWhenAnyOfThemIsReached():
+    """matureState 报几个成熟状态（农夫暇事的双果咖啡茎：第二个果位 arris:age1）：另带 "anyOf"，"state" / "value" 照旧是其中一条（老读者照它判）；
+    门面的答案原样带上 anyOf（新字典、新列表），harvest 交出去之前任一条够了就交。anyOf 写错（空的、不是列表、里面有写错的、没有 "state" 那一条、
+    熟不熟看方块名却带了 anyOf）是写法不对：打一次、当它不认识。"""
+    CropsApi._reported.clear()
+    both = [{"state": "arris:age", "value": 3}, {"state": u"arris:age1", "value": 3}]
+    coffee = _Claims(("x:coffee",), {"state": "arris:age", "value": 3, "anyOf": both})
+    level = _fresh()
+    ages = ((0, 0), (3, 0), (0, 3), (2, 2), (3, 3), (None, 3))
+    for index, (age, age1) in enumerate(ages):
+        states = dict((name, value) for name, value in (("arris:age", age), ("arris:age1", age1)) if value is not None)
+        level.put((2 * index, 1, 0), "x:coffee", **states)
+    with _Registered(coffee):
+        answer = CROPS.matureState("x:coffee")
+        assert answer == {"state": "arris:age", "value": 3, "anyOf": [{"state": "arris:age", "value": 3}, {"state": "arris:age1", "value": 3}]}
+        assert answer["anyOf"] is not both and [type(entry["state"]) for entry in answer["anyOf"]] == [str, str], "新列表、状态名是 str"
+        answer["anyOf"].append({"state": "x:other", "value": 0})
+        assert len(CROPS.matureState("x:coffee")["anyOf"]) == 2, "每次给新的"
+        harvested = [CROPS.harvest((2 * index, 1, 0), 0) for index in range(len(ages))]
+        assert harvested == [False, True, True, False, True, True], harvested
+        assert [call[1] for call in coffee.calls] == [(2, 1, 0), (4, 1, 0), (8, 1, 0), (10, 1, 0)], coffee.calls
+    for wrong in ({"state": "arris:age", "value": 3, "anyOf": []}, {"state": "arris:age", "value": 3, "anyOf": "arris:age1"},
+                  {"state": "arris:age", "value": 3, "anyOf": [{"state": "arris:age1", "value": 3}]},
+                  {"state": "arris:age", "value": 3, "anyOf": [{"state": "arris:age", "value": 3}, {"state": "arris:age1"}]},
+                  {"state": "arris:age", "value": 3, "anyOf": [{"state": "arris:age", "value": 3}, {"state": "", "value": 3}]},
+                  {"state": None, "value": None, "anyOf": both}):
+        CropsApi._reported.clear()
+        with _Registered(_Claims(("x:coffee",), wrong)):
+            with _Capture() as captured:
+                assert CROPS.matureState("x:coffee") is None and CROPS.harvest((4, 1, 0), 0) is False, wrong
+            assert "的 matureState 答的不是" in captured.text(), wrong
+    CropsApi._reported.clear()
+
+
 def testOnlyARealTrueFromPlantOrHarvestCountsAsDone():
     """处理者的 plant / harvest 答真正的 True 才算成。字符串 "false" / "true"、1、0 这些写法不对：打一次、当没成（原来 bool("false") 是真，
     调用方按种下了扣种子、按收了记活）；False、None 是没成，不打。"""

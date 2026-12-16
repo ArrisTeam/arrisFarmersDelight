@@ -227,6 +227,7 @@ except Exception:
 | `heat_query` | 服务端 | `ext.devices.isHeated(blockPos, dimensionId)`：这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则（§11.4） |
 | `crop_farming` | 服务端 | `ext.crops`：作物熟没熟、种子怎么种，照玩家的规矩种下、收获（§12） |
 | `crop_handlers` | 服务端 | `ext.crops.registerHandler`：下游登记自己的作物，`ext.crops` 问完农夫乐事自己的再问它（§12.1） |
+| `crop_mature_states` | 服务端 | `matureState` 能带 `"anyOf"`：一种方块有几个成熟状态（双果的茎……），`harvest` 任一条够了就交（§12.1） |
 
 ---
 
@@ -1038,7 +1039,7 @@ if ext.hasCapability("crop_farming"):
 
 | 方法 | 做什么 |
 | --- | --- |
-| `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟：你找活时照这条判那一格，`harvest` 交出去之前门面也现读核对一遍）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
+| `matureState(方块名)` | 熟了、该收的作物给 `{"state": None, "value": None}`——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块），不用再看方块状态；登记进来的作物要看方块状态时，`state` 是状态名、`value` 是最小值（状态 ≥ `value` 算熟：你找活时照这条判那一格，`harvest` 交出去之前门面也现读核对一遍）；一种方块有几个成熟状态的另带 `"anyOf": [{"state", "value"}, ...]`（任一条够了就算熟，`state` / `value` 是其中一条；能力 `crop_mature_states`，§12.1）。没熟、没人收、名字写法不对是 `None`。每次给一个新字典 |
 | `seedPlanting(种子名)` | 这颗种子怎么种：`{"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}`；没人种的是 `None`。每次给新的字典、列表 |
 | `plant(种子名, 作物那一格, 维度, simulate=False)` | 照玩家种的规矩在那一格种下：下面一格是这颗种子的土壤、这一格是它的介质（空气 / 水源）、要看光的作物这一格的原始亮度确定得到 8（JE 的 `canSurvive`；稻苗不看光）；种成什么按下面的土壤定。种下了（`simulate` 为真时：种得下，世界不动）是 `True`；种不下，或者放作物那一下没写进世界（引擎写方块答 `False`：区块没加载、离玩家太远……），是 `False`、不响声。**不扣种子**、不发成就 |
 | `harvest(作物那一格, 维度, actorId=None, replant=True)` | 照玩家收的规矩收那一株熟作物，掉落物掉在世界里、声音照常；收了是 `True`。没熟、没人认的，打掉 / 摘的那一下没写进世界（引擎写方块答 `False`）的，是 `False`、什么都不动：不掉东西、不补种、不出稻草 |
@@ -1097,6 +1098,10 @@ if ext.hasCapability("crop_farming"):
 - 门面替你把参数规整好再交给你：名字是 `str`、坐标是整数元组、维度是整数、`actorId` 是字符串或 `None`、`replant` / `simulate` 是布尔。
 - 名字末尾的空格原样留着交给你（不去掉）：有的 ID 引擎里注册的就是末尾带空格的（农夫暇事的茶籽 `"arris:tea_seeds "`，老存档里也是它），
   去掉了就对不上引擎里的物品、方块。去掉末尾的空格以后要是 `"命名空间:名字"`；开头、中间有空格的照旧算写法不对，不交给你。
+- 一种方块有几个成熟状态（农夫暇事的双果咖啡茎：第一个果位 `arris:age`、第二个果位 `arris:age1`，哪个熟了都能收）：`matureState` 另带
+  `"anyOf": [{"state": 状态名, "value": 最小值}, ...]`，`state` / `value` 照旧写其中一条（只看这两个键的老调用方照它判），`anyOf` 里得有这一条。
+  门面的答案原样带上 `anyOf`（新列表），`harvest` 交给你之前任一条够了就交，收哪个果位你自己看（能力 `crop_mature_states`；没有这项能力的旧版本只认
+  `state` / `value` 那一条）。`anyOf` 空的、不是列表、里面有写错的、没有 `state` 那一条、熟不熟看方块名（`state` 是 `None`）却带了它，都是写法不对。
 - `matureState` 答 `{"state": None, "value": None}`（熟不熟看方块名）或 `{"state": 状态名, "value": 最小值}`（有限的数），两个键都要写：
   `{}`、少一个键是写法不对，不是"熟了"；`seedPlanting` 答 `{"crop", "soils", "medium"}`，`soils` 不能空、`medium` 是 `"air"` 或 `"water"`
   （`"water"` 是水源，调用方照上面那条判，你的 `plant` 也照它核对）。

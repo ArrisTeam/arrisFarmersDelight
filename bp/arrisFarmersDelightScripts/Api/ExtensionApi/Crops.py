@@ -2,7 +2,8 @@
 """Crops - 门面上的作物接口 ext.crops：作物熟没熟、种子怎么种、照玩家的规矩种下和收获；下游模组能登记自己的作物（双端，不碰引擎）
 
 给替玩家种地的模组用（车万女仆的种田模式……；docs/EXTENSION-API.md「作物：ext.crops」）：
-    matureState(方块名)                                  熟了、该收的作物：{"state": None 或状态名, "value": None 或最小值}；别的是 None
+    matureState(方块名)                                  熟了、该收的作物：{"state": None 或状态名, "value": None 或最小值}，几个成熟状态的
+                                                         另带 "anyOf"（CropMaturity）；别的是 None
     seedPlanting(种子名)                                 {"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}；没人种的是 None
     plant(种子名, 作物那一格, 维度, simulate=False)       照玩家种的规矩种下，不扣种子；种下了（simulate：种得下）是 True
     harvest(作物那一格, 维度, actorId=None, replant=True)  照玩家收的规矩收，掉落物掉在世界里；收了是 True
@@ -11,8 +12,8 @@
 （服务端模块 Server/ExtensionCrops 被 ModServer 导入时交进来：provide(own=…, nameAt=…, statesAt=…)，不等 LoadServerAddonScriptsAfter），
 下游登记的按登记先后排在后面。matureState / seedPlanting 按这个顺序问、第一个不是 None 的算数；plant 交给第一个认这颗种子的
 （它的 seedPlanting 不是 None）、harvest 交给第一个认那一格方块的（它的 matureState 不是 None），由它说成没成，不再往后问。
-matureState 写了状态名的（{"state": 状态名, "value": 最小值}），harvest 交给它之前现读那一格的方块状态（交进来的 statesAt）核对 ≥ 最小值：
-读不到、没有这个状态、状态值不是数都当没熟，不调它。plant / harvest 只认处理者答的 True。
+matureState 写了状态名的（{"state": 状态名, "value": 最小值}），harvest 交给它之前现读那一格的方块状态（交进来的 statesAt）核对 ≥ 最小值
+（带 "anyOf" 的任一条够了就行，CropMaturity.reached）：读不到、没有这个状态、状态值不是数都当没熟，不调它。plant / harvest 只认处理者答的 True。
 处理者抛了异常、答案写法不对（matureState 缺键、{}；plant / harvest 答的不是 True / False / None）：接住、只打一次、当它不认识 / 没成。
 只在服务端（能力 crop_farming）：客户端一律 None / False、登记答 server_only，不抛；农夫乐事那一半交进来之前四个方法也答 None / False。
 参数写法不对（名字不是 "ns:name"、坐标不是三个数、维度不是整数）同样。
@@ -20,8 +21,9 @@ matureState 写了状态名的（{"state": 状态名, "value": 最小值}），h
 import math
 import traceback
 
+from . import CropMaturity
 from ...Shared.Rules.RecipeJson import text
-from ...Shared.Rules.TableWire import INT_TYPES, TEXT, isInt
+from ...Shared.Rules.TableWire import TEXT, isInt
 
 METHODS = ("matureState", "seedPlanting", "plant", "harvest")
 MEDIA = ("air", "water")
@@ -98,29 +100,21 @@ def _blockAt(pos, dimensionId):
         return None
 
 
-def _number(value):
-    """有限的数（整数、小数）；bool、NaN、正负无穷不算。"""
-    if not isinstance(value, INT_TYPES + (float,)) or isinstance(value, bool):
-        return False
-    return not (isinstance(value, float) and (math.isnan(value) or math.isinf(value)))
-
-
 def _mature(handler, answer):
-    """matureState 的答案规整成新字典 {"state", "value"}：两个键都得有，都是 None（熟不熟看方块名），或者状态名 + 最小值（有限的数）。
-    不认识（None）是 None；写法不对（{}、缺键、状态名不是字符串、最小值不是数）打一次、当它不认识——{} 不能当"无条件熟了"抢走后面的处理者。"""
+    """matureState 的答案规整成新字典（CropMaturity.normalized：{"state", "value"}，报了几个成熟状态的另带 "anyOf"）。
+    不认识（None）是 None；写法不对（{}、缺键、状态名不是字符串、最小值不是数、anyOf 写错）打一次、当它不认识——{} 不能当"无条件熟了"抢走后面的处理者。"""
     if answer is None:
         return None
-    if isinstance(answer, dict) and "state" in answer and "value" in answer:
-        state, value = text(answer["state"]), answer["value"]
-        if (state is None and value is None) or (isinstance(state, str) and state and _number(value)):
-            return {"state": state, "value": value}
-    _report(handler, "matureState", "bad", "答的不是 {\"state\", \"value\"}：%r" % (answer,))
-    return None
+    found = CropMaturity.normalized(answer)
+    if found is None:
+        _report(handler, "matureState", "bad", "答的不是 {\"state\", \"value\"}（几个成熟状态另带 \"anyOf\"）：%r" % (answer,))
+    return found
 
 
 def _ripe(mature, pos, dimensionId):
     """harvest 交出去之前按 matureState 的答案核对那一格：熟不熟看方块名的（state 是 None）认了就是熟；写了状态名的现读方块状态
-    （交进来的 statesAt），状态值 ≥ 最小值才算熟。读不到、读出错（打一次调用栈）、没有这个状态、状态值不是数（布尔按 0 / 1）都当没熟。"""
+    （交进来的 statesAt），状态值 ≥ 最小值（带 anyOf 的任一条）才算熟（CropMaturity.reached）。读不到、读出错（打一次调用栈）、
+    没有这个状态、状态值不是数（布尔按 0 / 1）都当没熟。"""
     if mature["state"] is None:
         return True
     reader = _services["statesAt"]
@@ -129,8 +123,7 @@ def _ripe(mature, pos, dimensionId):
     except Exception:  # noqa: BLE001 - 读世界出错：这一次当作没熟
         _report(reader, "statesAt", "raised", "出错", "当没熟")
         return False
-    current = states.get(mature["state"]) if isinstance(states, dict) else None
-    return (isinstance(current, bool) or _number(current)) and current >= mature["value"]
+    return CropMaturity.reached(mature, states)
 
 
 def _done(handler, method, answer):
@@ -183,7 +176,8 @@ class Crops(object):
 
     def matureState(self, blockName):
         """熟了、该收的作物：{"state": None, "value": None}——熟不熟写在方块名里（农夫乐事的作物都是：每一阶是一个方块）；下游的作物要看
-        方块状态时 state 写状态名、value 写最小值（状态 ≥ value 算熟；harvest 交出去之前门面现读核对）。没熟、没人收、写法不对是 None。
+        方块状态时 state 写状态名、value 写最小值（状态 ≥ value 算熟；harvest 交出去之前门面现读核对）；一种方块有几个成熟状态的
+        另带 "anyOf": [{"state", "value"}, ...]（任一条够了就算熟，"state" / "value" 是其中一条）。没熟、没人收、写法不对是 None。
         每次给一个新字典。"""
         name = _name(blockName) if self._live() else None
         return self._owner("matureState", _mature, name)[1] if name is not None else None

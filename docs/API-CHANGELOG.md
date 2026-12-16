@@ -11,6 +11,9 @@
 
 新增：
 
+- **一种方块报几个成熟状态**（服务端，能力 `crop_mature_states`）：`matureState` 的答案可以另带 `"anyOf": [{"state", "value"}, ...]`，`"state"` / `"value"`
+  照旧是其中一条；`ext.crops.matureState` 原样带上它，`harvest` 交给处理者之前任一条够了就交（农夫暇事的双果咖啡茎第二个果位）。没带的照旧。
+  见 [EXTENSION-API.md](EXTENSION-API.md) §12.1。
 - **蜜蜂的花 `ext.registerBeeFlower(方块名, 物品名=None)`**（服务端，能力 `bee_flowers`）：蜜蜂把这种方块当花——方块照虞美人那一项接进找花采蜜的
   `minecraft:behavior.move_to_block`，物品（不给就和方块同名）照虞美人接进吸引、繁殖、喂小蜜蜂（`behavior.tempt`、`breedable`、`ageable`），
   和农夫乐事的野生作物进的是同一份补丁（读现值合并后发，不覆盖别的模组的）。对应 JE 的标签 `minecraft:small_flowers` / `tall_flowers`

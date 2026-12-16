@@ -495,7 +495,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 门面 `Api/ExtensionApi/Crops.py` 是一条分发（只导入 `Shared`）：处理者是带同样四个方法的对象，农夫乐事自己的是第一个（`Server/ExtensionCrops.FarmersDelightCrops`），
 下游的按登记先后排在后面；`matureState` / `seedPlanting` 第一个不是 `None` 的算数，`plant` 交给第一个认这颗种子的、`harvest` 交给第一个认那一格方块的
 （读方块名用交进来的 `nameAt`）；`matureState` 写了状态名的（下游看方块状态的作物），`harvest` 交出去之前用交进来的 `statesAt` 现读那一格，
-状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
+状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）；一种方块几个成熟状态的另带 `anyOf`（2026-12-16，能力 `crop_mature_states`，
+农夫暇事的双果咖啡茎），任一条够了就交，规整和核对在 `Api/ExtensionApi/CropMaturity.py`。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
 不能当"无条件熟了"抢走后面的处理者；`plant` / `harvest` 答的不是 `True` / `False` / `None`，只认真的 `True`）：接住、按 (处理者, 方法, 哪种错)
 只打一次、当它不认识 / 没成；门面替处理者把参数规整好、把答案规整成新字典（调用方改了不影响处理者）。名字（`_name`）去掉末尾的空格以后
 要是 `ns:name`，交出去的是原样、不 strip：农夫暇事的茶籽 ID 引擎里注册的就是 `"arris:tea_seeds "`（老存档里也是），去掉了对不上；开头、中间有空格的不认。
