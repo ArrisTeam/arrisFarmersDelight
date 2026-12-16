@@ -10,7 +10,8 @@
 - LookupBlocksByBlockTag(标签) -> [{"blockName": 方块名}]（3.10 起，两端；成员名引擎不校验）；
 - GetBlockTags(方块名) -> [标签名]：方块不存在是 None（只有服务端，3.2 起）；
 - GetRecipesByInput(物品名, "campfire", aux, 1) -> [配方]（两端；3.10 实机是 [{"input": 原料名, "output": 产物名}]，原样交给 Grilling 解析，
-  它也认别的写法）。
+  它也认别的写法）；
+- GetItemBasicInfo(物品名, aux) -> {"itemType": 类型, ...}：物品不存在是 None（两端都有；ItemTags.typeOf 问物品类型用，砧板按"要求的物品类型"认工具）。
 组件或接口没有（getattr 探不到）、调用抛异常、返回读不懂的东西：都当"答不了"，返回 None，不往外抛——ItemTags 那时按静态词表答。
 
 准备好没有（ready）：
@@ -101,6 +102,13 @@ class EnginePort(object):
         """这件东西作原料的营火配方（GetRecipesByInput 给的列表原样交出去，Grilling 解析）；答不了 None。"""
         found = self._call(self._recipes, "GetRecipesByInput", itemName, "campfire", aux, 1)
         return found if isinstance(found, (list, tuple)) else None
+
+    def itemType(self, itemName, aux=0):
+        """这件物品的类型（GetItemBasicInfo 的 itemType："sword" / "axe" / "food" ……；砧板按"要求的物品类型"认工具，ItemTags.typeOf）；
+        答不了（物品不存在、没有这个接口）None。"""
+        info = self._call(self._items, "GetItemBasicInfo", itemName, aux)
+        found = info.get("itemType") if isinstance(info, dict) else None
+        return found if isinstance(found, _TEXT) and found else None
 
     def ready(self):
         """引擎的标签全了没有（见模块说明）；限频地探，探到一次算好就一直算好。"""

@@ -86,6 +86,12 @@ def find(recipeId):
     return None
 
 
+def entryOf(found):
+    """find / entriesOf 给的砧板、营火配方 (类型, 键) -> 表里的那一条（砧板是条目字典，营火是成品名）。"""
+    kind, key = found
+    return _table(kind, key)[key]
+
+
 def entriesOf(kind):
     """这一类现在的全部配方 [(ID, (类型, 下标或键))]，按表的先后（砧板先物品后标签，各按键排）：一次算完，不用一个个按 ID 找。"""
     if kind == "cooking":

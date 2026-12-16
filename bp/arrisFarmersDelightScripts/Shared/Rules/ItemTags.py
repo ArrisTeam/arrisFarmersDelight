@@ -13,7 +13,9 @@
   某一样口答不了（3.10 以前没有反查接口：itemsOf / blocksOf 答 None）时那一样只有静态表的，按物品问（GetItemTags）照旧问引擎。
 - generation()：答案可能变了就加一——装上 / 卸下口、口从没准备好变成准备好、refresh()。按标签建了索引的地方拿它判断要不要重建。
 - 口的调用抛异常或者返回读不懂的东西：当它没答，用静态表，不往外抛。
-口（鸭子类型）：ready() -> 真假；itemsOf(标签) / blocksOf(标签) -> 名字的序列；tagsOf(物品名, aux) / blockTagsOf(方块名) -> 标签名的序列；答不了返回 None。
+- typeOf：物品类型（不是标签，但砧板认工具时和标签一起用，问的也是这两个口）：两端的口挨个问，第一个答得出的算，答出来的记着。
+口（鸭子类型）：ready() -> 真假；itemsOf(标签) / blocksOf(标签) -> 名字的序列；tagsOf(物品名, aux) / blockTagsOf(方块名) -> 标签名的序列；
+itemType(物品名, aux) -> 类型名；答不了返回 None。
 """
 from ..Data import Tags
 
@@ -23,6 +25,7 @@ _TEXT = (type(""), type(u""))
 _ports = {}                           # 端 -> 口
 _state = {"generation": 0, "ready": False}
 _cache = {}                           # (种类, 键) -> 答案：只在口准备好时写，换代时清空
+_types = {}                           # (物品名, aux) -> 物品类型：只记口答出来的（类型不随标签变），换口时清空
 
 
 def _staticItems():
@@ -58,7 +61,23 @@ def setPort(side, port):
     else:
         _ports[side] = port
     _state["ready"] = False
+    _types.clear()
     _bump()
+
+
+def typeOf(itemName, aux=0):
+    """这件物品的类型（引擎 GetItemBasicInfo 的 itemType："sword" / "axe" / "food" ……）：砧板配方"要求的物品类型"按它认工具
+    （CuttingStation.fitsTool；新接口的 ext.recipes.toolFits）。两端的口按 SIDES 挨个问、第一个答得出的算，答出来的记着（跨线程问不到的那一端
+    只白问那一次）；都答不了（离线、沙箱没有口，物品不存在）是 None。"""
+    key = (itemName, aux or 0)
+    if key not in _types:
+        for side in SIDES:
+            port = _ports.get(side)
+            found = _ask(port, "itemType", itemName, aux or 0) if port is not None else None
+            if isinstance(found, _TEXT) and found:
+                _types[key] = found
+                break
+    return _types.get(key)
 
 
 def _bump():

@@ -5,12 +5,13 @@
     registerFromJson(JSON 文本或字典, 配方 ID=None)   JE 写法的配方 JSON（Shared/Rules/RecipeJson.py）；ID 不给就用 JSON 里的 "id"
     getRecipeById(ID) / getRecipesOfType(类型)        查：写成 JE 配方 JSON 的样子（带 "id"），删掉的查不到
     findRecipe(类型, 物品名, aux=0)        砧板 / 营火：这件东西放上去按哪条配方做（和砧板、煎锅自己认的一样）；同上的样子，没有是 None
+    toolFits(配方 ID, 物品)                砧板：这件东西能不能当这条砧板配方的工具（和砧板自己判的一样）；不是砧板配方、没有这条是 False
     removeRecipe(ID)                       删：厨锅打墓碑，砧板 / 营火真删（表同步把删除发给客户端）
     matchCooking(物品列表)                 只读：这几件东西在厨锅里做成什么（给别的模组的锅做回退）；没有是 None
     onRecipesChanged(处理函数)             syncToClients 之后、行为包里的配方 JSON 读完之后调 handler(event)：event.types、event.recipeIds
     syncToClients(类型=None, ID=None)      进服之后改了配方：现在就发给在线的玩家（不调也会在 5 秒内补发，见 Server/TableSync.py）
 登记、删除、syncToClients、onRecipesChanged 只在服务端（客户端一律返回 {"ok": False, "error": "server_only"}，不抛：两端可以共用登记的代码）；
-查询和 matchCooking 两端都能用（客户端读的是表同步过来的那一份）。服务端要做的引擎的事（现在就同步）由服务端入口在广播 ready 之前交进来（provide）。
+查询、matchCooking、toolFits 两端都能用（客户端读的是表同步过来的那一份）。服务端要做的引擎的事（现在就同步）由服务端入口在广播 ready 之前交进来（provide）。
 """
 import json
 import traceback
@@ -19,7 +20,7 @@ from . import RecipeIds, RecipeTables, RecipeViews
 from .RecipeBuilder import RecipeBuilder
 from ...Shared.Data.Cooking import CanCookedFoodDict
 from ...Shared.Data.CookingPotRecipes import CookingPotRecipeList
-from ...Shared.Rules import CookingPot, CuttingStation, RecipeJson
+from ...Shared.Rules import CookingPot, CuttingStation, ItemTags, Knives, RecipeJson
 from ...Shared.Rules.TableWire import isInt
 
 _services = {}                 # 服务端入口交进来的：{"syncNow": 现在就把表同步发给在线玩家的函数}
@@ -132,6 +133,19 @@ class Recipes(object):
         else:
             return None
         return None if key is None else RecipeViews.viewAt((kind, key), RecipeTables.idOfKey(kind, key))
+
+    def toolFits(self, recipeId, item):
+        """砧板：item（物品字典、(物品名, aux) 或物品名）能不能当 recipeId 这条砧板配方的工具，和砧板自己判的同一条规则（CuttingStation.fitsTool：
+        配方列出的工具、要求的物品类型（引擎的 itemType，经 ItemTags.typeOf 问）、刀切的配方另认任何刀（Knives.isKnife：knifeList、arris:knife /
+        common:knife 标签））。配方不是砧板配方、没有这条（删了也算）、item 不是一件物品，都是 False，不抛。"""
+        recipeId, tool = RecipeJson.text(recipeId), _asItem(item)
+        found = RecipeTables.find(recipeId) if isinstance(recipeId, str) and recipeId else None
+        if found is None or found[0] != "cutting" or not tool:
+            return False
+        name, aux = RecipeJson.text(tool.get("newItemName")), tool.get("newAuxValue") or 0
+        if not isinstance(name, str) or not name or not isInt(aux):
+            return False
+        return bool(CuttingStation.fitsTool(name, ItemTags.typeOf(name, aux), RecipeTables.entryOf(found), Knives.isKnife))
 
     def removeRecipe(self, recipeId):
         return self._refused(recipeId) or RecipeTables.remove(recipeId)
