@@ -44,7 +44,9 @@ def GetCarriedItem(playerId, getUserData=False):
 
 
 def SetCarriedItem(playerId, itemDict):
-    compFactory.CreateItem(playerId).SetEntityItem(ItemPosType.CARRIED, itemDict, 0)
+    """玩家主手换成 itemDict（None：清空）。返回换上了没有：引擎的 SetEntityItem 有换不上的时候（返回 False、手里不变；马铠、狼铠就换不上，
+    2026-12-10 实机），设备放料扣手、取回给手的地方据此把设备改回去（Helpers/Settle），不然设备收了东西、手里的还在。"""
+    return bool(compFactory.CreateItem(playerId).SetEntityItem(ItemPosType.CARRIED, itemDict, 0))
 
 
 def ShowTip(playerId, tip, *values):

@@ -4,7 +4,10 @@
 点着的（StoveList，下游可追加自己的炉灶）和熄着的（arris:stove_extinguish，Shared/Rules/GrillBlocks）炉灶都收食物、都掉东西，JE 的 AbstractStoveBlock.use
 放食物不看 LIT；只有点着的会烤，熄着的 FD 原样的件每一步冷却（AbstractStoveBlockEntity.coolItems：进度每刻 -2，不低于 0），手放的件不动（HoD）。
 点火 / 灭火换方块、数据带过去在 StoveSwap.py（用打火石、铲子等在 StoveFire.py）。
-烤位上的东西只存在方块实体数据 "0".."5"，画面由各客户端按广播自己渲染（Helpers/BlockItems.py），不再生成展示实体。
+烤位上的东西只存在方块实体数据 "0".."5"（整件存，ItemData.stored），画面由各客户端按广播自己渲染（Helpers/BlockItems.py），不再生成展示实体。
+缺省数据、空烤位、放上去的那一步在 StoveStock.py（设备接口 DeviceStove 也用它）：先结算（烤位的数据、玩家手里的；手里的没扣成就把烤位改回去，
+Helpers/Settle），再广播、响声（出错不影响结算）；数据存不进方块实体数据的放不上去（什么也不发生），刚点着 / 熄灭、换方块带过去的东西
+还没写进新方块实体的那一刻也不放（StoveSwap.pending：放上去的会被随后写进去的快照盖掉）。
 炉灶站点（沉浸式交互前置在场时）手放 / 手翻过的烤位由 HandGrill.py 两面分开烤、等着翻（进度存在方块实体数据 handGrill 里，重启后在第一次 tick 接上）；
 右键放上去的照这里每件 30 秒烤好弹出。
 站在点燃的炉灶上会被烫（JE 的 stepOn，规则在 Shared/Rules/StoveBurn.py；引擎事件 OnStandOnBlockServerEvent 要方块带 netease:on_stand_on）。
@@ -16,19 +19,17 @@ import time
 
 from . import HandGrill, StoveLook, StoveSwap
 from .EventRegistry import registerHandler
+from .Helpers import Settle
 from .Helpers.BlockItems import DropLegacyDisplays, Publish, PublishStove
 from .Helpers.Drops import PopOut, ScatterItem
 from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetBlockName, GetEngineTypeStr, IsLiving
-from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
+from .StoveStock import COOK_TIMER, STOVE_SLOTS, EnsureStoveData, InitStoveData, freeSlots, placeFood, placed  # noqa: F401 - 别处照旧从 Stove 取
 from ..Shared.Data.Cooking import StoveList
 from ..Shared.Rules import BoardSupport, GrillBlocks, Grilling, StoveBurn, StoveCover
 from ..Shared.Rules.BlockDisplay import KIND_STOVE
+from ..Shared.Rules.HandsOn import ItemData
 from ..Shared.Rules.Ticks import Pacer
-
-STOVE_SLOTS = 6
-# 每个烤位 30 秒（JE：炉灶按营火配方的 600 刻）：计时从 30 倒数到 0
-COOK_TIMER = HandGrill.COOK_TIMER
 # 每个炉灶每 TICK_STEP 秒处理一次（真实时间节拍，不受 /time set、doDaylightCycle false 影响），计时按步长累加
 TICK_STEP = 0.25
 _pacer = Pacer(TICK_STEP)
@@ -37,17 +38,6 @@ _pacer = Pacer(TICK_STEP)
 # JE 的 fireImmune() 由 StoveBurn.FireImmunity 自己判；死亡信息给不了 JE 那句"被烤的酥脆"
 BURN_CAUSE = "campfire"
 _immunity = StoveBurn.FireImmunity()
-
-
-def InitStoveData(blockEntityData):
-    """炉灶 6 个烤位的默认数据；/setblock、结构放出的炉灶没走放置事件，用到时补上。"""
-    for index in range(STOVE_SLOTS):
-        blockEntityData[str(index)] = {"itemDict": None, "cookTimer": COOK_TIMER}
-
-
-def EnsureStoveData(blockEntityData):
-    if blockEntityData[str(STOVE_SLOTS - 1)] is None:
-        InitStoveData(blockEntityData)
 
 
 @registerHandler("ServerPlaceBlockEntityEvent", match=GrillBlocks.isGrill)
@@ -70,33 +60,6 @@ def covered(dimensionId, blockPos):
     return StoveCover.covers(name, BoardSupport.boxOf(compFactory.CreateBlockInfo(levelId).GetBlockClip(above, dimensionId), above))
 
 
-def freeSlots(blockEntityData):
-    """空着的烤位，序号从小到大（FD 的 getNextEmptySlot 取第一个）；没补默认数据的炉灶（/setblock 放的）六个都算空。"""
-    found = []
-    for index in range(STOVE_SLOTS):
-        slotData = blockEntityData[str(index)]
-        if not (slotData and slotData.get("itemDict")):
-            found.append(index)
-    return found
-
-
-def placeFood(dimensionId, blockPos, blockEntityData, item, places):
-    """item 一件一件放上 places 这几个空烤位（FD 的 placeFood：一个烤位一件，FD 原样从头烤 COOK_TIMER 秒；手翻过的烤位交回 FD 原样），广播；
-    附近的人看得到世界外观（StoveLook）时报 placed，否则响一声放食物（FD 的 LANTERN_PLACE 0.5 / 1.0）。经典右键（一次一件）和设备接口
-    （Server/DeviceStove.py，一次几件）共用；烤不烤得了、盖没盖住、放哪几格由调用的一方先判，item 不改（存的是数量为 1 的拷贝）。"""
-    hand = HandGrill.peek(dimensionId, blockPos)
-    for place in places:
-        blockEntityData[str(place)] = {"itemDict": dict(item, count=1), "cookTimer": COOK_TIMER}
-        if hand is not None:
-            hand.grill.farmersDelightsWay(place)
-    PublishStove(dimensionId, blockPos, blockEntityData)
-    if StoveLook.enabled():
-        StoveLook.event(dimensionId, blockPos, "placed", {"places": list(places)})
-        StoveLook.tick(dimensionId, blockPos, blockEntityData, hand, time.time())
-    else:
-        ToAllPlayerPlaySound(dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), *GrillBlocks.SOUND_FOOD)
-
-
 # 优先级 10：ServerItemUseOnEvent 里最后处理（与旧版模块加载顺序一致，见 Server/ModServer.py）。
 # JE 的 AbstractStoveBlock.tryToPlaceFoodItem（java:130-142）：上面盖住了、手里的东西没有营火配方，都安静地 PASS——不提示、不置 ret，手里的东西照常用出去
 # （往灶顶搭方块、倒水）；潜行拿着东西时原版不调方块的 use（ServerPlayerGameMode.useItemOn），也不放。放满了是 CONSUME（什么也不做）。
@@ -111,15 +74,19 @@ def OnServerStoveItemUse(args):
     blockEntityData = GetBlockEntityData(dimensionId, (x, y, z))
     if not blockEntityData or not Grilling.canCook(itemDict["newItemName"], itemDict.get("newAuxValue") or 0):    # 营火配方：表，或引擎的配方
         return
+    if StoveSwap.pending(dimensionId, (x, y, z)):
+        return                                       # 刚换过方块、带过去的东西还没写进来：现在放的会被快照盖掉
     EnsureStoveData(blockEntityData)
     DropLegacyDisplays(blockEntityData)
     if covered(dimensionId, (x, y, z)):
         return
     free = freeSlots(blockEntityData)
-    if not free or SetPlayerUsedCD(playerId) is True:
+    if not free or not ItemData.storable(itemDict) or SetPlayerUsedCD(playerId) is True:
         return
-    placeFood(dimensionId, (x, y, z), blockEntityData, itemDict, free[:1])     # 先放（存的是数量为 1 的拷贝），再扣手里的：SetNotCreateItem 就地改那件
-    SetNotCreateItem(playerId, itemDict)
+    # 先放（存的是数量为 1 的一份），再扣手里的（SetNotCreateItem 就地改那件），没扣成就把烤位改回去；最后广播、响声
+    kept = placeFood(blockEntityData, itemDict, free[:1])
+    if Settle.settle(blockEntityData, kept, SetNotCreateItem, playerId, itemDict):
+        placed(dimensionId, (x, y, z), blockEntityData, free[:1])
 
 
 def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):
@@ -128,16 +95,19 @@ def _dropWhenCovered(dimensionId, blockPos, blockEntityData, hand):
         return False
     if not covered(dimensionId, blockPos):
         return False
-    for index in range(STOVE_SLOTS):
+    dropped = []
+    for index in range(STOVE_SLOTS):                 # 先清空烤位（落盘），再丢出来：丢的时候出错不会下一步再丢一遍
         item = HandGrill.slotItem(blockEntityData, index)
         if item:
-            ScatterItem(dimensionId, blockPos, item)
+            dropped.append(item)
             blockEntityData[str(index)] = {"itemDict": None, "cookTimer": COOK_TIMER}
         if hand is not None:
             hand.grill.farmersDelightsWay(index)
     if hand is not None:
         HandGrill.save(hand, blockEntityData)
-    PublishStove(dimensionId, blockPos, blockEntityData)
+    Settle.show("炉灶的广播", PublishStove, dimensionId, blockPos, blockEntityData)
+    for item in dropped:
+        ScatterItem(dimensionId, blockPos, ItemData.restored(item))
     return True
 
 
@@ -191,7 +161,7 @@ def OnStoveTick(args):
         rawDict = data["itemDict"]
         cookedName = Grilling.resultOf(rawDict["newItemName"], rawDict.get("newAuxValue") or 0)
         # 配方被附属包移除了：原样退回生食，别让它卡在烤位上
-        output = {"itemName": cookedName, "auxValue": rawDict.get("newAuxValue", 0), "count": 1} if cookedName else rawDict
+        output = {"itemName": cookedName, "auxValue": rawDict.get("newAuxValue", 0), "count": 1} if cookedName else ItemData.restored(rawDict)
         blockEntityData[str(index)] = {"itemDict": None, "cookTimer": COOK_TIMER}
         PopOut(dimensionId, (args["posX"] + 0.5, args["posY"] + 1.0, args["posZ"] + 0.5), output)       # FD cookAndOutputItems:128-130
         finished = True
@@ -240,6 +210,6 @@ def OnStoveRemove(args):
         data = blockEntityData[str(index)]
         itemDict = data.get("itemDict") if data else None
         if itemDict:
-            ScatterItem(dimensionId, blockPos, itemDict)
+            ScatterItem(dimensionId, blockPos, ItemData.restored(itemDict))
     DropLegacyDisplays(blockEntityData)
     Publish(dimensionId, blockPos, KIND_STOVE, {})

@@ -10,25 +10,28 @@
 （SkilletBlock.onRemove 的 Containers.dropItemStack，Helpers/Drops.ScatterItem）。
 右键放食物照 JE 的 addItemToCook：锅空着、或锅里是同一种（数据也一样）就放进去，叠到一叠的最大数量为止、剩下的留在手里，每放进去一次这一件的计时从头算；
 别的放不进去，什么也不发生。放进去响一声挂灯，锅原本是空的又在热源上再响一声下料，空手取回不响（Shared/Rules/SkilletRules 的 SOUND_*）。
-放进去、取出来的那一步在 SkilletStock.py（设备接口 DevicePan 也用它）。
+放进去、取出来的那一步在 SkilletStock.py（设备接口 DevicePan 也用它）：先结算（锅里的数据、玩家手里的；手里的没写成就把锅改回去，Helpers/Settle），
+再广播、响声（出错不影响结算）。数据存不进方块实体数据的（ItemData.storable 说否）放不进去，什么也不发生。
+煎好的一件先从锅里扣掉（落盘）再弹出去：弹的时候出错、有人这时来取锅里的，都不会多出一件。/setblock、结构放出的煎锅没走放置事件，第一次 tick 补上热源。
 放进去了、空手取回了是 SUCCESS，这一下归煎锅；煎不了（提示）、泡着水（提示）、放不进去都是 PASS，手里的东西照常对着锅用出去（见 OnUseItemOnPlacedSkillet）。
 """
 import time
 
 from . import HandFrying, PanLook, SkilletItem, SkilletStock
 from .EventRegistry import registerHandler
-from .Helpers import PanContents
+from .Helpers import PanContents, Settle
 from .Helpers.BlockItems import DropLegacyDisplays, PublishSkillet
 from .Helpers.Drops import PopFromPan, ScatterItem
 from .Helpers.Engine import compFactory, GetBlockEntityData, GetBlockName, GetCarriedItem, SetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Heat import RefreshHeat
-from .Helpers.Items import GetMaxStack
+from .Helpers.Items import GetMaxStack, Left
 from .Helpers.Player import IsCreative, SetPlayerUsedCD
 from ..Shared.Data import Tips
 from ..Shared.Rules import GrillBlocks, Grilling
 from ..Shared.Rules import SkilletRules as Rules
 from ..Shared.Rules.BlockDisplay import modelCount
+from ..Shared.Rules.HandsOn import ItemData
 from ..Shared.Rules.Ticks import Pacer
 from ..Shared.Rules.UseClaims import UseClaims
 
@@ -88,9 +91,9 @@ def OnServerSkilletBlockUse(args):
         elif _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
             _claims.claim(playerId, (dimensionId, blockPos), time.time())
         return
-    taken = SkilletStock.takeOut(dimensionId, blockPos, blockEntityData)
-    if taken and not IsCreative(playerId):                          # 取回没有声音；创造模式取下来的东西不给玩家，就这么没了（SkilletBlock.java:71-77）
-        SetCarriedItem(playerId, taken)
+    taken, kept = SkilletStock.takeOut(blockEntityData)          # 取回没有声音；创造模式取下来的东西不给玩家，就这么没了（SkilletBlock.java:71-77）
+    if not taken or IsCreative(playerId) or Settle.settle(blockEntityData, kept, SetCarriedItem, playerId, taken):
+        SkilletStock.tookOut(dimensionId, blockPos, blockEntityData, taken)      # 塞不进手里就把锅改回去
 
 
 def _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
@@ -100,13 +103,12 @@ def _addFood(dimensionId, blockPos, blockEntityData, carriedDict, playerId):
         ShowTip(playerId, Tips.SKILLET_UNDERWATER)
         return False
     moved = min(carriedDict["count"], SkilletStock.room(blockEntityData["cookingDict"], carriedDict))
-    if moved <= 0:
+    if moved <= 0 or not ItemData.storable(carriedDict):          # 数据存不进方块实体数据：放不进去（PASS），不然取回时丢数据
         return False
-    SkilletStock.fill(dimensionId, blockPos, blockEntityData, carriedDict, moved)
-    if not IsCreative(playerId):
-        left = dict(carriedDict)
-        left["count"] -= moved
-        SetCarriedItem(playerId, left if left["count"] > 0 else None)
+    kept = SkilletStock.fill(blockEntityData, carriedDict, moved)
+    if not IsCreative(playerId) and not Settle.settle(blockEntityData, kept, SetCarriedItem, playerId, Left(carriedDict, moved)):
+        return False                                               # 手里的没扣成：锅改回去
+    SkilletStock.filled(dimensionId, blockPos, blockEntityData, kept)
     return True
 
 
@@ -140,11 +142,11 @@ def _floodDrop(blockEntityData, dimensionId, blockPos):
     cookingDict = blockEntityData["cookingDict"]
     if not cookingDict:
         return
-    HandFrying.byFarmersDelight(dimensionId, blockPos, blockEntityData)
-    ScatterItem(dimensionId, blockPos, cookingDict)
-    blockEntityData["cookingDict"] = None
+    blockEntityData["cookingDict"] = None                          # 先清掉（落盘）再丢出来：丢的时候出错不会下一步再丢一遍
     blockEntityData["cookTimer"] = _timerStart(blockEntityData)
-    PublishSkillet(dimensionId, blockPos, None)
+    HandFrying.byFarmersDelight(dimensionId, blockPos, blockEntityData)
+    Settle.show("煎锅的广播", PublishSkillet, dimensionId, blockPos, None)
+    ScatterItem(dimensionId, blockPos, ItemData.restored(cookingDict))
 
 
 @registerHandler("ServerBlockEntityTickEvent", match=SKILLET)
@@ -157,6 +159,9 @@ def OnSkilletTick(args):
     blockEntityData = GetBlockEntityData(dimensionId, blockPos)
     if not blockEntityData:
         return
+    if blockEntityData["heatEnable"] is None:                      # /setblock、结构放出的煎锅没走放置事件：补上热源状态（同厨锅）
+        belowPos = (blockPos[0], blockPos[1] - 1, blockPos[2])
+        RefreshHeat(blockEntityData, blockPos, belowPos, dimensionId, GetBlockName(belowPos, dimensionId))
     _cook(dimensionId, blockPos, blockEntityData)
     if PanLook.enabled():
         # 世界外观广播（前置包在场时才开）：锅里的东西、热源、两面熟度变了就发给附近的人
@@ -184,20 +189,15 @@ def _cook(dimensionId, blockPos, blockEntityData):
     blockEntityData["cookTimer"] -= TICK_STEP
     if blockEntityData["cookTimer"] > 1.0:
         return
-    stack = GetMaxStack(cookingDict)
-    layersBefore = modelCount(cookingDict["count"], stack)       # 展示的层数（FD 的 getModelCount）：变了才重发
-    cookingDict["count"] -= 1
+    stack, count = GetMaxStack(cookingDict), cookingDict["count"] - 1
+    # 先把这一件从锅里扣掉（新字典整个赋值才落盘：只就地改取回来的字典，区块卸载后数量会恢复原样），再弹出去：
+    # 弹的时候出错（初速设不上……）、生成掉落物时有人来取锅里的，都不会被这里的旧数据盖回去、多出一件
+    left = dict(cookingDict, count=count) if count > 0 else None
+    blockEntityData["cookingDict"] = left
     blockEntityData["cookTimer"] = _timerStart(blockEntityData)
-    output = {"itemName": cooked, "auxValue": cookingDict.get("newAuxValue", 0), "count": 1}
-    PopFromPan(dimensionId, blockPos, output)
-    if cookingDict["count"] <= 0:
-        blockEntityData["cookingDict"] = None
-        PublishSkillet(dimensionId, blockPos, None)
-    else:
-        # 改了嵌套字典必须整体回写：只改取回来的字典，区块卸载后数量会恢复原样（刷熟食）
-        blockEntityData["cookingDict"] = cookingDict
-        if modelCount(cookingDict["count"], stack) != layersBefore:
-            PublishSkillet(dimensionId, blockPos, cookingDict)
+    if left is None or modelCount(count, stack) != modelCount(cookingDict["count"], stack):     # 展示的层数（FD 的 getModelCount）：变了才重发
+        Settle.show("煎锅的广播", PublishSkillet, dimensionId, blockPos, left)
+    PopFromPan(dimensionId, blockPos, {"itemName": cooked, "auxValue": cookingDict.get("newAuxValue", 0), "count": 1})
 
 
 def _cool(blockEntityData):
@@ -219,7 +219,7 @@ def OnSkilletRemove(args):
         DropLegacyDisplays(blockEntityData)
         cookingDict = blockEntityData["cookingDict"]
         if cookingDict:
-            ScatterItem(dimensionId, blockPos, cookingDict)
+            ScatterItem(dimensionId, blockPos, ItemData.restored(cookingDict))
         PublishSkillet(dimensionId, blockPos, None)
     # 方块的战利品表是空的，煎锅自己在这里掉（连耐久、附魔一起；方块实体丢了也掉一把新的，不能凭空没了）
     SkilletItem.dropStored(blockEntityData, dimensionId, blockPos)

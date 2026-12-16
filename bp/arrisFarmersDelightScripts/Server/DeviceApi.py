@@ -2,13 +2,14 @@
 """DeviceApi - 设备接口 ext.devices 的服务端：认这一格是哪种设备、过后五道门、交给那种设备的模块；被 ModServer 导入时就把实现交进门面（服务端）
 
 门面（Api/ExtensionApi/Devices.py）查完入参（bad_args）才到这里。按契约的先后：这一格不是设备（不是 blocks() 列的方块、区块没加载——
-没加载的区块里读到的是空气——、方块实体数据读不到）→ not_a_device；action 和这种设备对不上 → bad_action；执行者不存在 / 死了 → denied；
+没加载的区块里读到的是空气——、方块实体数据读不到；炉灶刚点着 / 熄灭、换方块带过去的东西还没写进新方块实体（StoveSwap.pending）也算读不到，
+这时放上去的会被随后写进去的快照盖掉，view 同样是 None）→ not_a_device；action 和这种设备对不上 → bad_action；执行者不存在 / 死了 → denied；
 不在这个维度 → wrong_dimension；脚下到方块中心超过 7 格 → too_far。四种设备各一个模块（DevicePot / DeviceBoard / DevicePan / DeviceStove），
 各有 BLOCKS、view(维度, 坐标, 方块名, 方块实体数据) -> 那种设备自己的键、act(请求, 方块实体数据, 执行者) -> 回答。
 isHeated（"这一格下面热不热"）是 Helpers/Heat.IsHeatedAt：和厨锅 / 煎锅判自己热不热同一条规则，这一格是什么方块都行。
 交进门面不等 LoadServerAddonScriptsAfter：别的模组的 LoadServerAddonScriptsAfter 和农夫乐事的谁先谁后没有保证，女仆可能比 ready 先用到它。
 """
-from . import DeviceBoard, DevicePan, DevicePot, DeviceStove
+from . import DeviceBoard, DevicePan, DevicePot, DeviceStove, StoveSwap
 from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetEngineTypeStr
 from .Helpers.Heat import IsHeatedAt
 from .Helpers.Player import IsCreative
@@ -41,12 +42,14 @@ def kindOf(blockName):
 
 
 def _device(pos, dim):
-    """这一格的 (种类, 方块名, 方块实体数据)；不是设备、区块没加载、数据读不到是 None。"""
+    """这一格的 (种类, 方块名, 方块实体数据)；不是设备、区块没加载、数据读不到（炉灶换方块的快照还没写进来也算）是 None。"""
     block = compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dim)
     name = block.get("name") if block else None
     kind = kindOf(name)
     data = GetBlockEntityData(dim, pos) if kind else None
-    return (kind, name, data) if data else None
+    if not data or (kind == Calls.STOVE and StoveSwap.pending(dim, pos)):
+        return None
+    return (kind, name, data)
 
 
 def view(pos, dim):

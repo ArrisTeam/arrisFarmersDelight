@@ -40,6 +40,7 @@ class BoardComp(_Base):
     def SetEntityItem(self, posType, item, slot):
         player = self.fake.world.players[self.owner]
         player["offhand" if posType == potfake.ItemPosType.OFFHAND else "inv"] = copy.deepcopy(item) if item else None
+        return True                                                  # 同引擎：换上了返回 True
 
 
 potfake.Comp = BoardComp

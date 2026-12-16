@@ -111,6 +111,13 @@ def apply(dimensionId, blockPos):
     return True
 
 
+def pending(dimensionId, blockPos):
+    """换过方块、带过去的快照还没写进新的方块实体（apply 之前）：这时往炉灶上放的东西会被随后写进去的快照盖掉，
+    所以玩家右键（Stove.OnServerStoveItemUse）不放、设备接口（Server/DeviceApi.py）当这一格还读不到设备（not_a_device）。"""
+    record = _swaps.get((dimensionId, _pos(blockPos)))
+    return record is not None and record.data is not None
+
+
 def claims(dimensionId, blockPos, fullName, now):
     """这个移除事件是换方块引发的吗（Stove.OnStoveRemove 先问）：是就别丢东西、别忘记录。实机（3.10）换一次方块引擎只发一次移除事件：
     在 SetBlockNew 里面同步发、名字是旧方块的。所以只认旧方块名字的那一次；新方块名字的移除从来不是换方块自己的——刚点着 / 刚熄灭的炉灶

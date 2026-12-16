@@ -4,20 +4,27 @@
 
 JE 的掉落物生成时带着初速；基岩版 CreateEngineItemEntity 只给位置，初速要再用 CreateActorMotion(实体).SetMotion 设（单位同 JE：每刻几格，
 和 dolorContainer 抛东西、箱子掉东西同一个做法：dolorContainer/Server/Engine.py、Std/Block/Server.py）。位置和初速的数在 Shared/Rules/ItemDrops.py。
+掉落物生成出来东西就有了着落；初速只是表现（Helpers/Settle.show）：设初速出错不往外抛，免得调用的一方以为没弹出去、下一步又弹一件。
+调用的一方先把这一件从方块里扣掉（落盘）再弹（煎锅、炉灶烤好的、炉灶盖住了丢出来的）：弹的时候出错、或者有人这时来取方块里的东西，都不会多出一件。
 """
 import random
 
+from . import Settle
 from .Engine import compFactory, System, GetBlockAux
 from ...Shared.Rules import ItemDrops
 from ...Shared.Rules.Placement import directionOfAux
 
 
 def PopItem(dimensionId, pos, item, motion):
-    """在 pos 生成一个掉落物，给它初速 motion（每刻几格）。"""
+    """在 pos 生成一个掉落物，给它初速 motion（每刻几格；设不上不往外抛）。"""
     entityId = System.CreateEngineItemEntity(item, dimensionId, pos)
     if entityId:
-        compFactory.CreateActorMotion(entityId).SetMotion(motion)
+        Settle.show("掉落物的初速", _push, entityId, motion)
     return entityId
+
+
+def _push(entityId, motion):
+    compFactory.CreateActorMotion(entityId).SetMotion(motion)
 
 
 def PopOut(dimensionId, pos, item):

@@ -7,9 +7,12 @@ fakeengine + skilletkit 的假引擎（不要沉浸式交互前置），再补�
     world = deviceskit.reset()                    # 每个用例先清场：一只活着的执行者 maid 站在 (0.5, 64, 0.5)
     deviceskit.placePot() / placeBoard() / placePan() / placeStove()   # 设备摆在 POS，返回它的方块实体数据
     devices.insert("maid", POS, 0, "pot.ingredient", item=deviceskit.item("arris:tomato", 4))
+故障注入（审计查出来的结算问题的回归测试用）：patched(对象, 名字, 值) 临时换掉一个名字；refusingHand() 引擎的 SetEntityItem 换不上
+（返回 False、手里不变）；failingCalls(端点...) 发往这几个端点的广播抛异常（声音 OnPlaySound、碎屑 PlayCrumbs、方块上的东西 OnBlockItems）。
 """
 from __future__ import print_function
 
+import contextlib
 import copy
 import sys
 
@@ -98,6 +101,9 @@ _engine.GetBlockEntityData = lambda dim, pos: _blockData(dim, pos) if loaded(dim
 _engine.GetBlockName = lambda pos, dim: world.blockName(pos[0], pos[1], pos[2], dim) if loaded(dim, pos) else "minecraft:air"
 
 DeviceApi = fdtest.load("Server.DeviceApi")
+BlockItems = fdtest.load("Server.Helpers.BlockItems")
+Fx = fdtest.load("Server.Helpers.Fx")
+Settle = fdtest.load("Server.Helpers.Settle")
 Facade = fdtest.load("Api.ExtensionApi.Facade")
 Calls = fdtest.load("Api.ExtensionApi.DeviceCalls")
 HandCooking = fdtest.load("Server.HandCooking")
@@ -176,3 +182,53 @@ def published(kind=None):
 
 def tips():
     return [call for call in world.calls if call[1] == "ShowTip"]
+
+
+@contextlib.contextmanager
+def patched(owner, name, value):
+    """临时把 owner.name 换成 value（故障注入），出来时换回去。"""
+    saved = getattr(owner, name)
+    setattr(owner, name, value)
+    try:
+        yield
+    finally:
+        setattr(owner, name, saved)
+
+
+@contextlib.contextmanager
+def refusingHand():
+    """引擎的 SetEntityItem 换不上：返回 False、手里不变（马铠、狼铠就这样，2026-12-10 实机）。"""
+    base = world._Item
+
+    def _Item(target):
+        methods = dict(base(target))
+        methods["SetEntityItem"] = lambda posType, itemDict, slot: False
+        return methods
+    with patched(world, "_Item", _Item):
+        yield
+
+
+@contextlib.contextmanager
+def failingCalls(*endpoints):
+    """发往这几个端点的广播抛异常（Fx 的声音、碎屑，BlockItems 的方块上的东西）；Settle 打过的日志清掉，这一次照样打。"""
+    Settle._reported.clear()
+
+    def wrap(real):
+        def call(target, endpoint, data=None):
+            if endpoint in endpoints:
+                raise RuntimeError("注入：%s 发不出去" % endpoint)
+            return real(target, endpoint, data)
+        return call
+    with patched(Fx, "Call", wrap(Fx.Call)):
+        with patched(BlockItems, "Call", wrap(BlockItems.Call)):
+            yield
+
+
+class EveryStep(object):
+    """煎锅、炉灶的节拍器换成每次都走一步（不等真实时间）。"""
+
+    def due(self, key, now):
+        return True
+
+    def forget(self, key):
+        pass

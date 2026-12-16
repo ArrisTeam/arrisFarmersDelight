@@ -2,9 +2,12 @@
 """DeviceStove - 设备接口的炉灶：状态（点着没有、盖没盖住、六个烤位）和把东西一件一件放上空烤位（服务端）
 
 炉灶 = 农夫乐事认的全部灶方块：点着的（StoveList，registerStove 登记的也在）和熄着的孪生方块（Shared/Rules/GrillBlocks.GRILL_BLOCKS）。
-放上去走经典右键的同一步（Server/Stove.placeFood）：一个烤位一件、FD 原样从头烤 30 秒、广播、声音和玩家做同一下一样（附近的人看得到世界外观时报 placed）。
+放上去走经典右键的同一步（Server/StoveStock 的 placeFood + placed）：一个烤位一件、FD 原样从头烤 30 秒、广播、声音和玩家做同一下一样（附近的人看得到世界外观时报 placed），
+也是先结算（改烤位的数据）、再表现（广播、声音出错不影响回答，Helpers/Settle）。烤位上的东西整件存（ItemData.stored），读出来换回物品字典的样子。
 和玩家的出入：一次可以放好几件（玩家一下一件），东西不从执行者手里扣（放了几件在 moved）；熄着的炉灶照样能放（照原玩法，只是不烤，调用方看 lit）。
-放不上去照 JE 什么也不说（said 是空的）：烤不了的东西 wrong_item、上面盖住了 covered、没有空烤位 full。烤好的照原玩法从灶面弹出来，接口不另外交给调用方；
+放不上去照 JE 什么也不说（said 是空的）：烤不了的东西、数据存不进方块实体数据的（ItemData.storable）wrong_item，上面盖住了 covered，没有空烤位 full。
+刚点着 / 熄灭、换方块带过去的东西还没写进新方块实体的那一刻（StoveSwap.pending），门那里就当这一格读不到设备（Server/DeviceApi.py）。
+只缺几个烤位键的炉灶逐格补缺省值（StoveStock.EnsureStoveData），已经有的烤位不动。烤好的照原玩法从灶面弹出来，接口不另外交给调用方；
 沉浸式交互前置的手动翻面模式里烤好的留在烤位上（slots[i].done），v1 没有取它的动作。
 """
 from . import HandGrill, Stove
@@ -41,7 +44,7 @@ def _slot(blockEntityData, place, grill):
         total = float(Stove.COOK_TIMER)
         known = isinstance(timer, (int, float)) and not isinstance(timer, bool)
         remaining = min(max(float(timer), 0.0), total) if known else total
-    return {"item": ItemData.copyOf(item), "result": {"newItemName": cooked, "newAuxValue": item.get("newAuxValue") or 0, "count": 1}
+    return {"item": ItemData.restored(item), "result": {"newItemName": cooked, "newAuxValue": item.get("newAuxValue") or 0, "count": 1}
             if cooked else None, "remaining": remaining, "total": total, "done": byHand and GrillStation.isDone(item["newItemName"])}
 
 
@@ -58,6 +61,8 @@ def act(request, blockEntityData, actor):
     item = request.item
     if not Grilling.canCook(item["newItemName"], item["newAuxValue"]):           # 营火配方：表，或引擎的配方（蛋也收，照原玩法）
         return Calls.refused(Calls.WRONG_ITEM)
+    if not ItemData.storable(item):
+        return Calls.refused(Calls.WRONG_ITEM)
     if Stove.covered(request.dimensionId, request.pos):
         return Calls.refused(Calls.COVERED)
     free = Stove.freeSlots(blockEntityData)
@@ -68,5 +73,6 @@ def act(request, blockEntityData, actor):
     if not request.simulate:
         Stove.EnsureStoveData(blockEntityData)
         DropLegacyDisplays(blockEntityData)
-        Stove.placeFood(request.dimensionId, request.pos, blockEntityData, ItemData.copyOf(item, 1), places)
+        Stove.placeFood(blockEntityData, item, places)
+        Stove.placed(request.dimensionId, request.pos, blockEntityData, places)
     return Calls.reply(True, Calls.partial(len(places), wanted), moved=len(places))

@@ -283,8 +283,10 @@ def _carried(fake, playerId):
 
 
 def _setCarried(fake, playerId, item):
+    """换上了返回 True（同引擎的 SetEntityItem：设备放料、取回据此结算，Server/Helpers/Settle）。"""
     player = fake.world.players[playerId]
     player["inv"][player.get("selected", 0)] = copy.deepcopy(item) if item and item.get("count", 0) > 0 else None
+    return True
 
 
 def load(dotted):

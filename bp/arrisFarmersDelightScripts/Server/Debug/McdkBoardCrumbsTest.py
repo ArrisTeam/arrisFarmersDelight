@@ -21,7 +21,7 @@ expect、left（板上还剩几个，该是 1）、client（客户端照 ItemCru
 import math
 import time
 
-from .. import CuttingBoard
+from .. import BoardStock
 from ..Helpers import Fx
 from ..Helpers.Engine import compFactory, levelId, serverApi, ItemPosType, DestroyEntity, GetBlockEntityData, GetCarriedItem, \
     GetEngineTypeStr, SetCarriedItem
@@ -50,7 +50,7 @@ def _items(area, dim):
 
 
 def expected(pos, dim):
-    """use 期望发出去的那一阵（CuttingBoard._cutOne 调 Fx.ToAllPlayerCrumbs 的参数）。"""
+    """use 期望发出去的那一阵（CuttingBoard._cutOne 经 BoardStock.showCut 调 Fx.ToAllPlayerCrumbs 的参数）。"""
     return {"dimensionId": dim, "blockPos": tuple(pos), "itemName": CABBAGE}
 
 
@@ -97,18 +97,18 @@ def mcdk_test_board_crumbs_use():
     if not run or "sent" in run:
         return {"case": "board_crumbs_use", "ok": False, "error": "not started" if not run else "already used"}
     sent = []
-    real = CuttingBoard.ToAllPlayerCrumbs
+    real = BoardStock.ToAllPlayerCrumbs
 
     def record(dimensionId, blockPos, itemName):
         sent.append({"dimensionId": dimensionId, "blockPos": tuple(blockPos), "itemName": itemName})
         real(dimensionId, blockPos, itemName)
-    CuttingBoard.ToAllPlayerCrumbs = record
+    BoardStock.ToAllPlayerCrumbs = record
     try:
         SetCarriedItem(run["player"], _item(KNIFE))
         ResetPlayerUsedCD(run["player"])
         used = compFactory.CreateBlockInfo(run["player"]).PlayerUseItemToPos(run["pos"], ItemPosType.CARRIED, 0, UP)
     finally:
-        CuttingBoard.ToAllPlayerCrumbs = real
+        BoardStock.ToAllPlayerCrumbs = real
     run["sent"] = sent
     data = GetBlockEntityData(run["dim"], run["pos"])
     board = data["cuttingDict"] if data else None

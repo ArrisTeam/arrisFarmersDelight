@@ -28,6 +28,13 @@ def CanStack(a, b):
     return a["newItemName"] == b["newItemName"] and (a.get("newAuxValue") or 0) == (b.get("newAuxValue") or 0) and ItemData.same(a, b)
 
 
+def Left(itemDict, used):
+    """手里这叠用掉 used 个以后剩下的（新字典）；用完了是 None（清空手）。"""
+    left = dict(itemDict)
+    left["count"] -= used
+    return left if left["count"] > 0 else None
+
+
 def IsKnife(itemName):
     """是不是刀：knifeList 里的（下游可追加），或带 arris:knife / common:knife 物品标签的（Shared/Rules/Knives，客户端、炉灶站点同一条规则）。"""
     return Knives.isKnife(itemName)
