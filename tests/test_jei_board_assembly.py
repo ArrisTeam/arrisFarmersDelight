@@ -3,7 +3,7 @@
 """JEI 的"砧板摆盘"分类（Compat/Jei/BoardAssembly.py、JeiClient.py；界面定义 rp/ui/jei_farmers_delight.json 的 jeiBoardAssemblyRecipe）。
 
 HoD 的 JEI 插件：登记摆盘分类、把这些菜的工作台配方藏起来。这里：只在沉浸式交互前置联动上、砧板站点开着时登记（配置里 remove_crafting_recipes 关了就不藏）；
-按成品、按每样配料都查得到；老版本的 arrisJei 没有 hideRecipes 时只多出分类；一条配方画出来——打底的躺在板上、提示多一行，别的层三个一排上下居中，
+按成品、按每样配料都查得到（懒加载，查的那一刻照现在的 DishList：登记以后表同步才到的菜也在）；老版本的 arrisJei 没有 hideRecipes 时只多出分类；一条配方画出来——打底的躺在板上、提示多一行，别的层三个一排上下居中，
 用不上的格子收起，成品写个数，有几种可换的那一格轮着显示。假的 JEI 注册表、假的界面控件。
 """
 from __future__ import print_function
@@ -22,6 +22,7 @@ Engine = C.load("Client.Engine")
 Board = C.load("Compat.Jei.BoardAssembly")
 Client = C.load("Compat.Jei.JeiClient")
 Jei = C.load("Shared.Rules.DishJei")
+Dishes = C.load("Shared.Data.Dishes")
 Mode = C.load("Shared.Rules.HandsOnMode")
 UI = os.path.join(fdtest.ROOT, "rp", "ui", "jei_farmers_delight.json")
 C.Comp.GetItemFormattedHoverText = lambda self, name, aux=0, showCategory=False, userData=None: "name:" + name      # 假引擎补一个：物品的整份悬浮文字
@@ -29,7 +30,7 @@ C.Comp.GetItemFormattedHoverText = lambda self, name, aux=0, showCategory=False,
 
 class FakeRegistry(object):
     def __init__(self, hides=True):
-        self.types, self.byResult, self.byInput, self.hidden = [], {}, {}, []
+        self.types, self.loaders, self.hidden = [], {}, []
         if hides:
             self.HIDE_RECIPES = True
             self.hideRecipes = lambda hiderId, recipeType, predicate: self.hidden.append((hiderId, recipeType, predicate)) or True
@@ -39,10 +40,21 @@ class FakeRegistry(object):
         return True
 
     def setRecipeByResult(self, tag, item, found):
-        self.byResult[(tag, item)] = found
+        raise AssertionError("摆盘的页是懒加载，不该静态登记")
 
-    def setRecipeByInput(self, tag, item, found):
-        self.byInput[(tag, item)] = found
+    setRecipeByInput = setRecipeByResult
+
+    def setLazyLoaderByResult(self, tag, loader, cache):
+        self.loaders[(tag, "result")] = (loader, cache)
+
+    def setLazyLoaderByInput(self, tag, loader, cache):
+        self.loaders[(tag, "input")] = (loader, cache)
+
+    def ask(self, direction, item):
+        """arrisJei 查一件东西：懒加载函数收到 (物品名, aux, 附魔, userData)。"""
+        loader, cache = self.loaders[("board_assembly", direction)]
+        assert cache is False, "不缓存：每次照现在的表算"
+        return loader((item[0], item[1], False, {}))
 
 
 def _with(registry):
@@ -60,14 +72,32 @@ def testTheCategoryIsRegisteredWithEveryDishByItsResultAndByEachIngredient():
     assert kind[0] == "board_assembly" and kind[1] == ("arris:cutting_board", 0) and kind[2] == "砧板摆盘", "分类名找不到语言文件时用代码里的中文"
     assert kind[3] is Board.BoardAssemblyRecipe and kind[4] == "jei_farmers_delight.jeiBoardAssemblyRecipe" and kind[5] == 56
     recipes = Jei.recipes()
-    listed = [data for found in registry.byResult.values() for data in found]
+    listed = [data for result in set(recipe["result"] for recipe in recipes) for data in registry.ask("result", result)]
     assert len(listed) == len(recipes) and all(data["recipe"] in recipes for data in listed)
-    assert len(registry.byResult[("board_assembly", ("arris:barbecue_stick", 0))]) == 1
-    assert registry.byInput[("board_assembly", ("minecraft:cooked_beef", 0))][0]["recipe"]["result"] == ("arris:barbecue_stick", 0), "轮着显示的那一格里的每一样也查得到"
-    assert len(registry.byInput[("board_assembly", ("minecraft:bread", 0))]) > 3, "面包打底的菜不止一道"
+    assert len(registry.ask("result", ("arris:barbecue_stick", 0))) == 1
+    assert registry.ask("input", ("minecraft:cooked_beef", 0))[0]["recipe"]["result"] == ("arris:barbecue_stick", 0), "轮着显示的那一格里的每一样也查得到"
+    assert len(registry.ask("input", ("minecraft:bread", 0))) > 3, "面包打底的菜不止一道"
+    assert registry.ask("input", ("minecraft:bread", 1)) == [], "aux 要对上"
     assert registry.hidden == [("arris_farmers_delight:board_dishes", "crafting_table", Jei.isDishCraft)], "被拦的工作台配方藏起来"
     Board.RegisterBoardAssemblyRecipes(True)
     assert len(registry.types) == 1, "只登记一次"
+
+
+def testADishAddedAfterRegistrationIsFound():
+    """联机进来的客户端：表同步比登记晚，下游往 DishList 追加的菜到了以后再查就有。"""
+    registry = FakeRegistry()
+    _with(registry)
+    Board.RegisterBoardAssemblyRecipes(True)
+    dish = {"result": ("test:late_sandwich", 0), "count": 1, "ingredients": [("minecraft:bread", 0), ("test:late_filling", 0)],
+            "extras": [], "keeps": [], "source": ""}
+    assert registry.ask("result", dish["result"]) == []
+    Dishes.DishList.append(dish)
+    try:
+        (page,) = registry.ask("result", dish["result"])
+        assert registry.ask("input", ("test:late_filling", 0)) == [page]
+    finally:
+        Dishes.DishList.remove(dish)
+    assert registry.ask("input", ("test:late_filling", 0)) == []
 
 
 def testWithoutTheSwitchOrOnAnOldJeiNothingIsHiddenAndWithoutJeiNothingHappens():

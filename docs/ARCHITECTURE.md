@@ -393,7 +393,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 - 客户端端点 `OnTableSync`（`Client/TableSync.py`；`status()` 给调试看收了几条、改了几张、跳过几个）。
 
 **限制**：名字列表（刀、炉灶……）只同步新增，下游从列表里删的名字客户端留着（多认一个不会坏事）；只靠标签认的刀（`arris:knife` / `common:knife`，不在 `knifeList` 里），
-客户端经 ItemTags 问客户端的口（`Client/BlockItems.isKnife` → `Shared/Rules/Knives`，见「标签（netease_tags）」）；JEI 联动（`Compat/Jei`）里"烹饪""砧板""煎锅""炉灶"四类登的是懒加载函数（不缓存，查的那一刻照现在的客户端表和标签算：晚到的下游内容、表同步晚于界面就绪时才到的附属包配方、标签的引擎口准备好以后才认得的附属包标签（玉米乐事的 `common:corn`）都在，`ItemTags.generation()` 变了下次查就按新的答；以前界面就绪时登记一次——"烹饪""煎锅""炉灶"按 arrisJei 的物品表走一遍，进世界头几秒那张表可能只有原版物品，模组的菜就没页；"砧板"按自己的表登，那一刻口没准备好的话只认静态词表，附属包标签的配方整条不登），分解、砧板摆盘还是界面就绪时按自己的表一次性登记，晚到的下游内容不在里面；站点开着时表又变了，托盘亮不亮等下次开站才按新表算
+客户端经 ItemTags 问客户端的口（`Client/BlockItems.isKnife` → `Shared/Rules/Knives`，见「标签（netease_tags）」）；JEI 联动（`Compat/Jei`）里"烹饪""砧板""煎锅""炉灶"四类和联动时的"砧板摆盘"登的是懒加载函数（不缓存，查的那一刻照现在的客户端表和标签算：晚到的下游内容、表同步晚于界面就绪时才到的附属包配方、标签的引擎口准备好以后才认得的附属包标签（玉米乐事的 `common:corn`）都在，`ItemTags.generation()` 变了下次查就按新的答；以前界面就绪时登记一次——"烹饪""煎锅""炉灶"按 arrisJei 的物品表走一遍，进世界头几秒那张表可能只有原版物品，模组的菜就没页；"砧板"按自己的表登，那一刻口没准备好的话只认静态词表，附属包标签的配方整条不登；"砧板摆盘"在联动判定出来时按 DishList 登，表同步晚到的菜没页），只有"分解"还是界面就绪时登一次（就一页，不读表）；站点开着时表又变了，托盘亮不亮等下次开站才按新表算
 （`BoardView._usable` 每次开站建一份）；已经加载好的下游炉灶方块，场景要等下次加载 / 广播才建。
 
 ## 标签（netease_tags）
@@ -2008,7 +2008,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （JE 的 `Ingredient`；`Dishes.DishList` 的 86 行并成 48 页）。界面是 `rp/ui/jei_farmers_delight.json` 的 `jeiBoardAssemblyRecipe`，位置照 HoD 的 `AssemblyLayout`。
   被拦的工作台配方（`DishCrafts`，配置 `remove_crafting_recipes`）同时从 JEI 里藏起来：arrisJei 新加的 `hideRecipes(藏的人, 配方种类, 判断)`（能力标志 `HIDE_RECIPES`；那一版之前的 arrisJei 上只多出分类、工作台配方照旧显示）。
   实机：分类登记上了；鸡蛋三明治的工作台配方藏起来了（不藏时 1 条）；苹果派两条里留下派切片拼回去的那条；配方页的控件在 `AssemblyLayout` 的位置上。
-  限制：登记只做一次，下游之后才追加的摆盘菜不在 JEI 里（「联动契约与客户端的表」一节的限制里说的同一件事）。`tests/test_dish_jei.py`、`tests/test_jei_board_assembly.py`。
+  按成品、按配料查都是懒加载（2026-12-17 起，不缓存）：查的那一刻照现在的 `DishList` 算，联机时表同步晚到的、下游之后才追加的摆盘菜也在
+  （以前登记只做一次，它们不在 JEI 里）。`tests/test_dish_jei.py`、`tests/test_jei_board_assembly.py`。
 - **JEI 砧板页上有概率的产物**（2026-12-09，对照表 C-313；JE `CuttingRecipeCategory`）：概率不是 1 的产物那一格画 JE 的格子纹底（`cutting_board.png` 的 slotChance，
   剪成 `rp/textures/ui/jeiFarmersDelight/slot_chance.png`，灰底换透明；产物格平时不画底，`CuttingBoard._draw` 每次重设，格子会被别的配方复用），
   悬浮文字最后多一行金色的 `jei.farmersdelight.chance`（`%s%%的概率`：JE 的 `%1$s` 这边写 Python 的 `%s`；网易的 label 吞单个 `%`，填好以后 `%` 写成 `%%`；

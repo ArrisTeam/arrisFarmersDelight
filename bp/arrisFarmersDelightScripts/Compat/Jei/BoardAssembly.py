@@ -7,6 +7,8 @@
 画法照 AssemblyLayout：打底的那一样躺在板上（提示里多一行"先放在砧板上"），别的层三个一排放在格子里（几排上下居中），箭头，成品；
 一个位置有几种可换的物品就轮着显示（JE 的 Ingredient）。界面定义：rp/ui/jei_farmers_delight.json 的 jeiBoardAssemblyRecipe；配方怎么并、哪条工作台配方该藏
 在 Shared/Rules/DishJei.py。藏配方要 arrisJei 有 hideRecipes（能力标志 HIDE_RECIPES），老版本的 JEI 上只多出分类、工作台配方照旧显示。
+按成品、按配料查都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查的那一刻照现在的 DishList 算。以前登记那一刻按表一次登完，
+联机进来的客户端表同步比联动判定晚，下游往 DishList 追加的菜就没有页。
 """
 from .Registry import GetJeiApiModule, SetHoverText
 from ...Client import Texts
@@ -25,24 +27,33 @@ _done = {"registered": False}
 
 
 def RegisterBoardAssemblyRecipes(hide):
-    """登记分类和它的配方（只登记一次）；hide：把被拦的工作台配方藏起来。"""
+    """登记分类和两个懒加载函数（只登记一次）；hide：把被拦的工作台配方藏起来。"""
     registry = GetJeiApiModule()
     if not registry or _done["registered"]:
         return
     _done["registered"] = True
     registry.registerRecipeType(TAG, ICON, Texts.of(*TITLE), BoardAssemblyRecipe, CONTROL, ROW_HEIGHT)
-    byResult, byInput = {}, {}
-    for recipe in DishJei.recipes():
-        data = {"recipe": recipe}
-        byResult.setdefault(recipe["result"], []).append(data)
-        for item in DishJei.itemsOf(recipe):
-            byInput.setdefault(item, []).append(data)
-    for item, found in byResult.items():
-        registry.setRecipeByResult(TAG, item, found)
-    for item, found in byInput.items():
-        registry.setRecipeByInput(TAG, item, found)
+    registry.setLazyLoaderByResult(TAG, pagesByResult, False)
+    registry.setLazyLoaderByInput(TAG, pagesByInput, False)
     if hide and getattr(registry, "HIDE_RECIPES", False):
         registry.hideRecipes(HIDER, "crafting_table", DishJei.isDishCraft)
+
+
+def pages():
+    """每道摆盘菜一页 {"recipe": 配方}，照现在的 DishList。"""
+    return [{"recipe": recipe} for recipe in DishJei.recipes()]
+
+
+def pagesByResult(itemData):
+    """按成品查（懒加载）：成品是这件东西的那几页。"""
+    key = (itemData[0], itemData[1])
+    return [page for page in pages() if page["recipe"]["result"] == key]
+
+
+def pagesByInput(itemData):
+    """按用途查（懒加载）：底座或哪一层的可选物品里有这件东西的那几页。"""
+    key = (itemData[0], itemData[1])
+    return [page for page in pages() if key in DishJei.itemsOf(page["recipe"])]
 
 
 class BoardAssemblyRecipe:
