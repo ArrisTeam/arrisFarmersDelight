@@ -62,7 +62,7 @@
 | `S/Server/Debug/`、`S/Client/Debug/` | 游戏内自检（`Mcdk*Test.py`），不进发布包，正式模块不许导入它们 |
 | `tests/`、`tools/`、`docs/` | 测试、生成器和发版工具、文档 |
 
-文档：`docs/ARCHITECTURE.md`（每个模块管什么、事件处理的先后、站点怎么接、和 JE 的出入、踩过的引擎坑；很长，按标题找）、`docs/EXTENSION-API.md` / `RECIPE-JSON.md` / `COMPATIBILITY.md` / `API-CHANGELOG.md`（新联动接口）、`docs/TAGS.md`（标签词表和 JE 的对照）、`linkage.md`（旧联动契约）、`README.md`（给玩家和下游开发者的介绍）。
+文档：`docs/README.md`（联动文档的入口：文档表、接口总览、建议阅读顺序）、`docs/ARCHITECTURE.md`（每个模块管什么、事件处理的先后、站点怎么接、和 JE 的出入、踩过的引擎坑；很长，按标题找）、`docs/EXTENSION-API.md` / `RECIPE-JSON.md` / `COMPATIBILITY.md` / `API-CHANGELOG.md`（新联动接口）、`docs/TAGS.md`（标签词表和 JE 的对照）、`linkage.md`（旧联动契约）、`README.md`（给玩家和下游开发者的介绍）。
 
 ## 4. 分层和硬规矩（`tests/test_architecture.py` 守着）
 

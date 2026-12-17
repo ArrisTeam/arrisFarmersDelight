@@ -2,6 +2,7 @@
 
 给别的模组作者看：怎么拿到农夫乐事（arrisFarmersDelight）的联动接口 `ext`、它能做什么、农夫乐事没装时怎么办。
 
+- 文档有哪几篇、农夫乐事一共提供了哪些接口、先读哪篇：入口页 [README.md](README.md)。
 - 旧接口（`CreateModAttr("arris")` 拿的三个函数，见 [linkage.md](../linkage.md)）照常可用，本文叫它"兼容入口"：不改不删，不再加新功能，新功能只进 `ext`。
 - 兼容承诺见 [COMPATIBILITY.md](COMPATIBILITY.md)，每次增减见 [API-CHANGELOG.md](API-CHANGELOG.md)，
   配方 JSON 的写法见 [RECIPE-JSON.md](RECIPE-JSON.md)，标签（`netease_tags`）见 [TAGS.md](TAGS.md)。
