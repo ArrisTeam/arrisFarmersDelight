@@ -2,109 +2,170 @@
 
 ### 棱花 Arris · 网易版农夫乐事
 
-> 将 Java 版经典模组 **Farmer's Delight**（农夫乐事）移植到 **网易版我的世界（Minecraft Bedrock / Netease Edition）** 的开源 AddOn。
->
-> - 基于 **QuModLibs** 框架开发（原先使用 QyMod，已于 2026-04 迁移至 QuMod）
-> - 直接导入 **MC Studio**（网易我的世界开发者工具）即可使用
-> - 上架分成两个作品：「棱花Arris-农夫乐事 前置」放全部内容（`bp/`、`rp/`），「棱花Arris-农夫乐事」是本体（两个空包）。玩家用到的东西都在前置里
-> - [GitHub Releases](https://github.com/ArrisTeam/arrisFarmersDelight/releases) 每一版有两个 zip：`arrisFarmersDelightContent_v<版本>.zip` 是前置，`arrisFarmersDelight_v<版本>.zip` 是本体
-> - 代码已开源供开发者学习参考
+把 Java 版模组 Farmer's Delight（农夫乐事）移植到网易版我的世界（基岩版）的 AddOn。
 
-## 许可 / 联系
+## 简介
 
-- 开源协议：[LICENSE](LICENSE)
-- 项目作者： **棱花 Arris - lovely_小柒丫**
+- 移植的基准是 JE 的 Farmer's Delight 1.3.4（Minecraft 1.20.1，Forge）：玩法照 JE 的源码做，哪里有意不一样、哪里做不到，逐条记在
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)「和 JE 的出入」。
+- 需要网易版我的世界 3.10 或更新的版本：工作台里按标签写的配方、和别的模组互认原料，靠的都是 3.10 的物品标签（`netease_tags`）。开发和实机核对都在 3.10 上。
+- 一个行为包加一个资源包，脚本跑在网易的 Python 2.7 上（ModSDK + QuModLibs）。
+- 代码开源（MIT），可以拿来学、拿来改。
 
-## 主要特性
+## 安装
 
-### 模块一览
+在网易我的世界的资源中心里，农夫乐事是两个作品，两个都要装：
+
+| 作品 | 里面有什么 |
+| --- | --- |
+| 「棱花Arris-农夫乐事 前置」 | 全部内容：方块、物品、配方、脚本、界面…… |
+| 「棱花Arris-农夫乐事」（本体） | 空包 |
+
+拆成两个是照团队别的模组（创想附加、无中生有）的做法：内容放在前置里，别的模组把它设为自己的前置模组，用到的接口和物品都在里面；
+本体只放网易的通用设置，农夫乐事没有自己的通用设置，所以本体是空包。
+
+自己导入（MC Studio、MCDK）用 [GitHub Releases](https://github.com/ArrisTeam/arrisFarmersDelight/releases)，每一版有两个 zip：
+
+- `arrisFarmersDelightContent_v<版本>.zip`：前置，`bp/`、`rp/` 两个包，单独装也能玩；
+- `arrisFarmersDelight_v<版本>.zip`：本体，两个空包。
+
+## 可选联动
+
+下面这些一起装上会多出东西，没装照常玩。
+
+| 一起装上 | 多出来的 |
+| --- | --- |
+| 沉浸式交互前置（单独的作品） | 厨锅、砧板、煎锅、炉灶右键进贴近的操作视角，亲手放料、搅拌、切菜、颠锅、翻面（移植自 JE 的 Hands-On Delight）；砧板站点开着时，砧板上摆的菜不从工作台出，要在砧板上一层层摆；前置包够新时，每个站点能在网易的通用设置里关掉。没装时四个方块照农夫乐事原样用 |
+| JEI（arrisJei） | 农夫乐事的配方页：烹饪、砧板、煎锅、炉灶、分解五类，装了沉浸式交互前置、砧板站点开着时多一类砧板摆盘；在厨锅、砧板、煎锅、炉灶、有机堆肥上查用途，打开那一类的全部配方 |
+| 机械动力（arrisCreate） | 石磨磨野生作物和稻穗（8 条），搅拌做卷心菜叶、派皮、番茄酱（3 条），灌注做巧克力派（1 条）；土豆加农炮能打卷心菜、番茄、洋葱、烂番茄、南瓜片、整个的派、派和蛋糕的切片 |
+| 成就系统（arrisAdvancements） | JE 农夫乐事的 21 条进度 |
+
+和森罗物语厨房不是代码联动：两边都登记了团队的烹饪原料标签，原料和刀互认，森罗的炉灶也能给农夫乐事的锅加热（[docs/TAGS.md](docs/TAGS.md)）。
+
+## 内容一览
 
 | 模块 | 功能 |
 |---|---|
-| **厨锅 `arris:cooking_pot`** | 6 格食材 + 容器槽 + 产出槽 + 进度条动画 + 热源判定 + 实时 molang 同步；拆下来锅里煮好的菜跟着厨锅物品走、放回去还在；厨锅界面用 dolorContainer（服务端权威，食谱书带搜索与"添加食材"），同时支持经典/携带版档案；28 道菜（蘑菇煲、兔肉煲、牛肉炖、蔬菜汤、番茄酱、饺子、意面等）；配料照 JE 按标签认，别的模组登记进同名标签的番茄、米、生肉等也能下锅 |
-| **煎锅 `arris:skillet`** | 坐置烹饪；自动切换 1-5 层食物展示实体；照 JE 是铁档武器（耐久 250，打人分轻重击音效）；潜行才放成方块、放下后记着那把煎锅的耐久与附魔，火焰附加缩短煎的时间；也能手持烹饪（煎锅放副手、原料拿主手，热源旁按住右键）；含水不能煎 |
-| **炉灶 `arris:stove`** | 6 槽同时烘焙；每槽独立计时；能烤原版肉类和农夫乐事的切片，别的模组的东西只要有原版营火配方也能烤（煎锅同样） |
-| **砧板 `arris:cutting_board`** | 刀 → 肉切片 / 切菜 / 切派；斧头 → 剥树皮（所有原版 + Nether 原木）；别的模组的刀挂上 `common:knife` 标签也能切 |
-| **堆肥桶扩展** | 卷心菜叶、稻米、番茄、洋葱等 Arris 物品可堆肥，带概率；原版堆肥桶照原版的规则收它们（空桶放第一件必成，到 7 层就不再收） |
-| **农作物系统** | 卷心菜、番茄、洋葱、水稻、棕/红蘑菇丛；野生作物种植规则、骨粉催熟、肥沃耕地自动浇水、水稻水田系统、藤蔓类番茄（拆掉绳上的番茄藤后绳子留下）；用带时运的工具收作物会多掉作物和种子 |
-| **盘装食物** | 烤鸡、填馅南瓜、蜜汁火腿、牧羊人派、寿司卷、闪亮沙拉（会发光、冒闪光）等多阶段吃食方块；苹果派、巧克力派、甜浆果芝士派和原版南瓜派能放成方块一口口吃、用刀切片 |
-| **绳网/安全网** | `arris:rope` 攀爬 + 敲钟响铃 + 防耕地踩坏，潜行空手右键卷回最下面一节，拿着绳子点绳子接到这根绳子最下面（潜行时往点的那一面接）；`arris:safety_net` 接住不摔伤并弹起来（潜行照常摔）；绳栅栏和绳栅栏门 |
-| **篮子与榻榻米** | 竹篮 / 木篮把落进来和落在上面一格的掉落物吸进去（红石信号锁住）；榻榻米方块、长榻榻米垫（两格）、短榻榻米垫 |
-| **合成** | 配方照 JE（奶桶奶瓶、熟羊肉熟羊排可以混着放）；原料剩下的容器照 JE 还：空了的那格放回空桶 / 玻璃瓶 / 碗，面团配方的水桶原样留下 |
-| **背刺魔咒** | 小刀的专属魔咒（最高 III）：从背后打中目标伤害 ×1.4 / 1.6 / 1.8 |
-| **食物效果** | `arris:nourishment`（滋养：带着它跑跳不掉饥饿值、也不掉饱和度，受了伤时照常花饱和度回血；菜肴和蘑菇煲、甜菜汤、兔肉煲给，时长照 JE 分 30 秒 / 1 / 3 / 5 分钟）、`arris:comfort`（舒适：照 JE 1.3.4，没有生命恢复、饱和度用完时每 4 秒回 1 点血；JE 1.3.2 起弃用，没有食物再给，只能用指令拿到）；牛奶瓶随机清除一个效果；热可可随机清除一个有害效果；西瓜汁回 2 点生命；西瓜冰棒灭火；兔肉煲另给跳跃提升 II 10 秒 |
-| **展示实体** | `arris:item_display` / `arris:corpse_display` 用于厨锅槽 / 煎锅 / 砧板 / 炉灶的可视化；免疫伤害/传送/药水 |
-| **烂番茄抛射物** | `arris:rotten_tomato` 可投掷，扔出去和砸中都有声音 |
-| **联动接口（给别的模组作者）** | 农夫乐事加载完时广播 ready 事件，交出接口对象 `ext`：登记、查询、删除厨锅 / 砧板 / 煎烤配方，配料能写标签。见 [docs/EXTENSION-API.md](docs/EXTENSION-API.md) |
-| **配方 JSON** | 不写代码也能加配方：在自己的行为包里放 `farmersdelight_recipes/` 目录，写法照 JE 农夫乐事的配方 JSON。见 [docs/RECIPE-JSON.md](docs/RECIPE-JSON.md) |
-| **标签（netease_tags）** | 农夫乐事登记了一套 `common:` 标签（番茄、米、生肉、刀……）和 JE 农夫乐事自己的 `farmersdelight:` 标签（热源、菜的分类……），名字照 JE；烹饪原料还照团队的规范（森罗物语厨房定的 `common:beef`、`common:egg`……）登记了一份；别的模组把自己的东西登记进同名标签，双方就互认（网易 3.10 起）。见 [docs/TAGS.md](docs/TAGS.md) |
-| **旧联动接口** | `compFactory.CreateModAttr("arris")` 交出的 3 个函数照常可用，供别的模组往配方、刀、热源等表里追加；新功能只加在新接口里。见 [linkage.md](linkage.md) |
-| **JEI 联动** | 可选 — 若安装外部 Arris JEI 子 MOD，则自动注册厨锅 / 砧板 / 煎锅 / 炉灶 4 类配方视图；联动着沉浸式交互前置、砧板站点开着时另有第 5 类「砧板摆盘」 |
-| **机械动力联动** | 可选 — 若一并安装机械动力（arrisCreate），农夫乐事的作物和食材能进它的石磨、搅拌、灌注配方；土豆加农炮认农夫乐事的七种弹药（卷心菜、番茄、洋葱、烂番茄、南瓜片、整个的派、派和蛋糕的切片） |
-| **亲手做菜（沉浸式交互前置联动）** | 可选 — 若一并安装「沉浸式交互前置」（单独的作品，独立工程 arrisDiegesis / `ArrisTeam/netease-diegesis`，不在本仓库），厨锅 / 砧板 / 煎锅 / 炉灶右键进入贴近的操作视角：亲手下料、搅拌、切菜、颠锅、翻面（移植自 Hands-On Delight）；没装沉浸式交互前置时这部分不运行，四个方块照农夫乐事原样使用 |
-| **生物 AI 扩展** | 自定义马饲料 `arris:horse_feed`（加速 + 跳跃增益）、狗粮 `arris:dog_food`（加速 + 力量 + 抗性）；鸡、猪、兔子认农夫乐事的作物，拿着能引过来、能繁殖、能喂小崽（鸡：卷心菜种子、番茄种子、稻米；猪：卷心菜、番茄；兔子：卷心菜、卷心菜叶）；驯服的狼吃农夫乐事的肉（回血、繁殖），鹦鹉能用卷心菜种子、番茄种子、稻米驯服 |
-| **工具类** | 燧石刀、金刀、铁刀、钻石刀、下界合金刀 |
+| **厨锅 `arris:cooking_pot`** | 6 格食材、容器格、成品格，放在热源上煮；28 道菜照 JE（蘑菇煲、兔肉煲、牛肉炖、蔬菜汤、番茄酱、饺子、几种意面……），配料照 JE 按标签认，别的模组登记进同名标签的番茄、米、生肉也能下锅；拆下来时锅里煮好的菜跟着厨锅物品走，放回去还在；能接漏斗；界面用 dolorContainer，食谱带搜索和"添加食材"，经典版、携带版两种界面都能用 |
+| **煎锅 `arris:skillet`** | 潜行右键才放成方块，放下的那一把记着耐久和附魔，拆下来原样掉回；放在热源上一件一件煎（6 秒一件，火焰附加 I 4 秒、II 起 3 秒），含水的不能煎；也能拿在手里煎：一只手拿煎锅、另一只手拿原料（生肉放不进副手，通常是煎锅放副手），在热源旁边按住右键；照 JE 是铁档的武器（耐久 250，打人分轻、重两种声音） |
+| **炉灶 `arris:stove`** | 6 个烤位各自计时（一件 30 秒）；能烤有营火配方的东西：原版的肉、农夫乐事的切片，别的模组写了营火配方的也能烤（煎锅一样）；熄着的用打火石、火焰弹点着，点着的用铲子、水桶熄灭；上面盖着东西（锅、砧板、地毯……）时放不上；站上去烫脚 |
+| **砧板 `arris:cutting_board`** | 刀切肉、菜、派、蛋糕、花（花切成染料）；斧削原木（掉树皮）、拆木头做的东西；镐、锹、锄、剪刀拆另外一些（都照 JE 的砧板配方）；别的模组的刀登记进 `common:knife` 标签也能切；潜行拿着工具右键，把它插在板上摆着 |
+| **作物和沃土** | 卷心菜、番茄、洋葱、稻米，棕色和红色的蘑菇菌落；骨粉催熟；番茄藤顺着绳子往上爬，拆掉绳上的藤，绳子留下；稻米种在水里，长成两格高；有机堆肥慢慢变成沃土，沃土和湿的沃土耕地像骨粉一样催熟上面的植物，原版作物、南瓜和西瓜的茎也能种在沃土耕地上；带时运的工具收作物多掉作物和种子 |
+| **世界生成和交易** | 野生的卷心菜、番茄、洋葱、胡萝卜、土豆、甜菜根、稻米按群系长在世界里，蘑菇岛上有蘑菇菌落；原版的战利品箱里多了农夫乐事的种子、作物、刀、绳子、火腿这些；农民收洋葱、番茄、卷心菜、稻米，流浪商人卖卷心菜种子、番茄种子、稻米、洋葱 |
+| **堆肥** | 卷心菜叶、稻米、番茄、洋葱这些能放进原版堆肥桶，带概率，照原版的规则收（空桶第一件必成，到 7 层不再收）；漏斗也能往里送（方块类的东西只能右键放） |
+| **盛宴和派** | 烤鸡、填馅南瓜、蜜汁火腿、牧羊人派、寿司拼盘、闪亮沙拉（会发光、冒闪光）放成方块，一份一份盛出来；苹果派、巧克力派、甜浆果芝士派和原版的南瓜派能放成方块，一块一块吃，拿刀切成片；下面要有方块撑着 |
+| **绳子和安全网** | 绳子能爬（爬着不受摔落伤害、不踩坏耕地），空手右键拉响绳子顶上的钟，潜行空手右键卷回最下面一节，拿着绳子点绳子接到最下面（潜行时往点的那一面接）；掉在安全网上不受摔落伤害、会弹起来（潜行时照常摔）；绳栅栏和绳栅栏门 |
+| **篮子、橱柜和存储方块** | 竹篮、木篮吸进落在里面和上面一格的掉落物（旁边有红石信号时不吸）；11 种木头的橱柜，有人开着时是开门的样子；6 种箱装作物、袋装稻米、稻穗捆、草捆 |
+| **榻榻米和粗布毯** | 榻榻米方块、长榻榻米垫（两格）、短榻榻米垫，粗布毯 |
+| **合成** | 配方照 JE（奶桶和奶瓶、熟羊肉和熟羊排可以混着放）；原料用完剩下的容器照 JE 还：空了的那格放回空桶、玻璃瓶、碗，面团配方的水桶原样留下 |
+| **刀和背刺** | 燧石、金、铁、钻石、下界合金五把刀（在原版的"装备"页）；背刺魔咒（最高 III 级）：从背后打中，伤害 ×1.4 / 1.6 / 1.8。JE 里是刀的魔咒，网易的自定义魔咒只能挂在剑这一类上，所以原版的剑也可能附上 |
+| **食物和效果** | 滋养 `arris:nourishment`：带着它跑跳不掉饥饿值、也不掉饱和度，受伤时照常花饱和度回血，菜肴和蘑菇煲、甜菜汤、兔肉煲给它，时长照 JE 分 30 秒、1、3、5 分钟；舒适 `arris:comfort`：照 JE 1.3.4，没有生命恢复效果、饱和度用完时每 4 秒回 1 点血（JE 1.3.2 起没有食物给它，只能用指令拿到）；牛奶瓶随机清除一个效果，热可可随机清除一个有害效果，西瓜汁回 2 点生命，西瓜冰棒灭火，兔肉煲另给跳跃提升 II 10 秒 |
+| **烂番茄** | `arris:rotten_tomato` 能扔，扔出去和砸中都有声音 |
+| **动物和村民** | 马食 `arris:horse_feed`（速度、跳跃提升）、狗粮 `arris:dog_food`（速度、力量、抗性提升），拿着点一下驯服的马类、狼才喂；猫认鱼片，鸡、猪、兔子认农夫乐事的作物（拿着能引过来、能繁殖、能喂小崽），驯服的狼吃农夫乐事的肉，鹦鹉能用卷心菜种子、番茄种子、稻米驯服；村民捡农夫乐事的作物和种子，猪灵喜欢金刀，蜜蜂把野生作物当花 |
+| **指南书** | 一根稻草合成，拿着用一下打开，分食物、工具、植物、杂物四章（JE 没有，这边加的） |
 
----
+## 给模组作者
 
-## 项目结构
+农夫乐事给别的模组留了接口：在 ready 事件里拿到 `ext`，登记配方、刀、热源、炉灶……；不写 Python 也行，在你的行为包里放配方 JSON、
+往同名的标签里登记你的东西，农夫乐事就认。文档从 [docs/README.md](docs/README.md) 开始找：有哪几篇、一共有哪些接口、先读哪篇都在那里。
+
+最小的配方 JSON：放在你的行为包根下的 `farmersdelight_recipes/mymod/cooking/tomato_stew.json`，配方 ID 按路径是 `mymod:cooking/tomato_stew`
+（[docs/RECIPE-JSON.md](docs/RECIPE-JSON.md)）：
+
+```json
+{
+  "type": "farmersdelight:cooking",
+  "ingredients": [{"tag": "common:tomato"}, {"tag": "common:tomato"}, {"item": "mymod:tofu"}],
+  "result": {"item": "mymod:tomato_stew"},
+  "container": {"item": "minecraft:bowl"},
+  "cookingtime": 200
+}
+```
+
+同一条用 Python 登记：在你的服务端系统的 `__init__` 里监听农夫乐事的 ready 事件，在处理函数里登记（[docs/EXTENSION-API.md](docs/EXTENSION-API.md) §1）：
+
+```python
+import mod.server.extraServerApi as serverApi
+
+ServerSystem = serverApi.GetServerSystemCls()
+
+
+class MyServerSystem(ServerSystem):
+    def __init__(self, namespace, systemName):
+        ServerSystem.__init__(self, namespace, systemName)
+        self.ListenForEvent("arrisFarmersDelight", "ExtensionApi", "ServerExtensionApiReady", self, self.onFarmersDelightReady)
+
+    def onFarmersDelightReady(self, args):
+        ext = args["extension"]
+        if ext.hasCapability("cooking_recipes"):
+            answer = ext.recipes.createBuilder("mymod:cooking/tomato_stew", "cooking") \
+                .ingredient("#common:tomato").ingredient("#common:tomato").ingredient("mymod:tofu") \
+                .output("mymod:tomato_stew").container("minecraft:bowl").cookingTime(200).register()
+            if not answer["ok"]:
+                print("[mymod] 农夫乐事的厨锅配方没登记上：%s" % answer)
+```
+
+农夫乐事没装时 ready 事件不来、配方文件没人读，你的模组照常加载，不用写 `try` 兜着。
+
+## 开发
+
+用 MC Studio 或 MCDK 导入 `bp/`、`rp/` 启动。在这个仓库里干活先读 [AGENTS.md](AGENTS.md)（分层、硬规矩、容易踩的坑），
+每个模块管什么、站点怎么接、和 JE 的出入在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ```
 arrisFarmersDelight/
-├── bp/                                      # 前置作品的行为包（全部内容）
-│   ├── arrisFarmersDelightScripts/          # Python 2.7 脚本根目录（结构说明见 docs/ARCHITECTURE.md）
-│   │   ├── modMain.py                       # 入口：登记服务端、客户端与联动入口
-│   │   ├── Shared/                          # 双端共用、不依赖引擎：Data/ 数据表、Rules/ 纯规则、Menus/ dolor 界面模型
-│   │   ├── Api/                             # 对外联动接口：ExtensionApi/（新接口，docs/EXTENSION-API.md）、LegacyModAttr（旧的 3 个函数，linkage.md）
-│   │   ├── Server/                          # 服务端：ModServer 入口 + EventRegistry + 各玩法模块 + Helpers/
-│   │   ├── Client/                          # 客户端：ModClient 入口、客户端端点、CookingPotUi、Ui/（指南书、旧厨锅界面）
-│   │   ├── Compat/                          # 联动：Jei/、Create/、Diegesis/（亲手做菜的站点）；对方未安装时不做任何事
-│   │   ├── dolorContainer/                  # 容器界面库（dolorContainer 工程的 tools/vendor.py 拷入，请勿修改），dolorLayouts.py 是布局编译产物
-│   │   └── QuModLibs/                       # 框架（arrisCreate kit 的加固精简版，请勿修改）
-│   ├── netease_blocks/                      # 146 个自定义方块 JSON
-│   ├── netease_items_beh/                   # 105 个物品行为 JSON
-│   ├── netease_tags/                        # 标签：一个标签一个文件（tools/gen_tags.py 生成，词表见 docs/TAGS.md）
-│   ├── recipes/                             # 137 个配方 JSON（工作台、熔炉 / 营火、锻造台）
-│   ├── netease_enchants/                    # 自定义魔咒：背刺（资源包里也有一份）
-│   ├── netease_tab/                         # 创造栏分类
-│   ├── netease_features/ netease_feature_rules/  # 世界生成（野生作物、蘑菇群落等）
-│   ├── loot_tables/ entities/ netease_effects/    # 掉落表、实体定义、自定义药水效果
+├── bp/                                   # 前置作品的行为包（全部内容）
+│   ├── arrisFarmersDelightScripts/       # 脚本根（Python 2.7）
+│   │   ├── modMain.py                    # 入口：登记两端的模块和各个联动入口
+│   │   ├── Shared/                       # 两端共用、不碰引擎：Data/ 数据表、Rules/ 纯规则、Menus/ 厨锅界面的模型
+│   │   ├── Server/  Client/              # 服务端、客户端（Server/Debug、Client/Debug 是游戏内自检，不进发布包）
+│   │   ├── Api/                          # 对外接口：ExtensionApi/（新接口）、LegacyModAttr.py（旧接口）
+│   │   ├── Compat/                       # 联动：Diegesis/、Jei/、Create/、Advancements/，对方没装时什么都不做
+│   │   ├── dolorContainer/  dolorLayouts.py   # 容器界面库（拷进来的，只读）
+│   │   └── QuModLibs/                    # 框架（拷进来的，只读）
+│   ├── netease_blocks/  netease_items_beh/  items/   # 方块、物品（items/ 是组件式的五把刀）
+│   ├── recipes/                          # 工作台、熔炉 / 营火、锻造台的配方
+│   ├── netease_tags/                     # 标签，一个标签一个文件（tools/gen_tags.py 生成）
+│   ├── netease_features/  netease_feature_rules/   # 世界生成
+│   ├── loot_tables/  trading/  entities/  netease_effects/  netease_enchants/  netease_tab/  netease_group/
 │   └── manifest.json
-├── rp/                                      # 前置作品的资源包（全部内容）
-│   ├── models/ textures/ animations/        # 模型、贴图、动画
-│   ├── entity/ render_controllers/ animation_controllers/  # 实体客户端定义
-│   ├── ui/                                  # 自定义 UI：引导书、JEI 视图、旧厨锅界面；dolor_*.json 是 dolorContainer 与厨锅布局的拷入 / 编译产物
-│   ├── particles/ sounds/ fonts/            # 特效 / 音效 / 字体
-│   └── manifest.json
-├── arrisFarmersDelightBp/                   # 本体作品的行为包：只有 manifest.json 和 entities/.gitkeep（空包，新内容放进 bp/）
-├── arrisFarmersDelightRp/                   # 本体作品的资源包：只有 manifest.json 和 textures/.gitkeep（空包，新内容放进 rp/）
-├── docs/                                    # ARCHITECTURE.md（内部结构）；给别的模组作者看的 EXTENSION-API.md、RECIPE-JSON.md、TAGS.md、
-│                                            # COMPATIBILITY.md（兼容承诺）、API-CHANGELOG.md（接口变更记录）
-├── linkage.md                               # 旧联动接口（CreateModAttr("arris") 的 3 个函数）
-├── layouts/ dolor.json dolor.lock           # dolorContainer 的布局源文件、配置与拷入记录（docs/ARCHITECTURE.md「厨锅界面」）
-├── img/                                     # README 配图
-├── tools/                                   # 开发工具：生成数据表 / 标签 / 覆盖原版文件的脚本、发版工具（配置 release.json：两个作品各出一个 zip），跑测试的 run_tests.py
-├── tests/                                   # 离线测试，不用开游戏（py -3 tools/run_tests.py）
-└── README.md
+├── rp/                                   # 前置作品的资源包：模型、贴图、动画、粒子、声音、着色器、界面、语言文件
+├── arrisFarmersDelightBp/  arrisFarmersDelightRp/   # 本体作品的两个空包（新内容一律放进 bp/、rp/）
+├── docs/                                 # 文档，入口是 docs/README.md
+├── linkage.md                            # 旧联动接口
+├── layouts/  dolor.json  dolor.lock      # dolorContainer 的布局源文件、配置、拷入记录
+├── tools/                                # 生成器、发版工具、跑测试的 run_tests.py
+├── tests/                                # 离线测试
+└── img/                                  # README 的配图
 ```
 
----
+跑测试（离线，不开游戏）：
 
-## 技术亮点
+```
+py -3 tools/run_tests.py            跑全部
+py -3 tools/run_tests.py cooking    只跑文件名含 cooking 的
+```
 
-- **纯 Python 2.7** — 跟随网易脚本运行时，UTF-8 BOM-free + `# -*- coding: utf-8 -*-`，中文注释与游戏文本直接嵌入
-- **服务端 / 客户端严格分离** — RPC 通信通过 QuMod 的 `@Listen` / `@AllowCall` / `Call` 完成
-- **tick 错峰优化** — 厨锅 `PosHash(pos) + tickCount) % STRIDE` 坐标加盐，N 个厨锅均摊到 STRIDE 个 tick，瞬时负载降到 1/STRIDE；煎锅 / 炉灶 相位错开
-- **厨锅配方逐格配对** — 照 JE 的 `RecipeMatcher`：锅里每件东西分给一个收它的格（标签格问引擎的标签），同一锅料的答案记下来，加一条配方不用整张表重建
-- **声音广播 + 客户端维度过滤** — 服务端 1 次广播代替 N 次 `CreateDimension` + 点对点 Call
-- **安全 RPC** — 关键 `@AllowCall` 入口走 `@InjectHttpPlayerId` 注入真实 playerId，服务端白名单校验客户端输入
+- 要装 Python 2.7（和引擎同版本）和 Python 3，每个测试文件第 2 行写着用哪个解释器跑。别直接运行测试文件，会在包里留下 `.pyc`。
+- 亲手做菜站点的测试要沉浸式交互前置的源码：找旁边的 `../arrisDiegesis`，或者环境变量 `FD_PREREQ_DIR` 指的目录；找不到就跳过。
+  核对原版资源的测试找本机的游戏目录（`FD_GAME_DIR`），找不到也跳过。
+- 网易机审的代码检查（Python 2 的 pylint 1.9.5）也在全量里，依赖见 `tools/requirements-pylint-py2.txt`；没装时跳过，
+  环境变量 `FD_REVIEW_LINT=required` 时算失败。
+- 离线全绿不等于游戏里能用：动了和引擎打交道的代码，进游戏跑对应的自检（`Server/Debug/Mcdk*Test.py`、`Client/Debug/Mcdk*Test.py`，文件开头写着怎么调）。
 
----
+改了数据表、配方、贴图，要重跑对应的生成器（测试核对生成的文件是不是最新的），哪样对哪个见 [AGENTS.md](AGENTS.md)「运行、测试、发版」那张表。
+发版见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)「发版」：每次换 UUID、升版本号，打 tag 和推送由仓库所有者来做。
+
+## 许可与致谢
+
+- 本仓库的代码用 MIT 许可（[LICENSE](LICENSE)）。作者：棱花 Arris - lovely_小柒丫。
+- 移植自 vectorwing 的 Java 版模组 Farmer's Delight（MIT）。
+- 亲手做菜那部分的规则移植自 Hands-On Delight，厨锅汤面的着色器照 Diegesis 改写，还有几样声音、贴图、场景数据出自这两个项目（都是 Pocky 的，MIT）；
+  厨锅汤的底噪是 Joseph Sardin 的录音（CC0，BigSoundBank）；几张贴图是 Java 版原版的素材（Mojang）。逐项的清单和许可原文在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 拷进来的库：QuModLibs（框架，用的是机械动力 arrisCreate 那份精简过的）、dolorContainer（团队自己的容器界面库）。
 
 ## 效果图
 
 ![效果图](img/img111.png)
 ![效果图](img/img222.png)
 ![效果图](img/img333.png)
-
----
