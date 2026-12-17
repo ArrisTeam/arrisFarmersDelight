@@ -63,6 +63,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         ItemCrumbs（经典砧板切一件时飞的物品碎片：JE 的 sendParticles(ITEM) 在哪、几颗、散多开、给的速度多大）
                         Sparkle（闪亮沙拉的闪光粒子：哪些阶段冒、概率 0.05 × 份数、冒在哪）
                         Crafting（工作台合成：格子里摆的是哪条配方、实际做了几份、剩余物放回哪）
+                        TableReturns（前置包工作台站点上任意配方补还剩余物：每格还什么、对上的引擎配方是不是无序、要不要补）
                         Backstabbing（背刺魔咒：物品上几级、是不是从背后打的、伤害乘多少）
                         SkilletRules（煎锅照 JE：烹饪时间含火焰附加的换算、手持热源范围、攻击冷却挑音效、耐久磨损、存取煎锅物品、创造拆煎锅记录）
                         SkilletHandRules（手持煎锅烹饪：右键按住的上报与记录、一次烹饪的计时、滋滋声概率）
@@ -193,7 +194,7 @@ Compat/
                         热浪蒸汽和该翻了的烟、声音）= 炉灶站点，世界外观由 Server/StoveLook 广播；
                         FryTints（客户端，两个场景共用：朝上那面半熟的件上叠一颗熟色粒子，见「煎锅 / 炉灶上东西朝上那面的熟色」）；
                         DishCrafts（工作台摆出砧板菜的配方时拦下）；三个站点照 JE 的做法见 docs/diegesis/DESIGN.md §11；
-                        TableHooksLink（服务端，前置包的原版工作台站点上登本包的补还剩余物和砧板菜否决，table / board 两步调它）+ TableServerLink / TableClientLink（table 步骤；客户端那一步给前置包配方书的登记口登砧板菜不进书）；
+                        TableHooksLink（服务端，前置包的原版工作台站点上登补还剩余物（本包的无序配方，别的无序配方按剩余物表）和砧板菜否决，table / board 两步调它）+ TableServerLink / TableClientLink（table 步骤；客户端那一步给前置包配方书的登记口登砧板菜不进书）；
                         TouchFeel（客户端，四个站点共用：触屏的轻震、双击间隔、点选的东西飞上站点，问前置包的 view.buzz / view.doubleSeconds / view.flyIn，老版本没有就算了，
                         docs/diegesis/DESIGN.md §9；砧板、煎锅、炉灶在发 place 的地方调 flyIn，只在照客户端的状态放得上去时调，厨锅走内核自己的点击）；
                         FlatSprites（客户端，纯逻辑，四个站点的表现类共用：答前置包的可选钩子 flatSprite，手上拿着的方块物品里哪些引擎画成一张平面图——查 Shared/Data/FlatBlockItems；
@@ -971,8 +972,20 @@ JE 没有解锁进度的不写，一直显示：水桶揉面团（JE 的特殊�
 
 前置包的原版工作台站点（它的内容包 `Vanilla/`：桌上摆料、脚本合成）不发引擎的合成事件，上面两条（补还剩余物、拦砧板菜）挂不上去，所以登到它的接口上
 （`Compat/Diegesis/TableHooksLink.py`，经 `Compat/OtherMods.find` 取 `serverApi.ImportModule("arrisDiegesisScripts.Vanilla.Server.TableHooks")`，接口说明在前置包的那个模块里，`API_VERSION` 1）：
-- `table` 步骤（`TableServerLink`）登 `addRemainder(returns)`：成品对上 `Shared/Data/CraftReturns.py` 的无序配方就按 `Crafting.entryFor / returnsOf` 每份每格还一件、放回原格
-  （前置包那边放不回进背包、再掉脚下），下游包在 `Food.shapedRecipeContainerDict` 登记的成品每份还一个（进背包）。
+- `table` 步骤（`TableServerLink`）登 `addRemainder(returns)`。前置包每做一份问一次（Shift 连做每份都问；背包场景的 2×2 也问，那时"九格"是四格），
+  只给（玩家, 成品, 九格），不给配上的是哪条配方。三条按先后只走一条，不重复：
+  1. 成品对上 `Shared/Data/CraftReturns.py` 的无序配方就按 `Crafting.entryFor / returnsOf` 每份每格还一件、放回原格（前置包那边放不回进背包、再掉脚下；
+     面团的水桶原样留下），和 `Server/CraftReturns.py` 同一份规则；
+  2. 下游包在 `Food.shapedRecipeContainerDict` 登记的成品（生成的表里没有的）每份还一个（进背包）；
+  3. 别的配方（2026-12-17 用户定："补，由主包统一做"：附属包挂在 `CraftItemOutputChangeServerEvent` 上的补还在站点上不起作用，蜂蜜瓶、奶瓶这类用掉的容器被吞掉，
+     五个附属包不用各自接前置包）：九格里每格用掉的原料查 `Remainders`（`ext.registerRemainder` 登的也在），每份每格还一件、放回原格——只在这一份对上的是
+     无序配方时（`Shared/Rules/TableReturns`）。前置包自己只还配方产物表第二项起的附带产物（它的 `Vanilla/Shared/Rules/Crafting.craftOnce` 放 `match.extras()`，
+     和引擎的原版工作台一样）：有序配方写进 `result` 数组的容器它照给，无序配方引擎加载时只留 `result` 的第一项（Strata 引擎知识库 `08_recipes/types/shaped_shapeless.md` §4），
+     什么都不给；原料自己不带剩余物，引擎、前置包都不按原料还。所以要问这一份是不是无序：问引擎 `GetRecipesByInput(九格里第一件, "crafting_table", aux, -1)`
+     （前置包配配方也是这样问的），产物是这件成品、原料和九格里的东西一件对一件对得上的（不看摆放，标签格是引擎展开的名字列表）全是无序、产物表只有一项才补；
+     对得上的有一条有序（容器归它的 `result` 数组，和原版工作台一样不给有序配方开脚本还容器的路；没写 `result` 数组的有序配方两边都不还）、带附带产物、
+     产物对上了却读不懂、一条都对不上（前置包自己判断的多重配方）都不补——宁可少还，不重复。答案按（成品, 九格里的东西）记着、最多 64 种，引擎答不了的不记；
+     九格里没有带剩余物的东西不问引擎。3.10 的原版行为包里带容器原料的工作台配方只有三份（蛋糕、蜂蜜块、蜂蜜瓶换糖），都是有序、容器写在 `result` 数组里，站点照它给。
 - `board` 步骤在登 `DishCrafts` 的同一个条件下（砧板站点登上了、`remove_crafting_recipes` 开着）登 `addVeto(dishVeto)`：九格是砧板菜的某条配方就拒，
   给玩家看的话是 `Tips.DISH_ON_BOARD`（语言键 + 中文，前置包的客户端按玩家的语言查本包语言文件里的键；`rp/texts` 的中、英两份都有这个键）。
 - 那张工作台的配方书在客户端，不知道服务端拦了什么（前置包第 6 轮实机：砧板菜照样列出来，点了做才被拒）：客户端的 `table` 步骤（`TableClientLink`）
@@ -983,7 +996,8 @@ JE 没有解锁进度的不写，一直显示：水桶揉面团（JE 的特殊�
   （还没有 `Vanilla/` 的版本：引擎抛 `ImportError: No module named Vanilla.Server.TableHooks`；有 `Vanilla/`、没有这个模块是 `No module named TableHooks`；客户端一样），
   经 `OtherMods` 安静地当没有，这是正常配置；这个模块自己导入出错，`OtherMods` 打一次日志（见「引擎坑」里 `ImportModule` 那一条）。
   九格是前置包给的配方朝向的物品字典或 `None`，这两条规则只看有哪些原料。
-  测试：`tests/test_table_hooks_link.py`、`tests/test_table_client_link.py`（规则）、`tests/test_presence_boots.py`（哪一步登什么）、`tests/test_other_mods_links.py`（登记口取不到的几种）。
+  测试：`tests/test_table_hooks_link.py`、`tests/test_table_client_link.py`、`tests/test_table_returns.py`（规则）、`tests/test_presence_boots.py`（哪一步登什么）、
+  `tests/test_other_mods_links.py`（登记口取不到的几种）、`tests/test_table_returns_station.py`（和前置包真的合成连起来数一份还了几个容器：有序配方站点给、无序配方本包补，正好一次）。
 
 实机核对过的引擎事实（3.10，`Server/Debug/McdkCraftTest.py`）：
 - `CraftItemOutputChangeServerEvent` 一次合成请求只发一次，这时 `GetPlayerUIItem` 读到的还是合成前的格子；下一刻每格已经扣掉。
@@ -2356,6 +2370,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `Shared/Data/CraftReturns.py` 里的成品名查），别的模组配方的成品不在表里，所以不还。照代码读出来的，没在游戏里做过；要还就得改成按引擎里的配方读，这次没做。
   2026-12-16 起别的模组能问 `ext.remainderOf`（两端）自己还（玉米乐事原来把奶瓶、番茄酱写死在自己的表里），自己的物品经 `ext.registerRemainder` 写进
   `Shared/Data/Remainders.CRAFT`（随表同步，同步名 `RemainderDict`）：厨锅吐出、砧板摆盘还、本包无序配方还、之后登记的厨锅配方缺省要它当容器。
+  2026-12-17 起沉浸式交互前置的工作台站点上按引擎里的配方读了：任何无序配方都按这张表还（见「合成与合成剩余物」最后一段）；原版工作台上照旧只还本包的。
 - 作物暗了掉不掉（对照表 A-005 等，2026-12-07 主会话定的做法）：JE 在种下时和邻居更新时判 `canSurvive`（变暗以后要等旁边有方块变了才掉，
   没有邻居更新就一直留着、只是不长），这边在种下时和随机刻里判（见「作物生长与耕地」）：暗处的作物迟早会掉，熟了不再开随机刻的（卷心菜第 7 级）不会；
   下游往 `cropsDict` 里登记的作物照旧不判光（不知道它们在 JE 里看不看光）。

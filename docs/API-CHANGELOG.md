@@ -82,6 +82,12 @@
 
 变更：
 
+- **沉浸式交互前置的工作台站点上，任何无序配方都照剩余物表还容器**（服务端；没有新方法，不加能力名）：站点（前置包的原版工作台、背包场景的 2×2）
+  是脚本合成、不发 `CraftItemOutputChangeServerEvent`，以前农夫乐事在那里只还自己的无序配方，下游挂在那个事件上的补还在站点上不起作用
+  （附属包的无序配方用掉的蜂蜜瓶、奶瓶、碗装的菜，容器被吞掉）。现在对所有无序配方都按九格里每格用掉的原料查剩余物表（农夫乐事的、原版的、
+  `ext.registerRemainder` 登的），一份每格还一件、放回原格；有序配方照旧交给 `result` 数组（站点照它给，农夫乐事不另还）。下游想在站点上也还容器，
+  用 `registerRemainder` 登记自己的东西，不要再往前置包的 `addRemainder` 上挂自己的补还（会重复）。原版工作台上不变：下游自己的无序配方照旧自己补。
+  要依赖这一条的比 `hostVersion`。见 [EXTENSION-API.md](EXTENSION-API.md) §6.4。
 - **JEI 里下游的炉灶也是"炉灶"那一类的催化剂**（客户端）：`StoveList` 里的炉灶（`registerStove` / 兼容入口追加的）和农夫乐事自己的炉灶一样
   （JE 的 `JEIPlugin.registerRecipeCatalysts`）。新的 arrisJei（有能力标志 `RECIPE_CATALYSTS` 的）上登正式的催化剂：配方页左边列出它，按 U 打开整类，
   还照 JE 挂在内置的营火一类上；表同步并进新的炉灶时整份重登。栏里照 JE 只列玩家拿得到的物品：只登点着的炉灶，`registerStove(..., unlit=...)` 的熄灭版
