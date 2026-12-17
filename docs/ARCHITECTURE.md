@@ -934,6 +934,32 @@ JE 里原料自带"合成剩余物"（`Item.getCraftingRemainingItem`）：奶�
 有序配方里会剩容器的格子写具体物品：奶桶 / 奶瓶每种摆法各写一份（左右镜像引擎自己认，只写一边），厨锅的水桶也写物品——容器写在 `result` 数组里，
 和放进去的是什么无关，不给有序配方开脚本还容器的路。铁锭照团队的写法写物品。`tests/test_recipe_tags.py` 对着 `.refs` 逐格复算"哪格是哪个标签"，
 `tests/test_recipe_parity.py` 按词表展开后逐条对照 JE 的做法、摆法、剩余物。
+原版物品写 3.10 现在的名字：六种木头的橱柜原来写扁平化以前的 `minecraft:wooden_slab` + 附加值（3.10 的原版里已经没有这样东西，创造目录、资源包的 `blocks.json` 都没有，
+只剩引擎的别名表认；原版自己的配方写 `minecraft:acacia_slab` 这样一种一个的名字，或者 `minecraft:wooden_slabs` 标签），2026-12-17 照 JE 改成 `minecraft:acacia_slab` 这样的名字。
+`tests/test_recipe_rules.py` 守着：扁平化以前的老名字（`tests/recipekit.SPLIT_NAMES`，2026-12-17 对着本机 3.10.0.467018 查过都不在了）一个都不许写，
+装着游戏时原料和解锁条件里的原版名字还要在本机最新的创造目录里。
+
+配方书的解锁条件（配方 JSON 的 `unlock`）也照 JE（2026-12-17 用户定）：JE 有这份配方的解锁进度（`advancements/recipes/**.json`，FD 1.3.4 的是 datagen 生成的），
+就把它 `inventory_changed` 条件里的物品写进 `unlock`，一样东西一项 `{"item": 名字}`（名字换成这边的，橡木活板门是 `minecraft:trapdoor`；这些进度只写物品、没写标签）；
+JE 没有解锁进度的不写，一直显示：水桶揉面团（JE 的特殊配方 `farmersdelight:dough`）、三份迷之炖菜（原版的特殊配方 `crafting_special_suspiciousstew`）在 JE 里根本不进配方书，
+农夫乐事说明书是本包自己的。126 份工作台配方里照 JE 写的 121 份、不写的 5 份（以前只有 64 份有序配方写了，写的是全部原料、带 `data`，43 份和 JE 对不上；
+62 份无序配方都没写）。`tests/test_recipe_unlock.py` 有 `.refs` 时逐份对 JE（文件 → JE 配方名、JE 物品名 → 这边的名字，两张表在里面），没有 `.refs` 也查名字都在、
+没写的是不是一直解锁、新加的配方归没归类；附属包照它做，换表不换测试。引擎怎么读（Strata 引擎知识库 `kb/engine/bp/08_recipes/types/unlock.md`、`LOADING.md` §3.1，3.9 反编译）：
+- 只有工作台的有序、无序配方读 `unlock`，熔炉、锻造台不读（JE 熔炼、锻造配方的解锁进度这边不抄）。
+- 数组的每一项和配方原料走同一个解析（`item`，可带 `data` / `count`；或者 `tag`），**任一项无效（名字写错……）整条解锁要求作废**：这份配方永远解锁不了，
+  配方书里永远看不到。对象写法 `{"context": "AlwaysUnlocked" | "PlayerInWater" | "PlayerHasManyItems" | "None"}`（区分大小写）。
+  没写 `data` 是通配（任何附加值，方块物品是任何方块状态），这边一律不写（JE 的物品条件也只看是哪样东西）；写了 `data` 的方块物品比的是那个附加值对应的方块状态。
+- 不写 `unlock`：`format_version` 低于 1.20.10、又不是原版包的配方一直解锁；1.20.10 起不写的整份作废（"1.20+ Recipes require unlock data"），
+  要一直显示得写 `{"context": "AlwaysUnlocked"}`（原版的工作台配方就这么写）。本包的工作台配方都是 1.12。
+- 背包里新来的东西命中任一项（不看数量），或者就是这份配方的成品，这份就解锁；解锁表存在玩家身上。
+- 只管配方书：游戏规则 `doLimitedCrafting` 缺省关着，没解锁的照样做得出（和 JE 一样，JE 的配方书也只列解锁了的）。
+
+3.10 实机（2026-12-17 第十三轮，玉米乐事的探针 `McdkRecipeUnlockProbe`；网易没有读解锁表的接口，用 `/recipe take`、`/recipe give` 成不成读，读完放回去）：
+锁着的配方在配方书里藏起来，不是灰着；往背包塞一个金合欢木活板门，一秒内金合欢木橱柜解锁、右上角弹"新配方已解锁！在工作台查看"（提示上画的是活板门：
+原版活板门的配方成品就是它，跟着解锁了）；1.12 格式、没写 `unlock` 的配方新玩家就是解锁的；`GetGameRulesInfoServer()` 只给 `recipes_unlock`（True），没有 `doLimitedCrafting`。
+那一局解锁了的金合欢木橱柜，配方书里搜「橱柜」搜不到（搜「木棍」搜得到），"农夫乐事"那一页的截图里也没认出它；它是写 `minecraft:wooden_slab` 的六种之一（见上一段），
+是不是这个原因还没进游戏看。照 JE 改完的这一版（一项不写 `data`、无序配方新写的、台阶换了名字）都还没进游戏：游戏内自检 `Server/Debug/McdkRecipeUnlockTest`
+每份配方读一遍锁没锁，几种解锁物品（旧格式的粗布、新格式带方块状态的草捆、原版的橡木活板门、蜂蜜瓶、苹果）各塞一件看解没解锁。
 
 前置包在场时工作台不再出砧板菜（`Compat/Diegesis/DishCrafts.py`）：拦的是"配方"不是"成品"——取结果时读合成格，格子里的原料正好是这道菜在砧板上的某条配方才取消
 （`DishStation.isDishCraft`）。切片拼回整个派（一种原料）、原版自己的南瓜派配方、创造模式从物品栏拿东西（合成格对不上）都不拦。
@@ -2192,6 +2218,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
 - JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`，对照表 C-316）只在旧版 arrisJei 上做不到（没有说明页的口，2026-12-09 读过它的 README 和 `api/jei.py`）；
   2026-12-17 起新的 arrisJei（能力标志 `INGREDIENT_INFO`）上做了，见「JEI 的物品说明页」一条。
+- 配方书的解锁条件（2026-12-17，见「合成与合成剩余物」）：JE 的进度里一个条件列几样物品是"同时都有"才解锁（水果沙拉：西瓜片、甜浆果、苹果、南瓜片；
+  寿司拼盘：鲑鱼寿司、鳕鱼寿司、海带寿司），基岩版的 `unlock` 只有"任一项"，这两份拿到其中一样就解锁，比 JE 早；引擎拿到成品也解锁这份配方，JE 没有这一条。
 - 附属包的村民 / 流浪商人交易交给农夫乐事合并（2026-12-16 附属包重构时查的，蟹农乐事 JE 有渔夫 5 笔、流浪商人 3 笔）：做不到，没加接口。
   交易表只能是行为包里的整份文件——引擎只在进世界时读被实体定义（含组件组）引用的表（Strata 引擎研究 `06_loot/LOADING.md` §2.1，`ServerLevel::initialize`），
   同一路径取包栈最上面的一份、整份替换；网易 3.10 的 ModAPI 里跟交易有关的只有 `GetTradeLevel` / `SetTradeLevel`，没有加交易项、换交易列表的接口，
@@ -2348,6 +2376,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   经验 2026-12-16 起按煮的时候用的那条（`potUsedRecipes`，见「厨锅物品带着菜」的经验一条），不一样的只剩容器和时间。
 
 用户定了的：
+- JE 没有解锁进度的工作台配方一直显示（2026-12-17，见「合成与合成剩余物」）：水桶揉面团、三份迷之炖菜在 JE 是特殊配方，不进配方书（原版基岩的迷之炖菜
+  写的是 `{"context": "None"}`，也不进），这边不写 `unlock`，配方书里一直列着；本包自己的农夫乐事说明书也一样。
 - 旧存档里摆着的橱柜朝向会乱（2026-12-10，用户："橱柜可以不考虑向下兼容，换成方块状态"；对照表 A-193）：橱柜换成新格式以后（见「篮子、绳子、安全网、炉灶」的橱柜一条），
   存档里旧格式的橱柜记着 aux = `facing_direction`（2..5），引擎读档按位重新拆成新的几个方块态（T 波一个自定义状态的探针实机是这样：旧的 aux 2 / 3 / 4 / 5 读成
   `facing_direction` 1 / 1 / 2 / 2、状态 0 / 1 / 0 / 1），柜门画在哪一面就不对了，有的读成开着门的（随机刻里没人开着就换回关门）。2026-12-10 主会话实机
@@ -2614,8 +2644,9 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   找不到时以 77 退出，跑器记成跳过。"有它就多查一点"的用例（`test_flat_faces.py`、`test_pan_smoke_particle.py`）直接看 `prereqdir` 的路径，没有就只查本包的。
   只有本仓库时 `py -3 tools/run_tests.py` 的最后一行是「N 项，失败 0，跳过 M」；`test_architecture.py` 只守本包，
   「没装前置包时什么都不联动」由 `test_presence_*.py`、`test_handson_mode.py`、`test_handson_options_gate.py` 守着，它们不需要前置包。
-- 合成：`test_recipe_rules.py`（配方 JSON 的静态检查、生成的 `CraftReturns` 表是否最新）、`test_recipe_parity.py`（对照 JE 的做法 / 摆法 / 剩余物）、
-  `test_crafting_rules.py`（`Shared/Rules/Crafting.py` 和 `Server/CraftReturns.py`，`fakeengine.py` 的假合成格驱动）；背刺：`test_backstabbing.py`。
+- 合成：`test_recipe_rules.py`（配方 JSON 的静态检查、生成的 `CraftReturns` 表是否最新、原版物品写现在的名字）、`test_recipe_parity.py`（对照 JE 的做法 / 摆法 / 剩余物）、
+  `test_crafting_rules.py`（`Shared/Rules/Crafting.py` 和 `Server/CraftReturns.py`，`fakeengine.py` 的假合成格驱动）；配方书的解锁条件：`test_recipe_unlock.py`
+  （对照 JE 的配方进度，见「合成与合成剩余物」）、`test_recipe_unlock_selftest.py`（游戏内自检 `McdkRecipeUnlockTest` 离线跑一遍）；背刺：`test_backstabbing.py`。
 - 下游追加的表同步到客户端：`tablekit.py`（把行为包脚本根换个顶层包名再导入一遍，得到"另一个进程"里各自的 `Shared/Data`；`downstream()` 照 Ends Delight 的写法经联动契约追加；
   `transport()` 先过前置包 `Shared/Wire.py` 的规矩、再 JSON 来回，py2 里字符串变 `unicode`、元组变列表，和网络上一样）；`test_table_wire.py`（编码）、`test_table_sync.py`（一份包当服务端、
   一份当客户端：内容一致、`tool` 引用、幂等、`AddCookingPotRecipe`、之后追加的只补变了的表、传不了的跳过、不是同一版不并、坏消息不理）、`test_table_sync_stations.py`（真的客户端类：
