@@ -31,7 +31,6 @@ JE 的条件：几个条件（criteria）之间是"任一个"；一个条件里�
 """
 from __future__ import print_function
 
-import io
 import json
 import os
 import re
@@ -199,19 +198,9 @@ def testUnlockIsAListOfPlainItems():
         assert len(items) == len(set(items)), "%s 有重复：%s" % (name, items)
 
 
-def _vanillaItems():
-    """本机最新游戏的原版物品名（创造目录）；没装游戏返回 None（和 test_netease_tags 同一个出处）。"""
-    pack = fdtest.vanilla()
-    if pack is None:
-        return None
-    catalog = os.path.join(os.path.dirname(os.path.dirname(pack)), "behavior_packs", "vanilla", "item_catalog", "crafting_item_catalog.json")
-    with io.open(catalog, encoding="utf-8") as handle:
-        return set(re.findall(r'"(minecraft:[a-z0-9_]+)"', handle.read()))     # 带 // 注释，不按 JSON 读
-
-
 def testUnlockItemsExist():
     """unlock 里写错一个名字，引擎就把整条解锁要求作废、这份配方永远进不了配方书：本包的要在包里有定义，原版的要在创造目录里（没装游戏跳过这一半）。"""
-    known, vanilla = recipekit.packIdentifiers(), _vanillaItems()
+    known, vanilla = recipekit.packIdentifiers(), recipekit.vanillaItems()
     if vanilla is None:
         print("跳过原版名字那一半：本机没有游戏目录")
     else:

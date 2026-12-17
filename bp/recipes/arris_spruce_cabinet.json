@@ -10,8 +10,8 @@
                 "item": "minecraft:spruce_trapdoor"
             },
             "H": {
-                "data": 1,
-                "item": "minecraft:wooden_slab"
+                "data": 0,
+                "item": "minecraft:spruce_slab"
             }
         },
         "pattern": [

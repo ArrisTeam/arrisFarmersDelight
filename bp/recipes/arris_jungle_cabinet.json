@@ -10,8 +10,8 @@
                 "item": "minecraft:jungle_trapdoor"
             },
             "C": {
-                "data": 3,
-                "item": "minecraft:wooden_slab"
+                "data": 0,
+                "item": "minecraft:jungle_slab"
             }
         },
         "pattern": [

@@ -10,8 +10,8 @@
                 "item": "minecraft:acacia_trapdoor"
             },
             "H": {
-                "data": 4,
-                "item": "minecraft:wooden_slab"
+                "data": 0,
+                "item": "minecraft:acacia_slab"
             }
         },
         "pattern": [

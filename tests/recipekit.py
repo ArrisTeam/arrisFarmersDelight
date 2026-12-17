@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """recipekit - 合成配方测试的读取工具（不是测试本身，跑器只收 test_*.py）
 
-读 bp/recipes 下的配方 JSON 和包里的物品 / 方块定义，给 test_recipe_rules.py、test_recipe_parity.py 共用。
+读 bp/recipes 下的配方 JSON 和包里的物品 / 方块定义，给 test_recipe_rules.py、test_recipe_parity.py、test_recipe_unlock.py 这些共用；
+本机游戏的原版物品名（vanillaItems）和原版拆掉的老名字（SPLIT_NAMES）也在这里。
 """
 from __future__ import print_function
 
@@ -9,6 +10,7 @@ import collections
 import io
 import json
 import os
+import re
 
 import fdtest
 
@@ -111,3 +113,36 @@ def packIdentifiers():
                     if isinstance(value, dict) and "description" in value:
                         found.add(value["description"]["identifier"])
     return found
+
+
+# 原版扁平化以前的老名字（一个名字靠附加值分几样东西，后来拆成一样一个名字：木台阶拆成 minecraft:oak_slab……）：
+# 3.10.0.467018 的创造目录（行为包 item_catalog）和资源包 blocks.json 里都没有了（2026-12-17 查的），只剩引擎的别名表认，原版自己的配方也不这么写
+SPLIT_NAMES = frozenset("minecraft:" + name for name in (
+    "wooden_slab", "double_wooden_slab", "wool", "carpet", "log", "log2", "planks", "wood", "red_flower", "double_plant", "sapling",
+    "leaves", "leaves2", "stone_slab", "stone_slab2", "stone_slab3", "stone_slab4", "double_stone_slab", "concrete", "concrete_powder",
+    "stained_glass", "stained_glass_pane", "stained_hardened_clay", "shulker_box", "coral", "coral_block", "coral_fan", "coral_fan_dead",
+    "tallgrass", "fence", "monster_egg", "stonebrick", "dye", "fish", "cooked_fish", "skull"))
+
+
+def vanillaItems():
+    """本机最新游戏的原版物品名（行为包 item_catalog/crafting_item_catalog.json，创造目录；带 // 注释，不按 JSON 读）；没装游戏返回 None。"""
+    pack = fdtest.vanilla()
+    if pack is None:
+        return None
+    catalog = os.path.join(os.path.dirname(os.path.dirname(pack)), "behavior_packs", "vanilla", "item_catalog", "crafting_item_catalog.json")
+    return set(re.findall(r'"(minecraft:[a-z0-9_]+)"', readText(catalog)))
+
+
+def itemNamesOf(kind, body):
+    """一份配方写的物品名（标签不算）：(原料和解锁条件里的, 成品里的)；熔炉的 input / output 是 {"item": …}，锻造台的几格是字符串。"""
+    def names(entries):
+        return [entry["item"] if isinstance(entry, dict) else entry for entry in entries
+                if isinstance(entry, str) or (isinstance(entry, dict) and isinstance(entry.get("item"), str))]
+    unlock = body.get("unlock")
+    inputs = list(body.get("key", {}).values()) + list(body.get("ingredients", ())) + (unlock if isinstance(unlock, list) else [])
+    if kind == "furnace":
+        inputs.append(body["input"])
+    elif kind == "transform":
+        inputs += [body[side] for side in ("template", "base", "addition")]
+    results = body.get("output") if kind == "furnace" else body.get("result")
+    return names(inputs), names(results if isinstance(results, list) else [results])

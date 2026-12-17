@@ -11,7 +11,8 @@
 - 本包 min_engine_version 新于 1.19.22：有序配方的 key、熔炉配方的 input 写 count 整份作废；熔炉配方的 input / output 写
   count / data 也不生效（de99ed7 修过一次）。
 - pattern 超过 3x3 整份作废；key 里没用到的键无害，pattern 里没定义的字符当空格，容易写错，这里查严。
-本包的约定：文件名 arris_<名>.json 对应标识符 arris:<名>；配方里用到的 arris: 物品 / 方块必须在包里有定义。
+本包的约定：文件名 arris_<名>.json 对应标识符 arris:<名>；配方里用到的 arris: 物品 / 方块必须在包里有定义；
+原版物品写现在的名字，不写扁平化以前靠附加值分的老名字（minecraft:wooden_slab 这种）。
 """
 from __future__ import print_function
 
@@ -21,7 +22,7 @@ import subprocess
 import sys
 
 import fdtest
-from recipekit import RECIPES, loadRecipes, packIdentifiers, readText, resultsOf
+from recipekit import RECIPES, SPLIT_NAMES, itemNamesOf, loadRecipes, packIdentifiers, readText, resultsOf, vanillaItems
 
 Food = fdtest.load("Shared.Data.Food")
 Remainders = fdtest.load("Shared.Data.Remainders")
@@ -83,6 +84,23 @@ def testPackItemsExist():
         for item in set(ARRIS_ID.findall(readText(os.path.join(RECIPES, name)))):
             own = "arris:" + name[len("arris_"):-len(".json")]
             assert item in known or item == own, "%s 用到的 %s 包里没有定义" % (name, item)
+
+
+def testVanillaItemsUseTodaysNames():
+    """原版物品写现在的名字：扁平化以前的老名字（SPLIT_NAMES，一个名字靠附加值分几样）3.10 的原版里已经没有了，只剩引擎的别名表认。
+    六种木头的橱柜原来写 minecraft:wooden_slab + 附加值（2026-12-17：金合欢木那份解锁了，配方书里搜「橱柜」也搜不到），照 JE 改成 minecraft:acacia_slab 这样的名字。
+    装着游戏时再对一遍本机最新的创造目录：原料和解锁条件里的原版物品都在里面（成品不比：迷之炖菜不在创造目录里）。"""
+    names, stale, missing = vanillaItems(), [], []
+    for name, (kind, body) in loadRecipes().items():
+        inputs, results = itemNamesOf(kind, body)
+        stale += [(name, item) for item in inputs + results if item in SPLIT_NAMES]
+        missing += [(name, item) for item in inputs if names is not None and item.startswith("minecraft:") and item not in names]
+    assert not stale, "原版已经拆开的老名字：%s" % stale
+    if names is None:
+        print("跳过和创造目录的比对：本机没有游戏目录")
+        return
+    assert len(names) > 1000 and "minecraft:acacia_slab" in names and not SPLIT_NAMES & names, sorted(SPLIT_NAMES & names)
+    assert not missing, "本机最新游戏的创造目录里没有：%s" % missing
 
 
 def testTheReturnsTableIsUpToDateWithTheRecipes():
