@@ -65,6 +65,9 @@ class Registry(object):
         return []
 
 
+BUILT_IN = {"RECIPE_CATALYSTS": "campfire", "INGREDIENT_INFO": "information", "COMPOSTING_RECIPES": "composting"}     # 新版 arrisJei 内置的几类
+
+
 class Jei(object):
     """照 arrisJei core/registry.py 查法的假注册表：分类按登记的先后、两个方向的静态表、懒加载函数（不缓存的答了就不看静态的）。
     Jei() 是旧版；Jei("RECIPE_CATALYSTS", ...) 带上新口的能力标志，没给标志就调那个口的算错（旧版上没有它）。
@@ -72,9 +75,11 @@ class Jei(object):
 
     def __init__(self, *flags):
         self.order, self.static, self.loaders, self.catalysts, self.ready, self.providers, self.info = [], {}, {}, {}, [], {}, []
-        self.compost = {}
+        self.compost, self.opened = {}, []
         for flag in flags:
             setattr(self, flag, True)
+            if flag in BUILT_IN:
+                self.order.append(BUILT_IN[flag])
 
     def _need(self, flag):
         assert getattr(self, flag, False), "旧版 arrisJei 没有 %s 的口" % flag
@@ -102,6 +107,11 @@ class Jei(object):
     def _query(self, name, direction, item):
         if name not in self.order:
             return None
+        if name == "information":
+            return [{"items": list(items), "lines": list(texts)} for items, texts in self.info if item[0] in items]
+        if name == "composting":
+            key = tuple(item[:2])
+            return [{"item": key, "chance": self.compost[key]}] if direction == "input" and key in self.compost else []
         static = self.static.get((name, direction, tuple(item[:2])), [])
         loader, cache = self.loaders.get((name, direction), (None, None))
         extra = list(loader((item[0], item[1], False, {})) or ()) if loader else []
@@ -200,6 +210,20 @@ class Jei(object):
     def removeCompostable(self, item):
         self._need("COMPOSTING_RECIPES")
         return self.compost.pop(self._item(item), None) is not None
+
+    def isItemListReady(self):
+        self._need("ITEM_LIST_READY")
+        return True
+
+    def openJeiItemRecipeUI(self, item, mode="RecipesByResult", autoClose=False, recipeType=None):
+        """照 arrisJei：这个方向上一条都没有就不打开；按用途打开时（新版）物品是哪一类的催化剂，这一类的全部配方也算它的用途。"""
+        self.opened.append((item[0], mode, recipeType))
+        direction = "input" if mode == "RecipesByInput" else "result"
+        found = [name for name in self.order if self._query(name, direction, item)]
+        if direction == "input" and getattr(self, "RECIPE_CATALYSTS", False):
+            found += [name for name, keys in self.catalysts.items() if (item[0], None) in keys
+                      and (not getattr(self, "ALL_RECIPES", False) or self.getAllRecipes(name))]
+        return bool(found)
 
     def whenItemListReady(self, callback):
         self._need("ITEM_LIST_READY")

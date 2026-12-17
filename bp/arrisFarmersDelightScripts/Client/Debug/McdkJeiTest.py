@@ -12,14 +12,18 @@ ok：chanceLine 是上面两种之一、九样 customTips 都是 "§8§o可放�
 页面画成什么样（分解页的位置、三个小图标的悬停字、催化剂轮播；砧板页有概率那格的格子纹和金色那一行）要人看：JEI 里查沃土 / 野生洋葱。
     from arrisFarmersDelightScripts.Client.Debug import McdkJeiTest as T
     return T.mcdk_test_jei_texts()
-mcdk_test_jei_pages()（进世界 10 秒以后调：表同步、标签的引擎口都到了）只读注册表，回答农夫乐事的几类配方在 JEI 里对不对：
-- categories：烹饪、砧板、煎锅、炉灶、分解五类，联动上、HoD 配置里砧板站点开着时再加砧板摆盘，各报 registered、want（照农夫乐事现在的表数出来
-  该有几页，不经 Compat/Jei 的查法）、uses（按这一类的每个催化剂查用途几页：JE 的 JEIPlugin.registerRecipeCatalysts，arrisJei 没有催化剂的口，
-  这边拿"用途"顶）、notOpening（getAllRecipeByInput 里没有这一类的催化剂：JEI 里在它上面按 U 打不开这一类）、lostByResult（按成品查不到自己那一页的，
-  最多列 10 个）。催化剂：厨锅；砧板；煎锅的物品和方块；炉灶是 StoveList 里的和熄着的（下游登记的也算）；有机肥；砧板摆盘是砧板；
+mcdk_test_jei_pages()（进世界 10 秒以后调：表同步、标签的引擎口、arrisJei 的物品列表都到了）只读注册表，回答农夫乐事的几类配方在 JEI 里对不对：
+- categories：烹饪、砧板、煎锅、炉灶、分解五类，联动上、HoD 配置里砧板站点开着时再加砧板摆盘，各报 registered、formal（新的 arrisJei：有正式的
+  催化剂和"交出全部配方"）、want（照农夫乐事现在的表数出来该有几页，不经 Compat/Jei 的查法）、uses（在这一类的每个催化剂上按 U 有几页：新版是
+  登了这个催化剂时这一类全部配方的条数（getRecipeCatalysts、getAllRecipes），旧版是按它查用途几页）、notOpening（按 U 打不开这一类的催化剂：新版是
+  没登上的，旧版是 getAllRecipeByInput 里没有这一类的）、lostByResult（按成品查不到自己那一页的，最多列 10 个）。催化剂（JE 的
+  JEIPlugin.registerRecipeCatalysts，HoD 的砧板 -> 砧板摆盘）：厨锅；砧板；煎锅的物品和方块；炉灶是 StoveList 里的和熄着的（下游登记的也算）；有机肥；
+- campfire：新版上营火（arrisJei 内置）那一类的催化剂里有没有煎锅两个名字和全部炉灶（missing 列没挂上的）；
 - eggs：按煎蛋查来源，煎锅那一类 1 页；炉灶那一类炉灶站点在时 0 页（烤架不收蛋），不在时 1 页（照 JE）；
-- assemblyShown：砧板摆盘登记了没有，要和"联动上、砧板站点开着"一致；另报 linked、stoveStation、tagsReady、tagGeneration。
-ok：上面全对。没装 arrisJei 时 installed 是 False、ok 是 True。
+- info：新版（INGREDIENT_INFO）上 C-316 的 16 页说明，每件物品按来源查得到「信息」页（missing 列查不到的）；
+- compost：新版（COMPOSTING_RECIPES）上堆肥表的每一条，按用途查「堆肥」页概率对得上（wrong 列对不上的，最多 10 个）；
+- assemblyShown：砧板摆盘登记了没有，要和"联动上、砧板站点开着"一致；另报 linked、stoveStation、tagsReady、tagGeneration、itemListReady。
+ok：上面全对（旧版 arrisJei 上 campfire / info / compost 报 available False，不算进去）。没装 arrisJei 时 installed 是 False、ok 是 True。
 mcdk_test_jei_open(name, recipeType=None)：照在 name 上按 U 那样打开它的用途界面（openJeiItemRecipeUI，下一帧才推界面），报开没开；
 截图看完按 Esc 关（后台游戏：mc_input 发 esc，直到 clientApi.GetTopUI() 是 hud_screen）。
     return T.mcdk_test_jei_pages()
@@ -28,6 +32,7 @@ mcdk_test_jei_open(name, recipeType=None)：照在 name 上按 U 那样打开它
 from ..Engine import clientApi, compFactory, levelId
 from ...Shared.Data.Cooking import StoveList, StoveUnlitDict
 from ...Shared.Data.CookingPotRecipes import CookingPotRecipeList
+from ...Shared.Data.Farming import ComposterItemDict
 from ...Shared.Rules import CookingPot as PotRules
 from ...Shared.Rules import CuttingRecipes, DishJei, GrillStation, HandsOnMode, ItemTags, StationBooks
 from ...Shared.Rules import HandsOnOptions as Options
@@ -80,6 +85,11 @@ def mcdk_test_jei_texts():
 
 # ---------------------------------------------------------------- 几类配方、催化剂
 
+def _formal(registry):
+    """新的 arrisJei：有正式的催化剂和"交出全部配方"。"""
+    return bool(getattr(registry, "RECIPE_CATALYSTS", False) and getattr(registry, "ALL_RECIPES", False))
+
+
 def _catalysts():
     """{类名: 催化剂物品名}：炉灶是 StoveList 里点着的和它们熄着的孪生方块（现读，下游登记的也在）。"""
     stoves = tuple(StoveList) + tuple(StoveUnlitDict[lit] for lit in StoveList if lit in StoveUnlitDict)
@@ -112,22 +122,57 @@ def _resultOf(recipeType, page):
 
 
 def _category(registry, recipeType, want, catalysts):
-    """一类：登记了没有、按每个催化剂查用途几页、U 打开的那一组里有没有这一类、每页按成品查不查得到它自己。"""
+    """一类：登记了没有、在每个催化剂上按 U 有几页、按 U 打不开的催化剂、每页按成品查不查得到它自己。"""
     if registry.getRecipeType(recipeType) is None:
         return {"registered": False, "ok": False}
-    uses = dict((name, len(registry.getRecipeByInput(recipeType, (name, 0)) or ())) for name in catalysts)
-    notOpening = [name for name in catalysts if recipeType not in (registry.getAllRecipeByInput((name, 0)) or {})]
-    lost = []
-    for page in registry.getRecipeByInput(recipeType, (catalysts[0], 0)) or ():
-        result = _resultOf(recipeType, page)
-        if page not in (registry.getRecipeByResult(recipeType, result) or ()):
-            lost.append(repr(result))
-    return {"registered": True, "want": want, "uses": uses, "notOpening": notOpening, "lostByResult": lost[:10],
+    if _formal(registry):
+        pages = registry.getAllRecipes(recipeType) or []
+        hung = registry.getRecipeCatalysts(recipeType) or []
+        notOpening = [name for name in catalysts if (name, None) not in hung]
+        uses = dict((name, 0 if name in notOpening else len(pages)) for name in catalysts)
+    else:
+        pages = registry.getRecipeByInput(recipeType, (catalysts[0], 0)) or []
+        uses = dict((name, len(registry.getRecipeByInput(recipeType, (name, 0)) or ())) for name in catalysts)
+        notOpening = [name for name in catalysts if recipeType not in (registry.getAllRecipeByInput((name, 0)) or {})]
+    lost = [repr(_resultOf(recipeType, page)) for page in pages
+            if page not in (registry.getRecipeByResult(recipeType, _resultOf(recipeType, page)) or ())]
+    return {"registered": True, "formal": _formal(registry), "want": want, "uses": uses, "notOpening": notOpening, "lostByResult": lost[:10],
             "ok": want > 0 and all(count == want for count in uses.values()) and not notOpening and not lost}
 
 
+def _campfire(registry, stoves):
+    """新版：营火那一类挂没挂上煎锅两个名字和全部炉灶。"""
+    if not getattr(registry, "RECIPE_CATALYSTS", False):
+        return {"available": False, "ok": True}
+    hung = registry.getRecipeCatalysts("campfire") or []
+    missing = [name for name in CATALYSTS["skillet"] + tuple(stoves) if (name, None) not in hung]
+    return {"available": True, "missing": missing, "ok": not missing}
+
+
+def _info(registry):
+    """新版：C-316 的说明页，每件物品按来源查得到「信息」页。"""
+    if not getattr(registry, "INGREDIENT_INFO", False):
+        return {"available": False, "ok": True}
+    Info = clientApi.ImportModule(JEI + "IngredientInfo")
+    names = [name for items, _key in Info.EACH + Info.SHARED for name in items]
+    missing = [name for name in names if not registry.getRecipeByResult("information", (name, 0))]
+    return {"available": True, "items": len(names), "missing": missing, "ok": not missing}
+
+
+def _compost(registry):
+    """新版：堆肥表的每一条在「堆肥」页里概率对得上。"""
+    if not getattr(registry, "COMPOSTING_RECIPES", False):
+        return {"available": False, "ok": True}
+    wrong = []
+    for key, chance in ComposterItemDict.items():
+        rows = registry.getRecipeByInput("composting", key) or ()
+        if not any(row.get("chance") == chance for row in rows if isinstance(row, dict)):
+            wrong.append(repr(key))
+    return {"available": True, "entries": len(ComposterItemDict), "wrong": wrong[:10], "ok": not wrong}
+
+
 def mcdk_test_jei_pages():
-    """测试函数：农夫乐事的几类在不在、每类几页、在催化剂上按 U 打不打得开那一类、炉灶那一类的蛋；返回结构化结果。"""
+    """测试函数：农夫乐事的几类在不在、每类几页、在催化剂上按 U 打不打得开那一类、营火、炉灶那一类的蛋、说明页、堆肥页；返回结构化结果。"""
     registry = clientApi.ImportModule(JEI + "Registry").GetJeiApiModule()
     if not registry:
         return {"case": "jei_pages", "ok": True, "installed": False}
@@ -137,9 +182,14 @@ def mcdk_test_jei_pages():
     eggs = dict((name, len(registry.getRecipeByResult(name, (FRIED_EGG, 0)) or ())) for name in ("skillet", "stove"))
     eggsOk = eggs["skillet"] == 1 and eggs["stove"] == (0 if Options.stove() else 1)
     shown = registry.getRecipeType(ASSEMBLY) is not None
-    return {"case": "jei_pages", "installed": True, "linked": HandsOnMode.linked(), "stoveStation": Options.stove(),
-            "tagsReady": ItemTags.ready(), "tagGeneration": ItemTags.generation(), "categories": found, "eggs": eggs,
-            "assemblyShown": shown, "ok": all(row["ok"] for row in found.values()) and eggsOk and shown == bool(assembly)}
+    extras = {"campfire": _campfire(registry, catalysts["stove"]), "info": _info(registry), "compost": _compost(registry)}
+    ready = registry.isItemListReady() if getattr(registry, "ITEM_LIST_READY", False) else None
+    result = {"case": "jei_pages", "installed": True, "linked": HandsOnMode.linked(), "stoveStation": Options.stove(),
+              "tagsReady": ItemTags.ready(), "tagGeneration": ItemTags.generation(), "itemListReady": ready, "categories": found, "eggs": eggs,
+              "assemblyShown": shown}
+    result.update(extras)
+    result["ok"] = all(row["ok"] for row in found.values()) and eggsOk and shown == bool(assembly) and all(row["ok"] for row in extras.values())
+    return result
 
 
 def mcdk_test_jei_open(name="arris:cooking_pot", recipeType=None):
