@@ -261,6 +261,15 @@ except Exception:
 
 ## 5. 配方：ext.recipes
 
+配方有两条路，登记的是同一种配方（文件读出来也是交给 `registerFromJson`），写法和规矩一样：
+
+| 方式 | 入口 | 适合 |
+| --- | --- | --- |
+| 配方 JSON | 你的行为包根下的 `farmersdelight_recipes/` 里放 JSON 文件（[RECIPE-JSON.md](RECIPE-JSON.md)） | 固定的配方、从 JE 搬配方、不想写 Python |
+| Python | `ext.recipes.createBuilder(...).register()`、`ext.recipes.registerFromJson(...)`（本节） | 按条件登记、批量生成、删除、进服以后改 |
+
+什么时候用哪条、两边怎么对应，见 RECIPE-JSON.md「JSON 还是 Python」和 §7。
+
 ### 5.1 三类配方
 
 | 类型 | 写法（都认） | 是什么 | 删了怎样 |
