@@ -3,7 +3,7 @@
 
 arris:item_display 是旧版砧板 / 煎锅 / 炉灶上展示物品用的实体；现在改由各客户端用掉落物渲染（Helpers/BlockItems.py），
 不再生成它。旧存档里残留的在加载时删掉，删之前的这几道守卫照旧（被打死、传走或者吃了效果都会让展示错乱）。
-arris:corpse_display 仍在使用，守卫与删除器对它照常生效。这几道守卫不要删。
+arris:corpse_display 现在 bp / rp 里都没有定义、也没有脚本生成它（没有任何地方引用），这里只为老存档里可能残留的这两种实体留着守卫与删除器。这几道守卫不要删。
 """
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, levelId, DestroyEntity, GetCarriedItem, SetCarriedItem, GetEngineTypeStr, ShowTip
