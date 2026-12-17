@@ -11,6 +11,11 @@
 
 新增：
 
+- **你的土催熟农夫乐事自己的植物 `ext.crops.boost(blockPos, dimensionId)`**（服务端，能力 `crop_boost`；§12.2 的反方向）：照农夫乐事的沃土对这一格植物做的那样催一次
+  （农夫乐事的骨粉规矩长一下、冒骨粉的粒子、没有声音），催熟了答 `True`；不是农夫乐事的植物（原版的、别的模组的、空气）、不受沃土影响的
+  （`farmersdelight:unaffected_by_rich_soil`：蘑菇菌落、野生作物、沙地灌木）、这一下没长、写方块没写上都答 `False`。不掷概率、不问下游的处理者。
+  给下界乐事的复生土这类"照 JE 催熟上面的植物"的土用；菌落在你的土上长不长看 `farmersdelight:mushroom_colony_growable_on`。
+  见 [EXTENSION-API.md](EXTENSION-API.md) §12.3。
 - **换炉灶 `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`**（服务端，能力 `stove_replace`）：把这一格上农夫乐事认的炉灶（`StoveList` 里点着的、
   登记过的熄灭版）换成另一座认的炉灶，和农夫乐事自己点火 / 灭火换方块同一步——六个烤位上的东西、烤到哪、手放的进度、朝向原样带过去，旧方块的移除不当拆炉灶，
   世界里的展示照常重发；不响声、不扣东西。给"一座炉灶几种火"用（下界乐事的普通火 / 灵魂火是两个方块），下游不用再自己搬农夫乐事炉灶方块实体里的键。

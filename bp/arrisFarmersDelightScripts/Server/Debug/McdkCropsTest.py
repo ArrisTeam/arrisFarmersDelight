@@ -5,7 +5,7 @@
     from arrisFarmersDelightScripts.Server.Debug import McdkCropsTest as T
     return T.mcdk_test_crops_start()
     return T.mcdk_test_crops_collect()     # 约 1 秒后：数掉落、换回原来的方块
-场地在第一个玩家脚下往南 6 格那两排（x .. x + 10，z + 6 和 z + 9）：每格下面一层石头、一层地，上面摆作物；水的那两格四面用石头围住。
+场地在第一个玩家脚下往南 6 格那两排（x .. x + 15，z + 6 和 z + 9）：每格下面一层石头、一层地，上面摆作物；水的那两格四面用石头围住。
 摆之前记下原来的方块、摆完逐格读回（GrowthScene.build；读回不对报 not_placed、整个收回：进世界头几秒、离玩家太远写方块会悄悄失败，过一会儿再调）。
 start 里调 ext.crops，各项（都算进 ok）：
 - plant_cabbage / plant_wheat / plant_rice：先 simulate（该是 True、方块不变）再真种，读回作物：卷心菜种子种在耕地上、小麦种子种在湿的沃土耕地上
@@ -19,6 +19,8 @@ start 里调 ext.crops，各项（都算进 ok）：
   绳子还在、中间那节没熟的藤没动。
 - harvest_rice：熟稻穗（下面 rice_supporting 泡在水里、再下面泥土）收了，稻穗那格是空气、下面回到 arris:rice_stage3、液体层还是水。
 - unripe：没熟的卷心菜 harvest 是 False、方块不变。
+- boost（ext.crops.boost，能力 crop_boost：下游的土催熟农夫乐事自己的植物）：耕地上第 0 阶的卷心菜催一下，True、长到第 2–5 阶；
+  原版小麦（不是农夫乐事的植物）False、方块不变。能力名 capability 也算进这一项。看画面的：卷心菜那一格冒骨粉的粒子、没有声音。
 collect 数各格掉了什么（drops；算进 ok：卷心菜那格有卷心菜——照战利品表掉，番茄那格有番茄，稻穗那格有稻穗），换回原来的方块、删掉这一片的掉落物；
 番茄那一列 0.2 秒后再换回一次（藤被换掉以后下一刻原地放回绳子，Crops.OnVineRemoved）。not_restored 是当场那一遍没放回去的格子
 （GrowthScene.restore，按方块状态；不影响 ok；0.2 秒后那一次的不在里面）；start 报 not_placed、收回了的那次也有。
@@ -38,6 +40,7 @@ LAYOUT = {
     "harvest_tomato": (FARMLAND, ("arris:budding_tomatoes_stage6", "arris:tomatoes_vine_stage1", "arris:tomatoes_vine_stage3", ROPE), False),
     "harvest_rice": (DIRT, (WATER,), True), "unripe": (FARMLAND, ("arris:cabbages_stage6",), False),
     "refused_rice_flowing": (DIRT, (WATER,), True),
+    "boost_cabbage": (FARMLAND, ("arris:cabbages_stage0",), False), "boost_wheat": (FARMLAND, ("minecraft:wheat",), False),
 }
 # 作物那一格写的 aux（没写的是 0）：水的 aux 就是 liquid_depth，3 是流水
 CELL_AUX = {"refused_rice_flowing": 3}
@@ -52,7 +55,7 @@ def _cells(foot):
     """各格作物那一格的坐标：两排，隔一格摆一格（水的格子四面围的石头不碰到邻格）。"""
     x, y, z = foot
     first = ("plant_cabbage", "plant_wheat", "plant_rice", "refused_rice", "refused_cabbage", "harvest_cabbage")
-    second = ("harvest_tomato", "harvest_rice", "unripe", "refused_rice_flowing")
+    second = ("harvest_tomato", "harvest_rice", "unripe", "refused_rice_flowing", "boost_cabbage", "boost_wheat")
     cells = dict((name, (x + 2 * index, y, z + ROW_Z)) for index, name in enumerate(first))
     cells.update((name, (x + 3 * index, y, z + ROW_Z + 3)) for index, name in enumerate(second))
     return cells
@@ -133,7 +136,18 @@ def _cases(crops, cells, dim):
     unripe = cells["unripe"]
     answer = crops.harvest(unripe, dim)
     result["unripe"] = {"ok": answer is False and Scene.nameAt(unripe, dim) == "arris:cabbages_stage6", "answer": answer}
+    result["boost"] = _boostCase(crops, cells, dim)
     return result
+
+
+def _boostCase(crops, cells, dim):
+    """ext.crops.boost：第 0 阶的卷心菜催一下长到第 2–5 阶（骨粉的规矩 +2–5），原版小麦不是农夫乐事的植物、不动。"""
+    answers = [crops.boost(cells["boost_cabbage"], dim), crops.boost(cells["boost_wheat"], dim)]
+    blocks = [Scene.nameAt(cells["boost_cabbage"], dim), Scene.nameAt(cells["boost_wheat"], dim)]
+    capability = getExtensionApi("server").hasCapability("crop_boost")
+    grown = blocks[0] in ["arris:cabbages_stage%d" % stage for stage in range(2, 6)]
+    return {"ok": capability and answers == [True, False] and grown and blocks[1] == "minecraft:wheat", "answers": answers, "blocks": blocks,
+            "capability": capability}
 
 
 def mcdk_test_crops_start():

@@ -11,6 +11,8 @@
   熟稻穗打掉以后下半回到成熟的稻苗、拿刀收的稻米和稻草、没熟的不动）；摘番茄（和玩家右键共用一步）现读那一格核对：玩家的点击事件
   在接口摘过以后才处理到不再掉一次；写方块没成（注入 SetBlockNew 答 False）的种、收、摘都不结算（FarmWorld.apply 停在没写上的那一条）；
 - 接线：ModServer 导入 ExtensionCrops，它导入时就把实现交给门面（不等 LoadServerAddonScriptsAfter）。
+- 下游的土催熟农夫乐事自己的植物（ext.crops.boost，能力 crop_boost）：和沃土对它做的一样（骨粉规矩长一下、冒粒子），不掷概率、不问下游的处理者；
+  不受沃土影响的（菌落、野生作物、沙地灌木）、熟透了的、不是农夫乐事的、写方块没写上、参数不对、客户端、没交进来都是 False；出错只打一次。
 """
 from __future__ import print_function
 
@@ -676,6 +678,86 @@ def testOnlyARealTrueFromPlantOrHarvestCountsAsDone():
             text = captured.text()
             assert len(claims.calls) == 4, claims.calls
             assert (text.count("的 plant 答的不是 True / False"), text.count("的 harvest 答的不是 True / False")) == ((1, 1) if bad else (0, 0)), text
+
+
+# ---------------- 下游的土催熟农夫乐事自己的植物 ----------------
+
+def _boostScene():
+    """(0, 0, 0) 起一排下游的土（复生土），上面各摆一样东西：农夫乐事的作物、熟透的作物、菌落、野生作物、沙地灌木、下游的作物、原版的作物、空气。"""
+    level = _fresh()
+    for x in range(0, 18, 2):
+        level.put((x, 0, 0), "nethers:resurgent_soil")
+    level.put((0, 1, 0), "arris:cabbages_stage0").put((2, 1, 0), "arris:cabbages_stage7")
+    level.put((4, 1, 0), "arris:brown_mushroom_colony", **{"arris:growth": 2}).put((6, 1, 0), "arris:wild_cabbages")
+    level.put((8, 1, 0), "arris:sandy_shrub").put((10, 1, 0), "x:corn0").put((12, 1, 0), "minecraft:wheat")
+    level.put((16, 1, 0), "arris:rich_soil_wheat0")
+    return level
+
+
+def testBoostGrowsFarmersDelightsOwnPlantTheWayItsRichSoilDoes():
+    """ext.crops.boost（能力 crop_boost，服务端）：下游的土（下界乐事的复生土）催熟那一格上农夫乐事自己的植物，和农夫乐事的沃土对它做的一样
+    （Server/BoneMeal.BoostOwnPlant，沃土的 BoostPlant 里农夫乐事自己的那一支）：骨粉规矩长一下、冒骨粉的粒子、没有声音。
+    不掷概率（随机数给 0.99：沃土那一掷是掷不中的），不问下游的处理者（下游的作物答 False，处理者的 boneMeal 一次也没被问）；
+    不受沃土影响的（菌落、野生作物、沙地灌木）、熟透了的、不是农夫乐事的、空气答 False，世界不动、不冒粒子。"""
+    assert "crop_boost" in Events.SERVER_CAPABILITIES and "crop_boost" not in Events.CLIENT_CAPABILITIES
+    BoneMeal = fdtest.load("Server.BoneMeal")
+    corn = _Booster(("x:corn0",))
+    try:
+        with _Registered(corn):
+            level = _boostScene()
+            BoneMeal.random = ScriptRng(randoms=[0.99], ints=[2])
+            assert CROPS.boost((0, 1, 0), 0) is True and level.nameAt((0, 1, 0)) == "arris:cabbages_stage2", "卷心菜 +2 个年龄（骨粉的规矩）"
+            assert level.particles == [(0.5, 1.5, 0.5)] and level.sounds == [], "只冒骨粉的粒子（JE 的 levelEvent 2005），没有声音"
+            BoneMeal.random = ScriptRng(randoms=[0.99], ints=[2])
+            assert CROPS.boost([16.5, 1.9, 0.2], 0) is True and level.nameAt((16, 1, 0)) == "arris:rich_soil_wheat2", "沃土耕地上的原版作物也是；坐标小数往下取整"
+            del level.particles[:]
+            calls = len(level.setCalls)
+            for x, name in ((2, "arris:cabbages_stage7"), (4, "arris:brown_mushroom_colony"), (6, "arris:wild_cabbages"), (8, "arris:sandy_shrub"),
+                            (10, "x:corn0"), (12, "minecraft:wheat"), (14, "minecraft:air")):
+                assert CROPS.boost((x, 1, 0), 0) is False and level.nameAt((x, 1, 0)) == name, name
+            assert level.statesAt((4, 1, 0)) == {"arris:growth": 2}, "菌落不受沃土影响：年龄不动（菌落在下游的土上长不长看 mushroom_colony_growable_on）"
+            assert len(level.setCalls) == calls and level.particles == [] and corn.boosts == [], "世界不动、不冒粒子、不问下游的处理者"
+    finally:
+        BoneMeal.random = random
+
+
+def testBoostRefusesWhereItCannotWriteAndOnBadArgumentsAndOffTheServer():
+    """写方块没写上（引擎答 False）答 False、不冒粒子；坐标 / 维度写法不对、客户端、实现还没交进来都答 False，不动世界；
+    农夫乐事那一半出错接住、只打一次调用栈。"""
+    BoneMeal = fdtest.load("Server.BoneMeal")
+    try:
+        level = _boostScene()
+        BoneMeal.random = ScriptRng(randoms=[0.99], ints=[2])
+        with _Refused(_cells((0, 1, 0))):
+            assert CROPS.boost((0, 1, 0), 0) is False
+        assert level.nameAt((0, 1, 0)) == "arris:cabbages_stage0" and level.particles == []
+        for args in (((0, 1), 0), ("0,1,0", 0), ((0, True, 0), 0), ((0, float("nan"), 0), 0), ((0, 1, 0), "0"), ((0, 1, 0), None)):
+            assert CROPS.boost(*args) is False, args
+        assert CLIENT.crops.boost((0, 1, 0), 0) is False
+        saved = dict(CropsApi._services)
+        CropsApi._services.clear()
+        try:
+            assert CROPS.boost((0, 1, 0), 0) is False, "实现还没交进来"
+        finally:
+            CropsApi._services.update(saved)
+        assert level.nameAt((0, 1, 0)) == "arris:cabbages_stage0" and level.setCalls == [] and level.particles == []
+        own = CropsApi._services["own"]
+
+        def broken(pos, dimensionId):
+            raise RuntimeError("boost inside")
+
+        CropsApi._reported.clear()
+        own.boost = broken                                       # 实例上的属性盖住类上的方法
+        try:
+            with _Capture() as captured:
+                assert CROPS.boost((0, 1, 0), 0) is False and CROPS.boost((0, 1, 0), 0) is False
+            assert captured.text().count("RuntimeError: boost inside") == 1, captured.text()
+        finally:
+            del own.boost
+        assert CROPS.boost((0, 1, 0), 0) is True and level.nameAt((0, 1, 0)) == "arris:cabbages_stage2", "拿掉以后照常"
+    finally:
+        BoneMeal.random = random
+        CropsApi._reported.clear()
 
 
 # ---------------- 种 ----------------

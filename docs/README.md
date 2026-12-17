@@ -91,7 +91,7 @@
 | `ext.devices.insert(...)`、`ext.devices.extract(...)`、`ext.devices.operate(...)` | 服务端 | `device_intents` | §11.5 |
 | `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`：把一座炉灶换成另一座（换火），烤位上的东西、进度、朝向带过去 | 服务端 | `stove_replace` | §11.9 |
 
-**作物 `ext.crops`**（给替玩家种地的模组用）
+**作物 `ext.crops`**（给替玩家种地的模组用；`boost` 给自己有土的模组用）
 
 | 接口 | 端 | 能力名 | 在哪 |
 | --- | --- | --- | --- |
@@ -99,6 +99,7 @@
 | `ext.crops.registerHandler(处理者)`：登记你自己的作物 | 服务端 | `crop_handlers` | §12.1 |
 | 处理者的 `matureState` 答案带 `"anyOf"`：一种方块有几个成熟状态 | 服务端 | `crop_mature_states` | §12.1 |
 | 处理者可选的 `boneMeal(方块名, 那一格, 维度)`：沃土催熟你的作物、树苗 | 服务端 | `rich_soil_boost` | §12.2 |
+| `ext.crops.boost(blockPos, dimensionId)`：你的土催熟那一格上农夫乐事自己的植物，和沃土对它做的一样 | 服务端 | `crop_boost` | §12.3 |
 
 ### 不写 Python 能做的
 

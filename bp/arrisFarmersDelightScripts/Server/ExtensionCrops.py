@@ -14,7 +14,10 @@
   不查领地、冒险模式这些（调用的模组自己判），不发成就。
 - 改世界的那一下写上了才结算（FarmWorld.apply 答 True；引擎的 SetBlockNew 在区块没加载、离玩家太远时答 False）：种下没写上答 False、不响声；
   打掉 / 摘没写上答 False，不掉稻米、稻草、番茄，不补种。补种、稻穗下半回到稻苗是打掉以后的事，它们没写上不改答案（已经收了）。
+- 催熟（boost，ext.crops.boost：下游的土催熟这一格上农夫乐事自己的植物）：Server/BoneMeal.BoostOwnPlant，就是沃土 BoostPlant 里农夫乐事自己的那一支。
+  不是分发里的方法（下游的处理者不用有它），门面直接交给农夫乐事自己的处理者。
 """
+from .BoneMeal import BoostOwnPlant
 from .Crops import PickTomato
 from .FarmWorld import FarmWorld
 from .Helpers.Engine import compFactory, ItemPosType
@@ -72,6 +75,8 @@ def _breakCrop(world, pos, after, replant):
 
 class FarmersDelightCrops(object):
     """农夫乐事自己的作物：ext.crops 分发里的第一个处理者（参数由门面规整过：名字是 str、坐标是整数元组）。"""
+
+    boost = staticmethod(BoostOwnPlant)          # ext.crops.boost(那一格, 维度)：和沃土对农夫乐事自己的植物做的一样，催熟了是 True
 
     @staticmethod
     def matureState(blockName):

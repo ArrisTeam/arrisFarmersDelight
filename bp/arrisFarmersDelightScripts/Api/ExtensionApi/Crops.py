@@ -7,6 +7,7 @@
     seedPlanting(种子名)                                 {"crop": 种成的方块, "soils": [能种的土壤方块名], "medium": "air" 或 "water"}；没人种的是 None
     plant(种子名, 作物那一格, 维度, simulate=False)       照玩家种的规矩种下，不扣种子；种下了（simulate：种得下）是 True
     harvest(作物那一格, 维度, actorId=None, replant=True)  照玩家收的规矩收，掉落物掉在世界里；收了是 True
+    boost(那一格, 维度)                                    下游的土催熟这一格上农夫乐事自己的植物，和沃土对它做的一样（能力 crop_boost）；催熟了是 True
     registerHandler(处理者)                               下游登记自己的作物（能力 crop_handlers）：{"ok", "error"}
 四个方法是一条分发：处理者是带上面同样四个方法（签名、返回值、语义都一样，不认识的答 None / False）的对象。农夫乐事自己的作物是第一个处理者
 （服务端模块 Server/ExtensionCrops 被 ModServer 导入时交进来：provide(own=…, nameAt=…, statesAt=…)，不等 LoadServerAddonScriptsAfter），
@@ -15,6 +16,7 @@
 matureState 写了状态名的（{"state": 状态名, "value": 最小值}），harvest 交给它之前现读那一格的方块状态（交进来的 statesAt）核对 ≥ 最小值
 （带 "anyOf" 的任一条够了就行，CropMaturity.reached）：读不到、没有这个状态、状态值不是数都当没熟，不调它。plant / harvest 只认处理者答的 True。
 沃土催熟下游的植物问处理者可选的第五个方法 boneMeal(方块名, 那一格, 维度)（CropBoost.askHandlers，Server/BoneMeal、RichSoil 调）：没有这个方法的照旧，登记不要求它。
+反过来 boost（下游的土催熟农夫乐事自己的植物）不是分发：只交给农夫乐事自己的处理者的 boost（Server/BoneMeal.BoostOwnPlant），不问下游的。
 处理者抛了异常、答案写法不对（matureState 缺键、{}；plant / harvest 答的不是 True / False / None）：接住、只打一次、当它不认识 / 没成。
 只在服务端（能力 crop_farming）：客户端一律 None / False、登记答 server_only，不抛；农夫乐事那一半交进来之前四个方法也答 None / False。
 参数写法不对（名字不是 "ns:name"、坐标不是三个数、维度不是整数）同样。
@@ -87,7 +89,7 @@ def _ask(handler, method, *args):
     try:
         return getattr(handler, method)(*args)
     except Exception:  # noqa: BLE001 - 处理者（多半是别的模组的）出错不能拖垮分发
-        _report(handler, method, "raised", "出错", "当没成" if method in ("plant", "harvest") else "当它不认识")
+        _report(handler, method, "raised", "出错", "当没成" if method in ("plant", "harvest", "boost") else "当它不认识")
         return None
 
 
@@ -212,6 +214,16 @@ class Crops(object):
             return False
         actor = text(actorId) if isinstance(actorId, TEXT) else None
         return _done(handler, "harvest", _ask(handler, "harvest", pos, dimensionId, actor, bool(replant)))
+
+    def boost(self, blockPos, dimensionId):
+        """下游的土催熟 blockPos 那一格上农夫乐事自己的植物，和农夫乐事的沃土对它做的一样（能力 crop_boost，docs/EXTENSION-API.md §12.3）：
+        交给农夫乐事自己的处理者的 boost（Server/BoneMeal.BoostOwnPlant：骨粉规矩长一下、冒骨粉的粒子），不问下游的处理者、不掷概率。催熟了是 True；
+        不是农夫乐事的植物、不受沃土影响的、这一下没长、写方块没写上、参数写法不对、客户端、还没交进来都是 False；出错接住、只打一次。"""
+        pos = _pos(blockPos)
+        if not self._live() or pos is None or not isInt(dimensionId):
+            return False
+        own = _services["own"]
+        return _done(own, "boost", _ask(own, "boost", pos, int(dimensionId)))
 
     def registerHandler(self, handler):
         """登记下游的处理者（能力 crop_handlers）：带 matureState / seedPlanting / plant / harvest 四个方法的对象，排在农夫乐事自己的和先登记的

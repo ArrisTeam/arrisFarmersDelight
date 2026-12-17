@@ -231,6 +231,7 @@ except Exception:
 | `crop_handlers` | 服务端 | `ext.crops.registerHandler`：下游登记自己的作物，`ext.crops` 问完农夫乐事自己的再问它（§12.1） |
 | `crop_mature_states` | 服务端 | `matureState` 能带 `"anyOf"`：一种方块有几个成熟状态（双果的茎……），`harvest` 任一条够了就交（§12.1） |
 | `rich_soil_boost` | 服务端 | 沃土 / 湿的沃土耕地催熟下游的作物、树苗：问处理者可选的第五个方法 `boneMeal(方块名, 那一格, 维度)`（§12.2） |
+| `crop_boost` | 服务端 | `ext.crops.boost(blockPos, dimensionId)`：下游的土催熟那一格上农夫乐事自己的植物，和农夫乐事的沃土对它做的一样（§12.3） |
 
 ---
 
@@ -1103,6 +1104,7 @@ if ext.hasCapability("stove_replace"):
 给替玩家种地的模组用（车万女仆的种田模式就靠它收、种农夫乐事的作物）：作物哪一阶算熟、种子怎么种，以及照玩家的规矩种下、收获。
 能力 `crop_farming`，只在服务端；客户端的 `ext.crops` 四个方法一律答 `None` / `False`、`registerHandler` 答 `server_only`，不抛。
 别的模组能把自己的作物登记进来（§12.1，能力 `crop_handlers`）：调用方照样只问 `ext.crops`，登记进来的作物自动就能收能种。
+自己有土的模组（下界乐事的复生土）要催熟上面农夫乐事自己的植物，用 `ext.crops.boost`（§12.3，能力 `crop_boost`）。
 
 ```python
 if ext.hasCapability("crop_farming"):
@@ -1266,3 +1268,25 @@ class CornCrops(object):
   写方块没写上（引擎答 `False`）就答 `False`。
 - 没有 `boneMeal` 的处理者照旧：`registerHandler` 不要求它，不算 `invalid_handler`。
 - 倒挂着长的植物：在你的 `netease_tags` 里把它登记进方块标签 `farmersdelight:planted_from_below`，沃土上面是空的或者催不动时就问它。
+
+### 12.3 你的土催熟农夫乐事自己的植物：boost（能力 `crop_boost`）
+
+```python
+if ext.hasCapability("crop_boost"):
+    ext.crops.boost((x, y, z), dimensionId)     # 那一格上农夫乐事自己的植物：True 催熟了，False 没催熟
+```
+
+§12.2 的反方向：**你的土**（下界乐事的复生土这类，JE 里照骨粉催熟上面的植物的）催熟那一格上**农夫乐事自己的植物**，效果和农夫乐事的沃土对它做的一样——
+照农夫乐事的骨粉规矩长一下（JE 的 `performBonemeal`：卷心菜、洋葱、沃土耕地上的小麦这类 +2–5 个年龄，番茄长不下就往上面的绳子爬，
+稻苗长满了长出稻穗，南瓜 / 西瓜茎长满了当场试一次结瓜……），在那一格冒骨粉的粒子，没有声音（JE 的 `levelEvent 2005`，你别再放）。
+
+- 只管农夫乐事自己的植物：作物、番茄（地上的、绳上的）、稻（稻苗、稻穗）、沃土耕地上的原版作物（`arris:rich_soil_wheat0`……）、南瓜 / 西瓜茎。
+  原版的、别的模组的方块、空气答 `False`、不碰世界；也不转去问 `registerHandler` 登记的处理者（那是 §12.2 的路）。
+- 和沃土一样，不受沃土影响的答 `False`：`farmersdelight:unaffected_by_rich_soil`（方块标签或名单）里的蘑菇菌落、野生作物、沙地灌木。
+  JE 的下游土也这样（My Nether's Delight 复生土的 `boostConnectedPlant` 一开头就跳过这个标签）。蘑菇菌落在你的土上长不长看方块标签
+  `farmersdelight:mushroom_colony_growable_on`：把你的土登记进去，菌落自己的随机刻每次 25% 长一龄（只有一颗蘑菇的那一档也是它换成年龄 0），不用这个方法。
+- 这一下没长的答 `False`：熟透了的作物、熟了的番茄上面没处爬、上面的稻穗已经熟了。写方块没写上（区块没加载、离玩家太远：引擎答 `False`）也答 `False`、不冒粒子。
+- 不掷概率、不看湿不湿（你的土自己掷、自己判），每调一次长一下；骨粉规矩里本来要看的照看（茎结瓜要够亮……）。沿着同一种植物往上一格一格催（JE 复生土的
+  `boostConnectedPlant`）是你的事：每一格调一次。
+- 坐标是那一格的方块坐标（三个数，小数往下取整），维度是整数；写法不对答 `False`。客户端、农夫乐事那一半还没交进来答 `False`；
+  农夫乐事那一半出错接住、只打一次调用栈，答 `False`，都不抛。不用等 ready（和 §12 的四个方法一样，服务端一导入就接上）。

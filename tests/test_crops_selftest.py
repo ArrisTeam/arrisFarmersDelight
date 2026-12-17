@@ -89,8 +89,11 @@ def testEverythingPassesWhenTheEngineDoesWhatTheInterfaceSays():
     level = _fresh()
     start = SelfTest.mcdk_test_crops_start()
     assert start["ok"] is True and start["capability"] is True, start
-    assert sorted(start["cases"]) == ["harvest_cabbage", "harvest_rice", "harvest_tomato", "plant_cabbage", "plant_rice", "plant_wheat",
+    assert sorted(start["cases"]) == ["boost", "harvest_cabbage", "harvest_rice", "harvest_tomato", "plant_cabbage", "plant_rice", "plant_wheat",
                                       "refused", "refused_rice_flowing", "unripe"], sorted(start["cases"])
+    boost = start["cases"]["boost"]
+    assert boost["answers"] == [True, False] and boost["capability"] is True and boost["blocks"][1] == "minecraft:wheat", boost
+    assert level.particles == [(_cell("boost_cabbage")[0] + 0.5, CELL[1] + 0.5, _cell("boost_cabbage")[2] + 0.5)], "只有催熟的那一格冒骨粉的粒子"
     assert start["cases"]["plant_rice"]["water_kept"] is True and start["cases"]["harvest_rice"]["column"] == ["arris:rice_stage3", "minecraft:air"]
     assert start["cases"]["plant_rice"]["states"] == {"liquid_depth": 0}, "种之前那格是水源"
     assert start["cases"]["refused_rice_flowing"] == {"ok": True, "answer": False, "states": {"liquid_depth": 3}}, "流水（aux 3）种不下稻米"

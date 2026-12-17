@@ -4,6 +4,7 @@
 JE 的沃土对任何 BonemealableBlock 都 performBonemeal（RichSoilBlock.boostPlant），基岩版各模组的作物是各自的脚本，农夫乐事没法替它们长：
 Server/BoneMeal.BoostPlant、Server/RichSoil._boostHanging 碰到农夫乐事的骨粉不认的方块就问这里（能力 rich_soil_boost，docs/EXTENSION-API.md §12.2）。
 处理者是 Crops.py 那一条分发登记的（同一张处理者表），参数规整、调用、出错只打一次也用那里的。
+反过来"下游的土催熟农夫乐事自己的植物"是门面上的 ext.crops.boost（Crops.Crops.boost，能力 crop_boost），不在这里。
 """
 from . import Crops as Dispatch
 from ...Shared.Rules.TableWire import isInt
