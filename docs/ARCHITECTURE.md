@@ -2022,6 +2022,10 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （`ItemTags.blocksOf`），JE 的一个方块在这边是几个方块的（有机肥四个阶段、沃土耕地干湿）画成玩家拿得到的那一个，9 样和 JE 一样；JE 那一格只画不查（RENDER_ONLY），
   这边的格子是普通的物品格，点了照样去查。这边堆沤的规则（`CompostRules`：露天、旁边有水、每个催化剂都加快）和 JE 一样，三句说明照用。
   `tests/test_jei_decomposition.py`。没进过游戏：页面画成什么样、三个悬停区、轮播要人看；`McdkJeiTest` 报分类登记上没有、两个查询各几条。
+- **JEI 几类的游戏内自检**（2026-12-17）：`Client/Debug/McdkJeiTest.mcdk_test_jei_pages()` 只读注册表，报烹饪、砧板、煎锅、炉灶、分解（联动上、砧板站点开着时
+  加砧板摆盘）各登记了没有、照农夫乐事现在的表数出来该有几页（从 Shared 的表直接数，不经 `Compat/Jei` 的查法）、按每个催化剂查用途几页、
+  在催化剂上按 U 打不打得开这一类（`getAllRecipeByInput`）、每页按成品查不查得到它自己，炉灶那一类的蛋（站点在时 0 页）；
+  `mcdk_test_jei_open(物品名, 类名)` 照按 U 那样真开一次界面（截图看完按 Esc 关）。离线跑一遍：`tests/test_jei_pages_selftest.py`（照 arrisJei 查法的假注册表）。
 - **站点界面上的字按玩家的语言给**（`Client/Texts.py`）：我们自己写的字——四个站点触屏长按轮盘的七条条目（`arris_fd.hold.*`，条目带 `"key"`，前置包替它查）、厨锅的提示（`arris_fd.pot.*` 和 HoD 的键
   `handson_delight.pot.ready / cooking`）、食谱书页脚的秒数（`handson_delight.book.seconds`）、JEI 分类的名字和提示（`handson_delight.assembly*`）——进了 `rp/texts/zh_CN.lang`，并新建 `rp/texts/en_US.lang`（只有这些界面字，
   物品和方块的英文名还没补）。`Texts.of(键, 缺省)` 用 `CreateGame(levelId).GetChinese` 查，查不到用代码里的缺省中文；`Texts.fill` 填占位（中文写 `%d` 的一格，数先换成整数：译文写 `%s` 也是同一个数，不会写成 6.0），译文的占位写坏了就退回缺省。
