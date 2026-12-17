@@ -1,5 +1,37 @@
 # 第三方声明
 
+## Farmer's Delight
+
+本作品整个是 Java 版模组 [Farmer's Delight](https://github.com/vectorwing/FarmersDelight)（MIT，Copyright (c) 2020 vectorwing）的移植：
+玩法照它的源码重写，配方、标签、战利品这些数据照它的数据文件写，随包的部分贴图、声音也取自它的资源（`assets/farmersdelight/`），
+比如橱柜开门的贴图、JEI 分解页的背景。它的许可要求在副本中保留版权声明与许可声明，原文如下（这份文件发版时随包放进 `bp/`）：
+
+```text
+MIT License
+
+Copyright (c) 2020 vectorwing
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Hands-On Delight 与 Diegesis
+
 本仓库的部分代码移植自下列开源项目。它们的许可要求在副本中保留原版权声明与许可声明，全文附在下面，
 并且也写在对应目录的 `__init__.py` 文档字符串里（随包分发）。
 
