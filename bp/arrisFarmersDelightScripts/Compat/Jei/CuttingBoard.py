@@ -5,12 +5,12 @@
 按表一次性登记：那一刻标签的引擎口还没准备好的话，按标签的配方只看农夫乐事的静态词表——附属包自己的标签（玉米乐事的 common:corn、
 common:tortilla）不在里面，整条不登；联机进来的客户端，表同步比界面就绪晚，附属包经 JSON 登记的配方也会整页缺。现在口准备好、表同步到了以后
 再查就有。砧板本身是催化剂（JE 的 JEIPlugin.registerRecipeCatalysts：砧板 -> 砧板）：新的 arrisJei 上是正式的催化剂（Catalysts），
-旧版没有这个口，按砧板查用途由这里给全部的页。
+旧版没有这个口，按砧板查用途由这里给全部的页。新的 arrisJei 要一类的全部配方时 pages 现给（SetAllRecipes）。
 有概率的产物照 JE 的 CuttingRecipeCategory（对照表 C-313）：那一格画格子纹的底（JE cutting_board.png 的 slotChance，剪成
 rp/textures/ui/jeiFarmersDelight/slot_chance.png；产物格平时不画底），悬浮文字最后多一行金色的"%s%%的概率"（JE 的 jei.farmersdelight.chance）。
 """
 from . import Catalysts
-from .Registry import GetJeiApiModule, SetHoverText
+from .Registry import GetJeiApiModule, SetAllRecipes, SetHoverText
 from ...Client import Texts
 from ...Shared.Rules import CuttingRecipes
 from ...Shared.Rules.StationBooks import tagInputs
@@ -42,6 +42,7 @@ def RegisterCuttingBoardRecipes():
     stations = () if Catalysts.formal(registry) else Catalysts.BOARD      # 旧版 arrisJei：砧板的用途给全部页，顶催化剂
     registry.setLazyLoaderByResult(recipeTag, pagesByResult, False)
     registry.setLazyLoaderByInput(recipeTag, lambda itemData: pagesByInput(itemData, stations), False)
+    SetAllRecipes(registry, recipeTag, pages)
 
 
 def pages():

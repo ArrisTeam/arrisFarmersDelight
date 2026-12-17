@@ -71,7 +71,7 @@ class Jei(object):
     催化剂照 arrisJei：只给名字的是 (名字, None)，类型没注册也先记着；物品列表到齐的回调记在 ready 里，测试自己叫。"""
 
     def __init__(self, *flags):
-        self.order, self.static, self.loaders, self.catalysts, self.ready = [], {}, {}, {}, []
+        self.order, self.static, self.loaders, self.catalysts, self.ready, self.providers = [], {}, {}, {}, [], {}
         for flag in flags:
             setattr(self, flag, True)
 
@@ -151,6 +151,26 @@ class Jei(object):
     def getRecipeCatalysts(self, name):
         self._need("RECIPE_CATALYSTS")
         return list(self.catalysts.get(name, [])) if name in self.order else None
+
+    def setAllRecipesProvider(self, name, provider):
+        self._need("ALL_RECIPES")
+        if name not in self.order or (provider is not None and not callable(provider)):
+            return False
+        self.providers[name] = provider
+        return True
+
+    def getAllRecipes(self, name):
+        """静态登的并上 provider() 给的，同一条只出现一次（照 arrisJei 的 distinct：相等就算同一条）。"""
+        self._need("ALL_RECIPES")
+        if name not in self.order:
+            return None
+        static = [recipe for key, recipes in self.static.items() if key[0] == name for recipe in recipes]
+        provided = list(self.providers[name]() if self.providers.get(name) else ())
+        found = []
+        for recipe in static + provided:
+            if recipe not in found:
+                found.append(recipe)
+        return found
 
     def whenItemListReady(self, callback):
         self._need("ITEM_LIST_READY")

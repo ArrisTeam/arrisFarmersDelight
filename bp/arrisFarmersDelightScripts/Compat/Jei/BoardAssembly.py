@@ -10,9 +10,10 @@
 按成品、按配料查都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查的那一刻照现在的 DishList 算。以前登记那一刻按表一次登完，
 联机进来的客户端表同步比联动判定晚，下游往 DishList 追加的菜就没有页。砧板是这一类的催化剂（HoD 的 HandsOnJeiPlugin.registerRecipeCatalysts：
 AssemblyLayout.icon() 就是砧板）：新的 arrisJei 上登正式的催化剂；旧版没有这个口，按砧板查用途由这里给全部的页。JEI 里在砧板上按 U，"砧板"一类也在。
+新的 arrisJei 要一类的全部配方时 pages 现给（SetAllRecipes）。
 """
 from . import Catalysts
-from .Registry import GetJeiApiModule, SetHoverText
+from .Registry import GetJeiApiModule, SetAllRecipes, SetHoverText
 from ...Client import Texts
 from ...Shared.Rules import DishJei
 
@@ -39,6 +40,7 @@ def RegisterBoardAssemblyRecipes(hide):
     stations = () if formal else Catalysts.BOARD      # 旧版 arrisJei：砧板的用途给全部页，顶催化剂
     registry.setLazyLoaderByResult(TAG, pagesByResult, False)
     registry.setLazyLoaderByInput(TAG, lambda itemData: pagesByInput(itemData, stations), False)
+    SetAllRecipes(registry, TAG, pages)
     for item in Catalysts.BOARD if formal else ():
         registry.registerRecipeCatalyst(item, TAG)
     if hide and getattr(registry, "HIDE_RECIPES", False):

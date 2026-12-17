@@ -3,7 +3,7 @@
 
 JE 农夫乐事 JEIPlugin.java:72-77：厨锅 -> 烹饪，砧板 -> 砧板，炉灶、煎锅 -> 营火烹饪，有机肥 -> 分解；HoD 的 HandsOnJeiPlugin.java:43-44：
 砧板 -> 砧板摆盘（BoardAssembly 登那一类时自己登）。这边的营火烹饪分成了"煎锅""炉灶"两类，炉灶、煎锅另照 JE 挂到 arrisJei 内置的营火（campfire）上。
-新的 arrisJei（能力标志 RECIPE_CATALYSTS）：配方页左边列出催化剂，对催化剂查用途（U）时并进这一类的全部配方。
+新的 arrisJei（能力标志 RECIPE_CATALYSTS）：配方页左边列出催化剂，对催化剂查用途（U）时并进这一类的全部配方（各类登的 SetAllRecipes 现给）。
 煎锅两个名字都算：玩家拿的物品、放下的方块。炉灶是活的：StoveList 里点着的（下游 registerStove / 兼容入口追加的也算）各自跟着熄着的孪生方块，
 "炉灶"一类用 setRecipeCatalysts 整份换；营火那一类只增删我们挂过的炉灶（setRecipeCatalysts 会连营火、灵魂营火这些原版的一起换掉）。
 表同步并进新的炉灶、物品列表到了的时候 JeiClient 再叫 refreshStoves 对一遍（单人游戏两端共用一份表，没有表同步）。

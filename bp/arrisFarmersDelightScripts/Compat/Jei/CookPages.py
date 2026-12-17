@@ -6,10 +6,11 @@
 两个方向都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查一件东西的那一刻照现在的营火配方表（CanCookedFoodDict，下游晚到的也在）算。
 以前是界面就绪那一刻按 arrisJei 的物品表走一遍：进世界的头几秒那张表里可能只有原版物品，模组的东西就没有页。
 催化剂（JE 的 JEIPlugin.registerRecipeCatalysts：炉灶、煎锅 -> 营火烹饪，这边分成"炉灶""煎锅"两类）：arrisJei 没有这个口，
-按它查用途（JEI 里在它上面按 U）给这一类的全部页；哪些算由两类各自给（register 的 isCatalyst）。
+按它查用途（JEI 里在它上面按 U）给这一类的全部页；哪些算由两类各自给（register 的 isCatalyst，新的 arrisJei 上是正式的催化剂，给 None）。
+新的 arrisJei 要一类的全部配方时也是现给（SetAllRecipes 登的 found）。
 秒数和站点食谱书页脚的同一句（HoD 的键），先经 shownSeconds 换成整数再填（直接填 6.0 英文会写成 6.0 s）。
 """
-from .Registry import SetHoverText
+from .Registry import SetAllRecipes, SetHoverText
 from ...Client import Texts
 from ...Shared.Rules.StationBooks import cookGroups, shownSeconds
 
@@ -44,6 +45,7 @@ def register(registry, recipeTag, isCatalyst, keeps=None):
 
     registry.setLazyLoaderByResult(recipeTag, lambda itemData: byResult(found(), itemData[0]), False)
     registry.setLazyLoaderByInput(recipeTag, lambda itemData: byInput(found(), itemData[0], isCatalyst), False)
+    SetAllRecipes(registry, recipeTag, found)
 
 
 class CookRecipe(object):
