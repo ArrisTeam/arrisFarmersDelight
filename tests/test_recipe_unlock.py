@@ -23,10 +23,12 @@
 这边一项只写 item、不写 data：没写 data 是通配（任何附加值；方块物品是任何方块状态），和 JE 的物品条件只看是哪样东西一样；
 写了 data 的方块物品比的是那个附加值对应的方块状态。
 JE 的条件：几个条件（criteria）之间是"任一个"；一个条件里列几个物品条件（items 数组里几项）是"同时都有"
-（InventoryChangeTrigger 要背包里每一项都找得到）。基岩版的 unlock 只有"任一项"，同时都有的两条（ALL_OF：果蔬沙拉四样水果、
-饭卷拼盘三样卷）只能写成任一样就解锁，比 JE 早（docs/ARCHITECTURE.md「和 JE 的出入」）。另一处不一样的是引擎拿到成品也解锁，JE 没有。
+（InventoryChangeTrigger 要背包里每一项都找得到）。基岩版的 unlock 只有"任一项"，同时都有的两条（ALL_OF：水果沙拉要西瓜片、甜浆果、
+苹果、南瓜片，寿司拼盘要鲑鱼寿司、鳕鱼寿司、海带寿司）只能写成任一样就解锁，比 JE 早（docs/ARCHITECTURE.md「和 JE 的出入」）。
+另一处不一样的是引擎拿到成品也解锁，JE 没有。
 
-照这份给附属包做：换 JE（JE 源码里 advancements 和 recipes 的目录）、RENAMED、NOT_IN_JAVA、UNPORTED、ITEMS 几张表，测试本身不用改；
+照这份给附属包做：换 JE（JE 源码里 advancements 和 recipes 的目录）、NAMESPACE、RENAMED、NOT_IN_JAVA、UNPORTED、ITEMS、ALL_OF 几张表，
+测试本身不用改；先写表、照 _wanted 算出每份该写的 unlock 再写进配方文件（主包 2026-12-17 就是用这几个函数一次写好的），再跑测试。
 没有 .refs 的机器上对照 JE 的两条跳过，其余照跑（名字是不是都在、没解锁进度的是不是一直解锁、新加的配方有没有归类）。
 """
 from __future__ import print_function
@@ -68,8 +70,8 @@ NOT_IN_JAVA = {
 }
 NOT_IN_JAVA.update(("arris_suspicious_stew_from_wild_%s.json" % crop, (None, "原版的迷之炖菜在 JE 是特殊配方 crafting_special_suspiciousstew，没有解锁进度"))
                    for crop in ("onions", "potatoes", "tomatoes"))
-# JE 有、这边没搬的工作台配方（docs/ARCHITECTURE.md「和 JE 的出入」：帆布告示牌整套没做）
-UNPORTED = re.compile(r"^(\w+_)?canvas_sign$")
+# JE 有、这边没搬的工作台配方和它有几份（docs/ARCHITECTURE.md「和 JE 的出入」：帆布告示牌整套没做）
+UNPORTED, UNPORTED_COUNT = re.compile(r"^(\w+_)?canvas_sign$"), 34
 # JE 的物品名 -> 这边的（不写的是 farmersdelight: 换成 arris:、原版的照写）
 ITEMS = {
     "farmersdelight:apple_pie": "arris:apple_pie_item", "farmersdelight:chocolate_pie": "arris:chocolate_pie_item",
@@ -257,7 +259,7 @@ def testJavaRecipesAreAllAccountedFor():
     covered = set(_javaName(name) for name in crafting if name not in NOT_IN_JAVA)
     wanted = set(name for name, doc in javas.items() if doc["type"] in JAVA_CRAFTING and name in progress and not UNPORTED.match(name))
     assert covered == wanted, "这边多出 %s，没搬 %s" % (sorted(covered - wanted), sorted(wanted - covered))
-    assert len([name for name in progress if UNPORTED.match(name)]) == 34
+    assert len([name for name in progress if UNPORTED.match(name)]) == UNPORTED_COUNT
     for name, (javaName, _why) in NOT_IN_JAVA.items():
         assert javaName is None or (javaName in javas and javaName not in progress), (name, javaName)
     allOf = sorted(name for name, criteria in progress.items() if any(len(predicates) > 1 for _key, predicates in criteria))
