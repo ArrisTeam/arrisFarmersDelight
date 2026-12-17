@@ -78,6 +78,14 @@ NOT_SYNCED = {
     "uiGuideBookScreen": "字符串常量，联动契约没法往里追加",
 }
 
+WATCHERS = []       # 客户端：表同步并进了新内容以后叫的 callback(表名)（Client/TableSync 叫；JEI 联动拿它对炉灶的催化剂）
+
+
+def watch(callback):
+    """登记表同步并进新内容以后要叫的函数（同一个只登一次）。"""
+    if callback not in WATCHERS:
+        WATCHERS.append(callback)
+
 
 def recompute(name):
     """name 这张表被并进了新内容之后：依赖它的缓存重算（客户端的 TableMerge 调；站点读表是现读的，只有这两样自己存了一份）。"""

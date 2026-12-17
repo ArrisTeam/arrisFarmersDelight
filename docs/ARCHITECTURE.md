@@ -169,7 +169,7 @@ Client/                 客户端
   CookingPotUi.py       厨锅的 dolor 界面：登记界面模型、导入方块宿主的客户端一半和食谱格的控件（按行回收的 scroll_grid）
   Ui/                   GuideBook；CookingPotProxy + CookingPotScreen 是厨锅的旧原生界面（只在 DOLOR_SCREEN 关掉时用）
 Compat/
-  Jei/                  arrisJei 配方页（未安装则不做任何事；JE 的催化剂——厨锅、砧板、煎锅、炉灶、有机肥，联动时砧板也是"砧板摆盘"的——按它查用途是那一类的全部页）；Decomposition = JE 的"分解"分类（有机肥 → 沃土）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
+  Jei/                  arrisJei 配方页（未安装则不做任何事；JE 的催化剂——厨锅、砧板、煎锅、炉灶、有机肥，联动时砧板也是"砧板摆盘"的，煎锅、炉灶还挂在内置的营火上——新的 arrisJei 上是正式的催化剂（Catalysts，炉灶跟着 StoveList 换），旧版上按它查用途给那一类的全部页）；Decomposition = JE 的"分解"分类（有机肥 → 沃土）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
                         CookPages = 煎锅、炉灶两个分类共用的分页（StationBooks.cookGroups：三种蛋一页）和配方页；厨锅、砧板的配方页轮换标签格的成员
   Create/               机械动力配方（未安装则不做任何事）：照 JE 的 recipes/integration/create 逐条（石磨 8、搅拌 3、灌注 1），JE 写标签的原料这边写同一个标签
                         （番茄酱的 2 × common:tomato，对照表 C-308），`tests/test_create_recipes.py` 拿假的 RecipeApi 记下每一句和 JE 的 JSON 逐条比
@@ -390,7 +390,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   变了就把新的一版补发给进过服的人，每张表记着自己的版本（`rev`），补发只要他没收过的那几张；没进服的人（客户端还没加载完）和走了的人不发。没有任何追加时什么都不发。
   两条路都要：万一某个环境里 `ClientLoadAddonsFinishServerEvent` 比下游的 `LoadServerAddonScriptsAfter` 还早，定时那条 5 秒内补上。热重载脚本之后进过服的名单是空的、
   也不会再有进服事件，调试时用 `TableSync.step(everyone=True)`（游戏内自检的追加函数里就是它）。
-- 客户端端点 `OnTableSync`（`Client/TableSync.py`；`status()` 给调试看收了几条、改了几张、跳过几个）。
+- 客户端端点 `OnTableSync`（`Client/TableSync.py`；`status()` 给调试看收了几条、改了几张、跳过几个）。并进去有变化时叫 `SyncTables.watch` 登记的函数
+  （2026-12-17 起；JEI 联动拿它在 `StoveList` / `StoveUnlitDict` 变了时重登炉灶的催化剂），一个出错只打印。单人游戏两端共用一份表，不走这一路。
 
 **限制**：名字列表（刀、炉灶……）只同步新增，下游从列表里删的名字客户端留着（多认一个不会坏事）；只靠标签认的刀（`arris:knife` / `common:knife`，不在 `knifeList` 里），
 客户端经 ItemTags 问客户端的口（`Client/BlockItems.isKnife` → `Shared/Rules/Knives`，见「标签（netease_tags）」）；JEI 联动（`Compat/Jei`）里"烹饪""砧板""煎锅""炉灶"四类和联动时的"砧板摆盘"登的是懒加载函数（不缓存，查的那一刻照现在的客户端表和标签算：晚到的下游内容、表同步晚于界面就绪时才到的附属包配方、标签的引擎口准备好以后才认得的附属包标签（玉米乐事的 `common:corn`）都在，`ItemTags.generation()` 变了下次查就按新的答；以前界面就绪时登记一次——"烹饪""煎锅""炉灶"按 arrisJei 的物品表走一遍，进世界头几秒那张表可能只有原版物品，模组的菜就没页；"砧板"按自己的表登，那一刻口没准备好的话只认静态词表，附属包标签的配方整条不登；"砧板摆盘"在联动判定出来时按 DishList 登，表同步晚到的菜没页），只有"分解"还是界面就绪时登一次（就一页，不读表）；站点开着时表又变了，托盘亮不亮等下次开站才按新表算
@@ -2331,7 +2332,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   所以 JE 装了 HoD 还能在炉灶下面看到煎蛋，可炉灶站点的烤架不收蛋（`NOT_ON_GRILL`）。这边跟着眼前的炉灶走：炉灶站点在（联动上、HoD 配置里开着，
   `HandsOnOptions.stove()`）时这一类不列蛋那一页（`Compat/Jei/Stove.grills`，和站点的书 `StationBooks.grillPages` 同一条），没有站点时农夫乐事自己的右键收蛋，
   照 JE 留着；玩家在设置里自己关了炉灶站点时也不列（客户端不按玩家读那个开关，砧板摆盘一类也只看配置）。催化剂按 `StoveList` 算（2026-12-17 定的：
-  下游登记的炉灶都算）：末地乐事的末地炉灶在 JE 里不是哪一类的催化剂（它没有 JEI 插件），这边按 U 也打开"炉灶"一类。
+  下游登记的炉灶都算）：末地乐事的末地炉灶在 JE 里不是哪一类的催化剂（它没有 JEI 插件），这边是"炉灶"一类的催化剂，新的 arrisJei 上还挂在营火上。
 - 同一个成品几条厨锅配方：锅里存的是菜（不是配方），盛的时候要的容器、煮的时间按这个成品的第一条活配方（JE 按用的那条配方）。
   经验 2026-12-16 起按煮的时候用的那条（`potUsedRecipes`，见「厨锅物品带着菜」的经验一条），不一样的只剩容器和时间。
 

@@ -82,9 +82,10 @@
 
 变更：
 
-- **JEI 里下游的炉灶也打开"炉灶"那一类**（客户端）：`StoveList` 里的炉灶（`registerStove` / 兼容入口追加的，`registerStove(..., unlit=...)` 的熄灭版也算）
-  在 JEI 里按用途查（在它上面按 U）给"炉灶"一类的全部页，和农夫乐事自己的炉灶一样（JE 的 `JEIPlugin.registerRecipeCatalysts`；arrisJei 还没有催化剂的口，
-  农夫乐事拿"用途"顶）。下游不用再自己往这一类挂；挂了的那份会被农夫乐事现算的盖过去（arrisJei 的懒加载函数不缓存时，答了就不看静态登记的）。
+- **JEI 里下游的炉灶也是"炉灶"那一类的催化剂**（客户端）：`StoveList` 里的炉灶（`registerStove` / 兼容入口追加的，`registerStove(..., unlit=...)` 的熄灭版也算）
+  和农夫乐事自己的炉灶一样（JE 的 `JEIPlugin.registerRecipeCatalysts`）。新的 arrisJei（有能力标志 `RECIPE_CATALYSTS` 的）上登正式的催化剂：配方页左边列出它，
+  按 U 打开整类，还照 JE 挂在内置的营火一类上；表同步并进新的炉灶时整份重登。旧版 arrisJei 没有这个口，农夫乐事拿"用途"顶（按它查用途给全部页）。
+  下游不用再自己往这一类挂：新版上自己挂的会被农夫乐事整份换掉，旧版上挂的那份会被农夫乐事现算的盖过去（懒加载函数不缓存时，答了就不看静态登记的）。
   同一次起"烹饪""砧板""煎锅""炉灶""砧板摆盘"的页都是查的那一刻照现在的表和标签算：联机时表同步晚到的配方、标签口准备好以后才认得的下游标签都查得到。
 - **名字末尾带空格的物品 / 方块 ID 原样收下**（和 `ext.crops` 同一条规则）：`registerKnife` / `registerHeatSource` / `registerStove` / `registerCompostable` /
   `registerRemainder` / `registerVillagerFood` 的名字、配方 JSON（含 Builder）的物品名、厨锅配方格子里的物品名，末尾的空格不再当写法不对，存的、配的都是原样

@@ -65,6 +65,99 @@ class Registry(object):
         return []
 
 
+class Jei(object):
+    """照 arrisJei core/registry.py 查法的假注册表：分类按登记的先后、两个方向的静态表、懒加载函数（不缓存的答了就不看静态的）。
+    Jei() 是旧版；Jei("RECIPE_CATALYSTS", ...) 带上新口的能力标志，没给标志就调那个口的算错（旧版上没有它）。
+    催化剂照 arrisJei：只给名字的是 (名字, None)，类型没注册也先记着；物品列表到齐的回调记在 ready 里，测试自己叫。"""
+
+    def __init__(self, *flags):
+        self.order, self.static, self.loaders, self.catalysts, self.ready = [], {}, {}, {}, []
+        for flag in flags:
+            setattr(self, flag, True)
+
+    def _need(self, flag):
+        assert getattr(self, flag, False), "旧版 arrisJei 没有 %s 的口" % flag
+
+    def registerRecipeType(self, name, *args):
+        if name not in self.order:
+            self.order.append(name)
+        return True
+
+    def getRecipeType(self, name):
+        return name if name in self.order else None
+
+    def setRecipeByResult(self, name, item, found):
+        self.static[(name, "result", tuple(item[:2]))] = list(found)
+
+    def setRecipeByInput(self, name, item, found):
+        self.static[(name, "input", tuple(item[:2]))] = list(found)
+
+    def setLazyLoaderByResult(self, name, loader, cache=True):
+        self.loaders[(name, "result")] = (loader, cache)
+
+    def setLazyLoaderByInput(self, name, loader, cache=True):
+        self.loaders[(name, "input")] = (loader, cache)
+
+    def _query(self, name, direction, item):
+        if name not in self.order:
+            return None
+        static = self.static.get((name, direction, tuple(item[:2])), [])
+        loader, cache = self.loaders.get((name, direction), (None, None))
+        extra = list(loader((item[0], item[1], False, {})) or ()) if loader else []
+        return extra if extra and not cache else static + extra
+
+    def getRecipeByResult(self, name, item):
+        return self._query(name, "result", item)
+
+    def getRecipeByInput(self, name, item):
+        return self._query(name, "input", item)
+
+    def getAllRecipeByInput(self, item):
+        found = ((name, self._query(name, "input", item)) for name in self.order)
+        return dict((name, recipes) for name, recipes in found if recipes)
+
+    def ask(self, name, direction, itemName, aux=0):
+        """照 arrisJei 的查法问一件东西（懒加载函数收到的是 (名字, aux, 附没附魔, userData)）。"""
+        return self._query(name, direction, (itemName, aux))
+
+    @staticmethod
+    def _key(item):
+        return (item, None) if not isinstance(item, (tuple, list)) else tuple(item[:2])
+
+    def registerRecipeCatalyst(self, item, names):
+        self._need("RECIPE_CATALYSTS")
+        for name in [names] if not isinstance(names, (tuple, list)) else names:
+            found = self.catalysts.setdefault(name, [])
+            if self._key(item) not in found:
+                found.append(self._key(item))
+        return True
+
+    def unregisterRecipeCatalyst(self, item, names=None):
+        self._need("RECIPE_CATALYSTS")
+        removed = False
+        for name in list(self.catalysts) if names is None else ([names] if not isinstance(names, (tuple, list)) else names):
+            if self._key(item) in self.catalysts.get(name, []):
+                self.catalysts[name].remove(self._key(item))
+                removed = True
+        return removed
+
+    def setRecipeCatalysts(self, name, items):
+        self._need("RECIPE_CATALYSTS")
+        self.catalysts[name] = []
+        for item in items or ():
+            self.registerRecipeCatalyst(item, name)
+        return True
+
+    def getRecipeCatalysts(self, name):
+        self._need("RECIPE_CATALYSTS")
+        return list(self.catalysts.get(name, [])) if name in self.order else None
+
+    def whenItemListReady(self, callback):
+        self._need("ITEM_LIST_READY")
+        self.ready.append(callback)
+        return True
+
+
 class Control(object):
     """配方页上的一个控件。"""
 

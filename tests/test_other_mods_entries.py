@@ -303,7 +303,7 @@ def testEveryJeiCategoryTakesArrisJeiThroughOtherModsAndABrokenOneIsLoggedOnce()
     clientApi.importer = Importer({Registry.JEI_MODULE: ImportError("No module named broken_dependency")})
     with Captured() as out:
         onUiInit({})
-    assert clientApi.importer.asked == [Registry.JEI_MODULE] * 5, "五类配方各取一次（砧板摆盘要联动了才登记）"
+    assert clientApi.importer.asked == [Registry.JEI_MODULE] * 6, "五类配方各取一次，催化剂这些（JeiClient._extras）再取一次（砧板摆盘要联动了才登记）"
     assert out.logged(Registry.JEI_MODULE) == 1 and out.tracebacks() == 1, out.text
 
 
