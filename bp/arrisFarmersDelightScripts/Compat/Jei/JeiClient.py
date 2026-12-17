@@ -8,7 +8,7 @@ JE 的催化剂（JEIPlugin.registerRecipeCatalysts，HoD 的砧板 -> 砧板摆
 物品列表到了（ITEM_LIST_READY）、表同步并进了新的炉灶（SyncTables.watch）时再对一遍炉灶；旧版 arrisJei 照蟹农的捕蟹笼那样用"用途"顶：
 按厨锅、砧板、煎锅（物品和方块）、炉灶（StoveList 里的和熄着的，下游的也算）、有机肥查用途是那一类的全部页（各类的懒加载函数）。
 """
-from . import Catalysts
+from . import Catalysts, IngredientInfo
 from .Registry import GetJeiApiModule
 from ...QuModLibs.Client import Listen
 from ...Shared.Rules import HandsOnMode, SyncTables
@@ -33,11 +33,12 @@ def OnUiInitFinished(args):
 
 
 def _extras():
-    """各类登完：催化剂；新 arrisJei 上物品列表到了再对一遍，表同步并进新内容时也对（单人游戏两端共用一份表，没有表同步）。"""
+    """各类登完：催化剂、物品说明页（C-316）；新 arrisJei 上物品列表到了再对一遍，表同步并进新内容时也对（单人游戏两端共用一份表，没有表同步）。"""
     registry = GetJeiApiModule()
     if not registry:
         return
     Catalysts.register(registry)
+    IngredientInfo.register(registry)
     SyncTables.watch(_tablesChanged)
     if getattr(registry, "ITEM_LIST_READY", False):
         registry.whenItemListReady(_itemsReady)

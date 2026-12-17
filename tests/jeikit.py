@@ -71,7 +71,7 @@ class Jei(object):
     催化剂照 arrisJei：只给名字的是 (名字, None)，类型没注册也先记着；物品列表到齐的回调记在 ready 里，测试自己叫。"""
 
     def __init__(self, *flags):
-        self.order, self.static, self.loaders, self.catalysts, self.ready, self.providers = [], {}, {}, {}, [], {}
+        self.order, self.static, self.loaders, self.catalysts, self.ready, self.providers, self.info = [], {}, {}, {}, [], {}, []
         for flag in flags:
             setattr(self, flag, True)
 
@@ -171,6 +171,21 @@ class Jei(object):
             if recipe not in found:
                 found.append(recipe)
         return found
+
+    def addIngredientInfo(self, items, *texts):
+        """几件共用一页：记成 [(物品, ...), (文字, ...)]。"""
+        self._need("INGREDIENT_INFO")
+        entry = (tuple(items) if isinstance(items, (tuple, list)) else (items,), texts)
+        if entry not in self.info:
+            self.info.append(entry)
+        return True
+
+    def addIngredientInfoEach(self, items, *texts):
+        """一件一页。"""
+        self._need("INGREDIENT_INFO")
+        for item in items if isinstance(items, (tuple, list)) else (items,):
+            self.addIngredientInfo([item], *texts)
+        return True
 
     def whenItemListReady(self, callback):
         self._need("ITEM_LIST_READY")

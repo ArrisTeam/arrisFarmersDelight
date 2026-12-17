@@ -2023,6 +2023,11 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （`ItemTags.blocksOf`），JE 的一个方块在这边是几个方块的（有机肥四个阶段、沃土耕地干湿）画成玩家拿得到的那一个，9 样和 JE 一样；JE 那一格只画不查（RENDER_ONLY），
   这边的格子是普通的物品格，点了照样去查。这边堆沤的规则（`CompostRules`：露天、旁边有水、每个催化剂都加快）和 JE 一样，三句说明照用。
   `tests/test_jei_decomposition.py`。没进过游戏：页面画成什么样、三个悬停区、轮播要人看；`McdkJeiTest` 报分类登记上没有、两个查询各几条。
+- **JEI 的物品说明页**（2026-12-17，对照表 C-316；JE `JEIPlugin.java:52-68`）：`Compat/Jei/IngredientInfo.py` 照 JE 登 16 次——面团、草秆、火腿、烟熏火腿、五把刀
+  各一页（火腿两件同一句、五把刀同一句，`addIngredientInfoEach`），七种野生作物各和它的作物共用一页（卷心菜另加卷心菜叶、稻米另加稻穗，`addIngredientInfo`）。
+  字是 JE 的 11 个键 `jei.farmersdelight.info.*`，两份语言文件照 JE `zh_cn.json` / `en_us.json` 第 365–375 行的原文（JE 的 `\n` 照写：引擎读语言文件时把
+  反斜杠加 n 换成换行，Strata 引擎研究 JSONUI_TEXT_ENGINE §5.1）。只在新的 arrisJei（`INGREDIENT_INFO`）上登，旧版没有说明页。`tests/test_jei_ingredient_info.py`
+  （字对着 `.refs` 里 JE 的语言文件）。没进过游戏：「信息」页签画成什么样、两段之间的空行。
 - **JEI 几类的游戏内自检**（2026-12-17）：`Client/Debug/McdkJeiTest.mcdk_test_jei_pages()` 只读注册表，报烹饪、砧板、煎锅、炉灶、分解（联动上、砧板站点开着时
   加砧板摆盘）各登记了没有、照农夫乐事现在的表数出来该有几页（从 Shared 的表直接数，不经 `Compat/Jei` 的查法）、按每个催化剂查用途几页、
   在催化剂上按 U 打不打得开这一类（`getAllRecipeByInput`）、每页按成品查不查得到它自己，炉灶那一类的蛋（站点在时 0 页）；
@@ -2181,8 +2186,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   的那一条接走（不带"驯服"的过滤，见「战利品、刀与喂养」的喂食一条），没驯服的 `Livestock` 什么都不做：没有那一条的话点没驯服的成年狼，
   玩家会自己开始吃狗粮（2026-12-10 实机），和 JE 也对不上；发怒（立起来的动画）、野狼吃掉进求爱都要另做，没做。
 - 拿刀打人击退少 0.1（JE `KnifeItem`）：`DamageEvent` 只能开关击退，改不了大小（煎锅同一个问题，见"煎锅"一节）。
-- JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`：面团、草秆、火腿 / 烟熏火腿、五把刀、七种野生作物，对照表 C-316，字在 JE 的 `zh_cn.json` 第 365–375 行）：
-  arrisJei 没有"给物品加一页说明"的接口（2026-12-09 读它的 README 和 `api/jei.py`：配方类型都要自己画界面，内置的信息类页面只有"物品标签"那一页），要它加接口才做得了。
+- JEI 的物品信息页（JE `JEIPlugin.addIngredientInfo`，对照表 C-316）只在旧版 arrisJei 上做不到（没有说明页的口，2026-12-09 读过它的 README 和 `api/jei.py`）；
+  2026-12-17 起新的 arrisJei（能力标志 `INGREDIENT_INFO`）上做了，见「JEI 的物品说明页」一条。
 - 附属包的村民 / 流浪商人交易交给农夫乐事合并（2026-12-16 附属包重构时查的，蟹农乐事 JE 有渔夫 5 笔、流浪商人 3 笔）：做不到，没加接口。
   交易表只能是行为包里的整份文件——引擎只在进世界时读被实体定义（含组件组）引用的表（Strata 引擎研究 `06_loot/LOADING.md` §2.1，`ServerLevel::initialize`），
   同一路径取包栈最上面的一份、整份替换；网易 3.10 的 ModAPI 里跟交易有关的只有 `GetTradeLevel` / `SetTradeLevel`，没有加交易项、换交易列表的接口，
