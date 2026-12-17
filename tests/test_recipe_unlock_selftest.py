@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""工作台配方解锁的游戏内自检（Server/Debug/McdkRecipeUnlockTest）离线跑一遍：不是测引擎，是保证自检读的是真的配方、样本对得上。
-假引擎照命令的规矩答 /recipe take、give（解锁了的才 take 得掉、锁着的才 give 得上、解锁不了的两样都不成），往背包塞东西时照配方 JSON 的
-unlock 当场解锁（引擎是下一刻做），一直解锁的（没写 unlock 的）玩家一来就是解锁的；Helpers/PackJson 读到的是 bp/recipes 里真的文件。
+"""工作台配方解锁的游戏内自检（Server/Debug/McdkRecipeUnlockTest）离线跑一遍：不是测引擎，是保证自检认的是本包自己的配方、
+读数只来自读得准的接口、样本对得上。
+- 表（Server/Debug/UnlockCases.RECIPES，tools/gen_crafts.py 生成）就是 bp/recipes 里本包的工作台配方和它们的 unlock：
+  第十五轮旧版按 arris_ 开头的文件名取，把农夫暇事的 23 份也读了进来；
+- 锁没锁不靠 /recipe 的返回值：假引擎的 SetCommand 胡乱答（第十三、十五轮那样不可靠），自检的 ok 和读数不跟着变；
+  /recipe take 只在 lock 那一步发，那一步的 ok 是 None（没有读数，看配方书）；
+- give、clear 的 ok 读背包：东西真进去了、真收回来了才算。
 """
 from __future__ import print_function
 
@@ -14,122 +18,147 @@ import fdtest
 import recipekit
 
 world = fakeengine.install()
-PackJson = fdtest.load("Server.Helpers.PackJson")
 T = fdtest.load("Server.Debug.McdkRecipeUnlockTest")
-FILES = dict(("recipes/" + name, recipekit.readText(os.path.join(recipekit.RECIPES, name)))
-             for name in sorted(os.listdir(recipekit.RECIPES)) if name.endswith(".json"))
-UNLOCKS = {}                     # 工作台配方的标识符 -> unlock 写的什么（没写是 None）
-for _text in FILES.values():
-    _doc = json.loads(_text)
-    for _kind in T.CRAFTING:
-        if _kind in _doc:
-            UNLOCKS[_doc[_kind]["description"]["identifier"]] = _doc[_kind].get("unlock")
-unlocked = set()                 # 玩家解锁了的
-broken = set()                   # 解锁要求作废的（unlock 里有一项引擎认不出）
-commands = []
+Cases = fdtest.load("Server.Debug.UnlockCases")
 BASE_ITEM = world._Item
+inventory = {}                   # 玩家 id -> {物品名: 件数}（假的背包：GetPlayerAllItems 读它，SpawnItemToPlayerInv、/clear 改它）
+unknown = set()                  # 引擎的物品表里没有的名字（GetItemBasicInfo 给 None）
+unregistered = set()             # 没登记上的配方（GetRecipeByRecipeId 给 None）
+commands = []
+answers = [True, False, False, True, True]     # SetCommand 胡乱答：照这个轮着给
+
+
+def _expected():
+    """bp/recipes 里本包的工作台配方：{标识符: unlock 写的物品（元组；没写是 None）}。"""
+    found = {}
+    for name in sorted(os.listdir(recipekit.RECIPES)):
+        if not name.endswith(".json"):
+            continue
+        doc = json.loads(recipekit.readText(os.path.join(recipekit.RECIPES, name)))
+        for kind in ("minecraft:recipe_shaped", "minecraft:recipe_shapeless"):
+            if kind in doc:
+                unlock = doc[kind].get("unlock")
+                found[doc[kind]["description"]["identifier"]] = tuple(entry["item"] for entry in unlock) if unlock is not None else None
+    return found
 
 
 def _setCommand(text, playerId=None, showOutput=True):
     commands.append(text)
     words = text.split()
-    if words[:3] in (["/recipe", "take", "@s"], ["/recipe", "give", "@s"]):
-        recipeId = words[3]
-        if recipeId not in UNLOCKS or recipeId in broken:
-            return False
-        if words[1] == "take":
-            had = recipeId in unlocked
-            unlocked.discard(recipeId)
-            return had
-        had = recipeId in unlocked
-        unlocked.add(recipeId)
-        return not had
-    assert words[0] == "/clear", text
-    return True
+    if words[0] == "/clear" and inventory.get(playerId, {}).get(words[2]):
+        inventory[playerId][words[2]] -= 1
+    return answers[len(commands) % len(answers)]
 
 
 def _item(target):
     methods = dict(BASE_ITEM(target))
-    spawn = methods["SpawnItemToPlayerInv"]
 
-    def given(itemDict, playerId):
-        name = itemDict["newItemName"]
-        unlocked.update(recipeId for recipeId, unlock in UNLOCKS.items()
-                        if isinstance(unlock, list) and any(entry.get("item") == name for entry in unlock))
-        return spawn(itemDict, playerId)
-    methods["SpawnItemToPlayerInv"] = given
+    def spawn(itemDict, playerId):
+        bag = inventory.setdefault(playerId, {})
+        bag[itemDict["newItemName"]] = bag.get(itemDict["newItemName"], 0) + itemDict["count"]
+        return True
+
+    def allItems(posType, getUserData=False):
+        return [{"newItemName": name, "count": count} for name, count in sorted(inventory.get(target, {}).items()) if count] + [None] * 3
+    methods.update(SpawnItemToPlayerInv=spawn, GetPlayerAllItems=allItems,
+                   GetItemBasicInfo=lambda name, aux=0: None if name in unknown else {"itemName": name, "maxStackSize": 64})
     return methods
 
 
 world._Command = lambda target: {"SetCommand": _setCommand}
 world._Item = _item
-PackJson.listing = lambda baseDir: sorted(FILES) if baseDir == "recipes" else None
-PackJson.read = FILES.get
+world._Recipe = lambda target: {"GetRecipeByRecipeId": lambda recipeId, tag: None if recipeId in unregistered else {"identifier": recipeId}}
 
 
 def _reset(players=("p1",)):
     world.players.clear()
+    inventory.clear()
     for playerId in players:
         world.addPlayer(playerId)
-    unlocked.clear()
-    unlocked.update(recipeId for recipeId, unlock in UNLOCKS.items() if unlock is None)
-    broken.clear()
+        inventory[playerId] = {"minecraft:apple": 2}
+    unknown.clear()
+    unregistered.clear()
     del commands[:]
 
 
-def testTheStatesOfEveryCraftingRecipeAreReadAndLeftAsTheyWere():
+def testTheTableIsThisPacksOwnCraftingRecipes():
+    """表和 bp/recipes 一一对得上（生成器是不是最新的另由 test_recipe_rules 跑 gen_crafts --check 核）；一直显示的是那 5 份；
+    别的包的（农夫暇事的茶壶、红茶炖鳕鱼……）不在里面。"""
+    assert Cases.RECIPES == _expected(), sorted(set(Cases.RECIPES.items()) ^ set(_expected().items()))
+    assert len(Cases.RECIPES) >= 120
+    assert T.always() == ["arris:farmer_delight_guide_book", "arris:suspicious_stew_from_wild_onions", "arris:suspicious_stew_from_wild_potatoes",
+                          "arris:suspicious_stew_from_wild_tomatoes", "arris:wheat_dough"], T.always()
+    assert not set(Cases.RECIPES) & {"arris:kettle", "arris:black_cod", "arris:coffee_cake", "arris:rose_hip_pie_bo"}
+
+
+def testItemsAreReadFromTheEngineNeverFromCommands():
     _reset()
-    unlocked.add("arris:canvas")
-    before = set(unlocked)
-    result = T.mcdk_test_unlock_states()
-    assert result["ok"] and result["player"] == "p1" and result["checked"] == len(UNLOCKS) >= 120, result
-    always = sorted(recipeId for recipeId, unlock in UNLOCKS.items() if unlock is None)
-    assert sorted(result["always"]) == always and set(result["always"].values()) == {"unlocked"}, result["always"]
-    assert result["counts"] == {"unlocked": len(always) + 1, "locked": len(UNLOCKS) - len(always) - 1}, result["counts"]
-    assert unlocked == before, "读完状态不变"
+    result = T.mcdk_test_unlock_items()
+    assert result["ok"] and result["recipes"] == len(Cases.RECIPES) and result["always"] == T.always(), result
+    assert result["lockState"] == "只能看配方书" and not commands, "登记和物品表都不靠命令"
+    assert result["unlockItems"] == len(set(name for unlock in Cases.RECIPES.values() for name in unlock or ()))
 
 
-def testABrokenUnlockAndALockedAlwaysRecipeAreProblems():
+def testAnUnknownItemOrAnUnregisteredRecipeIsAProblem():
     _reset()
-    broken.add("arris:basket")
-    unlocked.discard("arris:wheat_dough")
-    result = T.mcdk_test_unlock_states()
-    problems = sorted((problem["recipe"], problem["state"]) for problem in result["problems"])
-    assert not result["ok"] and problems == [("arris:basket", "unavailable"), ("arris:wheat_dough", "locked")], result["problems"]
+    unknown.add("minecraft:trapdoor")
+    unregistered.add("arris:basket")
+    result = T.mcdk_test_unlock_items()
+    assert not result["ok"] and result["unregistered"] == ["arris:basket"], result
+    assert result["unknownUnlockItems"] == {"arris:oak_cabinet": ["minecraft:trapdoor"]}, result["unknownUnlockItems"]
 
 
-def testEachSampleIsUnlockedByTheThingGiven():
+def testTheSceneReadsTheBagNotTheCommands():
+    """lock 只发 /recipe take、没有读数；give 的 ok 是背包里各多了一件；clear 的 ok 是收回到塞之前；命令怎么答都不影响结果。"""
+    for shift in range(len(answers)):
+        _reset()
+        commands.extend(["/noop"] * shift)              # 换一换命令轮到的答案
+        lock = T.mcdk_test_unlock_scene_lock()
+        assert lock["ok"] is None and lock["lockState"] == "只能看配方书" and "state" not in lock and "states" not in lock, lock
+        assert commands[shift:] == ["/recipe take @s %s" % recipeId for recipeId, _item in T.SAMPLES]
+        give = T.mcdk_test_unlock_scene_give()
+        assert give["ok"] and set(give["arrived"].values()) == {1} and give["lockState"] == "只能看配方书", give
+        assert inventory["p1"]["minecraft:apple"] == 3
+        clear = T.mcdk_test_unlock_scene_clear()
+        assert clear["ok"] and set(clear["extraLeft"].values()) == {0}, clear
+        assert inventory["p1"]["minecraft:apple"] == 2 and not any(inventory["p1"].get(item) for _r, item in T.SAMPLES if item != "minecraft:apple")
+        assert not T.mcdk_test_unlock_scene_clear()["ok"], "收完了，再 clear 要先 give"
+
+
+def testAGiveThatDidNotArriveOrAClearThatDidNotTakeIsNotOk():
     _reset()
-    unlocked.update(recipeId for recipeId, _item in T.SAMPLES)
-    start = T.mcdk_test_unlock_trigger_start()
-    assert start["ok"] and set(start["taken"].values()) == {"locked"} and all(start["given"].values()), start
-    assert sorted(item["newItemName"] for item in world.players["p1"]["given"]) == sorted(item for _recipeId, item in T.SAMPLES)
-    check = T.mcdk_test_unlock_trigger_check()
-    assert check["ok"] and set(check["states"].values()) == {"unlocked"}, check
-    assert sorted(check["cleared"]) == sorted(item for _recipeId, item in T.SAMPLES) and all(check["cleared"].values()), check
-    assert "/clear @s arris:straw_bale -1 1" in commands, commands
-    assert not T.mcdk_test_unlock_trigger_check()["ok"], "收完了，再 check 要先 start"
+    real = world._Item
+
+    def lost(target):
+        methods = real(target)
+        methods["SpawnItemToPlayerInv"] = lambda itemDict, playerId: True     # 说给了，背包里没有
+        return methods
+    world._Item = lost
+    try:
+        give = T.mcdk_test_unlock_scene_give()
+    finally:
+        world._Item = real
+    assert not give["ok"] and set(give["arrived"].values()) == {0}, give
+    clear = T.mcdk_test_unlock_scene_clear()
+    assert clear["ok"] and clear["extraLeft"] == {} and not [text for text in commands if text.startswith("/clear")], "什么都没进去，就什么都不收"
+    _reset()
+    T.mcdk_test_unlock_scene_give()
+    inventory["p1"]["arris:canvas"] += 1                                     # 收的时候背包里多了一件：只收回一件
+    clear = T.mcdk_test_unlock_scene_clear()
+    assert not clear["ok"] and clear["extraLeft"]["arris:canvas"] == 1, clear
 
 
 def testEverySampleIsUnlockedByItsOwnThing():
     """样本的东西真写在那份配方的 unlock 里（只靠别的配方的成品、别的样本的东西解锁的不算）。"""
     for recipeId, item in T.SAMPLES:
-        assert {"item": item} in (UNLOCKS[recipeId] or ()), (recipeId, item, UNLOCKS.get(recipeId))
+        assert item in (Cases.RECIPES[recipeId] or ()), (recipeId, item, Cases.RECIPES.get(recipeId))
     assert len(set(item for _recipeId, item in T.SAMPLES)) == len(T.SAMPLES)
 
 
-def testNoPlayerOrNoPackFiles():
+def testNoPlayer():
     _reset(players=())
-    assert T.mcdk_test_unlock_states()["error"] == "没有玩家"
-    assert T.mcdk_test_unlock_trigger_start()["error"] == "没有玩家"
-    _reset()
-    listing = PackJson.listing
-    PackJson.listing = lambda baseDir: None
-    try:
-        result = T.mcdk_test_unlock_states()
-    finally:
-        PackJson.listing = listing
-    assert not result["ok"] and "PackJson" in result["error"], result
+    assert T.mcdk_test_unlock_scene_lock()["error"] == "没有玩家"
+    assert T.mcdk_test_unlock_scene_give()["error"] == "没有玩家"
 
 
 if __name__ == "__main__":

@@ -6,8 +6,9 @@ JE 里原料自带合成剩余物（奶桶剩空桶、奶瓶剩玻璃瓶、米�
 读格子对上这张表补还。只收做完可能还东西的无序配方（某一格的物品、或标签格按词表展开的某个成员带剩余物；面团的水桶原样留下）；
 表里只记每格的选项（物品名或 "#标签"），还什么由服务端按格子里实际放的物品查 Remainders（Shared/Rules/Crafting）。
 顺带生成游戏内自检用的 Server/Debug/CraftCases.py（不进发布包）：写了标签的工作台配方各摆成什么样、做一份 result 数组还给什么，
-Server/Debug/McdkCraftTest 按它把每份配方在工作台界面里真做一遍。
-用法：py -3 tools/gen_crafts.py            生成 / 更新 CraftReturns.py 和 CraftCases.py
+Server/Debug/McdkCraftTest 按它把每份配方在工作台界面里真做一遍；和 Server/Debug/UnlockCases.py（不进发布包）：本包每份工作台配方的
+unlock 写了什么，Server/Debug/McdkRecipeUnlockTest 只认这张表里的配方（别的包的配方文件也叫 arris_*.json，不能按文件名认）。
+用法：py -3 tools/gen_crafts.py            生成 / 更新 CraftReturns.py、CraftCases.py 和 UnlockCases.py
       py -3 tools/gen_crafts.py --check    只比较，不一致时退出码 1（tests/test_recipe_rules.py 也会比）
 """
 import os
@@ -17,6 +18,7 @@ import recipejson
 
 OUT = os.path.join(recipejson.SCRIPTS, "Shared", "Data", "CraftReturns.py")
 CASES = os.path.join(recipejson.SCRIPTS, "Server", "Debug", "CraftCases.py")
+UNLOCKS = os.path.join(recipejson.SCRIPTS, "Server", "Debug", "UnlockCases.py")
 
 
 def entries():
@@ -96,9 +98,40 @@ def renderCases():
     return "\n".join(lines) + "\n"
 
 
+def unlockCases():
+    """本包每份工作台配方：[(标识符, unlock 写的物品名的元组；没写 unlock 是 None)]，按标识符排。物品以外的写法（context、tag）原样报错：
+    本包的 unlock 只写 {"item": 名字}（tests/test_recipe_unlock.py 守着），自检也只认这一种。"""
+    found = []
+    for recipe in recipejson.recipes():
+        unlock = recipe["unlock"]
+        if unlock is not None:
+            if not isinstance(unlock, list) or not all(isinstance(entry, dict) and set(entry) == {"item"} for entry in unlock):
+                raise ValueError("%s 的 unlock 不是只写 item 的数组：%r" % (recipe["source"], unlock))
+            unlock = tuple(str(entry["item"]) for entry in unlock)
+        found.append((str(recipe["identifier"]), unlock))
+    return sorted(found)
+
+
+def renderUnlocks():
+    lines = [
+        "# -*- coding: utf-8 -*-",
+        '"""UnlockCases - 本包的工作台配方和它们的解锁条件（服务端自检用，纯数据，由 tools/gen_crafts.py 从 bp/recipes 生成，别手改；不进发布包）',
+        "",
+        "RECIPES 每份工作台配方一行：标识符 -> unlock 写的物品（照配方里的先后）；没写 unlock 的（JE 没有解锁进度，一直显示）是 None。",
+        "只有主包自己 bp/recipes 里的：别的包（农夫暇事的配方文件也叫 arris_*.json、标识符也是 arris:）的不在里面，",
+        "Server/Debug/McdkRecipeUnlockTest 只认这张表（2026-12-17 第十五轮查到它按文件名取，把农夫暇事的 23 份也读了进来）。",
+        '"""',
+        "RECIPES = {",
+    ]
+    for identifier, unlock in unlockCases():
+        lines.append("    %r: %r," % (identifier, unlock))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv):
     check = "--check" in argv
-    stale = [recipejson.write(path, text, check) for path, text in ((OUT, render()), (CASES, renderCases()))]
+    stale = [recipejson.write(path, text, check) for path, text in ((OUT, render()), (CASES, renderCases()), (UNLOCKS, renderUnlocks()))]
     return 1 if any(stale) else 0
 
 

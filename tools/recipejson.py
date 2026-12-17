@@ -100,7 +100,8 @@ def read(path):
         return {"kind": "shaped" if shaped else "shapeless", "identifier": recipe["description"]["identifier"],
                 "result": first.get("item") if isinstance(first, dict) else first,
                 "count": int(first.get("count", 1) or 1) if isinstance(first, dict) else 1,
-                "ingredients": ingredients, "extras": extras, "grid": grid, "source": os.path.basename(path)}
+                "ingredients": ingredients, "extras": extras, "grid": grid, "source": os.path.basename(path),
+                "unlock": recipe.get("unlock")}
     return None
 
 

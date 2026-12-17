@@ -265,6 +265,11 @@ class _System(object):
         return entityId
 
 
+class _ItemPosType(object):
+    """引擎的 ItemPosType（Helpers/Engine 从 GetMinecraftEnum() 取，值照官方枚举）。"""
+    INVENTORY, OFFHAND, CARRIED, ARMOR = 0, 1, 2, 3
+
+
 def install():
     """换上假的 Server/Helpers/Engine，返回 FakeWorld。必须在导入 Server 下的任何玩法模块之前调用。"""
     world = FakeWorld()
@@ -287,6 +292,7 @@ def install():
     module.SetCarriedItem = lambda playerId, itemDict: world.comp("Item", playerId).SetEntityItem(0, itemDict, 0)
     module.ShowTip = lambda playerId, tip, *values: world.calls.append((playerId, "ShowTip", fdtest.tipText(tip, values)))
     module.serverApi = _Comp({"GetPlayerList": lambda: sorted(world.players)})
+    module.ItemPosType = _ItemPosType
     sys.modules[ENGINE_MODULE] = module
     # 声音广播走 Call("*", "OnPlaySound", ...)：把它翻成 sounds 清单，测试读起来直接
     realCall = module.Call
