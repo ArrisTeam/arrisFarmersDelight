@@ -14,7 +14,7 @@
 （它的 seedPlanting 不是 None）、harvest 交给第一个认那一格方块的（它的 matureState 不是 None），由它说成没成，不再往后问。
 matureState 写了状态名的（{"state": 状态名, "value": 最小值}），harvest 交给它之前现读那一格的方块状态（交进来的 statesAt）核对 ≥ 最小值
 （带 "anyOf" 的任一条够了就行，CropMaturity.reached）：读不到、没有这个状态、状态值不是数都当没熟，不调它。plant / harvest 只认处理者答的 True。
-沃土催熟（boost，Server/BoneMeal、RichSoil 调）问下游处理者可选的第五个方法 boneMeal(方块名, 那一格, 维度)：没有这个方法的照旧，登记不要求它。
+沃土催熟下游的植物问处理者可选的第五个方法 boneMeal(方块名, 那一格, 维度)（CropBoost.askHandlers，Server/BoneMeal、RichSoil 调）：没有这个方法的照旧，登记不要求它。
 处理者抛了异常、答案写法不对（matureState 缺键、{}；plant / harvest 答的不是 True / False / None）：接住、只打一次、当它不认识 / 没成。
 只在服务端（能力 crop_farming）：客户端一律 None / False、登记答 server_only，不抛；农夫乐事那一半交进来之前四个方法也答 None / False。
 参数写法不对（名字不是 "ns:name"、坐标不是三个数、维度不是整数）同样。
@@ -27,7 +27,6 @@ from ...Shared.Rules.RecipeJson import text
 from ...Shared.Rules.TableWire import TEXT, isInt
 
 METHODS = ("matureState", "seedPlanting", "plant", "harvest")
-BOOST = "boneMeal"             # 处理者可选的方法：沃土催熟（JE RichSoilBlock.boostPlant 对 BonemealableBlock 的 performBonemeal）
 MEDIA = ("air", "water")
 SERVICES = ("own", "nameAt", "statesAt")
 # 服务端入口交进来的：{"own": 农夫乐事自己的处理者, "nameAt": nameAt(坐标, 维度) -> 方块名, "statesAt": statesAt(坐标, 维度) -> 方块状态字典}
@@ -128,25 +127,6 @@ def _ripe(mature, pos, dimensionId):
     return CropMaturity.reached(mature, states)
 
 
-def boost(blockName, pos, dimensionId):
-    """沃土 / 沃土耕地催熟那一格的下游作物、树苗（Server/BoneMeal.BoostPlant、RichSoil 下面倒挂的那一支调；JE RichSoilBlock.boostPlant 对
-    BonemealableBlock 的 isValidBonemealTarget + performBonemeal）：按登记先后问带 boneMeal 方法的下游处理者（可选的方法，没有的跳过）——
-    答 True（催熟了）或 False（认这个方块、这一下没长：熟透了这类）就到此为止，None（不认识）问下一个；别的写法打一次、当它不认识；
-    抛了异常接住、只打一次、当它不认识。返回催熟了没有（只有 True 算）。概率、湿度、不受影响的植物由调用方先判，农夫乐事自己的植物不走这里。"""
-    name, at = _name(blockName), _pos(pos)
-    if name is None or at is None or not isInt(dimensionId):
-        return False
-    for handler in list(_handlers):
-        if not callable(getattr(handler, BOOST, None)):
-            continue
-        answer = _ask(handler, BOOST, name, at, dimensionId)
-        if answer is True or answer is False:
-            return answer
-        if answer is not None:
-            _report(handler, BOOST, "bad", "答的不是 True / False / None：%r" % (answer,))
-    return False
-
-
 def _done(handler, method, answer):
     """plant / harvest 的答案：只有 True 算成了。False、None（不认识；抛了异常的已经打过）是没成；别的写法（字符串 "false"、1……）
     打一次、当没成——bool("false") 是真，不能拿它当成了（调用方会按种下了扣种子、按收了记活）。"""
@@ -235,7 +215,7 @@ class Crops(object):
 
     def registerHandler(self, handler):
         """登记下游的处理者（能力 crop_handlers）：带 matureState / seedPlanting / plant / harvest 四个方法的对象，排在农夫乐事自己的和先登记的
-        后面；同一个对象再登记不重复加，照样 ok。可选的第五个方法 boneMeal 给沃土催熟用（boost），有没有都收。
+        后面；同一个对象再登记不重复加，照样 ok。可选的第五个方法 boneMeal 给沃土催熟用（CropBoost.askHandlers），有没有都收。
         返回 {"ok", "error"}：缺方法 invalid_handler，客户端 server_only。"""
         if self._side != "server":
             return _answer(False, "server_only")

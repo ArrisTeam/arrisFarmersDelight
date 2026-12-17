@@ -4,14 +4,14 @@
 效果本身照 JE 的 BonemealableBlock 写在 Shared/Rules/BoneMealRules.py（纯规则、离线测试）；
 这里只负责读世界、把修改落地、放特效、扣骨粉。
 沃土催熟农夫乐事的骨粉不认的方块（BoneMealRules.handles 为假：下游模组的作物、树苗）时，问登记进 ext.crops 的处理者可选的 boneMeal
-（Api/ExtensionApi/Crops.boost；JE 的沃土对任何 BonemealableBlock 都 performBonemeal），它说催熟了才冒粒子。
+（Api/ExtensionApi/CropBoost.askHandlers；JE 的沃土对任何 BonemealableBlock 都 performBonemeal），它说催熟了才冒粒子。
 """
 import random
 
 from .FarmWorld import FarmWorld
 from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerGrowthParticle
 from .Helpers.Player import SetNotCreateItem
-from ..Api.ExtensionApi import Crops as CropsApi
+from ..Api.ExtensionApi import CropBoost
 from ..Shared.Data import Tags
 from ..Shared.Data.Farming import UNAFFECTED_BY_RICH_SOIL
 from ..Shared.Rules import BoneMealRules, FarmEdits, ItemTags
@@ -37,13 +37,13 @@ def ApplyBoneMeal(playerId, itemDict, blockName, blockPos, dimensionId):
 
 def BoostPlant(world, plantPos):
     """沃土 / 沃土耕地催熟 plantPos 的植物（RichSoilBlock.boostPlant）：不受影响的（名单 UNAFFECTED_BY_RICH_SOIL ∪ 方块标签
-    farmersdelight:unaffected_by_rich_soil）、不是合法目标的不动；农夫乐事的骨粉不认的方块交给下游处理者的 boneMeal（CropsApi.boost，
+    farmersdelight:unaffected_by_rich_soil）、不是合法目标的不动；农夫乐事的骨粉不认的方块交给下游处理者的 boneMeal（CropBoost.askHandlers，
     没人认就不动）；催熟了只冒骨粉的粒子、没有声音。返回是否催熟了。"""
     name = world.nameAt(plantPos)
     if ItemTags.blockListed(name, UNAFFECTED_BY_RICH_SOIL, Tags.UNAFFECTED_BY_RICH_SOIL):
         return False
     if not BoneMealRules.handles(name):
-        if name == FarmEdits.AIR or not CropsApi.boost(name, plantPos, world.dimensionId):
+        if name == FarmEdits.AIR or not CropBoost.askHandlers(name, plantPos, world.dimensionId):
             return False
     else:
         valid, edits = BoneMealRules.boneMeal(world, name, plantPos, random)

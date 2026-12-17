@@ -502,7 +502,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 （读方块名用交进来的 `nameAt`）；`matureState` 写了状态名的（下游看方块状态的作物），`harvest` 交出去之前用交进来的 `statesAt` 现读那一格，
 状态值 ≥ 最小值才交（没有这个状态、读不到、不是数当没熟）；一种方块几个成熟状态的另带 `anyOf`（2026-12-16，能力 `crop_mature_states`，
 农夫暇事的双果咖啡茎），任一条够了就交，规整和核对在 `Api/ExtensionApi/CropMaturity.py`。处理者可选的第五个方法 `boneMeal` 给沃土催熟用
-（`Crops.boost`，能力 `rich_soil_boost`，见「沃土与沃土耕地」）。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
+（`CropBoost.askHandlers`，能力 `rich_soil_boost`，见「沃土与沃土耕地」）。处理者抛了异常、答案写法不对（`matureState` 少了 `state` / `value` 哪个键——`{}`
 不能当"无条件熟了"抢走后面的处理者；`plant` / `harvest` 答的不是 `True` / `False` / `None`，只认真的 `True`）：接住、按 (处理者, 方法, 哪种错)
 只打一次、当它不认识 / 没成；门面替处理者把参数规整好、把答案规整成新字典（调用方改了不影响处理者）。名字（`_name`）去掉末尾的空格以后
 要是 `ns:name`，交出去的是原样、不 strip：农夫暇事的茶籽 ID 引擎里注册的就是 `"arris:tea_seeds "`（老存档里也是），去掉了对不上；开头、中间有空格的不认。
@@ -1201,7 +1201,7 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   `minecraft:moving_block`、`minecraft:pumpkin`、`minecraft:melon_block`。测试 `tests/test_rich_soil_rules.py`、`test_rich_soil_glue.py`。
 - 下游模组的作物、树苗（2026-12-16，能力 `rich_soil_boost`；玉米乐事的两格高玉米、蟹农乐事的棕榈树苗）：JE 的 `boostPlant` 对任何 `BonemealableBlock`
   都 `performBonemeal`，基岩版各模组的作物是各自的脚本，所以 `Server/BoneMeal.BoostPlant` 碰到农夫乐事的骨粉不认的方块（`BoneMealRules.handles` 为假、
-  不是空气、不在 unaffected 里）就问登记进 `ext.crops` 的处理者可选的 `boneMeal(方块名, 那一格, 维度)`（`Api/ExtensionApi/Crops.boost`：按登记先后，
+  不是空气、不在 unaffected 里）就问登记进 `ext.crops` 的处理者可选的 `boneMeal(方块名, 那一格, 维度)`（`Api/ExtensionApi/CropBoost.askHandlers`：按登记先后，
   `True` 催熟了、`False` 认它没长、`None` 问下一个；出错、答错打一次），答 `True` 才冒粒子。概率、湿度照旧在 `RichSoil._tryBoost` 掷，下游不再掷。
   下面倒挂的那一支（`_boostHanging`）对不是洞穴藤蔓的同样问。`tests/test_extension_crops.py` 守着。
 - 下面倒挂的洞穴藤蔓（对照表 A-129、C-295）：JE 的 `tryBoostingPlantsAboveAndBelow`（沃土的随机刻、湿度 7 又有水的沃土耕地的随机刻）掷一次 0.2：上面那一格

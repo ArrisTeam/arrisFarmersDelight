@@ -33,6 +33,7 @@ Crops = fdtest.load("Server.Crops")
 RichSoil = fdtest.load("Server.RichSoil")
 ExtensionCrops = fdtest.load("Server.ExtensionCrops")
 CropsApi = fdtest.load("Api.ExtensionApi.Crops")
+CropBoost = fdtest.load("Api.ExtensionApi.CropBoost")
 Events = fdtest.load("Api.ExtensionApi.Events")
 Facade = fdtest.load("Api.ExtensionApi.Facade")
 CropHarvest = fdtest.load("Shared.Rules.CropHarvest")
@@ -652,8 +653,8 @@ def testABoneMealHandlerThatRaisesOrAnswersBadlyIsReportedOnceAndTheNextOneIsAsk
             assert len(honest.boosts) == 2 and level.particles == [(0.5, 1.5, 0.5)], "出错的、答错的当不认识，问下一个"
             text = captured.text()
             assert text.count("ValueError: boost boom") == 1 and text.count("的 boneMeal 答的不是") == 1, text
-            assert CropsApi.boost("not a name", (0, 1, 0), 0) is False and CropsApi.boost("x:corn0", (0, 1), 0) is False
-            assert CropsApi.boost("x:corn0", (0, 1, 0), "0") is False and len(honest.boosts) == 2, "参数写法不对：不问"
+            assert CropBoost.askHandlers("not a name", (0, 1, 0), 0) is False and CropBoost.askHandlers("x:corn0", (0, 1), 0) is False
+            assert CropBoost.askHandlers("x:corn0", (0, 1, 0), "0") is False and len(honest.boosts) == 2, "参数写法不对：不问"
     finally:
         RichSoil.random = fdtest.load("Server.BoneMeal").random = random
 
