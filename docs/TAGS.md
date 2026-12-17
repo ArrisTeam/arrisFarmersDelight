@@ -285,7 +285,7 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 | `farmersdelight:compost_activators` | 有机肥周围 3×3×3 里每有一个，有机肥变成沃土就快一点 | 蘑菇、灰化土、菌丝、有机肥、沃土、沃土耕地、蘑菇菌落 |
 | `farmersdelight:unaffected_by_rich_soil` | 长在沃土、沃土耕地上也不被催熟 | 草方块、草、蕨、高花、野生作物、蘑菇菌落等 |
 | `farmersdelight:mushroom_colony_growable_on` | 蘑菇菌落在它上面才会长 | 沃土 |
-| `farmersdelight:planted_from_below` | 倒挂着长的植物：沃土、湿的沃土耕地催熟时上面的这种不催、下面的这种催（能催的只有洞穴藤蔓，结上发光浆果；别的模组登记进来的这边没有办法催） | 洞穴藤蔓（没结果的、结了果的身和头） |
+| `farmersdelight:planted_from_below` | 倒挂着长的植物：沃土、湿的沃土耕地催熟时上面的这种不催、下面的这种催（洞穴藤蔓结上发光浆果；别的模组登记进来的，问它登记进 `ext.crops` 的处理者的 `boneMeal`，见 EXTENSION-API.md §12.2） | 洞穴藤蔓（没结果的、结了果的身和头） |
 | `farmersdelight:drops_cake_slice` | 拿刀右键：变成少一片的蛋糕，掉一片蛋糕 | 插蜡烛的蛋糕（17 种） |
 | `farmersdelight:ropes` | 番茄藤能沿着它往上爬（随机刻、骨粉）；藤被拆掉时放回去的仍是农夫乐事的绳子（JE 的配置 `defaultTomatoVineRope` 缺省就是它） | 绳子 |
 | `farmersdelight:mineable/knife` | 农夫乐事的刀挖它按刀的材质速度挖（燧石 4、铁 6、金 12、钻石 8、下界合金 9 倍） | 仙人掌、西瓜、南瓜、雕刻南瓜、南瓜灯、蜘蛛网、蛋糕、插蜡烛的蛋糕、羊毛、地毯、米袋、四种派、绳子、安全网、帆布地毯、榻榻米、两种垫子 |
