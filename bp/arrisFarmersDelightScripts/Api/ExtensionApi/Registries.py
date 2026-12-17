@@ -132,8 +132,9 @@ class Registries(object):
 
     def registerRemainder(self, itemName, remainderName):
         """itemName 用掉以后剩下 remainderName（JE 的物品属性 getCraftingRemainingItem：紫颂酱剩碗、奶瓶剩玻璃瓶）：写进 Shared/Data/Remainders.CRAFT
-        （同一件物品再登记换成新的）。厨锅用掉它时从锅边吐出这件容器、砧板摆盘还它、农夫乐事自己的无序工作台配方还它、之后登记的厨锅配方成品是它时
-        缺省要它当容器。客户端随表同步拿到。只在服务端（客户端 server_only）；两个名字写法不对是 invalid_name。"""
+        （同一件物品再登记换成新的）。厨锅用掉它时从锅边吐出这件容器、砧板摆盘还它、农夫乐事自己的无序工作台配方还它、沉浸式交互前置的
+        工作台站点上任何无序配方用到它也还（Compat/Diegesis/TableHooksLink）、之后登记的厨锅配方成品是它时缺省要它当容器。客户端随表同步拿到。
+        只在服务端（客户端 server_only）；两个名字写法不对是 invalid_name。"""
         if self._side != "server":
             return _answer(False, "server_only", itemName)
         found, left = _name(itemName), _name(remainderName)
