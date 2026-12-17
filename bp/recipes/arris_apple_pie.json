@@ -36,19 +36,7 @@
         ],
         "unlock": [
             {
-                "tag": "common:wheat"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:apple"
-            },
-            {
-                "data": 0,
                 "item": "arris:pie_crust"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:sugar"
             }
         ]
     }

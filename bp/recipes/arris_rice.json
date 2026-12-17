@@ -19,6 +19,11 @@
         "tags": [
             "crafting_table",
             ""
+        ],
+        "unlock": [
+            {
+                "item": "arris:rice_panicle"
+            }
         ]
     }
 }

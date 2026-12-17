@@ -38,6 +38,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:smoked_ham"
+            }
         ]
     }
 }

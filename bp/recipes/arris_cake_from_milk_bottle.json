@@ -42,18 +42,7 @@
         ],
         "unlock": [
             {
-                "tag": "minecraft:egg"
-            },
-            {
-                "data": 0,
                 "item": "arris:milk_bottle"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:sugar"
-            },
-            {
-                "tag": "common:wheat"
             }
         ]
     }

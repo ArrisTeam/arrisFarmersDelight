@@ -38,14 +38,6 @@
         ],
         "unlock": [
             {
-                "tag": "common:vegetable"
-            },
-            {
-                "data": 0,
-                "item": "arris:cooked_rice"
-            },
-            {
-                "data": 0,
                 "item": "minecraft:dried_kelp"
             }
         ]

@@ -28,12 +28,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
                 "item": "minecraft:diamond"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:stick"
             }
         ]
     }

@@ -29,12 +29,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
                 "item": "arris:canvas"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:stick"
             }
         ]
     }

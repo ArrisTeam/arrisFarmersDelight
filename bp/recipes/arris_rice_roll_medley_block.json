@@ -33,6 +33,17 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:salmon_roll"
+            },
+            {
+                "item": "arris:cod_roll"
+            },
+            {
+                "item": "arris:kelp_roll_slice"
+            }
         ]
     }
 }

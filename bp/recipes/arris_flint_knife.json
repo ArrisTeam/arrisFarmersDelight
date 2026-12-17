@@ -28,11 +28,6 @@
         ],
         "unlock": [
             {
-                "data": 0,
-                "item": "minecraft:flint"
-            },
-            {
-                "data": 0,
                 "item": "minecraft:stick"
             }
         ]

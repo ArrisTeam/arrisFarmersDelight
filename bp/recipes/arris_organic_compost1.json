@@ -33,6 +33,14 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:straw"
+            },
+            {
+                "item": "arris:tree_bark"
+            }
         ]
     }
 }

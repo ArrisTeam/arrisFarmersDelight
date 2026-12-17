@@ -33,6 +33,14 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "minecraft:rotten_flesh"
+            },
+            {
+                "item": "arris:straw"
+            }
         ]
     }
 }

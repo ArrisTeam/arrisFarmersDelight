@@ -18,6 +18,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:rice_bale"
+            }
         ]
     }
 }

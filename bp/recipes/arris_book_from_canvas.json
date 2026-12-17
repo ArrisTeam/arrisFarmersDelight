@@ -23,6 +23,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:canvas"
+            }
         ]
     }
 }

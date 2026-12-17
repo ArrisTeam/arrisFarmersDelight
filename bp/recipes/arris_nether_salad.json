@@ -28,6 +28,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "minecraft:bowl"
+            }
         ]
     }
 }

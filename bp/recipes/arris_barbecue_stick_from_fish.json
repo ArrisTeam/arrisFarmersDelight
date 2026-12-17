@@ -27,6 +27,14 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:onion"
+            },
+            {
+                "item": "arris:tomato"
+            }
         ]
     }
 }

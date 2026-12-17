@@ -29,11 +29,6 @@
         ],
         "unlock": [
             {
-                "data": 5,
-                "item": "minecraft:wooden_slab"
-            },
-            {
-                "data": 0,
                 "item": "minecraft:dark_oak_trapdoor"
             }
         ]

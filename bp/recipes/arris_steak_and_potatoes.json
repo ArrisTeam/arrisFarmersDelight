@@ -36,6 +36,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "minecraft:baked_potato"
+            }
         ]
     }
 }

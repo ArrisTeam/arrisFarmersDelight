@@ -29,12 +29,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
                 "item": "minecraft:spruce_trapdoor"
-            },
-            {
-                "data": 1,
-                "item": "minecraft:wooden_slab"
             }
         ]
     }

@@ -29,11 +29,6 @@
         ],
         "unlock": [
             {
-                "data": 0,
-                "item": "minecraft:iron_ingot"
-            },
-            {
-                "data": 0,
                 "item": "minecraft:brick"
             }
         ]

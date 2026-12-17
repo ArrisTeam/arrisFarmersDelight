@@ -29,12 +29,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
                 "item": "minecraft:warped_trapdoor"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:warped_slab"
             }
         ]
     }

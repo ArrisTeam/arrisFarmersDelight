@@ -44,19 +44,6 @@
         ],
         "unlock": [
             {
-                "data": 0,
-                "item": "minecraft:wooden_shovel"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:brick"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:water_bucket"
-            },
-            {
-                "data": 0,
                 "item": "minecraft:iron_ingot"
             }
         ]

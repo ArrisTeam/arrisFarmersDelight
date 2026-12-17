@@ -34,11 +34,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
-                "item": "arris:milk_bottle"
-            },
-            {
-                "tag": "common:wheat"
+                "item": "minecraft:wheat"
             }
         ]
     }

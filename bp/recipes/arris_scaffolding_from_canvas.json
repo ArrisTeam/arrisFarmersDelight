@@ -29,11 +29,6 @@
         ],
         "unlock": [
             {
-                "data": 0,
-                "item": "minecraft:bamboo"
-            },
-            {
-                "data": 0,
                 "item": "arris:canvas"
             }
         ]

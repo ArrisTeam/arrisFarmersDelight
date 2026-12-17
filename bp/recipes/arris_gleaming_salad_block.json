@@ -54,6 +54,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "arris:glow_berry_custard"
+            }
         ]
     }
 }

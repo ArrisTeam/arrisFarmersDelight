@@ -29,11 +29,6 @@
         ],
         "unlock": [
             {
-                "data": 2,
-                "item": "minecraft:wooden_slab"
-            },
-            {
-                "data": 0,
                 "item": "minecraft:birch_trapdoor"
             }
         ]

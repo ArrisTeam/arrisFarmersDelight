@@ -29,12 +29,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
                 "item": "minecraft:acacia_trapdoor"
-            },
-            {
-                "data": 4,
-                "item": "minecraft:wooden_slab"
             }
         ]
     }

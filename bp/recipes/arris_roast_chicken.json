@@ -50,6 +50,11 @@
         },
         "tags": [
             "crafting_table"
+        ],
+        "unlock": [
+            {
+                "item": "minecraft:cooked_chicken"
+            }
         ]
     }
 }

@@ -28,11 +28,6 @@
         ],
         "unlock": [
             {
-                "data": 0,
-                "item": "arris:straw"
-            },
-            {
-                "data": 0,
                 "item": "arris:canvas"
             }
         ]

@@ -33,16 +33,7 @@
         ],
         "unlock": [
             {
-                "data": 0,
                 "item": "minecraft:melon_slice"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:stick"
-            },
-            {
-                "data": 0,
-                "item": "minecraft:ice"
             }
         ]
     }
