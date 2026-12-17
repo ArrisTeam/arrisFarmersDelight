@@ -15,6 +15,7 @@ import fdtest
 
 jeikit.install()
 CookingPot = jeikit.load("CookingPot")
+CookPages = jeikit.load("CookPages")
 CuttingBoard = jeikit.load("CuttingBoard")
 Skillet = jeikit.load("Skillet")
 Stove = jeikit.load("Stove")
@@ -120,6 +121,33 @@ def testTheBoardPagesComeFromTheCuttingTablesAndTheTools():
     knife = registry.ask("cutting_board", "input", "arris:iron_knife")
     assert len(knife) == len([data for _inputs, data in CuttingBoard.records() if "arris:iron_knife" in data.get("tool", ())]) > 10
     assert registry.ask("cutting_board", "input", "arris:iron_knife", 3) == [], "工具照旧只认 aux 0"
+
+
+def testEachStationShowsItsWholeCategoryWhenAskedForItsUses():
+    """JE 的催化剂（JEIPlugin.registerRecipeCatalysts：厨锅、砧板、炉灶、煎锅）：arrisJei 没有这个口，按它查用途（JEI 里在它上面按 U）
+    给那一类现在的全部页；炉灶是 StoveList 里的和熄着的，下游后来登记的也算。"""
+    registry = _registered()
+    pot = registry.ask("cooking_pot", "input", "arris:cooking_pot")
+    assert pot == CookingPot.livePages() and len(pot) > 20
+    board = registry.ask("cutting_board", "input", "arris:cutting_board")
+    assert board == CuttingBoard.pages() and len(board) > 100
+    every = CookPages.records()
+    assert len(every) > 10
+    for name in ("arris:skillet_item", "arris:skillet"):
+        assert registry.ask("skillet", "input", name) == every, name
+    for name in ("arris:stove", "arris:stove_extinguish"):
+        assert registry.ask("stove", "input", name) == every, name
+    Cooking.StoveList.append("test:other_stove")
+    Cooking.StoveUnlitDict["test:other_stove"] = "test:other_stove_off"
+    try:
+        assert registry.ask("stove", "input", "test:other_stove") == every, "下游登记的炉灶也算"
+        assert registry.ask("stove", "input", "test:other_stove_off") == every, "它熄着的那个也算"
+    finally:
+        Cooking.StoveList.remove("test:other_stove")
+        del Cooking.StoveUnlitDict["test:other_stove"]
+    assert registry.ask("stove", "input", "test:other_stove") == []
+    assert registry.ask("skillet", "input", "arris:stove") == [] and registry.ask("stove", "input", "arris:skillet_item") == []
+    assert registry.ask("cooking_pot", "input", "arris:cutting_board") == [] and registry.ask("cutting_board", "input", "arris:cooking_pot") == []
 
 
 class TagPort(object):

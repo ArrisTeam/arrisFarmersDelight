@@ -78,6 +78,7 @@ def testTheCategoryIsRegisteredWithEveryDishByItsResultAndByEachIngredient():
     assert registry.ask("input", ("minecraft:cooked_beef", 0))[0]["recipe"]["result"] == ("arris:barbecue_stick", 0), "轮着显示的那一格里的每一样也查得到"
     assert len(registry.ask("input", ("minecraft:bread", 0))) > 3, "面包打底的菜不止一道"
     assert registry.ask("input", ("minecraft:bread", 1)) == [], "aux 要对上"
+    assert registry.ask("input", ("arris:cutting_board", 0)) == [{"recipe": recipe} for recipe in recipes], "砧板（HoD 的催化剂）：全部的页"
     assert registry.hidden == [("arris_farmers_delight:board_dishes", "crafting_table", Jei.isDishCraft)], "被拦的工作台配方藏起来"
     Board.RegisterBoardAssemblyRecipes(True)
     assert len(registry.types) == 1, "只登记一次"

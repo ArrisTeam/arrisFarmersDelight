@@ -169,7 +169,7 @@ Client/                 客户端
   CookingPotUi.py       厨锅的 dolor 界面：登记界面模型、导入方块宿主的客户端一半和食谱格的控件（按行回收的 scroll_grid）
   Ui/                   GuideBook；CookingPotProxy + CookingPotScreen 是厨锅的旧原生界面（只在 DOLOR_SCREEN 关掉时用）
 Compat/
-  Jei/                  arrisJei 配方页（未安装则不做任何事）；Decomposition = JE 的"分解"分类（有机肥 → 沃土）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
+  Jei/                  arrisJei 配方页（未安装则不做任何事；JE 的催化剂——厨锅、砧板、煎锅、炉灶、有机肥，联动时砧板也是"砧板摆盘"的——按它查用途是那一类的全部页）；Decomposition = JE 的"分解"分类（有机肥 → 沃土）；BoardAssembly = 联动着、砧板站点开着时多出的"砧板摆盘"分类，并把被拦的工作台配方藏起来；
                         CookPages = 煎锅、炉灶两个分类共用的分页（StationBooks.cookGroups：三种蛋一页）和配方页；厨锅、砧板的配方页轮换标签格的成员
   Create/               机械动力配方（未安装则不做任何事）：照 JE 的 recipes/integration/create 逐条（石磨 8、搅拌 3、灌注 1），JE 写标签的原料这边写同一个标签
                         （番茄酱的 2 × common:tomato，对照表 C-308），`tests/test_create_recipes.py` 拿假的 RecipeApi 记下每一句和 JE 的 JSON 逐条比

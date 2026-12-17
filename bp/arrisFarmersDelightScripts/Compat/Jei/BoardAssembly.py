@@ -8,7 +8,8 @@
 一个位置有几种可换的物品就轮着显示（JE 的 Ingredient）。界面定义：rp/ui/jei_farmers_delight.json 的 jeiBoardAssemblyRecipe；配方怎么并、哪条工作台配方该藏
 在 Shared/Rules/DishJei.py。藏配方要 arrisJei 有 hideRecipes（能力标志 HIDE_RECIPES），老版本的 JEI 上只多出分类、工作台配方照旧显示。
 按成品、按配料查都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查的那一刻照现在的 DishList 算。以前登记那一刻按表一次登完，
-联机进来的客户端表同步比联动判定晚，下游往 DishList 追加的菜就没有页。
+联机进来的客户端表同步比联动判定晚，下游往 DishList 追加的菜就没有页。砧板是这一类的催化剂（HoD 的 HandsOnJeiPlugin.registerRecipeCatalysts：
+AssemblyLayout.icon() 就是砧板；arrisJei 没有这个口）：按砧板查用途是全部的页，"砧板"那一类也在（JEI 里在砧板上按 U 两类都有）。
 """
 from .Registry import GetJeiApiModule, SetHoverText
 from ...Client import Texts
@@ -16,6 +17,7 @@ from ...Shared.Rules import DishJei
 
 TAG = "board_assembly"
 ICON = ("arris:cutting_board", 0)
+CATALYSTS = (ICON[0],)             # 按它查用途 = 全部的页（HoD 的催化剂：砧板）
 CONTROL = "jei_farmers_delight.jeiBoardAssemblyRecipe"
 ROW_HEIGHT = 56                    # 一条配方在配方页里占多高（界面定义里的底板高 58）
 AREA = "/bg/area"
@@ -51,7 +53,9 @@ def pagesByResult(itemData):
 
 
 def pagesByInput(itemData):
-    """按用途查（懒加载）：底座或哪一层的可选物品里有这件东西的那几页。"""
+    """按用途查（懒加载）：底座或哪一层的可选物品里有这件东西的那几页；砧板本身（催化剂）是全部的页。"""
+    if itemData[0] in CATALYSTS:
+        return pages()
     key = (itemData[0], itemData[1])
     return [page for page in pages() if key in DishJei.itemsOf(page["recipe"])]
 

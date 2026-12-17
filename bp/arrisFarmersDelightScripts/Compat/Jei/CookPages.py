@@ -5,6 +5,8 @@
 原料那一格每秒换一种），别的一件一页。按成品查得到那一页，按组里任何一件原料查用途也查得到。
 两个方向都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查一件东西的那一刻照现在的营火配方表（CanCookedFoodDict，下游晚到的也在）算。
 以前是界面就绪那一刻按 arrisJei 的物品表走一遍：进世界的头几秒那张表里可能只有原版物品，模组的东西就没有页。
+催化剂（JE 的 JEIPlugin.registerRecipeCatalysts：炉灶、煎锅 -> 营火烹饪，这边分成"炉灶""煎锅"两类）：arrisJei 没有这个口，
+按它查用途（JEI 里在它上面按 U）给这一类的全部页；哪些算由两类各自给（register 的 isCatalyst）。
 秒数和站点食谱书页脚的同一句（HoD 的键），先经 shownSeconds 换成整数再填（直接填 6.0 英文会写成 6.0 s）。
 """
 from .Registry import SetHoverText
@@ -27,15 +29,17 @@ def byResult(found, itemName):
     return [record for record in found if record["output"] == itemName]
 
 
-def byInput(found, itemName):
-    """found 里原料有 itemName 的那几页。"""
+def byInput(found, itemName, isCatalyst=None):
+    """found 里原料有 itemName 的那几页；itemName 是这一类的催化剂（isCatalyst 答真）时是全部的页。"""
+    if isCatalyst is not None and isCatalyst(itemName):
+        return list(found)
     return [record for record in found if itemName in record["inputs"]]
 
 
-def register(registry, recipeTag):
-    """登记两个方向的懒加载函数（不缓存：每次查都照现在的表算）。"""
+def register(registry, recipeTag, isCatalyst):
+    """登记两个方向的懒加载函数（不缓存：每次查都照现在的表算）；isCatalyst(物品名) 答真的东西按用途查给全部的页。"""
     registry.setLazyLoaderByResult(recipeTag, lambda itemData: byResult(records(), itemData[0]), False)
-    registry.setLazyLoaderByInput(recipeTag, lambda itemData: byInput(records(), itemData[0]), False)
+    registry.setLazyLoaderByInput(recipeTag, lambda itemData: byInput(records(), itemData[0], isCatalyst), False)
 
 
 class CookRecipe(object):

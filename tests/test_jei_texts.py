@@ -272,9 +272,10 @@ def testTheThreeEggsShareOneSkilletAndStovePage():
         return [record["inputs"] for record in loaders[("skillet", direction)]((name, 0, False, {}))]
 
     eggs = ["minecraft:egg", "minecraft:blue_egg", "minecraft:brown_egg"]
-    fdtest.load("Compat.Jei.CookPages").register(Registry(), "skillet")
+    fdtest.load("Compat.Jei.CookPages").register(Registry(), "skillet", lambda name: name == "arris:skillet_item")
     assert ask("result", "arris:fried_egg") == [eggs] and ask("input", "minecraft:blue_egg") == [eggs]
     assert ask("input", "minecraft:beef") == [["minecraft:beef"]]
+    assert eggs in ask("input", "arris:skillet_item") and ["minecraft:beef"] in ask("input", "arris:skillet_item"), "催化剂：全部的页"
     for module, page in PAGES:
         written.clear()
         recipe = getattr(MODULES[module], page)(None, _Page(), {"input": eggs[0], "inputs": eggs, "output": "arris:fried_egg"}, 0, ("arris:fried_egg", 0))
