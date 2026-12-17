@@ -393,7 +393,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 - 客户端端点 `OnTableSync`（`Client/TableSync.py`；`status()` 给调试看收了几条、改了几张、跳过几个）。
 
 **限制**：名字列表（刀、炉灶……）只同步新增，下游从列表里删的名字客户端留着（多认一个不会坏事）；只靠标签认的刀（`arris:knife` / `common:knife`，不在 `knifeList` 里），
-客户端经 ItemTags 问客户端的口（`Client/BlockItems.isKnife` → `Shared/Rules/Knives`，见「标签（netease_tags）」）；JEI 联动（`Compat/Jei`，界面就绪时一次性登记）读的是登记那一刻的客户端表，晚到的下游内容不在 JEI 里；站点开着时表又变了，托盘亮不亮等下次开站才按新表算
+客户端经 ItemTags 问客户端的口（`Client/BlockItems.isKnife` → `Shared/Rules/Knives`，见「标签（netease_tags）」）；JEI 联动（`Compat/Jei`）里"烹饪""砧板""煎锅""炉灶"四类登的是懒加载函数（不缓存，查的那一刻照现在的客户端表和标签算：晚到的下游内容、表同步晚于界面就绪时才到的附属包配方、标签的引擎口准备好以后才认得的附属包标签（玉米乐事的 `common:corn`）都在，`ItemTags.generation()` 变了下次查就按新的答；以前界面就绪时登记一次——"烹饪""煎锅""炉灶"按 arrisJei 的物品表走一遍，进世界头几秒那张表可能只有原版物品，模组的菜就没页；"砧板"按自己的表登，那一刻口没准备好的话只认静态词表，附属包标签的配方整条不登），分解、砧板摆盘还是界面就绪时按自己的表一次性登记，晚到的下游内容不在里面；站点开着时表又变了，托盘亮不亮等下次开站才按新表算
 （`BoardView._usable` 每次开站建一份）；已经加载好的下游炉灶方块，场景要等下次加载 / 广播才建。
 
 ## 标签（netease_tags）

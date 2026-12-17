@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""CookingPot - JEI 的"烹饪"分类：厨锅配方按成品、按用到的料登记，配方页上的配料一帧一帧轮换（客户端）
+"""CookingPot - JEI 的"烹饪"分类：厨锅配方按成品、按用到的料查，配方页上的配料一帧一帧轮换（客户端）
 
-界面就绪时（JeiClient）登记一次：
-- 按成品：每条配方（墓碑跳过，Shared/Rules/CookingPot.isLive）登在它的成品下；
-- 按用途：配方用到的每一样（CookingPot.usesOf：格子的全部选项、标签格现在的成员、旧写法里的物品、盛菜的容器）都登这条配方；
-  登记时标签的引擎口准备好了，别的模组进了标签的料也查得到（单人游戏量过，R4；远端客户端多久准备好没量过）；没准备好时按农夫乐事的
-  静态词表，只是少列别的模组的成员；
+界面就绪时（JeiClient）登记分类和两个懒加载函数（arrisJei 的 setLazyLoaderBy*，不缓存）：查一件东西的那一刻照现在的配方表算——
+- 按成品：每条配方（墓碑跳过，Shared/Rules/CookingPot.isLive）在它的成品下；
+- 按用途：配方用到的每一样（CookingPot.usesOf：格子的全部选项、标签格现在的成员、旧写法里的物品、盛菜的容器）都查得到这条配方；
+  标签的引擎口准备好以后，别的模组进了标签的料也查得到；没准备好时按农夫乐事的静态词表，只是少列别的模组的成员；
 - 配方页：配料按 CookingPot.framesOf 一帧一帧轮换（有格子的每格轮换自己的选项，和 JE 的 JEI 一样；格子不收的旧写法各占一帧）。
-登记之后表又变了（下游晚到的配方、被移除的配方），JEI 里还是登记那一刻的样子（docs/ARCHITECTURE.md「联动契约与客户端的表」的限制）。
+以前是界面就绪那一刻按 arrisJei 的物品表（getAllRegisteredItems）走一遍、一件件登记：它说进世界的头几秒那张表里可能只有原版物品，
+那时模组的菜就没有页；登记之后表又变了（下游晚到的配方、被移除的配方），JEI 里也还是登记那一刻的样子。现在两样都没有了。
 """
 from .Registry import GetJeiApiModule, SetHoverText
 from ...Client import Texts
@@ -44,13 +44,18 @@ def RegisterCookingPotRecipes():
         "jei_farmers_delight.jeiCookingPotRecipe",
         65
     )
-    byResult, byInput = indexes()
-    for itemData in registry.getAllRegisteredItems():
-        key = (itemData[0], itemData[1])
-        if key in byResult:
-            registry.setRecipeByResult(RECIPE_TAG, itemData, byResult[key])
-        if key in byInput:
-            registry.setRecipeByInput(RECIPE_TAG, itemData, byInput[key])
+    registry.setLazyLoaderByResult(RECIPE_TAG, pagesByResult, False)
+    registry.setLazyLoaderByInput(RECIPE_TAG, pagesByInput, False)
+
+
+def pagesByResult(itemData):
+    """按成品查（懒加载）：这件东西是哪几条配方的成品，照现在的配方表。"""
+    return indexes()[0].get((itemData[0], itemData[1]), [])
+
+
+def pagesByInput(itemData):
+    """按用途查（懒加载）：哪几条配方用得上这件东西，照现在的配方表。"""
+    return indexes()[1].get((itemData[0], itemData[1]), [])
 
 
 class CookingPotRecipe:

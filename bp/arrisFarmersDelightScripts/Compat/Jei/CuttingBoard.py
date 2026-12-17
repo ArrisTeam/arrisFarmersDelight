@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """CuttingBoard - JEI 的砧板分类（客户端）
 
-有概率的产物照 JE 的 CuttingRecipeCategory（对照表 C-313）：那一格画格子纹的底（JE cutting_board.png 的 slotChance，剪成
+按成品、按原料（和刀）查都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查一件东西的那一刻照现在的砧板配方表和标签算。以前界面就绪时
+按表一次性登记：那一刻标签的引擎口还没准备好的话，按标签的配方只看农夫乐事的静态词表——附属包自己的标签（玉米乐事的 common:corn、
+common:tortilla）不在里面，整条不登；联机进来的客户端，表同步比界面就绪晚，附属包经 JSON 登记的配方也会整页缺。现在口准备好、表同步到了以后
+再查就有。有概率的产物照 JE 的 CuttingRecipeCategory（对照表 C-313）：那一格画格子纹的底（JE cutting_board.png 的 slotChance，剪成
 rp/textures/ui/jeiFarmersDelight/slot_chance.png；产物格平时不画底），悬浮文字最后多一行金色的"%s%%的概率"（JE 的 jei.farmersdelight.chance）。
 """
 from .Registry import GetJeiApiModule, SetHoverText
@@ -33,26 +36,35 @@ def RegisterCuttingBoardRecipes():
         "jei_farmers_delight.jeiCuttingBoardRecipe",
         45
     )
+    registry.setLazyLoaderByResult(recipeTag, pagesByResult, False)
+    registry.setLazyLoaderByInput(recipeTag, pagesByInput, False)
 
-    cuttingBoardRecipesByResultDict = {}
-    cuttingBoardRecipesByInputDict = {}
-    for inputs, data in records():
-        record = {"recipe": {"output": data, "input": inputs[0], "inputs": inputs}}
-        for inputItem in inputs:
-            cuttingBoardRecipesByInputDict.setdefault(inputItem, []).append(record)
-        for tool in data.get("tool", []):
-            cuttingBoardRecipesByInputDict.setdefault((tool, 0), []).append(record)
-        for outputItemData in data["itemList"]:
-            outputItem = (outputItemData.get("itemName", ""), outputItemData.get("itemAux", 0))
-            cuttingBoardRecipesByResultDict.setdefault(outputItem, []).append(record)
-    for outputItem, recipeList in cuttingBoardRecipesByResultDict.items():
-        registry.setRecipeByResult(recipeTag, outputItem, recipeList)
-    for inputItem, recipeList in cuttingBoardRecipesByInputDict.items():
-        registry.setRecipeByInput(recipeTag, inputItem, recipeList)
+
+def pages():
+    """每条配方一页 {"recipe": {"output": 配方, "input": 第一样原料, "inputs": 原料}}，照现在的表（records）。"""
+    return [{"recipe": {"output": data, "input": inputs[0], "inputs": inputs}} for inputs, data in records()]
+
+
+def _outputs(page):
+    return [(item.get("itemName", ""), item.get("itemAux", 0)) for item in page["recipe"]["output"]["itemList"]]
+
+
+def pagesByResult(itemData):
+    """按成品查（懒加载）：产物里有这件东西的那几页。"""
+    key = (itemData[0], itemData[1])
+    return [page for page in pages() if key in _outputs(page)]
+
+
+def pagesByInput(itemData):
+    """按用途查（懒加载）：原料里有这件东西、或者它是能切这条的工具（aux 0）的那几页。"""
+    key = (itemData[0], itemData[1])
+    tool = itemData[1] == 0 and itemData[0]
+    return [page for page in pages() if key in page["recipe"]["inputs"] or (tool and tool in page["recipe"]["output"].get("tool", ()))]
+
 
 def records():
     """每条砧板配方一条记录 [(原料 [(物品名, aux)], 配方)]：精确的那些原料就是键；按标签的（CuttingTagDict）原料是标签现在的成员
-    （单人游戏里登记时引擎口已经准备好；远端客户端没量过，没准备好时按静态词表，只是少列别的模组的成员），配方页上轮换着画，
+    （引擎口没准备好时按静态词表，只认农夫乐事词表里的标签；准备好以后再查就有别的模组的成员和标签），配方页上轮换着画，
     按其中任何一样查用途都查得到。一个成员都没有的标签配方不登。同一样原料按工具分的几条（CuttingVariantDict）各是一条记录：
     按原料查用途几条都列出来，每条画它自己的工具（CuttingRecipes.allEntries）。"""
     found = [([key] if isinstance(key, tuple) else tagInputs(key), data) for key, data in CuttingRecipes.allEntries()]  # 标签的：有自己精确配方的成员不列

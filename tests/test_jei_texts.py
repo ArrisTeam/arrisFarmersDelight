@@ -171,6 +171,14 @@ class _Registry(object):
     def setRecipeByInput(*args):
         return None
 
+    @staticmethod
+    def setLazyLoaderByResult(*args):
+        return True
+
+    @staticmethod
+    def setLazyLoaderByInput(*args):
+        return True
+
 
 def _install():
     """JEI 的模块只经 Client/Engine 碰引擎：GetChinese 照 lang 答（unicode，和引擎一样；没有的键原样还回去），ImportModule 给出假的 arrisJei。"""
@@ -249,25 +257,24 @@ def testThePagesAndTheBookFooterTurnSecondsIntoTheSameNumber():
 
 def testTheThreeEggsShareOneSkilletAndStovePage():
     """JEI 的煎锅 / 炉灶页和站点的书一样分组（StationBooks.cookGroups）：三种蛋一页，按煎蛋、按哪种蛋查都是这一页，页上的蛋每秒换一种。"""
-    calls = []
+    loaders = {}
 
     class Registry(object):
         @staticmethod
-        def getAllRegisteredItems():
-            return [("minecraft:blue_egg", 0), ("arris:fried_egg", 0), ("minecraft:beef", 0)]
+        def setLazyLoaderByResult(tag, loader, cache=True):
+            loaders[(tag, "result")] = loader
 
         @staticmethod
-        def setRecipeByResult(tag, item, records):
-            calls.append(("result", tag, item[0], [record["inputs"] for record in records]))
+        def setLazyLoaderByInput(tag, loader, cache=True):
+            loaders[(tag, "input")] = loader
 
-        @staticmethod
-        def setRecipeByInput(tag, item, records):
-            calls.append(("input", tag, item[0], [record["inputs"] for record in records]))
+    def ask(direction, name):
+        return [record["inputs"] for record in loaders[("skillet", direction)]((name, 0, False, {}))]
 
     eggs = ["minecraft:egg", "minecraft:blue_egg", "minecraft:brown_egg"]
     fdtest.load("Compat.Jei.CookPages").register(Registry(), "skillet")
-    assert ("result", "skillet", "arris:fried_egg", [eggs]) in calls and ("input", "skillet", "minecraft:blue_egg", [eggs]) in calls, calls
-    assert ("input", "skillet", "minecraft:beef", [["minecraft:beef"]]) in calls
+    assert ask("result", "arris:fried_egg") == [eggs] and ask("input", "minecraft:blue_egg") == [eggs]
+    assert ask("input", "minecraft:beef") == [["minecraft:beef"]]
     for module, page in PAGES:
         written.clear()
         recipe = getattr(MODULES[module], page)(None, _Page(), {"input": eggs[0], "inputs": eggs, "output": "arris:fried_egg"}, 0, ("arris:fried_egg", 0))

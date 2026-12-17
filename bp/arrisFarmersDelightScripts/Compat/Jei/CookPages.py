@@ -3,6 +3,8 @@
 
 一页一组原料（Shared/Rules/StationBooks.cookGroups）：成品相同、原料都在原版 minecraft:egg 标签里的并成一页（基岩版的三种蛋，
 原料那一格每秒换一种），别的一件一页。按成品查得到那一页，按组里任何一件原料查用途也查得到。
+两个方向都是懒加载（arrisJei 的 setLazyLoaderBy*，不缓存）：查一件东西的那一刻照现在的营火配方表（CanCookedFoodDict，下游晚到的也在）算。
+以前是界面就绪那一刻按 arrisJei 的物品表走一遍：进世界的头几秒那张表里可能只有原版物品，模组的东西就没有页。
 秒数和站点食谱书页脚的同一句（HoD 的键），先经 shownSeconds 换成整数再填（直接填 6.0 英文会写成 6.0 s）。
 """
 from .Registry import SetHoverText
@@ -20,16 +22,20 @@ def records():
     return [{"input": raws[0], "inputs": list(raws), "output": result} for raws, result in cookGroups()]
 
 
+def byResult(found, itemName):
+    """found 里成品是 itemName 的那几页（物品的 aux 不看，和原来一样）。"""
+    return [record for record in found if record["output"] == itemName]
+
+
+def byInput(found, itemName):
+    """found 里原料有 itemName 的那几页。"""
+    return [record for record in found if itemName in record["inputs"]]
+
+
 def register(registry, recipeTag):
-    """按成品、按原料登记全部配方页（物品的 aux 不看，和原来一样）。"""
-    found = records()
-    for itemData in registry.getAllRegisteredItems():
-        byResult = [record for record in found if record["output"] == itemData[0]]
-        if byResult:
-            registry.setRecipeByResult(recipeTag, itemData, byResult)
-        byInput = [record for record in found if itemData[0] in record["inputs"]]
-        if byInput:
-            registry.setRecipeByInput(recipeTag, itemData, byInput)
+    """登记两个方向的懒加载函数（不缓存：每次查都照现在的表算）。"""
+    registry.setLazyLoaderByResult(recipeTag, lambda itemData: byResult(records(), itemData[0]), False)
+    registry.setLazyLoaderByInput(recipeTag, lambda itemData: byInput(records(), itemData[0]), False)
 
 
 class CookRecipe(object):
