@@ -478,7 +478,7 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 | `ext.registerKnife(物品名)` | 这件物品算刀（砧板上切东西、刀杀生物多掉东西、切蛋糕……），追加进 `knifeList` |
 | `ext.registerHeatSource(方块名, states=None)` | 这个方块给厨锅、煎锅加热。不给 `states`：不看方块状态，追加进 `CanProvideHeatBlockList`；给了 `states`：只在满足状态条件时热（§6.1） |
 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)` | 这个方块是点着的炉灶（会烤上面的东西、站上去烫脚、炉灶站点认它），追加进 `StoveList`；方块要像农夫乐事的炉灶一样带方块实体。后面四个可选参数见 §6.3（能力 `stove_twins`） |
-| `ext.registerCompostable(物品名, 概率, aux=0)` | 这件物品能放进原版堆肥桶，概率是让桶升一层的百分数（大于 0、不超过 100），写进 `ComposterItemDict` |
+| `ext.registerCompostable(物品名, 概率, aux=0)` | 这件物品能放进原版堆肥桶，概率是让桶升一层的百分数（大于 0、不超过 100），写进 `ComposterItemDict`（随表同步，新的 arrisJei 的「堆肥」页里也列出） |
 | `ext.registerRemainder(物品名, 剩下的)` | 这件物品用掉以后剩下的容器（JE 的物品属性 `craftRemainder`：紫颂酱剩碗、奶瓶剩玻璃瓶），见 §6.4（能力 `remainders`） |
 | `ext.registerVillagerFood(物品名)` | 村民把它当吃的，照胡萝卜那一项进村民的 `minecraft:shareables`，见 §6.5（能力 `villager_food`） |
 | `ext.registerBeeFlower(方块名, 物品名=None)` | 蜜蜂把这种方块当花，照虞美人那一项进蜜蜂的四处（物品名给 `False` 只进找花的那一处），见 §6.6（能力 `bee_flowers`） |

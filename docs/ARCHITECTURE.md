@@ -361,13 +361,14 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 | `DishList`（按下标对应） | `interface` 追加一行或几行（写法同 `Shared/Data/Dishes.py`：`result` (物品名, aux)、`count`、`ingredients` 1 到 9 个 (物品名, aux)、`extras`、`keeps`；写坏的行整批拒绝，返回 False） | 摆盘菜的索引 `DishStation.rebuildIndex`（契约追加后服务端当场重建，客户端并表后重建）：托盘里哪些亮、层接不接得上、做成哪道、食谱书的页、工作台拦哪些菜 |
 | `OneSidedList` | 追加名字 | 客户端眼下没有地方读，照旧同步（下游在用这张契约表，两端一样）。服务端的煎法 `PanStation.isOneSided`（`ONE_SIDED` 就是这个列表）：煎锅 / 炉灶站点上只煎一面、不用翻。不管样子：蛋看 `PanStation.isCracked`（`PotSunk.CRACKED`，HoD 的 `cracked`），追加进来的照样画它自己、照染；也不管书上的秒数（`SkilletBook` / `StoveBook` 都写两面的时间，`StationBooks._cookPages`） |
 | `NotOnGrillList` | 追加名字 | `GrillStation.canGrill`（`NOT_ON_GRILL` 就是这个列表）：炉灶站点的烤架不收，托盘里不亮 |
+| `ComposterItemDict`（键 `(物品名, aux)`，2026-12-17 起同步） | 追加键；`ext.registerCompostable` | `Compat/Jei/Composting`：逐条交给新 arrisJei 的「堆肥」页（`addCompostable`），表同步并进新内容时再对一遍（删掉的键撤回）。堆肥本身还是只有服务端做 |
 
 契约之外也同步的两张（不在白名单里，`SyncTables.OUTSIDE_CONTRACT` 写着原因，2026-11-26）：热源的状态条件 `HeatSourceStateDict`（`{方块名: {状态名: 条件}}`，
 服务端登记的条件客户端也要知道）和它派生的 `HeatSourceAuxDict`（`{方块名: [满足条件的 aux]}`：只有服务端问得出方块状态，`Server/HeatAux` 照引擎的
 `GetBlockStatesFromAuxValue` 算，`TableSync._refresh` 每次算差异之前先让它跟上，所以条件和 aux 集合在同一版差异里到）；客户端读它们的是
 `HeatSources.heatsByAux`（`Client/Input._nearHeat`：手持煎锅身边有没有热源，见「厨锅 / 煎锅下面的热源」）。
 
-没有同步的（`SyncTables.NOT_SYNCED` 逐个写着原因，测试核对"白名单 = 同步的（除了契约之外那两张）+ 这里的"，新增变量时会红）：`ComposterItemDict`、`itemChangeBlockDict`、`shapedRecipeContainerDict`、`pieList`、
+没有同步的（`SyncTables.NOT_SYNCED` 逐个写着原因，测试核对"白名单 = 同步的（除了契约之外那两张）+ 这里的"，新增变量时会红）：`itemChangeBlockDict`、`shapedRecipeContainerDict`、`pieList`、
 `canClimbList`、`cabinetList`、`WildCropDict`、`cropsDict`、`negativeEffect`、`horseComponentsDict`、`wolfComponentsDict`（只有服务端读），`uiGuideBookPath / Screen`（字符串常量，契约没法往里追加）。
 联动契约之外的表（`BrothColors / FoodColors / ItemMasks`、`Remainders`……）下游本来就够不到，没有"追加"可同步：下游的菜用兜底汤色，没有刀口遮罩。
 

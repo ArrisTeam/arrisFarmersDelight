@@ -72,6 +72,7 @@ class Jei(object):
 
     def __init__(self, *flags):
         self.order, self.static, self.loaders, self.catalysts, self.ready, self.providers, self.info = [], {}, {}, {}, [], {}, []
+        self.compost = {}
         for flag in flags:
             setattr(self, flag, True)
 
@@ -186,6 +187,19 @@ class Jei(object):
         for item in items if isinstance(items, (tuple, list)) else (items,):
             self.addIngredientInfo([item], *texts)
         return True
+
+    @staticmethod
+    def _item(item):
+        return tuple(item[:2]) if isinstance(item, (tuple, list)) else item
+
+    def addCompostable(self, item, chance):
+        self._need("COMPOSTING_RECIPES")
+        self.compost[self._item(item)] = chance
+        return True
+
+    def removeCompostable(self, item):
+        self._need("COMPOSTING_RECIPES")
+        return self.compost.pop(self._item(item), None) is not None
 
     def whenItemListReady(self, callback):
         self._need("ITEM_LIST_READY")

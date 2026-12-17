@@ -241,6 +241,18 @@ def testHeatConditionsAndTheirAuxSetsReachTheClient():
     assert mine.HeatSourceAuxDict["minecraft:cauldron"] == [9, 10, 11, 12, 13, 14] and K.snapshot(server) == K.snapshot(client)
 
 
+def testCompostablesReachTheClient():
+    """堆肥表 2026-12-17 起也同步：下游 registerCompostable / 兼容入口追加的到了客户端，arrisJei 的「堆肥」页才列得出来（Compat/Jei/Composting）。"""
+    server, client, syncer = _pair()
+    server.load("Shared.Data.Farming").ComposterItemDict[("mymod:leaf", 1)] = 30
+    _sync(server, client, syncer)
+    assert _ops(syncer) == {"ComposterItemDict": 1}, _ops(syncer)
+    assert client.load("Shared.Data.Farming").ComposterItemDict[("mymod:leaf", 1)] == 30 and K.snapshot(server) == K.snapshot(client)
+    del server.load("Shared.Data.Farming").ComposterItemDict[("mymod:leaf", 1)]
+    _sync(server, client, syncer)
+    assert ("mymod:leaf", 1) not in client.load("Shared.Data.Farming").ComposterItemDict, "删掉的键也同步"
+
+
 def testASecondCuttingRecipeOfTheSameThingReachesTheClientAndItsRemovalToo():
     """同一样原料按工具分的第二条起的砧板配方（CuttingVariantDict，不在契约里）照常同步：新接口在服务端登记的第二条到了客户端，
     刀切的那条引用的是客户端自己的 knifeList；第二条删掉以后（键空了删掉）客户端也删。"""

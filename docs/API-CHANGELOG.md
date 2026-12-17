@@ -87,6 +87,9 @@
   按 U 打开整类，还照 JE 挂在内置的营火一类上；表同步并进新的炉灶时整份重登。旧版 arrisJei 没有这个口，农夫乐事拿"用途"顶（按它查用途给全部页）。
   下游不用再自己往这一类挂：新版上自己挂的会被农夫乐事整份换掉，旧版上挂的那份会被农夫乐事现算的盖过去（懒加载函数不缓存时，答了就不看静态登记的）。
   同一次起"烹饪""砧板""煎锅""炉灶""砧板摆盘"的页都是查的那一刻照现在的表和标签算：联机时表同步晚到的配方、标签口准备好以后才认得的下游标签都查得到。
+- **下游的堆肥物品进 JEI 的「堆肥」页**（客户端）：`ext.registerCompostable` / 兼容入口往 `ComposterItemDict` 追加的，在新的 arrisJei（能力标志
+  `COMPOSTING_RECIPES`）的「堆肥」页里列出（概率照登记的），和农夫乐事自己的一样；为此 `ComposterItemDict` 随表同步给客户端（以前只在服务端）。
+  写了 `netease:compostable` 的物品 arrisJei 自己读，不用登。旧版 arrisJei 没有这一页。
 - **名字末尾带空格的物品 / 方块 ID 原样收下**（和 `ext.crops` 同一条规则）：`registerKnife` / `registerHeatSource` / `registerStove` / `registerCompostable` /
   `registerRemainder` / `registerVillagerFood` 的名字、配方 JSON（含 Builder）的物品名、厨锅配方格子里的物品名，末尾的空格不再当写法不对，存的、配的都是原样
   （农夫暇事的 `"arris:tea_seeds "`、`"arris:green_tea_cookie "`：引擎就是带着空格注册的）。开头、中间有空格的照旧 `invalid_name` / `invalid_recipe`。

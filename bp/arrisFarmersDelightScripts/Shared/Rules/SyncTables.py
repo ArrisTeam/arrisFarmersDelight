@@ -9,7 +9,7 @@
 三种表：ITEMS 名字列表（只追加）、MAP 字典（键可以是 (物品名, aux) 元组；删掉的键也同步）、ROWS 按下标对应的列表（厨锅配方：书页的键就是下标，
 两端必须一一对上；删配方是打墓碑）。
 """
-from ..Data import Cooking, CookingPotRecipes, Cutting, Dishes, Food, Remainders
+from ..Data import Cooking, CookingPotRecipes, Cutting, Dishes, Farming, Food, Remainders
 from . import BoardStation, CookingPot, DishStation
 from .TableWire import Codec
 
@@ -30,6 +30,7 @@ TABLES = (
     ("DishList", ROWS, Dishes.DishList),                                    # 砧板摆盘的菜：托盘里哪些亮、层接不接得上、食谱书、悬着的成品
     ("OneSidedList", ITEMS, Cooking.OneSidedList),                          # 客户端眼下不读（蛋的样子看 PotSunk.CRACKED，书页的秒数照 JE 不看它）；照旧发：下游在用这张契约表，两端一样
     ("NotOnGrillList", ITEMS, Cooking.NotOnGrillList),                      # 炉灶站点：烤架不收的，托盘里不亮、放不上去
+    ("ComposterItemDict", MAP, Farming.ComposterItemDict),                  # 堆肥：客户端交给 arrisJei 的「堆肥」页（Compat/Jei/Composting）
     # 下面几张不在联动契约里（OUTSIDE_CONTRACT）：
     ("HeatSourceStateDict", MAP, Cooking.HeatSourceStateDict),              # 热源的状态条件：客户端据此知道哪些方块要按 aux 判（HeatSources.heatsByAux）
     ("HeatSourceAuxDict", MAP, Cooking.HeatSourceAuxDict),                  # 上一张派生的满足条件的 aux（服务端 Server/HeatAux 算）：手持煎锅"身边有没有热源"
@@ -63,7 +64,6 @@ HOLES = {"DishList": {"result": ("", 0), "count": 1, "ingredients": [], "extras"
 
 # 联动契约白名单（Api/LegacyModAttr.py）里没有同步的变量和原因：tests 核对"白名单 = 同步的 + 这里的"，新增变量时要在两处之一写明
 NOT_SYNCED = {
-    "ComposterItemDict": "只有服务端的堆肥逻辑读",
     "itemChangeBlockDict": "只有服务端的放置逻辑读（Server/ItemToBlock.py）",
     "shapedRecipeContainerDict": "只有服务端的合成剩余物读（Server/CraftReturns.py）",
     "pieList": "派的吃和切都在服务端；DishStation.isBlockResult 读它，但客户端不调（做成时的收尾由服务端算好随 assembled 事件发来）",
