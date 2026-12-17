@@ -11,11 +11,14 @@
 - 本包 min_engine_version 新于 1.19.22：有序配方的 key、熔炉配方的 input 写 count 整份作废；熔炉配方的 input / output 写
   count / data 也不生效（de99ed7 修过一次）。
 - pattern 超过 3x3 整份作废；key 里没用到的键无害，pattern 里没定义的字符当空格，容易写错，这里查严。
+- tags 里每个字符串都建一个标签桶，引擎不查认不认识（LOADING.md §3）：写错的、空串都是一个没有容器用的桶，配方白建一份，
+  所以只许写这种配方引擎真用的标签（ENGINE_TAGS）。
 本包的约定：文件名 arris_<名>.json 对应标识符 arris:<名>；配方里用到的 arris: 物品 / 方块必须在包里有定义；
 原版物品写现在的名字，不写扁平化以前靠附加值分的老名字（minecraft:wooden_slab 这种）。
 """
 from __future__ import print_function
 
+import json
 import os
 import re
 import subprocess
@@ -31,6 +34,13 @@ CraftReturns = fdtest.load("Shared.Data.CraftReturns").CraftReturns
 
 FURNACE_TAGS = ("furnace", "blast_furnace", "smoker", "campfire", "soul_campfire")
 ARRIS_ID = re.compile(r'"(arris:[a-z0-9_]+)"')
+# 每种配方引擎真用的标签（Strata 知识库 kb/engine/bp/08_recipes/types/shaped_shapeless.md §9、furnace.md、smithing.md）：
+# 有序 / 无序配方是工作台和背包、切石机、制图台，再加方块的自定义工作台标签（_customTableTags）；熔炉类五种炉子；锻造台；
+# deprecated 是原版用来停用同名旧配方的，没有容器用它
+CRAFTING_TAGS = ("crafting_table", "stonecutter", "cartography_table", "deprecated")
+ENGINE_TAGS = {"shaped": CRAFTING_TAGS, "shapeless": CRAFTING_TAGS, "furnace": FURNACE_TAGS + ("deprecated",),
+               "transform": ("smithing_table",)}
+TABLE_COMPONENTS = ("minecraft:crafting_table", "netease:block_crafting_table")
 
 
 def testFileNamesAndIdentifiersMatch():
@@ -68,6 +78,38 @@ def testShapedPatternsAndKeysAgree():
         assert 1 <= len(pattern) <= 3 and all(isinstance(row, str) and 1 <= len(row) <= 3 for row in pattern), name
         used = set("".join(pattern)) - {" "}
         assert used == set(key), "%s 的 pattern 用了 %s，key 定义了 %s" % (name, sorted(used), sorted(key))
+
+
+def _customTableTags():
+    """本包方块的自定义工作台标签（minecraft:crafting_table / netease:block_crafting_table 组件的 crafting_tags）：有序、无序配方也可以写。"""
+    found = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if key in TABLE_COMPONENTS and isinstance(inner, dict):
+                    found.update(inner.get("crafting_tags") or ())
+                walk(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+    for root, _dirs, files in os.walk(os.path.join(fdtest.BP, "netease_blocks")):
+        for name in files:
+            if name.endswith(".json"):
+                walk(json.loads(readText(os.path.join(root, name))))
+    return found
+
+
+def testTagsAreOnesTheEngineUses():
+    """tags 是不重复、不为空的字符串数组，每个都是这种配方引擎真用的标签：arris_rice.json 原来多写了一个空串（2026-12-17 改掉，全部配方里只有它）。"""
+    custom = _customTableTags()
+    for name, (kind, body) in loadRecipes().items():
+        tags = body.get("tags")
+        assert isinstance(tags, list) and tags, "%s：tags 要写成非空数组（空的引擎一份都不建）" % name
+        assert len(tags) == len(set(tags)), "%s 的 tags 有重复：%s" % (name, tags)
+        allowed = set(ENGINE_TAGS[kind]) | (custom if kind in ("shaped", "shapeless") else set())
+        unknown = [tag for tag in tags if tag not in allowed]
+        assert not unknown, "%s 是 %s 配方，tags 里的 %r 引擎不用" % (name, kind, unknown)
 
 
 def testFurnaceTagsAreFurnaces():
