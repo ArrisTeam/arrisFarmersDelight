@@ -3,9 +3,10 @@
 """JEI 的催化剂（Compat/Jei/Catalysts、JeiClient 的 _extras，Client/TableSync 并表以后叫的 SyncTables.watch）。
 
 JE 农夫乐事 JEIPlugin.java:72-77：厨锅 -> 烹饪，砧板 -> 砧板，炉灶、煎锅 -> 营火烹饪，有机肥 -> 分解；HoD 的砧板 -> 砧板摆盘。
-新的 arrisJei（RECIPE_CATALYSTS）上登正式的催化剂：这边的"煎锅""炉灶"两类各登各的，两样还挂到内置的营火 campfire 上；炉灶跟着 StoveList
-（下游登记的、熄着的孪生方块也算）整份换，表同步并进新炉灶、物品列表到了时再对一遍；各类的懒加载函数不再"按催化剂查用途给全部页"。
-旧版 arrisJei 上什么正式的口都不调，"按用途给全部页"照旧（那一半在 test_jei_station_pages.py）。
+新的 arrisJei（RECIPE_CATALYSTS）上登正式的催化剂：这边的"煎锅""炉灶"两类各登各的，两样还挂到内置的营火 campfire 上；栏里照 JE 只列玩家
+拿得到的物品——煎锅只登 arris:skillet_item（不登方块 arris:skillet），炉灶只登 StoveList 里点着的（下游登记的也算，熄着的孪生方块不登），
+跟着表整份换，表同步并进新炉灶、物品列表到了时再对一遍；各类的懒加载函数不再"按催化剂查用途给全部页"。
+旧版 arrisJei 上什么正式的口都不调，"按用途给全部页"照旧，煎锅两个名字、熄着的炉灶都算（另一半在 test_jei_station_pages.py）。
 """
 from __future__ import print_function
 
@@ -33,8 +34,8 @@ TableSync = fdtest.load("Client.TableSync")
 SyncTables = fdtest.load("Shared.Rules.SyncTables")
 Cooking = fdtest.load("Shared.Data.Cooking")
 NAMES = ("CookingPot", "CuttingBoard", "Skillet", "Stove", "Decomposition")
-STOVES = [("arris:stove", None), ("arris:stove_extinguish", None)]
-SKILLETS = [("arris:skillet_item", None), ("arris:skillet", None)]
+STOVES = [("arris:stove", None)]               # 栏里只有点着的
+SKILLETS = [("arris:skillet_item", None)]        # 栏里只有玩家拿的物品
 
 
 def _registered(*flags):
@@ -67,6 +68,8 @@ def testOnANewArrisJeiEachStationIsAFormalCatalyst():
     assert found["skillet"] == SKILLETS and found["stove"] == STOVES
     assert found["decomposition"] == [("arris:organic_compost_stage0", None)]
     assert found["campfire"] == [("minecraft:campfire", None)] + SKILLETS + STOVES, "照 JE 挂到营火上，原版的营火留着"
+    assert not [key for keys in found.values() for key in keys or () if key[0] in ("arris:skillet", "arris:stove_extinguish")], \
+        "放下的煎锅方块、熄着的炉灶不进栏"
     for name, item in (("cooking_pot", "arris:cooking_pot"), ("cutting_board", "arris:cutting_board"), ("skillet", "arris:skillet_item"),
                        ("stove", "arris:stove")):
         assert registry.ask(name, "input", item) == [], "新口上懒加载函数不再按催化剂给全部页：%s" % name
@@ -79,7 +82,9 @@ def testOnAnOldArrisJeiNothingFormalIsCalledAndTheUsesStandIn():
     assert Catalysts.register(registry) is False and Catalysts.refreshStoves(registry) is False
     assert registry.ask("cooking_pot", "input", "arris:cooking_pot") == CookingPot.livePages()
     assert registry.ask("cutting_board", "input", "arris:cutting_board") == CuttingBoard.pages()
-    assert registry.ask("stove", "input", "arris:stove_extinguish") == CookPages.records()
+    assert registry.ask("stove", "input", "arris:stove_extinguish") == CookPages.records(), "旧版：熄着的炉灶也给全部页"
+    assert registry.ask("skillet", "input", "arris:skillet") == CookPages.records() == registry.ask("skillet", "input", "arris:skillet_item"), \
+        "旧版：煎锅两个名字都给全部页"
 
 
 def testTheStovesFollowTheTableAndOnlyOursComeOffTheCampfire():
@@ -88,8 +93,9 @@ def testTheStovesFollowTheTableAndOnlyOursComeOffTheCampfire():
     Catalysts.register(registry)
     with _Stove():
         assert Catalysts.refreshStoves(registry)
-        assert registry.getRecipeCatalysts("stove") == STOVES + [("test:other_stove", None), ("test:other_stove_off", None)]
-        assert ("test:other_stove_off", None) in registry.getRecipeCatalysts("campfire")
+        assert registry.getRecipeCatalysts("stove") == STOVES + [("test:other_stove", None)], "下游的炉灶进栏，它熄着的那个不进"
+        assert ("test:other_stove", None) in registry.getRecipeCatalysts("campfire")
+        assert ("test:other_stove_off", None) not in registry.getRecipeCatalysts("campfire")
     Catalysts.refreshStoves(registry)
     assert registry.getRecipeCatalysts("stove") == STOVES
     assert registry.getRecipeCatalysts("campfire") == SKILLETS + STOVES, "表里没了的炉灶从营火上撤掉，煎锅不动"

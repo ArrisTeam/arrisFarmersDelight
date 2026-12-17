@@ -2,8 +2,8 @@
 """Skillet - JEI 的煎锅分类（客户端）
 
 JE 的 JEI 没有煎锅这一类，分类名是我们的键；配方页和炉灶的一样（CookPages：一组原料一页，三种蛋并成一页），秒数是煎锅的（JE 6 秒）。
-JE 的煎锅是营火烹饪的催化剂（JEIPlugin.registerRecipeCatalysts）：新的 arrisJei 上是正式的催化剂（Catalysts，"煎锅"和营火两类）；
-旧版没有这个口，按煎锅查用途由这里给这一类的全部页。拿在手里的物品和放下的方块都算。
+JE 的煎锅是营火烹饪的催化剂（JEIPlugin.registerRecipeCatalysts）：新的 arrisJei 上是正式的催化剂（Catalysts，"煎锅"和营火两类，栏里照 JE
+只列玩家拿的物品 arris:skillet_item）；旧版没有这个口，按煎锅查用途由这里给这一类的全部页，拿在手里的物品和放下的方块都算（Catalysts.SKILLET_USES）。
 """
 from . import Catalysts, CookPages
 from .Registry import GetJeiApiModule
@@ -27,7 +27,7 @@ def RegisterSkilletRecipes():
         "jei_farmers_delight.jeiSkilletAndStoveRecipe",
         55
     )
-    CookPages.register(registry, recipeTag, None if Catalysts.formal(registry) else (lambda name: name in Catalysts.SKILLET))
+    CookPages.register(registry, recipeTag, None if Catalysts.formal(registry) else (lambda name: name in Catalysts.SKILLET_USES))
 
 
 class SkilletRecipe(CookPages.CookRecipe):

@@ -17,13 +17,15 @@ mcdk_test_jei_pages()（进世界 10 秒以后调：表同步、标签的引擎�
   催化剂和"交出全部配方"）、want（照农夫乐事现在的表数出来该有几页，不经 Compat/Jei 的查法）、uses（在这一类的每个催化剂上按 U 有几页：新版是
   登了这个催化剂时这一类全部配方的条数（getRecipeCatalysts、getAllRecipes），旧版是按它查用途几页）、notOpening（按 U 打不开这一类的催化剂：新版是
   没登上的，旧版是 getAllRecipeByInput 里没有这一类的）、lostByResult（按成品查不到自己那一页的，最多列 10 个）。催化剂（JE 的
-  JEIPlugin.registerRecipeCatalysts，HoD 的砧板 -> 砧板摆盘）：厨锅；砧板；煎锅的物品和方块；炉灶是 StoveList 里的和熄着的（下游登记的也算）；有机肥；
-- campfire：新版上营火（arrisJei 内置）那一类的催化剂里有没有煎锅两个名字和全部炉灶（missing 列没挂上的）；
+  JEIPlugin.registerRecipeCatalysts，HoD 的砧板 -> 砧板摆盘；新版的栏里照 JE 只列玩家拿得到的物品）：厨锅；砧板；煎锅的物品 arris:skillet_item；
+  炉灶是 StoveList 里点着的（下游登记的也算）；有机肥。旧版按用途近似时，放下的煎锅方块 arris:skillet、熄着的炉灶也算，也照查；
+- campfire：新版上营火（arrisJei 内置）那一类的催化剂里有没有煎锅的物品和全部点着的炉灶（missing 列没挂上的）；
+- hidden：新版上放下的煎锅方块、熄着的炉灶不该出现在哪一类的催化剂栏里（shown 列出现了的）；
 - eggs：按煎蛋查来源，煎锅那一类 1 页；炉灶那一类炉灶站点在时 0 页（烤架不收蛋），不在时 1 页（照 JE）；
 - info：新版（INGREDIENT_INFO）上 C-316 的 16 页说明，每件物品按来源查得到「信息」页（missing 列查不到的）；
 - compost：新版（COMPOSTING_RECIPES）上堆肥表的每一条，按用途查「堆肥」页概率对得上（wrong 列对不上的，最多 10 个）；
 - assemblyShown：砧板摆盘登记了没有，要和"联动上、砧板站点开着"一致；另报 linked、stoveStation、tagsReady、tagGeneration、itemListReady。
-ok：上面全对（旧版 arrisJei 上 campfire / info / compost 报 available False，不算进去）。没装 arrisJei 时 installed 是 False、ok 是 True。
+ok：上面全对（旧版 arrisJei 上 campfire / hidden / info / compost 报 available False，不算进去）。没装 arrisJei 时 installed 是 False、ok 是 True。
 mcdk_test_jei_open(name, recipeType=None)：照在 name 上按 U 那样打开它的用途界面（openJeiItemRecipeUI，下一帧才推界面），报开没开；
 截图看完按 Esc 关（后台游戏：mc_input 发 esc，直到 clientApi.GetTopUI() 是 hud_screen）。
     return T.mcdk_test_jei_pages()
@@ -42,8 +44,9 @@ PLACEABLE = "§8§o可放置"
 TYPES = ("cooking_pot", "cutting_board", "skillet", "stove", "decomposition")
 ASSEMBLY = "board_assembly"
 # JE 的催化剂（JEIPlugin.java:72-77；HoD 的 HandsOnJeiPlugin.java:43-44）：炉灶那一类的在 _catalysts 里现算
-CATALYSTS = {"cooking_pot": ("arris:cooking_pot",), "cutting_board": ("arris:cutting_board",), "skillet": ("arris:skillet_item", "arris:skillet"),
+CATALYSTS = {"cooking_pot": ("arris:cooking_pot",), "cutting_board": ("arris:cutting_board",), "skillet": ("arris:skillet_item",),
              "decomposition": ("arris:organic_compost_stage0",), ASSEMBLY: ("arris:cutting_board",)}
+SKILLET_BLOCK = "arris:skillet"     # 放下的煎锅方块：旧版按用途近似时也算，新版的栏里不列（照 JE 只列玩家拿得到的物品）
 FRIED_EGG = "arris:fried_egg"
 ITEMS = ("arris:apple_pie_item", "arris:sweet_berry_cheesecake_item", "arris:chocolate_pie_item",
          "arris:roast_chicken_block_stage0", "arris:stuffed_pumpkin_block_stage0", "arris:honey_glazed_ham_block_stage0",
@@ -90,10 +93,12 @@ def _formal(registry):
     return bool(getattr(registry, "RECIPE_CATALYSTS", False) and getattr(registry, "ALL_RECIPES", False))
 
 
-def _catalysts():
-    """{类名: 催化剂物品名}：炉灶是 StoveList 里点着的和它们熄着的孪生方块（现读，下游登记的也在）。"""
-    stoves = tuple(StoveList) + tuple(StoveUnlitDict[lit] for lit in StoveList if lit in StoveUnlitDict)
-    return dict(CATALYSTS, stove=stoves)
+def _catalysts(formal):
+    """{类名: 催化剂物品名}：炉灶是 StoveList 里点着的（现读，下游登记的也在）。旧版按用途近似时煎锅的方块、熄着的孪生方块也算。"""
+    if formal:
+        return dict(CATALYSTS, stove=tuple(StoveList))
+    unlit = tuple(StoveUnlitDict[lit] for lit in StoveList if lit in StoveUnlitDict)
+    return dict(CATALYSTS, skillet=CATALYSTS["skillet"] + (SKILLET_BLOCK,), stove=tuple(StoveList) + unlit)
 
 
 def _expected():
@@ -141,12 +146,22 @@ def _category(registry, recipeType, want, catalysts):
 
 
 def _campfire(registry, stoves):
-    """新版：营火那一类挂没挂上煎锅两个名字和全部炉灶。"""
+    """新版：营火那一类挂没挂上煎锅的物品和全部点着的炉灶。"""
     if not getattr(registry, "RECIPE_CATALYSTS", False):
         return {"available": False, "ok": True}
     hung = registry.getRecipeCatalysts("campfire") or []
     missing = [name for name in CATALYSTS["skillet"] + tuple(stoves) if (name, None) not in hung]
     return {"available": True, "missing": missing, "ok": not missing}
+
+
+def _hidden(registry):
+    """新版：放下的煎锅方块、熄着的炉灶不在哪一类的催化剂栏里。"""
+    if not getattr(registry, "RECIPE_CATALYSTS", False):
+        return {"available": False, "ok": True}
+    names = (SKILLET_BLOCK,) + tuple(StoveUnlitDict.values())
+    shown = sorted(set(key[0] for recipeType in TYPES + (ASSEMBLY, "campfire") for key in registry.getRecipeCatalysts(recipeType) or ()
+                       if key[0] in names))
+    return {"available": True, "shown": shown, "ok": not shown}
 
 
 def _info(registry):
@@ -177,12 +192,12 @@ def mcdk_test_jei_pages():
     if not registry:
         return {"case": "jei_pages", "ok": True, "installed": False}
     assembly = HandsOnMode.linked() and Options.cuttingBoard()
-    want, catalysts = _expected(), _catalysts()
+    want, catalysts = _expected(), _catalysts(_formal(registry))
     found = dict((name, _category(registry, name, want[name], catalysts[name])) for name in TYPES + ((ASSEMBLY,) if assembly else ()))
     eggs = dict((name, len(registry.getRecipeByResult(name, (FRIED_EGG, 0)) or ())) for name in ("skillet", "stove"))
     eggsOk = eggs["skillet"] == 1 and eggs["stove"] == (0 if Options.stove() else 1)
     shown = registry.getRecipeType(ASSEMBLY) is not None
-    extras = {"campfire": _campfire(registry, catalysts["stove"]), "info": _info(registry), "compost": _compost(registry)}
+    extras = {"campfire": _campfire(registry, catalysts["stove"]), "hidden": _hidden(registry), "info": _info(registry), "compost": _compost(registry)}
     ready = registry.isItemListReady() if getattr(registry, "ITEM_LIST_READY", False) else None
     result = {"case": "jei_pages", "installed": True, "linked": HandsOnMode.linked(), "stoveStation": Options.stove(),
               "tagsReady": ItemTags.ready(), "tagGeneration": ItemTags.generation(), "itemListReady": ready, "categories": found, "eggs": eggs,

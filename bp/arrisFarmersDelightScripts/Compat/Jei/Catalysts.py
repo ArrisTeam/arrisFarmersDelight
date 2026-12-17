@@ -4,16 +4,19 @@
 JE 农夫乐事 JEIPlugin.java:72-77：厨锅 -> 烹饪，砧板 -> 砧板，炉灶、煎锅 -> 营火烹饪，有机肥 -> 分解；HoD 的 HandsOnJeiPlugin.java:43-44：
 砧板 -> 砧板摆盘（BoardAssembly 登那一类时自己登）。这边的营火烹饪分成了"煎锅""炉灶"两类，炉灶、煎锅另照 JE 挂到 arrisJei 内置的营火（campfire）上。
 新的 arrisJei（能力标志 RECIPE_CATALYSTS）：配方页左边列出催化剂，对催化剂查用途（U）时并进这一类的全部配方（各类登的 SetAllRecipes 现给）。
-煎锅两个名字都算：玩家拿的物品、放下的方块。炉灶是活的：StoveList 里点着的（下游 registerStove / 兼容入口追加的也算）各自跟着熄着的孪生方块，
-"炉灶"一类用 setRecipeCatalysts 整份换；营火那一类只增删我们挂过的炉灶（setRecipeCatalysts 会连营火、灵魂营火这些原版的一起换掉）。
+催化剂栏照 JE 只列玩家拿得到的物品（JE 的 JEIPlugin 只登物品；2026-12-17 定的）：煎锅只登玩家拿的物品 arris:skillet_item，不登放下的方块
+arris:skillet；炉灶只登 StoveList 里点着的（下游 registerStove / 兼容入口追加的也算），不登熄着的孪生方块。炉灶是活的："炉灶"一类用
+setRecipeCatalysts 整份换；营火那一类只增删我们挂过的炉灶（setRecipeCatalysts 会连营火、灵魂营火这些原版的一起换掉）。
 表同步并进新的炉灶、物品列表到了的时候 JeiClient 再叫 refreshStoves 对一遍（单人游戏两端共用一份表，没有表同步）。
-旧的 arrisJei 没有这个口：这里什么都不做，各类的懒加载函数照旧"按催化剂查用途给全部页"（各类登记时看 formal）。
+旧的 arrisJei 没有这个口：这里什么都不做，各类的懒加载函数照旧"按催化剂查用途给全部页"（各类登记时看 formal）；那条路在栏里看不见，
+煎锅两个名字（SKILLET_USES）、熄着的炉灶（GrillBlocks.isGrill）都照旧给全部页。
 """
-from ...Shared.Data.Cooking import StoveList, StoveUnlitDict
+from ...Shared.Data.Cooking import StoveList
 
 POT = ("arris:cooking_pot",)
 BOARD = ("arris:cutting_board",)
-SKILLET = ("arris:skillet_item", "arris:skillet")       # 玩家拿的物品、放下的方块
+SKILLET = ("arris:skillet_item",)                       # 催化剂栏里的：玩家拿的物品
+SKILLET_USES = SKILLET + ("arris:skillet",)              # 旧版 arrisJei 按用途近似的：再加放下的方块
 COMPOST = ("arris:organic_compost_stage0",)
 STOVE, CAMPFIRE = "stove", "campfire"                    # "炉灶"一类；arrisJei 内置的营火烹饪
 FIXED = (("cooking_pot", POT), ("cutting_board", BOARD), ("skillet", SKILLET), (CAMPFIRE, SKILLET), ("decomposition", COMPOST))
@@ -26,12 +29,11 @@ def formal(registry):
 
 
 def stoves():
-    """现在算炉灶的物品：StoveList 里点着的，各自跟着熄着的孪生方块（查的那一刻现读）。"""
+    """催化剂栏里的炉灶：StoveList 里点着的（查的那一刻现读，下游登记的也在），熄着的孪生方块不算。"""
     found = []
-    for lit in StoveList:
-        for name in (lit, StoveUnlitDict.get(lit)):
-            if name and name not in found:
-                found.append(name)
+    for name in StoveList:
+        if name and name not in found:
+            found.append(name)
     return found
 
 

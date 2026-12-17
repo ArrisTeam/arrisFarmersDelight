@@ -78,9 +78,12 @@ def testTheSelfTestPassesOnAnOldAndOnANewArrisJei():
         assert sorted(result["categories"]) == sorted(Test.TYPES) and result["assemblyShown"] is False
         assert result["eggs"] == {"skillet": 1, "stove": 1}, "没有炉灶站点：照 JE 两类都有蛋"
         stove = result["categories"]["stove"]
-        assert sorted(stove["uses"]) == ["arris:stove", "arris:stove_extinguish"] and set(stove["uses"].values()) == {stove["want"]}
+        shown = ["arris:stove"] if flags else ["arris:stove", "arris:stove_extinguish"]     # 新版的栏里只有点着的；旧版按用途近似时熄着的也算
+        assert sorted(stove["uses"]) == shown and set(stove["uses"].values()) == {stove["want"]}
+        skillet = result["categories"]["skillet"]["uses"]
+        assert sorted(skillet) == (["arris:skillet_item"] if flags else ["arris:skillet", "arris:skillet_item"])
         assert all(row["formal"] is bool(flags) for row in result["categories"].values())
-        for name in ("campfire", "info", "compost"):
+        for name in ("campfire", "hidden", "info", "compost"):
             assert result[name]["available"] is bool(flags) and result[name]["ok"], (name, result[name])
     assert result["info"]["items"] == 25 and result["compost"]["entries"] == len(Farming.ComposterItemDict) and result["itemListReady"] is True
 
@@ -109,10 +112,16 @@ def testAWrongRegistrationIsReported():
     stove = Test.mcdk_test_jei_pages()["categories"]["stove"]
     assert not stove["ok"] and stove["uses"]["arris:stove"] == 0 and "arris:stove" in stove["notOpening"]
     registry = _registered(*NEW)
-    registry.unregisterRecipeCatalyst("arris:stove_extinguish")
+    registry.unregisterRecipeCatalyst("arris:stove")
     result = Test.mcdk_test_jei_pages()
-    assert not result["ok"] and result["categories"]["stove"]["notOpening"] == ["arris:stove_extinguish"]
-    assert result["campfire"]["missing"] == ["arris:stove_extinguish"]
+    assert not result["ok"] and result["categories"]["stove"]["notOpening"] == ["arris:stove"]
+    assert result["campfire"]["missing"] == ["arris:stove"]
+    registry = _registered(*NEW)
+    registry.registerRecipeCatalyst("arris:skillet", "skillet")
+    registry.registerRecipeCatalyst("arris:stove_extinguish", "campfire")
+    result = Test.mcdk_test_jei_pages()
+    assert not result["ok"] and result["hidden"]["shown"] == ["arris:skillet", "arris:stove_extinguish"], "放下的煎锅、熄着的炉灶进了栏"
+    assert result["categories"]["skillet"]["ok"] and result["campfire"]["ok"], "只有 hidden 那一样不对"
     registry = _registered(*NEW)
     registry.info = [entry for entry in registry.info if "arris:straw" not in entry[0]]
     registry.compost[("arris:straw", 0)] = 99

@@ -2,9 +2,9 @@
 """Stove - JEI 的炉灶分类（客户端）
 
 JE 的 JEI 没有炉灶这一类，分类名是我们的键；配方页和煎锅的一样（CookPages：一组原料一页，三种蛋并成一页），秒数是炉灶的（JE 按营火配方 30 秒）。
-JE 的炉灶是营火烹饪的催化剂（JEIPlugin.registerRecipeCatalysts）：新的 arrisJei 上是正式的催化剂（Catalysts，"炉灶"和营火两类，表同步并进新炉灶时再换）；
-旧版没有这个口，按炉灶查用途由这里给这一类的全部页。算炉灶的是 StoveList 里点着的（下游 registerStove / 兼容入口追加的也算）和它们熄着的孪生方块
-（Shared/Rules/GrillBlocks.isGrill），查的那一刻现读。
+JE 的炉灶是营火烹饪的催化剂（JEIPlugin.registerRecipeCatalysts）：新的 arrisJei 上是正式的催化剂（Catalysts，"炉灶"和营火两类，栏里照 JE 只列
+StoveList 里点着的炉灶，下游登记的也算，表同步并进新炉灶时再换）；旧版没有这个口，按炉灶查用途由这里给这一类的全部页，算的是 StoveList 里点着的
+和它们熄着的孪生方块（Shared/Rules/GrillBlocks.isGrill），查的那一刻现读。
 蛋那一页（grills）：炉灶站点在的时候（联动上、HoD 配置里炉灶站点开着）烤架不收蛋（HoD 的 NOT_ON_GRILL），这一类不列，和站点的书一样；
 没有站点时农夫乐事自己的右键照 JE 收蛋（JE 的炉灶是营火烹饪的催化剂，煎蛋那条营火配方就在那一类里），留着。
 """
