@@ -84,7 +84,7 @@ READS = {
     "farmersdelight:compost_activators": "有机肥堆沤的概率（Server/OrganicCompost）",
     "farmersdelight:unaffected_by_rich_soil": "沃土 / 沃土耕地催不催熟上面的植物（Server/BoneMeal.BoostPlant）",
     "farmersdelight:mushroom_colony_growable_on": "蘑菇菌落长不长（Server/MushroomColony）",
-    "farmersdelight:planted_from_below": "沃土 / 沃土耕地催熟时上面的不催、下面的催（Server/RichSoil._tryBoost；能催的只有洞穴藤蔓：结上发光浆果）",
+    "farmersdelight:planted_from_below": "沃土 / 沃土耕地催熟时上面的不催、下面的催（Server/RichSoil._tryBoost；洞穴藤蔓结上发光浆果；别的模组登记进来的，问它登记进 ext.crops 的处理者的 boneMeal，Server/RichSoil._boostHanging）",
     "farmersdelight:drops_cake_slice": "拿刀右键切蛋糕（Server/KnifeSlicing.cutsLikeACake）",
     "farmersdelight:ropes": "番茄藤往上爬、骨粉催熟番茄时看上面是不是绳子（Shared/Rules/CropTick.canClimb）",
     "farmersdelight:mineable/knife": "五把刀的挖掘速度（bp/items 里物品 JSON 的 minecraft:digger 用 q.any_tag 认它，不是脚本读）",
