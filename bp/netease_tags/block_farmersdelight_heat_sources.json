@@ -5,6 +5,11 @@
     "minecraft:magma",
     "minecraft:cauldron",
     "arris:stove",
-    "#farmersdelight:tray_heat_sources"
+    "minecraft:lava",
+    "minecraft:flowing_lava",
+    "minecraft:campfire",
+    "minecraft:soul_campfire",
+    "minecraft:fire",
+    "minecraft:soul_fire"
   ]
 }

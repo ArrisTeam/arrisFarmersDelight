@@ -57,6 +57,7 @@ JE 农夫乐事自己定义的标签照 JE 的名字登记成 `farmersdelight:` 
 - 农夫乐事的文件照 JE 的标签文件写 `#`：JE 用 `#` 引了别的标签、那个标签这边也登记的地方，这边也引。比如 `common:vegetable` 写的是
   `#common:beetroot`、`#common:carrot`、`#common:onion`、`#common:potato`、`#common:tomato`，你把番茄登记进 `common:tomato`，它也就算蔬菜、
   算作物，和 JE 一样（3.10 实机：别的包登记进 `common:tomato` 的番茄，反查 `common:vegetable`、作物标签都有它；量的时候作物标签用的还是复数名，现在是 `common:crop`）。
+  例外只有一处：`farmersdelight:heat_sources` 不引 `farmersdelight:tray_heat_sources`，托盘的那几样逐个写（见「热源方块」）。
   下面词表"农夫乐事登记的"一列照文件列（含 `#`）。
 - 你自己的物品也可以继续在物品 JSON 的 `minecraft:tags` 里写标签，引擎两种写法都认；原版物品只能用 `netease_tags`。
 
@@ -98,6 +99,17 @@ JE 的这个标签里还有熔岩炼药锅（`minecraft:lava_cauldron`）。基�
 
 手持煎锅"身边有没有热源"只看方块，不看点没点着（和 JE 一样）；写了状态条件的照样按条件判。
 `linkage.md` 里往 `CanProvideHeatBlockList` 追加名字的办法照旧有效。
+
+**画托盘和加热是两回事**，各看各的标签（和 JE 一样）：锅、煎锅正下方是 `farmersdelight:tray_heat_sources` 里的方块就画托盘（JE 的 `CookingPotBlock.getTrayState`、
+`SkilletBlock`），热不热只看上面说的 `farmersdelight:heat_sources`（再加传热方块那一条）。JE 的 `heat_sources` 用 `#` 引着 `tray_heat_sources`，
+熄着的火盆这种方块在 `tray_heat_sources` 里、`LIT` 为假，靠点燃状态才"画托盘、不热"；基岩版熄着的多半是另一个方块、没有点燃状态，引了就也成了热源。
+所以农夫乐事的 `heat_sources` 不引 `tray_heat_sources`，托盘的那几样（熔岩、营火、火）逐个写进去（2026-12-17 起）：农夫乐事自己的方块照旧又画托盘又热，
+**只登记进 `tray_heat_sources` 的方块画托盘、不加热**（手持煎锅身边也不算）。又要画托盘又要热的（点着的火盆）两个标签都登记；熄着的那个方块只登记进 `tray_heat_sources`。
+
+```text
+netease_tags/mymod_block_tray_heat_sources.json   {"type": "block", "identifier": "farmersdelight:tray_heat_sources", "items": ["mymod:brazier", "mymod:brazier_extinguish"]}
+netease_tags/mymod_block_heat_sources.json        {"type": "block", "identifier": "farmersdelight:heat_sources", "items": ["mymod:brazier"]}
+```
 
 ### 能煎烤什么
 
@@ -268,8 +280,10 @@ JE 森罗另外还认农夫乐事的东西，网易版要森罗那边改（农�
 ## JE 农夫乐事自己的标签（farmersdelight:）
 
 JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersdelight:<路径>`。成员照 JE 的标签文件换成这边的名字；JE 用 `#` 引的标签这边也登记的
-照写 `#`（`farmersdelight:heat_sources` 引 `#farmersdelight:tray_heat_sources`；方块标签里的 `#` 引擎也展开，3.10 实机：反查 `heat_sources`
-是炉灶、营火、灵魂营火、火、灵魂火、熔岩、流动的熔岩、岩浆块 8 个——这是加炼药锅之前量的，加了以后没反查过——营火按方块问同时带 `heat_sources` 和 `tray_heat_sources`），引的是这边没有的（`#minecraft:campfires`、`#minecraft:tall_flowers`……）展开写成员；只写农夫乐事自己的和原版的东西，JE 里别的模组的可选成员不写（`heat_conductors` 里机械动力的溜槽由机械动力自己登记）。
+照写 `#`（`compost_activators` 引 `#farmersdelight:mushroom_colonies`……；方块标签里的 `#` 引擎也展开，3.10 实机：那时 `heat_sources` 还引着
+`#farmersdelight:tray_heat_sources`，反查 `heat_sources` 是炉灶、营火、灵魂营火、火、灵魂火、熔岩、流动的熔岩、岩浆块 8 个，营火按方块问同时带 `heat_sources` 和 `tray_heat_sources`），
+引的是这边没有的（`#minecraft:campfires`、`#minecraft:tall_flowers`……）展开写成员；只写农夫乐事自己的和原版的东西，JE 里别的模组的可选成员不写（`heat_conductors` 里机械动力的溜槽由机械动力自己登记）。
+例外是 `heat_sources`：JE 用 `#` 引 `tray_heat_sources`，这边 2026-12-17 起把托盘的那几样逐个写，成员和原来一样，只是别的模组只登记进 `tray_heat_sources` 的方块不再跟着变成热源（见「热源方块」最后一段）。
 
 农夫乐事用的方块标签有九个（另有六个分类的方块标签，农夫乐事不读，见下面）。除了 `mineable/knife`，农夫乐事读它们的地方都是"原来的名单 ∪ 标签"：名单原样留着，不在名单里、带了标签的方块也算。
 热源的名单 `CanProvideHeatBlockList` 在 `linkage.md` 的接口里，另外七张不在，别的模组要加进来就用标签。
@@ -281,7 +295,7 @@ JE 农夫乐事自己定义的标签，这边照 JE 的名字登记成 `farmersd
 | --- | --- | --- |
 | `farmersdelight:heat_sources` | 放在它上面的厨锅、煎锅会热（有点燃状态的要点着；写了状态条件的按条件，见上一节） | 岩浆块、炼药锅（盛着熔岩时：JE 的熔岩炼药锅）、炉灶、熔岩、营火、火 |
 | `farmersdelight:heat_conductors` | 厨锅、煎锅下面是它时，再看它下面一格是不是热源 | 漏斗 |
-| `farmersdelight:tray_heat_sources` | 放在它上面的厨锅、煎锅画托盘 | 熔岩、营火、火 |
+| `farmersdelight:tray_heat_sources` | 放在它上面的厨锅、煎锅画托盘（只画托盘、不加热：要热另登记进 `heat_sources`） | 熔岩、营火、火 |
 | `farmersdelight:compost_activators` | 有机肥周围 3×3×3 里每有一个，有机肥变成沃土就快一点 | 蘑菇、灰化土、菌丝、有机肥、沃土、沃土耕地、蘑菇菌落 |
 | `farmersdelight:unaffected_by_rich_soil` | 长在沃土、沃土耕地上也不被催熟 | 草方块、草、蕨、高花、野生作物、蘑菇菌落等 |
 | `farmersdelight:mushroom_colony_growable_on` | 蘑菇菌落在它上面才会长 | 沃土 |
@@ -384,9 +398,9 @@ JE 另外几个方块标签这边没有登记：
 | `farmersdelight:cabinets` | 物品 | 橱柜 | `farmersdelight:cabinets` | `farmersdelight:cabinets` | `#farmersdelight:cabinets/wooden` | — |
 | `farmersdelight:cabinets/wooden` | 物品 | 木头的橱柜 | `farmersdelight:cabinets/wooden` | `farmersdelight:cabinets/wooden` | `arris:oak_cabinet`、`arris:spruce_cabinet`、`arris:birch_cabinet`、`arris:jungle_cabinet`、`arris:acacia_cabinet`、`arris:dark_oak_cabinet`、`arris:mangrove_cabinet`、`arris:cherry_cabinet`、`arris:bamboo_cabinet`、`arris:crimson_cabinet`、`arris:warped_cabinet` | — |
 | `farmersdelight:serving_containers` | 物品 | 盛饭菜的容器（碗、玻璃瓶、桶） | `farmersdelight:serving_containers` | `farmersdelight:serving_containers` | `minecraft:bowl`、`minecraft:glass_bottle`、`minecraft:bucket` | — |
-| `farmersdelight:heat_sources` | 方块 | 热源：给上面的锅 / 煎锅加热（有点燃状态的要点着；炼药锅要盛着熔岩） | `farmersdelight:heat_sources` | `farmersdelight:heat_sources` | `minecraft:magma`、`minecraft:cauldron`、`arris:stove`、`#farmersdelight:tray_heat_sources` | 热源（Shared/Rules/HeatSources；锅底下的有点燃状态要点着，手持煎锅身边的不看；写了状态条件的——炼药锅——处处按条件判，Shared/Data/Cooking.HeatSourceStateDict） |
+| `farmersdelight:heat_sources` | 方块 | 热源：给上面的锅 / 煎锅加热（有点燃状态的要点着；炼药锅要盛着熔岩；只在 tray_heat_sources 里的方块不算） | `farmersdelight:heat_sources` | `farmersdelight:heat_sources` | `minecraft:magma`、`minecraft:cauldron`、`arris:stove`、`minecraft:lava`、`minecraft:flowing_lava`、`minecraft:campfire`、`minecraft:soul_campfire`、`minecraft:fire`、`minecraft:soul_fire` | 热源（Shared/Rules/HeatSources；锅底下的有点燃状态要点着，手持煎锅身边的不看；写了状态条件的——炼药锅——处处按条件判，Shared/Data/Cooking.HeatSourceStateDict） |
 | `farmersdelight:heat_conductors` | 方块 | 把热传给上面一格的方块 | `farmersdelight:heat_conductors` | `farmersdelight:heat_conductors` | `minecraft:hopper` | 锅 / 煎锅下面是它时看再下面一格（HeatSources.conducts） |
-| `farmersdelight:tray_heat_sources` | 方块 | 锅 / 煎锅放在上面要画托盘的方块 | `farmersdelight:tray_heat_sources` | `farmersdelight:tray_heat_sources` | `minecraft:lava`、`minecraft:flowing_lava`、`minecraft:campfire`、`minecraft:soul_campfire`、`minecraft:fire`、`minecraft:soul_fire` | 锅 / 煎锅画不画托盘（Server/Helpers/Heat.RefreshHeat） |
+| `farmersdelight:tray_heat_sources` | 方块 | 锅 / 煎锅放在上面要画托盘的方块（只画托盘、不加热：要热另登记进 heat_sources） | `farmersdelight:tray_heat_sources` | `farmersdelight:tray_heat_sources` | `minecraft:lava`、`minecraft:flowing_lava`、`minecraft:campfire`、`minecraft:soul_campfire`、`minecraft:fire`、`minecraft:soul_fire` | 锅 / 煎锅画不画托盘（Server/Helpers/Heat.RefreshHeat；热不热不看它） |
 | `farmersdelight:compost_activators` | 方块 | 有机肥周围的催化剂 | `farmersdelight:compost_activators` | `farmersdelight:compost_activators` | `minecraft:brown_mushroom`、`minecraft:red_mushroom`、`minecraft:podzol`、`minecraft:mycelium`、`arris:organic_compost_stage0`、`arris:organic_compost_stage1`、`arris:organic_compost_stage2`、`arris:organic_compost_stage3`、`arris:rich_soil`、`arris:rich_soil_farmland`、`arris:rich_soil_farmland_moist`、`#farmersdelight:mushroom_colonies` | 有机肥堆沤的概率（Server/OrganicCompost） |
 | `farmersdelight:unaffected_by_rich_soil` | 方块 | 沃土不催熟的植物 | `farmersdelight:unaffected_by_rich_soil` | `farmersdelight:unaffected_by_rich_soil` | `minecraft:grass_block`、`minecraft:moss_block`、`minecraft:crimson_nylium`、`minecraft:warped_nylium`、`minecraft:short_grass`、`minecraft:tall_grass`、`minecraft:fern`、`minecraft:large_fern`、`minecraft:twisting_vines`、`minecraft:big_dripleaf`、`minecraft:pink_petals`、`minecraft:sunflower`、`minecraft:lilac`、`minecraft:rose_bush`、`minecraft:peony`、`minecraft:pitcher_plant`、`arris:sandy_shrub`、`arris:brown_mushroom_colony`、`arris:red_mushroom_colony`、`#farmersdelight:wild_crops` | 沃土 / 沃土耕地催不催熟上面的植物（Server/BoneMeal.BoostPlant） |
 | `farmersdelight:mushroom_colony_growable_on` | 方块 | 蘑菇菌落在它上面才长 | `farmersdelight:mushroom_colony_growable_on` | `farmersdelight:mushroom_colony_growable_on` | `arris:rich_soil` | 蘑菇菌落长不长（Server/MushroomColony） |

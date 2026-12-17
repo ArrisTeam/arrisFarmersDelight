@@ -818,6 +818,13 @@ JE 的厨锅和煎锅都是 `HeatableBlockEntity`（FD 的 `isHeated`，java:15-
 厨锅挂着吊把手时下面是什么都不画托盘（见"厨锅的支架"）。
 这边（`Server/Helpers/Heat.py`，厨锅和煎锅经典 / 站点共用，`RefreshHeat` 把结果存进方块实体数据 `heatEnable`，站点和世界外观都读那份存着的）：
 
+- **托盘和热各看各的标签**（2026-12-17 起；下界乐事做火盆时查到）：托盘是 `ShelfBlockSet` ∪ `tray_heat_sources`，热是下面几条（`HeatSources.heats`），
+  热的规则里不看托盘标签。JE 的 `heat_sources` 用 `#` 引 `tray_heat_sources`，熄着的火盆（在托盘标签里、`LIT` 为假）靠 `LIT` 才"画托盘、不热"；
+  基岩版熄着的是另一个方块、没有点燃状态，原来照 JE 写的 `#` 让它也成了热源。现在农夫乐事的 `heat_sources` 文件不引 `#farmersdelight:tray_heat_sources`，
+  托盘那几样（熔岩、流动的熔岩、营火、灵魂营火、火、灵魂火）逐个写进去（`Shared/Data/Tags.BLOCK_TAG_FILES`，展开后的成员和原来一样）：
+  农夫乐事自己的方块不变，别的模组只登记进 `tray_heat_sources` 的方块画托盘、不加热，要热的两个都登记。
+  `tests/test_heat_tags.py` 的口照引擎的样子读行为包里真的 `netease_tags` 文件（同名合并、`#` 展开），谁把 `#` 加回去就红；`tests/test_netease_tags.py`
+  照 JE 查 `#` 的那一条把这一对列成有意展开的（`WRITTEN_OUT`）。
 - 热源表还是对外联动契约的 `CanProvideHeatBlockList`（一个字没改：岩浆块是 `minecraft:magma`，营火看 `extinguished` 状态，点着的 `arris:stove` 在表里、熄着的孪生方块不在）；
   传热方块表 `HeatConductorList`（`Shared/Data/Cooking.py`，只有 `minecraft:hopper`）是新的，不在联动白名单里。
 - **热源按状态条件判**（2026-11-26，用户："热源标签可以支持一下方块状态判定"）：状态条件表 `Shared/Data/Cooking.HeatSourceStateDict`
@@ -2394,6 +2401,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   放下的煎锅方块 `arris:skillet`、熄着的孪生方块（下游的也一样）不列；旧版 arrisJei 上按用途近似的那条路照旧算它们（栏里看不见）。
 - 同一个成品几条厨锅配方：锅里存的是菜（不是配方），盛的时候要的容器、煮的时间按这个成品的第一条活配方（JE 按用的那条配方）。
   经验 2026-12-16 起按煮的时候用的那条（`potUsedRecipes`，见「厨锅物品带着菜」的经验一条），不一样的只剩容器和时间。
+- `farmersdelight:heat_sources` 不引 `#farmersdelight:tray_heat_sources`（2026-12-17）：JE 引着，熄着的火盆在托盘标签里、`LIT` 为假，画托盘不热；
+  基岩版熄着的多半是另一个方块、没有点燃状态，引了就也成了热源。这边把托盘那几样逐个写进 `heat_sources`（成员和原来一样，农夫乐事自己的方块不变），
+  只登记进 `tray_heat_sources` 的方块画托盘、不加热；JE 里只登记进托盘标签、又没有 `LIT` 的方块是热的，这边要热就两个标签都登记（见「厨锅 / 煎锅下面的热源」、TAGS.md「热源方块」）。
 
 用户定了的：
 - JE 没有解锁进度的工作台配方一直显示（2026-12-17 用户定；听说原版基岩把迷之炖菜藏起来以后又定了一次：照现在这样，不改 `context`；

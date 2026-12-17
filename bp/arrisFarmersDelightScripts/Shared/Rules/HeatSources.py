@@ -15,7 +15,8 @@
 客户端读不到方块状态（GetBlock 只给名字和 aux）：写了条件的方块查"满足条件的 aux"（HeatSourceAuxDict，heatsByAux），表里没有这个方块的当不热；
 没写条件的照 2（手持煎锅身边本来就不看点燃状态）。
 传热方块（conducts：JE 的 farmersdelight:heat_conductors）：名单 HeatConductorList ∪ 这个方块标签；锅 / 煎锅下面是它时看再下面一格。
-托盘（Server/Helpers/Heat.ShelfBlockSet ∪ farmersdelight:tray_heat_sources）在 Heat.py 里并。
+托盘（Server/Helpers/Heat.ShelfBlockSet ∪ farmersdelight:tray_heat_sources）在 Heat.py 里并，这里不看它：只登记进托盘标签的方块不热
+（农夫乐事的 heat_sources 不引 tray_heat_sources，见 Shared/Data/Tags）。
 标签经 Shared/Rules/ItemTags 问（反查 LookupBlocksByBlockTag 两端都有；按方块问的 GetBlockTags 只有服务端）。
 """
 from ..Data import Tags

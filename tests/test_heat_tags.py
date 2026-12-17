@@ -11,9 +11,15 @@
   5. 托盘（farmersdelight:tray_heat_sources）：名单 ShelfBlockSet 照旧，带这个标签的方块上面的锅也画托盘
   6. 状态条件表（HeatSourceStateDict）里写了条件的方块只按条件判，锅下面、手持煎锅身边都判；名单里的、标签里的写了条件也一样；
      不在名单、标签里的满足条件就算；客户端按 aux 集合（HeatSourceAuxDict）判，还没拿到集合的当不热
+  7. 托盘和加热是两回事（照 JE 拆开）：别的模组只登记进 tray_heat_sources 的方块画托盘、不加热；两个都登记的画托盘也热；
+     农夫乐事自己的托盘方块照旧又画托盘又热。这一条的口照引擎的样子读行为包里真的 netease_tags 文件（同名合并、# 展开）
 引擎是 fakeengine.py 里的假的，标签由假口答。
 """
 from __future__ import print_function
+
+import io
+import json
+import os
 
 import fakeengine
 import fdtest
@@ -65,6 +71,42 @@ class BlockTagPort(object):
 
     def blockTagsOf(self, blockName):
         return self.blockTags.get(blockName)
+
+
+class PackTagPort(object):
+    """照引擎的样子答方块标签：农夫乐事行为包里真的 netease_tags/block_*.json，加上别的包登记的（{标签: [成员]}，同名的合并），
+    成员里的 "#标签" 展开（3.10 实机：方块标签里的 # 引擎也展开）。netease_tags 文件里写了什么，这里就认什么。"""
+
+    def __init__(self, *packs):
+        written = {}
+        folder = os.path.join(fdtest.BP, "netease_tags")
+        for name in sorted(os.listdir(folder)):
+            if name.startswith("block_") and name.endswith(".json"):
+                with io.open(os.path.join(folder, name), encoding="utf-8") as handle:
+                    found = json.loads(handle.read())
+                written.setdefault(found["identifier"], []).extend(found["items"])
+        for pack in packs:
+            for tag, members in pack.items():
+                written.setdefault(tag, []).extend(members)
+        self.members = dict((tag, self._expand(written, tag, ())) for tag in written)
+
+    def _expand(self, written, tag, seen):
+        found = []
+        for name in written.get(tag, ()):
+            for member in (self._expand(written, name[1:], seen + (tag,)) if name.startswith("#") and name[1:] not in seen else
+                           (() if name.startswith("#") else (name,))):
+                if member not in found:
+                    found.append(member)
+        return found
+
+    def ready(self):
+        return True
+
+    def blocksOf(self, tag):
+        return list(self.members.get(tag, ()))
+
+    def blockTagsOf(self, blockName):
+        return [tag for tag, members in self.members.items() if blockName in members]
 
 
 def _reset():
@@ -155,6 +197,39 @@ def testATaggedBlockBelowGetsTheTray():
     assert shelf("mymod:brazier") == 1.0, "别的模组的火盆登记进 farmersdelight:tray_heat_sources：上面的锅画托盘"
     assert shelf("minecraft:magma") == 0.0
     _reset()
+
+
+def _onTop(name, states=None):
+    """name 上面放一口锅、刷新一次：(画不画托盘, 热不热)。"""
+    world.reset()
+    data = skilletkit.EngineData()
+    world.setBlock(BELOW[0], BELOW[1], BELOW[2], name, states=dict(states) if states is not None else None)
+    Heat.RefreshHeat(data, (BELOW[0], BELOW[1] + 1, BELOW[2]), BELOW, 0, name)
+    return data["shelfEnable"], data["heatEnable"]
+
+
+def testTrayAndHeatAreTwoThingsLikeJava():
+    """JE：锅下面是 tray_heat_sources 里的方块就画托盘（CookingPotBlock.getTrayState、SkilletBlock），热不热看 heat_sources（HeatableBlockEntity.isHeated）。
+    JE 的 heat_sources 用 # 引 tray_heat_sources，熄着的火盆靠 LIT 为假才"画托盘、不热"；基岩版熄着的是另一个方块、没有 LIT，所以农夫乐事的
+    heat_sources 不引它、托盘那几样逐个写：别的模组只登记进 tray_heat_sources 的方块画托盘、不加热（手持煎锅身边也不算），
+    两个都登记的又画托盘又热，只登记进 heat_sources 的只热。口照引擎的样子读行为包里真的 netease_tags 文件：谁把 # 加回去，这里就红。"""
+    _reset()
+    other = {Tags.TRAY_HEAT_SOURCES: ["nethers:blazier_extinguish", "nethers:blazier"], Tags.HEAT_SOURCES: ["nethers:blazier", "nethers:grill"]}
+    ItemTags.setPort("server", PackTagPort(other))
+    try:
+        assert not ItemTags.blockHas("nethers:blazier_extinguish", Tags.HEAT_SOURCES), "只在托盘标签里的不进热源标签"
+        assert _onTop("nethers:blazier_extinguish") == (1.0, False), "熄着的火盆：画托盘、不热"
+        assert _onTop("nethers:blazier") == (1.0, True) and _onTop("nethers:grill") == (0.0, True)
+        assert not HeatSources.heats("nethers:blazier_extinguish", lambda: {}, lit=False), "手持煎锅身边也不算热源"
+        assert not HeatSources.heatsByAux("nethers:blazier_extinguish", 0) and HeatSources.heatsByAux("nethers:blazier", 0), "客户端按名字认也一样"
+        for name in Tags.BLOCK_TAGS[Tags.TRAY_HEAT_SOURCES]:
+            states = {"extinguished": False} if "campfire" in name else None
+            assert _onTop(name, states) == (1.0, True), "农夫乐事自己的托盘方块照旧又画托盘又热：%s" % name
+            assert ItemTags.blockHas(name, Tags.HEAT_SOURCES) and ItemTags.blockHas(name, Tags.TRAY_HEAT_SOURCES), name
+        assert _onTop("minecraft:campfire", {"extinguished": True}) == (1.0, False), "熄了的营火：画托盘、不热（JE 的 LIT）"
+        assert _onTop("minecraft:magma") == (0.0, True) and _onTop("arris:stove") == (0.0, True)
+    finally:
+        _reset()
 
 
 def _near(name):

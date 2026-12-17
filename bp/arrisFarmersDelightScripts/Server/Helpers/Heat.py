@@ -11,7 +11,8 @@
 手持煎锅身边的那 27 格也问同一条规则（IsNearHeat，lit=False：JE 的 isPlayerNearHeatSource 不看 LIT，写了的状态条件照判）。
 支架（托盘）只认正下方那一格：CookingPotBlock.getTrayState / SkilletBlock 只看 pos.below() 是不是 tray_heat_sources（熔岩、营火、火），
 所以漏斗再下面有火也不画托盘，和 JE 一样；传热的那一格变了没有邻居事件，由 Server/HeatConduct.py 隔一会儿去看。
-托盘看的是 ShelfBlockSet ∪ 方块标签 farmersdelight:tray_heat_sources（名单原样留着，不在名单里的再看标签）。
+托盘看的是 ShelfBlockSet ∪ 方块标签 farmersdelight:tray_heat_sources（名单原样留着，不在名单里的再看标签）。托盘和热是两回事、各看各的标签：
+农夫乐事的 heat_sources 不引 tray_heat_sources（托盘那几样逐个写，Shared/Data/Tags），别的模组只登记进托盘标签的方块（熄着的火盆）画托盘、不热。
 厨锅还有第三种支架：吊把手（HANDLE，Server/PotSupport.py），挂着时不论下面是什么都不画托盘；热不热和它无关（isHeated 不看支架）。
 """
 from .Engine import compFactory, levelId, GetBlockEntityData, GetBlockName

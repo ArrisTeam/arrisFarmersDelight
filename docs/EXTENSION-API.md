@@ -495,6 +495,8 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
+  锅、煎锅放上去要画托盘的登记进 `farmersdelight:tray_heat_sources`：**只画托盘、不加热**（农夫乐事的 `heat_sources` 不引它，2026-12-17 起），
+  熄着的火盆这种"画托盘、不热"的方块只登记进它，点着的两个标签都登记（TAGS.md「热源方块」最后一段）。
 - 名字写 `命名空间:名字`；已经在表里的不重复加，照样返回 `ok`。返回 §4 的字典，`"id"` 是登记的名字。
   名字末尾的空格原样收、存进表里的也是原样（有的 ID 引擎里注册的就是末尾带空格的：农夫暇事的 `"arris:tea_seeds "`，去掉了对不上）；
   开头、中间有空格的是 `invalid_name`。配方里的物品名同一条规则（[RECIPE-JSON.md](RECIPE-JSON.md) §3），`ext.crops` 也是（§12.1）。
@@ -878,7 +880,8 @@ ext.devices.isHeated((x, y, z), dimensionId)    # True / False
 
 这一格下面热不热，规则和厨锅、煎锅判自己热不热的**完全一样**（JE 的 `HeatableBlockEntity.isHeated`）：正下方是热源；或者正下方是导热方块
 （漏斗，或带 `farmersdelight:heat_conductors` 标签的）、再往下一格是热源。什么算热源见 §6、§6.1 和 TAGS.md：名单 `CanProvideHeatBlockList`、
-标签 `farmersdelight:heat_sources`（有点燃状态的要点着：营火看 `extinguished`，炉灶熄着的是另一个方块）、带状态条件登记的（盛着熔岩的炼药锅……）。
+标签 `farmersdelight:heat_sources`（有点燃状态的要点着：营火看 `extinguished`，炉灶熄着的是另一个方块）、带状态条件登记的（盛着熔岩的炼药锅……）；
+只在 `farmersdelight:tray_heat_sources` 里的方块不算（那个标签只管画不画托盘）。
 **这一格本身是什么方块都行**，不要求是农夫乐事的设备：做自己的锅、茶壶的模组拿它问"我下面热不热"，判法就和农夫乐事的锅一致。
 区块没加载、入参不对是 `False`；客户端、实现还没交进来时也是 `False`，都不抛。`view` 里厨锅、煎锅的 `heated` 就是它。
 

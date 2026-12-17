@@ -270,18 +270,29 @@ def testTheFilesExpandToTheStaticTables():
                 assert set(expanded[ref]) <= set(members), (tag, ref)
     assert Tags.ITEM_TAGS[Tags.VEGETABLE] == ("minecraft:beetroot", "minecraft:carrot", "arris:onion", "minecraft:potato", "arris:tomato")
     assert "#" + Tags.TOMATO in Tags.ITEM_TAG_FILES[Tags.VEGETABLE], "别的模组的番茄进 common:tomato 就算蔬菜"
-    assert "#" + Tags.TRAY_HEAT_SOURCES in Tags.BLOCK_TAG_FILES[Tags.HEAT_SOURCES]
+    heat = Tags.BLOCK_TAG_FILES[Tags.HEAT_SOURCES]
+    assert "#" + Tags.TRAY_HEAT_SOURCES not in heat and set(Tags.BLOCK_TAGS[Tags.TRAY_HEAT_SOURCES]) <= set(heat), \
+        "热源不引托盘（只登记进 tray_heat_sources 的方块画托盘、不加热），托盘的那几样逐个写进来（农夫乐事自己的方块照旧热）"
+
+
+# JE 用 # 引、这边有意展开写成员的：(大标签, 小标签) -> 为什么（testNestingFollowsJava 改查"小标签的成员都逐个写在大标签里"）
+WRITTEN_OUT = {
+    (Tags.HEAT_SOURCES, Tags.TRAY_HEAT_SOURCES): "JE 的熄着的火盆在 tray_heat_sources 里、LIT 为假：画托盘不热；基岩版熄着的是另一个方块、没有 LIT，"
+                                                 "引了 # 就也成了热源（2026-12-17，docs/ARCHITECTURE.md「和 JE 的出入」）",
+}
 
 
 def testNestingFollowsJava():
     """JE 1.3.4 的标签文件里用 # 引了别的标签、而那个标签这边也登记了（同一类），这边的文件也写 #：别的模组登记进小标签的东西自动进大标签。
-    引的是这边没有的（#minecraft:campfires、#farmersdelight:cabinets/wooden、#forge:milk/milk……）照旧展开写成员。"""
+    引的是这边没有的（#minecraft:campfires、#farmersdelight:cabinets/wooden、#forge:milk/milk……）照旧展开写成员；
+    WRITTEN_OUT 里的几对是有意不引的：小标签的成员逐个写在大标签里（农夫乐事自己的方块两边都在），别的模组登记进小标签的不跟着进大标签。"""
     if not os.path.isdir(JE_DATA):
         print("跳过：没有 JE 源码（.refs/FarmersDelight）")
         return
-    checked = 0
+    checked, unnested = 0, set()
     for kind, files in (("items", Tags.ITEM_TAG_FILES), ("blocks", Tags.BLOCK_TAG_FILES)):
         alias = _alias(kind)
+        expanded = Tags.ITEM_TAGS if kind == "items" else Tags.BLOCK_TAGS
         for tag, written in files.items():
             for jeName in Tags.JE_NAMES.get(tag, ()):
                 space, path = jeName.split(":", 1)
@@ -291,10 +302,16 @@ def testNestingFollowsJava():
                 for value in _json(source)["values"]:
                     ref = value if isinstance(value, str) else value.get("id", "")
                     target = alias.get(ref[1:]) if ref.startswith("#") else None
-                    if target is not None and target != tag:
-                        checked += 1
+                    if target is None or target == tag:
+                        continue
+                    checked += 1
+                    if (tag, target) in WRITTEN_OUT:
+                        unnested.add((tag, target))
+                        assert "#" + target not in written and set(expanded[target]) <= set(written), (tag, target)
+                    else:
                         assert "#" + target in written, "%s：JE 的 %s 引了 %s，这边要写 #%s" % (tag, jeName, ref, target)
     assert checked >= 15, checked
+    assert unnested == set(WRITTEN_OUT), "有意不引的那几对 JE 里真是 # 引的：%r" % sorted(set(WRITTEN_OUT) - unnested)
 
 
 def testTheVocabulary():

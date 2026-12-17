@@ -113,8 +113,8 @@
 | `farmersdelight:serving_containers` | 物品 | 经典厨锅界面里 Shift 点它，进容器格 | TAGS.md 的词表 |
 | `farmersdelight:heat_sources` | 方块 | 放在上面的厨锅、煎锅会热；有点燃状态的要点着才算 | TAGS.md「热源方块」 |
 | `farmersdelight:heat_conductors` | 方块 | 厨锅、煎锅下面是它时，再看下面一格是不是热源 | TAGS.md「JE 农夫乐事自己的标签」 |
-| `farmersdelight:tray_heat_sources` | 方块 | 放在上面的厨锅、煎锅画托盘 | 同上 |
-| `farmersdelight:compost_activators` | 方块 | 有机堆肥周围有它，变成沃土快一点 | 同上 |
+| `farmersdelight:tray_heat_sources` | 方块 | 放在上面的厨锅、煎锅画托盘；只画托盘、不加热，要热另登记进 `heat_sources` | TAGS.md「热源方块」 |
+| `farmersdelight:compost_activators` | 方块 | 有机堆肥周围有它，变成沃土快一点 | TAGS.md「JE 农夫乐事自己的标签」 |
 | `farmersdelight:unaffected_by_rich_soil` | 方块 | 长在沃土、沃土耕地上也不被催熟 | 同上 |
 | `farmersdelight:mushroom_colony_growable_on` | 方块 | 蘑菇菌落在它上面才长 | 同上 |
 | `farmersdelight:planted_from_below` | 方块 | 倒挂着长的植物：沃土在它上面时，催熟问你登记的 `boneMeal` | EXTENSION-API.md §12.2 |

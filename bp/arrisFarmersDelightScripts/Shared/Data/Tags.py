@@ -263,15 +263,19 @@ ITEM_TAG_FILES = {
     SERVING_CONTAINERS: ("minecraft:bowl", "minecraft:glass_bottle", "minecraft:bucket"),
 }
 
+# 锅 / 煎锅放在上面画托盘的方块。JE：熔岩、#minecraft:campfires、#minecraft:fire（基岩版熔岩是两个方块名）
+_TRAY_HEAT = ("minecraft:lava", "minecraft:flowing_lava", "minecraft:campfire", "minecraft:soul_campfire", "minecraft:fire", "minecraft:soul_fire")
+
 # 方块标签 → netease_tags 文件里写的成员
 BLOCK_TAG_FILES = {
     # JE：岩浆块、熔岩炼药锅、炉灶、#tray_heat_sources。基岩版没有熔岩炼药锅这个方块名，它是炼药锅盛着熔岩的状态（cauldron_liquid = lava）：
-    # 这里写炼药锅，盛不盛熔岩按状态条件判（Cooking.HeatSourceStateDict；空的、盛水的炼药锅不热）
-    HEAT_SOURCES: ("minecraft:magma", "minecraft:cauldron", "arris:stove", "#" + TRAY_HEAT_SOURCES),
+    # 这里写炼药锅，盛不盛熔岩按状态条件判（Cooking.HeatSourceStateDict；空的、盛水的炼药锅不热）。
+    # 托盘的那几样逐个写出来，不写 #tray_heat_sources（2026-12-17，和 JE 的出入）：JE 里托盘、加热是两回事，熄着的火盆这种方块在 tray_heat_sources 里、
+    # LIT 为假，画托盘不热；基岩版熄着的多半是另一个方块、没有 LIT，引了 # 它就也成了热源。所以别的模组只登记进 tray_heat_sources 的方块只画托盘、
+    # 不加热，要加热另登记进这里（展开后的成员和引 # 时一样，农夫乐事自己的方块不变）
+    HEAT_SOURCES: ("minecraft:magma", "minecraft:cauldron", "arris:stove") + _TRAY_HEAT,
     HEAT_CONDUCTORS: ("minecraft:hopper",),               # JE 还有可选的 create:chute：别的模组的名字不写，机械动力那边登记
-    # JE：熔岩、#minecraft:campfires、#minecraft:fire（基岩版熔岩是两个方块名）
-    TRAY_HEAT_SOURCES: ("minecraft:lava", "minecraft:flowing_lava", "minecraft:campfire", "minecraft:soul_campfire", "minecraft:fire",
-                        "minecraft:soul_fire"),
+    TRAY_HEAT_SOURCES: _TRAY_HEAT,
     # JE：两种蘑菇、灰化土、菌丝、有机肥（基岩版按阶段是四个方块）、沃土、沃土耕地（干、湿两个方块）、#mushroom_colonies
     COMPOST_ACTIVATORS: ("minecraft:brown_mushroom", "minecraft:red_mushroom", "minecraft:podzol", "minecraft:mycelium",
                          "arris:organic_compost_stage0", "arris:organic_compost_stage1", "arris:organic_compost_stage2",
