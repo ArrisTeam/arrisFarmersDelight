@@ -24,7 +24,7 @@
                              合成剩余物（Shared/Data/Remainders）：登记只在服务端（能力 remainders），查两端都能（能力 remainder_queries）
     ext.tags                 标签的只读查询和词表的名字（Registries.TagView）
     ext.devices              设备：厨锅 / 砧板 / 煎锅 / 炉灶的状态（blocks / view）、某一格下面热不热（isHeated）和替非玩家执行者放料、
-                             取东西、切菜（insert / extract / operate），只在服务端（Devices.py；客户端答 server_only）
+                             取东西、切菜（insert / extract / operate），把一座炉灶换成另一座（replaceStove），只在服务端（Devices.py；客户端答 server_only）
     ext.crops                作物：熟没熟、种子怎么种、照玩家的规矩种下和收获，下游能登记自己的作物（Crops.py；只在服务端，
                              能力 crop_farming、crop_handlers）
 """

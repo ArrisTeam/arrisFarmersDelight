@@ -7,6 +7,8 @@
     insert(actorId, blockPos, dimensionId, action, item=None, count=1, simulate=False, slot=None)
     extract(actorId, blockPos, dimensionId, action, count=None, simulate=False, slot=None)
     operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
+    replaceStove(blockPos, dimensionId, newBlockName)
+                                              把这一格的炉灶换成另一座农夫乐事认的炉灶，东西、进度、朝向带过去（不是执行者的动作，回答 {"ok", "error"}）
 动作的回答是九个键的字典（DeviceCalls.KEYS），只看 ok 判成败，原因码见 DeviceCalls；对外文档 docs/EXTENSION-API.md §11。
 这里只做三件事：查入参（第一道门 bad_args，DeviceCalls.request）、把进出的东西拷一份（调用方那件物品谁也不改，拿到的都是新的）、
 接住异常（打一条带调用栈的日志，动作回 internal，view / blocks 回 None，isHeated 回 False，异常不抛给调用方）。
@@ -20,7 +22,7 @@ import traceback
 
 from . import DeviceCalls as Calls
 
-_services = {}           # 服务端交进来的：blocks=函数()、view=函数(坐标, 维度)、heated=函数(坐标, 维度)、act=函数(请求)
+_services = {}           # 服务端交进来的：blocks=函数()、view=函数(坐标, 维度)、heated=函数(坐标, 维度)、act=函数(请求)、replaceStove=函数(坐标, 维度, 方块名)
 
 
 def provide(**services):
@@ -84,6 +86,17 @@ class Devices(object):
         """做一下（board.cut：拿 item 当工具切一件）。"""
         return self._act(Calls.OPERATE, (actorId, blockPos, dimensionId, action, item, None, simulate, None))
 
+    def replaceStove(self, blockPos, dimensionId, newBlockName):
+        """把这一格农夫乐事认的炉灶换成另一座认的炉灶（点着的、熄着的都算；能力 stove_replace，docs/EXTENSION-API.md §11.9）：
+        六个烤位上的东西、烤到哪、手放的进度、朝向原样带过去，世界里的展示照常重发；不响声、不扣东西。回答 {"ok", "error"}，只看 ok。
+        坐标、维度、方块名写法不对 bad_args（不交给服务端）；客户端 server_only，还没交进来 unavailable，出错 internal，都不抛。"""
+        if self._side != "server":
+            return Calls.outcome(False, Calls.SERVER_ONLY)
+        replace = _services.get("replaceStove")
+        if replace is None:
+            return Calls.outcome(False, Calls.UNAVAILABLE)
+        return _guarded("replaceStove", lambda: _replace(replace, blockPos, dimensionId, newBlockName), Calls.outcome(False, Calls.INTERNAL))
+
     def _act(self, verb, args):
         if self._side != "server":
             return Calls.refused(Calls.SERVER_ONLY)
@@ -105,3 +118,11 @@ def _run(act, verb, args):
     if found is None:
         return Calls.refused(Calls.BAD_ARGS)
     return copy.deepcopy(act(found))
+
+
+def _replace(replace, blockPos, dimensionId, newBlockName):
+    """换炉灶：坐标、维度、方块名查过（bad_args）、规整好（坐标元组、名字是 str）再交给服务端，回答拷一份。"""
+    pos, dim, name = Calls.position(blockPos), Calls.dimension(dimensionId), Calls.blockName(newBlockName)
+    if pos is None or dim is None or name is None:
+        return Calls.outcome(False, Calls.BAD_ARGS)
+    return copy.deepcopy(replace(pos, dim, name))

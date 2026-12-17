@@ -9,9 +9,12 @@
 刚点着 / 熄灭、换方块带过去的东西还没写进新方块实体的那一刻（StoveSwap.pending），门那里就当这一格读不到设备（Server/DeviceApi.py）。
 只缺几个烤位键的炉灶逐格补缺省值（StoveStock.EnsureStoveData），已经有的烤位不动。烤好的照原玩法从灶面弹出来，接口不另外交给调用方；
 沉浸式交互前置的手动翻面模式里烤好的留在烤位上（slots[i].done），v1 没有取它的动作。
+换炉灶（replace，ext.devices.replaceStove）：把一座认的炉灶换成另一座认的炉灶，和点火 / 灭火同一步（StoveSwap.swap），给下游"一座炉灶几种火"用
+（下界乐事的普通火 / 灵魂火是两个方块）；下游不用再自己搬农夫乐事炉灶方块实体里的键。
 """
-from . import HandGrill, Stove
+from . import HandGrill, Stove, StoveSwap
 from .Helpers.BlockItems import DropLegacyDisplays
+from .Helpers.Engine import compFactory, levelId, GetBlockEntityData
 from ..Api.ExtensionApi import DeviceCalls as Calls
 from ..Shared.Rules import GrillBlocks, GrillStation, Grilling
 from ..Shared.Rules.HandsOn import Grill, ItemData
@@ -76,3 +79,21 @@ def act(request, blockEntityData, actor):
         Stove.placeFood(blockEntityData, item, places)
         Stove.placed(request.dimensionId, request.pos, blockEntityData, places)
     return Calls.reply(True, Calls.partial(len(places), wanted), moved=len(places))
+
+
+def replace(pos, dimensionId, newName):
+    """ext.devices.replaceStove 的服务端（门面查过坐标、维度、方块名的写法）：pos 上认的炉灶（点着的、熄着的：GrillBlocks.isGrill）换成 newName，
+    六个烤位、烤到哪、手放的进度、朝向带过去，换的那一下旧方块的移除不当拆炉灶，世界里的展示重发（StoveSwap.swap，和点火 / 灭火同一步）；
+    不响声、不扣东西、没有执行者的门、不看盖没盖住。这一格不是认的炉灶（区块没加载读到的是空气）、方块实体数据读不到又没有还没写进去的快照
+    → not_a_device（读不到时换了，东西会跟着旧的方块实体没了）；newName 不是认的炉灶 → not_a_stove；已经是它 → ok、什么都不做；
+    引擎没换成（SetBlockNew 答 False）→ internal、打日志，什么都没变。刚换过、快照还没写进新方块实体时再换：接着带那一份（StoveSwap）。"""
+    block = compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dimensionId)
+    current = block.get("name") if block else None
+    if not GrillBlocks.isGrill(current) or not (GetBlockEntityData(dimensionId, pos) or StoveSwap.pending(dimensionId, pos)):
+        return Calls.outcome(False, Calls.NOT_A_DEVICE)
+    if not GrillBlocks.isGrill(newName):
+        return Calls.outcome(False, Calls.NOT_A_STOVE)
+    if newName == current or StoveSwap.swap(dimensionId, pos, newName):
+        return Calls.outcome(True)
+    Calls.complain("炉灶 %r 换成 %r：引擎没换成（SetBlockNew 答 False：区块没加载、离玩家太远……），什么都没变" % (current, newName))
+    return Calls.outcome(False, Calls.INTERNAL)

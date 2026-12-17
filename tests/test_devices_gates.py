@@ -99,7 +99,7 @@ def testTheServerEntryProvidesTheImplementationWhenModServerImportsIt():
     wiring = modserverkit.run()
     assert "DeviceApi" in wiring.imported, wiring.imported
     Devices = fdtest.load("Api.ExtensionApi.Devices")
-    assert set(Devices._services) == set(["blocks", "view", "heated", "act"])
+    assert set(Devices._services) == set(["blocks", "view", "heated", "act", "replaceStove"])
 
 
 if __name__ == "__main__":

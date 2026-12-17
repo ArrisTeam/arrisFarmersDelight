@@ -7,6 +7,7 @@
 不在这个维度 → wrong_dimension；脚下到方块中心超过 7 格 → too_far。四种设备各一个模块（DevicePot / DeviceBoard / DevicePan / DeviceStove），
 各有 BLOCKS、view(维度, 坐标, 方块名, 方块实体数据) -> 那种设备自己的键、act(请求, 方块实体数据, 执行者) -> 回答。
 isHeated（"这一格下面热不热"）是 Helpers/Heat.IsHeatedAt：和厨锅 / 煎锅判自己热不热同一条规则，这一格是什么方块都行。
+replaceStove（把一座炉灶换成另一座）是 DeviceStove.replace：不是执行者的动作，不过上面那几道门，自己判这一格和要换成的方块。
 交进门面不等 LoadServerAddonScriptsAfter：别的模组的 LoadServerAddonScriptsAfter 和农夫乐事的谁先谁后没有保证，女仆可能比 ready 先用到它。
 """
 from . import DeviceBoard, DevicePan, DevicePot, DeviceStove, StoveSwap
@@ -91,4 +92,4 @@ def act(request):
     return _MODULES[kind].act(request, data, Actor(request.actor))
 
 
-Devices.provide(blocks=blocks, view=view, act=act, heated=IsHeatedAt)
+Devices.provide(blocks=blocks, view=view, act=act, heated=IsHeatedAt, replaceStove=DeviceStove.replace)

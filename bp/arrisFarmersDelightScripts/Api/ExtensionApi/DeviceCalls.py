@@ -10,10 +10,12 @@ enchantData / modEnchantData 是 [(附魔编号 / 名字, 等级), ...]、可以
 slot 只有 pot.ingredient 收（0–5），别的认得出的动作给了 slot 也是 bad_args。
 bool 不算整数。action 是字、但认不出的不在这里拦：那是 bad_action，排在 not_a_device 后面（由服务端判）。
 ext.recipes.toolFits 的物品字典也用 validItem 查（不合格的答 False），和这里同一个标准。
+换炉灶（Devices.replaceStove）不是执行者的动作：入参是坐标、维度、方块名（blockName），回答只有 ok、error 两个键（outcome），原因码用这里的。
 """
 import copy
 import traceback
 
+from ...Shared.Rules import ItemIds
 from ...Shared.Rules.TableWire import isInt, toStr
 
 try:
@@ -39,8 +41,9 @@ NO_RECIPE = "no_recipe"              # 砧板：这件东西没有砧板配方
 NEED_TOOL = "need_tool"              # 砧板：工具不对（或者没给工具）
 COVERED = "covered"                  # 炉灶：上面那格盖住了烤架
 WATERLOGGED = "waterlogged"          # 煎锅：含水（契约草案里没有这一条：放不进去，玩家那一下提示"被水泡着可没法烹饪啊……"）
+NOT_A_STOVE = "not_a_stove"          # 换炉灶（replaceStove）：要换成的方块不是农夫乐事认的炉灶
 ERRORS = (BAD_ARGS, NOT_A_DEVICE, BAD_ACTION, DENIED, WRONG_DIMENSION, TOO_FAR, INTERNAL, SERVER_ONLY, UNAVAILABLE,
-          FULL, EMPTY, OCCUPIED, WRONG_ITEM, NO_RECIPE, NEED_TOOL, COVERED, WATERLOGGED)
+          FULL, EMPTY, OCCUPIED, WRONG_ITEM, NO_RECIPE, NEED_TOOL, COVERED, WATERLOGGED, NOT_A_STOVE)
 
 KEYS = ("ok", "moved", "items", "result", "error", "said", "swing", "toolDamage", "experience")     # 动作的回答：九个键总是都在
 CUT = "cut"                          # operate 做成时 result 的词（只有 board.cut）
@@ -95,6 +98,12 @@ def position(value):
 
 def dimension(value):
     return int(value) if isInt(value) else None
+
+
+def blockName(value):
+    """"命名空间:名字" 的方块名（py2 的 unicode 换成 str；末尾的空格原样留着，Shared/Rules/ItemIds）；写法不对、"#标签" 是 None。"""
+    name = text(value)
+    return name if name is not None and ItemIds.wellFormed(name) and not name.startswith("#") else None
 
 
 def _shallow(value):
@@ -191,6 +200,11 @@ def reply(ok, error=None, moved=0, items=(), said=(), toolDamage=0, experience=0
 def refused(error, said=()):
     """什么都没改的回答。"""
     return reply(False, error, said=said)
+
+
+def outcome(ok, error=None):
+    """不是执行者动作的那几个方法（换炉灶 replaceStove）的回答：只有 ok、error 两个键。"""
+    return {"ok": bool(ok), "error": error}
 
 
 def complain(what, raised=False):

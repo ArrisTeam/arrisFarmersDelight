@@ -14,6 +14,7 @@
     2026-12-10 主会话实机：Q 波起不带前置包的游戏里原来的"标记还在"每次都是假，就是这一步，不是换方块丢了东西。
     from arrisFarmersDelightScripts.Server.Debug import McdkStoveFireTest as T
     return T.mcdk_test_stove_swap_start()                   # 点着 -> 熄着；T.mcdk_test_stove_swap_start(False) 是熄着 -> 点着
+    return T.mcdk_test_stove_swap_start(viaApi=True)        # 同上，经新联动接口 ext.devices.replaceStove 换（下游换火走的路），返回里多一个 api_answer
     return T.mcdk_test_stove_swap_collect()                 # 约 3 秒后
 别和 McdkGrillTest 的烧烤自检同时跑（共用玩家脚边的位置，错开了 +z 8 格）。
 """
@@ -23,6 +24,7 @@ from . import SceneUndo
 from .. import HandGrill, StoveSwap
 from ..Helpers.Engine import GetBlockEntityData, compFactory, levelId, serverApi
 from ..Stove import InitStoveData
+from ...Api.ExtensionApi import Facade
 from ...Shared.Rules import HandsOnOptions
 
 OFFSET = (15, 17)
@@ -57,8 +59,9 @@ def _direction(pos, dim):
     return (compFactory.CreateBlockState(levelId).GetBlockStates(pos, dim) or {}).get("direction")
 
 
-def mcdk_test_stove_swap_start(toUnlit=True):
-    """测试函数：放炉灶、摆东西、换方块（点着 -> 熄着，或反过来），记下引擎事件到的先后。"""
+def mcdk_test_stove_swap_start(toUnlit=True, viaApi=False):
+    """测试函数：放炉灶、摆东西、换方块（点着 -> 熄着，或反过来），记下引擎事件到的先后。viaApi 为真时经新联动接口 ext.devices.replaceStove
+    换（能力 stove_replace：门面查参数、Server/DeviceStove.replace 判这一格和要换成的方块，再走同一个 StoveSwap.swap），回答记在 api_answer。"""
     players = serverApi.GetPlayerList()
     if not players or "swap" in _run:
         return {"case": "stove_swap", "ok": False, "error": "no player" if not players else "already running"}
@@ -85,12 +88,14 @@ def mcdk_test_stove_swap_start(toUnlit=True):
     HandGrill.save(hand, data)
     before, log = StoveSwap.snapshot(data), []
     originals = _logged(log)
-    swapped = StoveSwap.swap(dim, pos, goal)
+    answer = Facade.getExtensionApi("server").devices.replaceStove(pos, dim, goal) if viaApi else None
+    swapped = answer["ok"] if viaApi else StoveSwap.swap(dim, pos, goal)
     log.append(("swap_returned",))
     record = StoveSwap._swaps.get((dim, pos))
     _run["swap"] = {"pos": pos, "dim": dim, "goal": goal, "before": before, "log": log, "originals": originals, "started": time.time(),
                     "saved": saved}
-    return {"case": "stove_swap_start", "ok": bool(swapped), "pos": pos, "from": start, "to": goal, "swap_returned": swapped, "log": list(log),
+    return {"case": "stove_swap_start", "ok": bool(swapped), "pos": pos, "from": start, "to": goal, "swap_returned": swapped, "api_answer": answer,
+            "log": list(log),
             "block_now": (info.GetBlockNew(pos, dim) or {}).get("name"), "entity_there_right_after": bool(GetBlockEntityData(dim, pos)),
             "data_pending_right_after": bool(record and record.data is not None), "direction_right_after": _direction(pos, dim),
             "collect_after_seconds": 3}

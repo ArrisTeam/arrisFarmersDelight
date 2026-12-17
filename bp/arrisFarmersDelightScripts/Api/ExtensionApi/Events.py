@@ -68,6 +68,7 @@ SERVER_CAPABILITIES = frozenset([
     "device_state_query",        # ext.devices.blocks / view（厨锅、砧板、煎锅、炉灶的状态）
     "device_intents",            # ext.devices.insert / extract / operate（替不是玩家的执行者放料、取东西、切菜）
     "heat_query",                # ext.devices.isHeated（这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则）
+    "stove_replace",             # ext.devices.replaceStove（把一座炉灶换成另一座认的炉灶：烤位上的东西、进度、朝向带过去，和点火 / 灭火同一步）
     "cutting_by_tool",           # 同一样原料按工具分几条砧板配方：登记工具不重的第二条起、findRecipe(..., tool=)、findRecipes、设备的 recipes 键
     "knife_query",               # ext.isKnife（只读：这件东西算不算刀，和砧板、刀切蛋糕……问的同一条规则）
 ] + (["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）

@@ -535,7 +535,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 
 ## 设备接口 ext.devices（给女仆这类非玩家执行者，2026-12-16）
 
-对外文档 docs/EXTENSION-API.md §11（能力 `device_state_query` / `device_intents` / `heat_query`），挑工具的 `ext.recipes.toolFits` 在 §5.10
+对外文档 docs/EXTENSION-API.md §11（能力 `device_state_query` / `device_intents` / `heat_query` / `stove_replace`），挑工具的 `ext.recipes.toolFits` 在 §5.10
 （能力 `cutting_tool_check`，两端）。给车万女仆点单用：女仆读厨锅 / 砧板 / 煎锅 / 炉灶的状态，按意图放料、取东西、切菜。
 
 **分层**：门面 `Api/ExtensionApi/Devices.py`（只导入 Shared）查入参（第一道门 `bad_args`，`DeviceCalls.request`）、把进出的东西拷一份、接住异常
@@ -578,6 +578,15 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 产物不弹到世界里、工具不扣耐久（报 `toolDamage`，执行者是创造模式的玩家才不磨）、不报 `Deeds.CUT_ON_BOARD`；厨锅取成品的经验交给调用方、
 不生成经验球、不记做过几份（`HandCooking.addMade`）；煎锅含水回 `waterlogged`；炉灶一次能放好几件。
 煎锅、炉灶烤好的和厨锅用料剩下的空容器照原玩法弹到世界里，接口不交给调用方。
+
+**换炉灶**（2026-12-17，能力 `stove_replace`，EXTENSION-API.md §11.9）：`ext.devices.replaceStove(坐标, 维度, 方块名)` 给"一座炉灶几种火"的下游用
+（下界乐事的普通火 / 灵魂火是两个方块；原来它换火时自己搬农夫乐事炉灶方块实体里的 `0`..`5`、`handGrill`）。不是执行者的动作：门面查坐标、维度、方块名
+（`DeviceCalls.blockName`），回答只有 `ok`、`error`（`DeviceCalls.outcome`）。服务端 `DeviceStove.replace` 不过执行者的那几道门：这一格得是认的炉灶
+（`GrillBlocks.isGrill`），方块实体数据读得到、或者还有没写进去的快照（`StoveSwap.pending`；都没有时换了，东西会跟着旧方块实体没了），不然 `not_a_device`；
+要换成的也得是认的炉灶，不然 `not_a_stove`（新原因码）；已经是它就什么都不做。然后就是点火 / 灭火那一步 `StoveSwap.swap`（快照、朝向、移除事件的 `claims`、
+等新方块实体、5 秒还没有就丢在原地、`settling` 重发展示），`SetBlockNew` 答 False 回 `internal`、打日志、什么都没变。不响声、不扣东西、不看盖没盖住。
+测试 `tests/test_stove_replace.py`（stovefirekit 的几种事件先后、点着 / 熄着 / 跨炉灶、拒掉的不改东西、快照还没写进去时再换、新方块实体一直没有）、
+`test_extension_devices`（门面：客户端、没交进来、bad_args、出错、拷贝）。
 
 **测试**：`test_extension_devices`（门面：客户端、没交进来、bad_args（连耐久、附魔、嵌套）、拷贝、异常（查入参也在边界里）、九个键、文档的原因码表和动作表）、
 `test_devices_gates`（blocks、view 的 None、五道门的先后、读状态没副作用、ModServer 导入时交进来）、`test_devices_pot` / `_board` / `_skillet` / `_stove`

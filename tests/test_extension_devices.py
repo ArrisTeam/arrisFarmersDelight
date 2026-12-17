@@ -8,7 +8,8 @@
 - 交给实现的请求是规整过的（坐标元组、字换成 str、item 是拷贝），调用方的那件物品谁也不改；回答也是拷贝；
 - 实现抛了异常：打一条带调用栈的日志（前缀 [arrisFarmersDelight]），动作回 internal，view / blocks 回 None，isHeated 回 False；
 - 回答的九个键总是都在，原因码都在 ERRORS 里。
-- 文档（EXTENSION-API.md §11）的原因码表、动作表和这里一样，三个能力名只在服务端、toolFits 的两端都有。
+- 文档（EXTENSION-API.md §11）的原因码表、动作表和这里一样，四个能力名只在服务端、toolFits 的两端都有。
+- 换炉灶 replaceStove（不是执行者的动作）：回答两个键，客户端、没交进来、bad_args（坐标、维度、方块名）、出错同上；服务端的换法在 test_stove_replace.py。
 服务端的实现（门、四种设备）在 test_devices_*.py。
 """
 from __future__ import print_function
@@ -117,7 +118,7 @@ def testEveryAnswerHasTheNineKeys():
                       "toolDamage": 0, "experience": 0.0}
     assert Calls.refused(Calls.FULL)["swing"] is False and isinstance(Calls.reply(True, experience=3)["experience"], float)
     assert Calls.saying(("k", "还剩%d个……"), 3) == u"还剩3个……" and isinstance(Calls.saying(("k", "x")), type(u""))
-    assert len(set(Calls.ERRORS)) == len(Calls.ERRORS) == 17
+    assert len(set(Calls.ERRORS)) == len(Calls.ERRORS) == 18
 
 
 def testBadArgumentsNeverReachTheImplementation():
@@ -242,6 +243,36 @@ def testAnExceptionInsideIsLoggedAndAnsweredNotRaised():
     assert text.count("[arrisFarmersDelight] ext.devices.") == 6 and text.count("Traceback") == 6 and "boom" in text, text
 
 
+def testReplaceStoveChecksItsArgumentsAtTheDoorAndAnswersOkAndError():
+    """ext.devices.replaceStove（能力 stove_replace，只在服务端）：回答 {"ok", "error"}；客户端 server_only、没交进实现 unavailable；
+    坐标、维度、方块名（"命名空间:名字"，末尾的空格原样）写法不对是 bad_args、不交给实现；交下去的是规整过的（坐标元组、名字是 str）；
+    实现抛了异常打一条带调用栈的日志、回 internal；回答是拷贝。服务端的换法（东西、朝向带过去，几个原因码）在 test_stove_replace.py。"""
+    Devices.withdraw()
+    server, client = _server(), Facade.getExtensionApi("client").devices
+    assert server.replaceStove(POS, 0, "x:stove") == {"ok": False, "error": "unavailable"}
+    seen, answer = [], {"ok": True, "error": None}
+    Devices.provide(replaceStove=lambda pos, dim, name: seen.append((pos, dim, name)) or answer)
+    assert client.replaceStove(POS, 0, "x:stove") == {"ok": False, "error": "server_only"}
+    for args in (((1, 2), 0, "x:stove"), ((1.5, 64, 2), 0, "x:stove"), ("1,64,2", 0, "x:stove"), (POS, "0", "x:stove"), (POS, None, "x:stove"),
+                 (POS, True, "x:stove"), (POS, 0, None), (POS, 0, 3), (POS, 0, ""), (POS, 0, "stove"), (POS, 0, "a:b:c"), (POS, 0, "#x:stoves"),
+                 (POS, 0, "x: stove"), (POS, 0, ["x:stove"])):
+        assert server.replaceStove(*args) == {"ok": False, "error": "bad_args"}, args
+    assert seen == [], "没过门的不交给实现"
+    got = server.replaceStove([1, 64, 2], 0, u"x:stove ")
+    assert got == {"ok": True, "error": None} and seen == [((1, 64, 2), 0, "x:stove ")] and type(seen[0][2]) is str, (got, seen)
+    got["ok"] = False
+    assert answer["ok"] is True, "回答是拷贝"
+
+    def boom(pos, dim, name):
+        raise ValueError("replace boom")
+
+    Devices.provide(replaceStove=boom)
+    with _Capture() as captured:
+        assert server.replaceStove(POS, 0, "x:stove") == {"ok": False, "error": "internal"}
+    assert "ValueError: replace boom" in captured.text() and "[arrisFarmersDelight] ext.devices.replaceStove" in captured.text(), captured.text()
+    Devices.withdraw()
+
+
 def _raise(*args):
     raise RuntimeError("inside")
 
@@ -267,7 +298,7 @@ def testTheDocsListEveryReasonCodeEveryActionAndTheCapabilities():
     actions = _between(section, u"**动作表**", u"### 11.6")
     rows = re.findall(u"^\\| `([a-z.]+)` \\| (insert|extract|operate) \\|", actions, re.M)
     assert sorted(rows) == sorted((action, verb) for verb, table in Calls.ACTIONS.items() for action in table), rows
-    for name in ("device_state_query", "device_intents", "heat_query"):
+    for name in ("device_state_query", "device_intents", "heat_query", "stove_replace"):
         assert name in Events.SERVER_CAPABILITIES and name not in Events.CLIENT_CAPABILITIES and u"`%s`" % name in section, name
         assert Facade.getExtensionApi("server").hasCapability(name) and not Facade.getExtensionApi("client").hasCapability(name)
     assert "cutting_tool_check" in Events.SERVER_CAPABILITIES and "cutting_tool_check" in Events.CLIENT_CAPABILITIES

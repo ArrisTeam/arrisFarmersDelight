@@ -82,13 +82,14 @@
 | `ext.tags.blockHas(方块名, 标签)`、`ext.tags.blocksOf(标签)`、`ext.tags.generation()`、`ext.tags.names()` | 两端 | `item_tags` | §7 |
 | 词表里每个标签的名字常量：`ext.tags.RAW_BEEF`（`"common:raw_beef"`）、`ext.tags.HEAT_SOURCES`…… | 两端 | `item_tags` | §7 |
 
-**设备 `ext.devices`**（厨锅、砧板、煎锅、炉灶；给女仆这类不是玩家的执行者用）
+**设备 `ext.devices`**（厨锅、砧板、煎锅、炉灶；给女仆这类不是玩家的执行者用，`replaceStove` 给有几种火的下游炉灶用）
 
 | 接口 | 端 | 能力名 | 在哪 |
 | --- | --- | --- | --- |
 | `ext.devices.blocks()`、`ext.devices.view(blockPos, dimensionId)` | 服务端 | `device_state_query` | §11.2、§11.3 |
 | `ext.devices.isHeated(blockPos, dimensionId)`：这一格下面热不热 | 服务端 | `heat_query` | §11.4 |
 | `ext.devices.insert(...)`、`ext.devices.extract(...)`、`ext.devices.operate(...)` | 服务端 | `device_intents` | §11.5 |
+| `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`：把一座炉灶换成另一座（换火），烤位上的东西、进度、朝向带过去 | 服务端 | `stove_replace` | §11.9 |
 
 **作物 `ext.crops`**（给替玩家种地的模组用）
 

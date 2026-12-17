@@ -11,6 +11,11 @@
 
 新增：
 
+- **换炉灶 `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`**（服务端，能力 `stove_replace`）：把这一格上农夫乐事认的炉灶（`StoveList` 里点着的、
+  登记过的熄灭版）换成另一座认的炉灶，和农夫乐事自己点火 / 灭火换方块同一步——六个烤位上的东西、烤到哪、手放的进度、朝向原样带过去，旧方块的移除不当拆炉灶，
+  世界里的展示照常重发；不响声、不扣东西。给"一座炉灶几种火"用（下界乐事的普通火 / 灵魂火是两个方块），下游不用再自己搬农夫乐事炉灶方块实体里的键。
+  回答 `{"ok", "error"}`；新的原因码 `not_a_stove`（要换成的不是认的炉灶），别的用 `bad_args`、`not_a_device`、`internal`、`server_only`、`unavailable`。
+  见 [EXTENSION-API.md](EXTENSION-API.md) §11.9。
 - **沃土催熟下游的作物、树苗**（服务端，能力 `rich_soil_boost`）：`ext.crops` 的处理者可以多写一个可选的方法 `boneMeal(方块名, 那一格, 维度)`，
   沃土 / 湿的沃土耕地的随机刻掷中了（概率、湿度照农夫乐事自己的作物），上面那一格（或下面倒挂的那一格）是它的方块时调它（JE 的
   `RichSoilBlock.boostPlant` 对任何 `BonemealableBlock` 都 `performBonemeal`）；答 `True` 农夫乐事冒骨粉的粒子。没有这个方法的处理者照旧，登记不要求它。

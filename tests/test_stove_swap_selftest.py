@@ -27,10 +27,10 @@ def _tick(blockName, seconds=0.3):
     F.EventRegistry.dispatch("ServerBlockEntityTickEvent", args, blockName)
 
 
-def _run(events="sync", entity="now", toUnlit=True, tick=True):
+def _run(events="sync", entity="now", toUnlit=True, tick=True, viaApi=False):
     F.setup(events="sync", entity="now", swapMode={"events": events, "entity": entity}, look=False)     # 自检自己摆炉灶时引擎是好的，换方块时才是要试的先后
     F.StoveSwap._swaps.clear()
-    started = SELFTEST.mcdk_test_stove_swap_start(toUnlit)
+    started = SELFTEST.mcdk_test_stove_swap_start(toUnlit, viaApi)
     F.flush()
     if tick and started.get("ok"):
         for _ in range(3):
@@ -98,6 +98,23 @@ def testTheReverseDirectionLightsAnUnlitStove():
     started, collected = _run("sync", "now", toUnlit=False)
     assert started["from"] == UNLIT and started["to"] == LIT and started["block_now"] == LIT, started
     assert collected["ok"] is True and collected["block"] == LIT and collected["removal_events_claimed"] == [True], collected
+
+
+def testTheSelfTestCanSwapThroughTheExtensionApiToo():
+    """viaApi：经新联动接口 ext.devices.replaceStove 换（游戏里 Server/DeviceApi 交进门面的就是 DeviceStove.replace），回答记在 api_answer；
+    没走接口的 api_answer 是 None。几种事件先后照样核得过。"""
+    Devices = K.fdtest.load("Api.ExtensionApi.Devices")
+    Devices.provide(replaceStove=F.potfake.load("Server.DeviceStove").replace)
+    try:
+        for events, entity in (("sync", "now"), ("late", "later")):
+            for toUnlit in (True, False):
+                started, collected = _run(events, entity, toUnlit=toUnlit, viaApi=True)
+                where = (events, entity, toUnlit)
+                assert started["ok"] is True and started["api_answer"] == {"ok": True, "error": None}, (where, started)
+                assert collected["ok"] is True and collected["block"] == (UNLIT if toUnlit else LIT), (where, collected)
+        assert _run("sync", "now")[0]["api_answer"] is None
+    finally:
+        Devices.withdraw()
 
 
 def testTheCollectSaysNotOkWhenTheFoodIsLost():

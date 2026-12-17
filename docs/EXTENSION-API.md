@@ -226,6 +226,7 @@ except Exception:
 | `device_state_query` | 服务端 | `ext.devices.blocks()` / `view(blockPos, dimensionId)`：厨锅、砧板、煎锅、炉灶的状态（§11） |
 | `device_intents` | 服务端 | `ext.devices.insert` / `extract` / `operate`：替不是玩家的执行者放料、取东西、切菜（§11.5） |
 | `heat_query` | 服务端 | `ext.devices.isHeated(blockPos, dimensionId)`：这一格下面热不热，和厨锅 / 煎锅判自己的同一条规则（§11.4） |
+| `stove_replace` | 服务端 | `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`：把一座炉灶换成另一座农夫乐事认的炉灶（点着、熄着都算），烤位上的东西、进度、朝向带过去，和点火 / 灭火同一步（§11.9） |
 | `crop_farming` | 服务端 | `ext.crops`：作物熟没熟、种子怎么种，照玩家的规矩种下、收获（§12） |
 | `crop_handlers` | 服务端 | `ext.crops.registerHandler`：下游登记自己的作物，`ext.crops` 问完农夫乐事自己的再问它（§12.1） |
 | `crop_mature_states` | 服务端 | `matureState` 能带 `"anyOf"`：一种方块有几个成熟状态（双果的茎……），`harvest` 任一条够了就交（§12.1） |
@@ -582,6 +583,9 @@ JE 的炉灶是一个方块，点没点着是方块状态 `LIT`；基岩版的�
 
 `coverCheck`、`flame`、`unlitTicks` 都**只能从缺省改过去、不能改回来**：之后再登记一次不带它们，不会把已经改过的改回去（农夫乐事自己的炉灶也不会被谁关掉盖住判定）。
 
+**换成另一座炉灶**（一座炉灶几种火：下界乐事的下界炉灶有普通火、灵魂火两种，JE 是一个方块的状态，基岩版是几个方块）：用 `ext.devices.replaceStove`
+（§11.9，能力 `stove_replace`），东西、进度、朝向和农夫乐事自己点火 / 灭火时一样带过去。别自己搬农夫乐事炉灶方块实体里的键（烤位、手放的进度存在哪是内部的，会变）。
+
 ### 6.4 合成剩余物：registerRemainder / remainderOf
 
 ```python
@@ -784,13 +788,15 @@ def register(ext):
 ## 11. 设备：ext.devices（服务端）
 
 读厨锅、砧板、煎锅、炉灶的状态，替**不是玩家的执行者**（车万女仆的女仆这类）放料、取东西、切菜。只有状态（`view`）和意图级动作
-（`insert` / `extract` / `operate`）：没有"点一下"那种点击级的接口，也没有"下一步做什么"的提示。另有一个只读查询 `isHeated`：某一格下面热不热。
+（`insert` / `extract` / `operate`）：没有"点一下"那种点击级的接口，也没有"下一步做什么"的提示。另有一个只读查询 `isHeated`：某一格下面热不热；
+和一个给下游炉灶用的 `replaceStove`：把一座炉灶换成另一座（换火），东西带过去。
 
 | 能力名 | 接口 |
 | --- | --- |
 | `device_state_query` | `ext.devices.blocks()`、`ext.devices.view(blockPos, dimensionId)`（§11.2、§11.3） |
 | `device_intents` | `ext.devices.insert` / `extract` / `operate`（§11.5） |
 | `heat_query` | `ext.devices.isHeated(blockPos, dimensionId)`（§11.4） |
+| `stove_replace` | `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`（§11.9） |
 
 ### 11.1 约定
 
@@ -799,10 +805,10 @@ def register(ext):
 - 只读接口返回新的字典 / 列表，查不到返回 `None`（`isHeated` 是 `False`），不抛异常。
 - 动作返回字典，**判断成败只看 `ok`**，原因码以后可能新增（§11.6）。入参不对回 `bad_args`；农夫乐事内部出错打一条带调用栈的日志（前缀 `[arrisFarmersDelight]`）、
   回 `internal`，异常不抛给你。
-- 只在服务端。客户端的 `ext.devices`：`view` / `blocks` 回 `None`，`isHeated` 回 `False`，动作回 `server_only`，都不抛。
+- 只在服务端。客户端的 `ext.devices`：`view` / `blocks` 回 `None`，`isHeated` 回 `False`，动作和 `replaceStove` 回 `server_only`，都不抛。
 - **不用等 ready**：农夫乐事的服务端模块一导入就把实现交进门面，所以在你自己的 `LoadServerAddonScriptsAfter` 里主动导入（§1.4）拿到的 `ext.devices`
   马上能用（别的模组的 `LoadServerAddonScriptsAfter` 和农夫乐事的谁先谁后没有保证）。实现还没交进来的时候（只导入了 Api 包的离线测试）
-  `view` / `blocks` 回 `None`、`isHeated` 回 `False`、动作回 `unavailable`。
+  `view` / `blocks` 回 `None`、`isHeated` 回 `False`、动作和 `replaceStove` 回 `unavailable`。
 
 ### 11.2 blocks()
 
@@ -987,6 +993,10 @@ operate(actorId, blockPos, dimensionId, action, item=None, simulate=False)
 | `need_tool` | 砧板：工具不对，或者没给工具 |
 | `covered` | 炉灶：上面那格盖住了烤架 |
 | `waterlogged` | 煎锅：含水 |
+| `not_a_stove` | 换炉灶（§11.9）：要换成的方块不是农夫乐事认的炉灶 |
+
+`replaceStove`（§11.9）不是执行者的动作，回答只有 `ok`、`error` 两个键，用到的原因码是上表里的 `bad_args`、`not_a_device`、`not_a_stove`、`internal`、
+`server_only`、`unavailable`。
 
 ### 11.7 和玩家做同一下的出入
 
@@ -1045,6 +1055,45 @@ while knife and answer["ok"]:
 # 自己的茶壶问"我下面热不热"（能力 heat_query）
 if ext.hasCapability("heat_query") and ext.devices.isHeated(teapotPos, dim):
     ...
+```
+
+### 11.9 换炉灶：replaceStove（能力 `stove_replace`）
+
+```python
+ext.devices.replaceStove((x, y, z), dimensionId, "mymod:soul_stove")     # {"ok": True, "error": None}
+```
+
+把这一格上农夫乐事认的炉灶换成另一座农夫乐事认的炉灶，和农夫乐事自己点火 / 灭火换方块是同一步：六个烤位上的东西、烤到哪、
+沉浸式交互前置的手放进度、朝向（`direction` 状态）原样带过去，换的那一下旧方块的移除不当拆炉灶、东西不掉出来，世界里灶上的东西照常重画。
+给"一座炉灶几种火"用：下界乐事的下界炉灶换普通火 / 灵魂火（JE 是一个方块的状态，基岩版是两个方块），换火就是换方块。
+
+- "农夫乐事认的炉灶"就是 `ext.devices.blocks()["stove"]`：`StoveList` 里点着的（`ext.registerStove` 登记的、兼容入口追加的）和登记过的熄灭版（§6.3）。
+  点着、熄着之间，两座不同的炉灶之间都能换（普通火点着的换成灵魂火熄着的也行）。先登记两座炉灶，再换。
+- 只换方块：不响声、不扣谁的东西，没有执行者（不过 §11.5 的那几道门），不看上面盖没盖住。换火的声音、用掉的东西是你的事；
+  点火 / 灭火（打火石、铲子、水桶……）农夫乐事替登记了熄灭版的炉灶做（§6.3），不用走这里。
+- 两个方块都照农夫乐事的炉灶写（§6.3）：带方块实体（`netease:block_entity`，`tick: true`）、`netease:face_directional`（`type: direction`，朝向才带得过去）、
+  `netease:listen_block_remove`。新方块的方块实体一直建不出来（5 秒）就把东西丢在炉灶的位置，不让它凭空没了。
+- 回答 `{"ok": bool, "error": 原因码或 None}`，判断成败只看 `ok`（原因码以后可能新增）：
+
+| error | 什么时候 |
+| --- | --- |
+| `bad_args` | 坐标不是三个整数、维度不是整数、方块名不是 `命名空间:名字` |
+| `not_a_device` | 这一格不是农夫乐事认的炉灶、区块没加载（读到的是空气）、方块实体数据读不到（这时换了，东西会跟着旧的方块实体没了，所以不换） |
+| `not_a_stove` | 要换成的方块不是农夫乐事认的炉灶（没登记，或者登记没成） |
+| `internal` | 引擎没换成（`SetBlockNew` 答 `False`：区块没加载、离玩家太远……）或者农夫乐事内部出错：什么都没变，打一条带调用栈的日志 |
+| `server_only` / `unavailable` | 在客户端调了 / 服务端的实现还没交进门面 |
+
+- 已经是这个方块：`ok` 为真，什么都不做。不是这几个错，`ok` 为真时方块已经换了（同一刻里新方块实体可能还没建好，带过去的东西随后写进去，
+  这一刻 `view` 是 `None`、动作回 `not_a_device`，§11.3）；这一刻再换一次也行，接着带那一份。
+- 和别的设备接口一样不用等 ready（§11.1）。
+
+```python
+# 你自己的换火（比如拿某样东西右键普通火的炉灶，换成灵魂火）：声音、扣东西是自己的事
+if ext.hasCapability("stove_replace"):
+    answer = ext.devices.replaceStove(pos, dim, "mymod:soul_stove")
+    if answer["ok"]:
+        playSoulFireSound(pos)
+        takeOneFromHand(player)
 ```
 
 ---
