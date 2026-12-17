@@ -24,6 +24,7 @@ Cutting = fdtest.load("Shared.Data.Cutting")
 PotTable = fdtest.load("Shared.Data.CookingPotRecipes")
 PotRules = fdtest.load("Shared.Rules.CookingPot")
 ItemTags = fdtest.load("Shared.Rules.ItemTags")
+Options = fdtest.load("Shared.Rules.HandsOnOptions")
 TAGS = ("cooking_pot", "cutting_board", "skillet", "stove")
 
 
@@ -148,6 +149,26 @@ def testEachStationShowsItsWholeCategoryWhenAskedForItsUses():
     assert registry.ask("stove", "input", "test:other_stove") == []
     assert registry.ask("skillet", "input", "arris:stove") == [] and registry.ask("stove", "input", "arris:skillet_item") == []
     assert registry.ask("cooking_pot", "input", "arris:cutting_board") == [] and registry.ask("cutting_board", "input", "arris:cooking_pot") == []
+
+
+def testTheStoveCategoryHasNoEggPageWhileItsStationRefusesEggs():
+    """炉灶站点在时（联动上、HoD 配置里开着）烤架不收蛋（HoD 的 NOT_ON_GRILL）：炉灶那一类没有蛋那一页，按炉灶查用途也没有；煎锅照列。
+    没有站点时农夫乐事自己的右键照 JE 收蛋：蛋那一页留着。"""
+    registry = _registered()
+    every = CookPages.records()
+    eggs = [record for record in every if record["input"] == "minecraft:egg"]
+    assert len(eggs) == 1 and eggs[0]["inputs"] == ["minecraft:egg", "minecraft:blue_egg", "minecraft:brown_egg"]
+    assert registry.ask("stove", "result", "arris:fried_egg") == eggs, "没有站点：照 JE 留着"
+    real = Options.stove
+    Options.stove = lambda: True
+    try:
+        assert registry.ask("stove", "result", "arris:fried_egg") == [] and registry.ask("stove", "input", "minecraft:blue_egg") == []
+        assert registry.ask("stove", "input", "arris:stove") == [record for record in every if record not in eggs]
+        assert registry.ask("stove", "input", "minecraft:beef") != [], "别的照列"
+        assert registry.ask("skillet", "result", "arris:fried_egg") == eggs, "煎锅照收蛋"
+    finally:
+        Options.stove = real
+    assert registry.ask("stove", "result", "arris:fried_egg") == eggs
 
 
 class TagPort(object):

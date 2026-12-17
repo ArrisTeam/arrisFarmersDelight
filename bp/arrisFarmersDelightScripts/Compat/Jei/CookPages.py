@@ -36,10 +36,14 @@ def byInput(found, itemName, isCatalyst=None):
     return [record for record in found if itemName in record["inputs"]]
 
 
-def register(registry, recipeTag, isCatalyst):
-    """登记两个方向的懒加载函数（不缓存：每次查都照现在的表算）；isCatalyst(物品名) 答真的东西按用途查给全部的页。"""
-    registry.setLazyLoaderByResult(recipeTag, lambda itemData: byResult(records(), itemData[0]), False)
-    registry.setLazyLoaderByInput(recipeTag, lambda itemData: byInput(records(), itemData[0], isCatalyst), False)
+def register(registry, recipeTag, isCatalyst, keeps=None):
+    """登记两个方向的懒加载函数（不缓存：每次查都照现在的表算）；isCatalyst(物品名) 答真的东西按用途查给全部的页；
+    keeps(页的第一件原料) 答假的页这一类不列（查的那一刻现判：炉灶站点在时不收蛋）。"""
+    def found():
+        return [record for record in records() if keeps is None or keeps(record["input"])]
+
+    registry.setLazyLoaderByResult(recipeTag, lambda itemData: byResult(found(), itemData[0]), False)
+    registry.setLazyLoaderByInput(recipeTag, lambda itemData: byInput(found(), itemData[0], isCatalyst), False)
 
 
 class CookRecipe(object):
