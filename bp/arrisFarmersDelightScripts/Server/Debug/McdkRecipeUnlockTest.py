@@ -12,8 +12,8 @@
     return T.mcdk_test_unlock_items()          # 读得准的两样：每份配方引擎登记上了没有（GetRecipeByRecipeId），unlock 里每样东西引擎认不认得
                                                # （GetItemBasicInfo；认不出一样，整条解锁要求作废，那份配方永远进不了配方书）。ok 是两样都对
 看配方书的三步（新玩家最好，老玩家先锁上）：
-    return T.mcdk_test_unlock_scene_lock()     # SAMPLES 几份 /recipe take（不看返回值）；开背包的配方书按名字开头搜这几份，应当找不到
-    return T.mcdk_test_unlock_scene_give()     # 往背包各塞一件解锁它的东西（ok：读背包，各多了一件）；一秒内右上角弹「新配方已解锁！」，配方书里搜得到
+    return T.mcdk_test_unlock_scene_lock()     # SAMPLES 几份 /recipe take（不看返回值）；开背包的配方书，看「农夫乐事 Arris」页签里这几份应当没有（配方书的搜索不管锁没锁都列出来，只有各包自己的页签跟着解锁走）
+    return T.mcdk_test_unlock_scene_give()     # 往背包各塞一件解锁它的东西（ok：读背包，各多了一件）；一秒内右上角弹「新配方已解锁！」，「农夫乐事 Arris」页签里有了
     return T.mcdk_test_unlock_scene_clear()    # 塞的东西各收回一件（ok：读背包，回到塞之前的件数）
 一直显示的 5 份（ALWAYS：水桶揉面团、三份迷之炖菜、农夫乐事说明书）配方书里随时都在。
 样本照解锁物品的种类挑：旧格式的自定义物品（粗布 → 竹篮）、新格式带方块状态的自定义方块（草捆 → 拆回草秆）、原版方块（橡木活板门 → 橡木橱柜）、
@@ -78,7 +78,7 @@ def mcdk_test_unlock_scene_lock(playerId=None):
         _command("/recipe take @s %s" % recipeId, playerId)
     return {"case": "recipe_unlock_scene", "step": "lock", "ok": None, "player": playerId, "lockState": LOOK,
             "recipes": [recipeId for recipeId, _item in SAMPLES],
-            "look": "开背包的配方书，按名字开头搜这几份，应当找不到", "next": "看完调 mcdk_test_unlock_scene_give()"}
+            "look": "开背包的配方书，看「农夫乐事 Arris」页签，这几份应当没有", "next": "看完调 mcdk_test_unlock_scene_give()"}
 
 
 def mcdk_test_unlock_scene_give(playerId=None):
@@ -96,7 +96,7 @@ def mcdk_test_unlock_scene_give(playerId=None):
     _state.update(player=playerId, before=dict((name, before[name]) for name in names if arrived[name] > 0))
     return {"case": "recipe_unlock_scene", "step": "give", "ok": all(count == 1 for count in arrived.values()), "arrived": arrived,
             "lockState": LOOK, "recipes": [recipeId for recipeId, _item in SAMPLES],
-            "look": "一秒内右上角弹「新配方已解锁！」，配方书里按名字开头搜得到这几份", "next": "看完调 mcdk_test_unlock_scene_clear()"}
+            "look": "一秒内右上角弹「新配方已解锁！」，「农夫乐事 Arris」页签里有这几份", "next": "看完调 mcdk_test_unlock_scene_clear()"}
 
 
 def mcdk_test_unlock_scene_clear():
