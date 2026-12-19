@@ -7,6 +7,7 @@ ignite / extinguish（FD AbstractStoveBlock.java:66-164）：点着的先看灭�
 from __future__ import print_function
 
 import copy
+import random
 
 import stovefirekit as F
 import stovekit as K
@@ -155,11 +156,46 @@ def testAnItemThatCannotBreakIsNotWornOut():
     assert F.blockName() == UNLIT and F.held() == {"newItemName": "modded:shovel", "newAuxValue": 0, "count": 1, "durability": 0}, "模组的铲子也能灭火，不会坏的不磨"
 
 
-def testAWornOutFlintBreaksAndTheStoveIsStillLit():
+def testAToolWithNothingLeftStillWorksOnceAndOnlyThenBreaks():
+    """磨损走 Player.SetCarriedDurability（和经典砧板、刀同一个规则，照引擎降到 0 以下才碎）：剩 1 的用一次剩 0、还在手上；剩 0 的还能再用一次，用完碎、响一声。
+    2026-12-20 以前剩 1 的用一次就碎。"""
+    for start, tool, goal, sound in ((UNLIT, F.FLINT, LIT, "fire.ignite"), (LIT, F.SHOVEL, UNLIT, "random.fizz")):
+        manager, data = F.setup(look=False)
+        F.setBlock(start)
+        F.give("a", tool, 1, durability=1)
+        F.use()
+        assert F.blockName() == goal and F.held() is not None and F.held()["durability"] == 0 and F.sounds() == [sound], (tool, "剩 0，还在手上")
+        F.setBlock(start)
+        F.use()
+        assert F.blockName() == goal and F.held() is None and F.sounds() == [sound, sound, "random.break"], (tool, "炉灶照样点着 / 熄灭，工具碎了，手空了")
+
+
+def testUnbreakingSparesTheToolByJavasChance():
+    """"耐久"魔咒算数（ItemStack.hurt：nextInt(级 + 1) > 0 就免掉这一点）：剩 0 的免掉了也不碎。"""
+    original = random.randint
+    for roll, left, after in ((1, 65, 65), (0, 65, 64), (1, 0, 0), (0, 0, None)):
+        manager, data = F.setup(look=False)
+        F.setBlock(UNLIT)
+        F.give("a", F.FLINT, 1, durability=left)
+        F.held()["enchantData"] = [(17, 3)]
+        random.randint = lambda low, high, roll=roll: roll
+        try:
+            F.use()
+        finally:
+            random.randint = original
+        assert F.blockName() == LIT and (F.held()["durability"] if F.held() else None) == after, (roll, left)
+
+
+def testTheWornToolKeepsItsName():
+    """磨的是手里那件（带着 userData 问来的），不是事件里的字典：改过的名字、修理次数不丢。"""
     manager, data = F.setup(look=False)
     F.setBlock(UNLIT)
-    _light(durability=1)
-    assert F.blockName() == LIT and F.held() is None and F.sounds() == ["fire.ignite", "random.break"], "最后一点耐久用掉：破碎声，手空了"
+    F.give("a", F.FLINT, 1, durability=65)
+    F.held()["userData"] = {"RepairCost": {"__type__": 3, "__value__": 1}}
+    plain = dict((key, value) for key, value in F.held().items() if key != "userData")
+    args = {"itemDict": plain, "x": K.STOVE[0], "y": K.STOVE[1], "z": K.STOVE[2], "dimensionId": 0, "entityId": "a", "blockName": UNLIT, "face": 1, "ret": False}
+    assert F.EventRegistry.dispatch("ServerItemUseOnEvent", args, UNLIT) is True
+    assert F.held()["durability"] == 64 and F.held()["userData"] == {"RepairCost": {"__type__": 3, "__value__": 1}}
 
 
 def testTheWrongToolOrTheWrongStateDoesNothingAndFallsThrough():

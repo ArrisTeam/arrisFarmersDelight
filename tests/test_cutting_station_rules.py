@@ -131,16 +131,6 @@ def testAStackCutInOneStrokeWearsTheToolLikeCuttingItOneByOne():
                 assert (batch, left - spent < 0) == (cut, broke) and (broke or left - spent == durability), (level, left, count)
 
 
-def testTheUnbreakingRollIsLevelOverLevelPlusOne():
-    knife = {"enchantData": [(17, 2)]}
-    assert Rules.ignoresWear(knife, pick=lambda low, high: 1) and Rules.ignoresWear(knife, pick=lambda low, high: 2)
-    assert not Rules.ignoresWear(knife, pick=lambda low, high: 0)
-    assert not Rules.ignoresWear({}, pick=lambda low, high: 5) and not Rules.ignoresWear(None), "没有附魔总是磨"
-    rng = random.Random(7)
-    freed = sum(1 for _ in range(3000) if Rules.ignoresWear(knife, pick=rng.randint))
-    assert 1850 < freed < 2150, freed         # 2 / 3
-
-
 def testPickToolPrefersTheHandThenOffhandThenInventory():
     knife = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1, "durability": 10}
     flint = {"newItemName": "arris:flint_knife", "newAuxValue": 0, "count": 1}

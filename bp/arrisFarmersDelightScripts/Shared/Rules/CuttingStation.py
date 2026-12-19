@@ -92,13 +92,6 @@ def unbreakingOf(item):
     return enchantLevel(item, UNBREAKING_ID)
 
 
-def ignoresWear(item, pick=None):
-    """这一下切要不要免磨损（"耐久"附魔：每级让磨损有 level / (level + 1) 的概率免掉，JE 的 shouldIgnoreDurabilityDrop：
-    random.nextInt(level + 1) > 0）。没有附魔就总是磨。pick(0, level) 取 0..level 的整数，测试里可以换掉。"""
-    level = unbreakingOf(item)
-    return level > 0 and (pick or random.randint)(0, level) > 0
-
-
 def wearFor(count, left, level=0, pick=None):
     """板上有 count 件、工具还剩 left 点耐久（None 是不磨损：创造模式、不会坏的工具）、耐久附魔 level 级，最后一刀这一批：
     (切了几件, 磨掉几点耐久)。一件一件切，每件磨一点（免磨的不磨）；剩 0 的还能切一件，降到 0 以下刀才碎，批在那里停（BoardLogic.chop 的循环）。

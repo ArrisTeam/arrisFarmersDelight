@@ -1563,7 +1563,7 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 挖方块：组件式的刀引擎一点不扣，`Server/Tools.OnKnifeMinesBlock` 在 `DestroyBlockEvent` 里扣：只认农夫乐事自己的五把（`Shared/Rules/KnifeWear.OWN_KNIVES`），
   硬度看 `GetBlockBasicInfo(方块名)["destroyTime"]`（方块已经没了，按事件给的名字问），不是 0 才扣；创造模式、耐久魔咒免掉的不扣（`KnifeWear.hurt`，随机数由调用方给）；
   剩余耐久降到 0 以下才碎（引擎自己扣的那一下也是这个约定），碎了在玩家那里响 `random.break`。下游的旧格式刀挖一块引擎扣 2 点，同一条 `OnKnifeDurability` 退成 1。
-- 脚本扣的那一点都走 `Server/Helpers/Player.SetCarriedDurability`：经典砧板切一件、菌落收割、锄沃土（碎了在方块那里响），刀挖方块、雕南瓜
+- 脚本扣的那一点都走 `Server/Helpers/Player.SetCarriedDurability`：经典砧板切一件、菌落收割、锄沃土、打火石点炉灶、铲子灭火（碎了在方块那里响），刀挖方块、雕南瓜
   （`Tools.WearHeldKnife`，碎了在玩家那里响）。JE 这几处都是 `hurtAndBreak(1)`，所以一律照 `KnifeWear.hurt`：创造模式、不会坏的不扣，耐久魔咒按概率免掉
   （每扣一点只掷一次），剩余耐久降到 0 以下才碎。"会不会坏"按最大耐久认、不按物品类型（组件式的刀类型是 `""`）。
 - 砧板站点一刀切一批也是这个约定（`CuttingStation.wearFor`、`BoardTools.worn`）：剩 0 的刀还能切一件，切完碎，一刀切一批和经典玩法一件一件切结果一样（测试拿同样的骰子对过）；

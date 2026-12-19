@@ -13,34 +13,19 @@ import random
 
 from . import StoveSwap
 from .EventRegistry import registerHandler
-from .Helpers.Engine import compFactory, levelId, GetCarriedItem, SetCarriedItem
+from .Helpers.Engine import compFactory, GetCarriedItem, SetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import GetItemType
-from .Helpers.Player import IsCreative, SetNotCreateItem, SetPlayerUsedCD
+from .Helpers.Player import IsCreative, SetCarriedDurability, SetNotCreateItem, SetPlayerUsedCD
 from ..Shared.Data.Remainders import CRAFT
-from ..Shared.Rules import CuttingStation, GrillBlocks
-
-
-def _wear(playerId, itemDict, dimensionId, pos):
-    """hurtAndBreak(1)：创造模式不磨；不会坏的东西不碰（网易的物品字典里不会坏的东西耐久是 0，照减会把它"用坏"）；耐久附魔免掉的这一下不磨
-    （CuttingStation.ignoresWear，和砧板的刀一样）；用到 0 破碎、手空了。不走 Player.SetCarriedDurability：它按引擎的物品类型挡掉 "" 和 block，
-    打火石的类型引擎怎么答没处核对，不能让它悄悄不磨。"""
-    info = compFactory.CreateItem(levelId).GetItemBasicInfo(itemDict["newItemName"], itemDict.get("newAuxValue") or 0) or {}
-    held = GetCarriedItem(playerId, True) or itemDict
-    if IsCreative(playerId) or (info.get("maxDurability") or 0) <= 0 or held.get("durability") is None or CuttingStation.ignoresWear(held):
-        return
-    held["durability"] -= 1
-    if held["durability"] <= 0:
-        ToAllPlayerPlaySound(dimensionId, pos, "random.break")
-        SetCarriedItem(playerId, None)
-    else:
-        SetCarriedItem(playerId, held)
+from ..Shared.Rules import GrillBlocks
 
 
 def _spend(playerId, itemDict, cost, dimensionId, pos):
-    """用掉手里的东西：磨损 / 少一个（创造模式不少）/ 换成剩余物（非创造，JE 的 setItemInHand(getCraftingRemainingItem)）。"""
+    """用掉手里的东西：磨损（hurtAndBreak(1)，手里那件带着 userData 问，改过的名字才留得住）/ 少一个（创造模式不少）/
+    换成剩余物（非创造，JE 的 setItemInHand(getCraftingRemainingItem)）。"""
     if cost == GrillBlocks.WEAR:
-        _wear(playerId, itemDict, dimensionId, pos)
+        SetCarriedDurability(playerId, GetCarriedItem(playerId, True) or itemDict, dimensionId, pos)
     elif cost == GrillBlocks.SPEND:
         SetNotCreateItem(playerId, itemDict)
     elif cost == GrillBlocks.EMPTY and not IsCreative(playerId) and CRAFT.get(itemDict["newItemName"]):
