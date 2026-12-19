@@ -184,9 +184,9 @@ def testWhenTheScriptCannotDropTheEnginesOneStays():
 def testAPieIsNotMadeWholeAgain():
     """JE 的派战利品表是空的、不看精准采集；拿刀拆掉剩下的切片。"""
     for pie, aux, bites in itertools.product(sorted(Slicing.pieSliceItems), range(4), (None, 1.0, 3.0)):
-        for tool in TOOLS:
-            _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), tool)
-            assert _mine() == [], (pie, aux, bites, tool, dropkit.ground(world))
+        for tool, breaks in itertools.product(TOOLS, (False, True)):
+            _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), tool, breaks=breaks)
+            assert _mine() == [], (pie, aux, bites, tool, breaks, dropkit.ground(world))
         _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), KNIFE)
         assert _mine() == [(Slicing.pieSliceItems[pie], 0, 4 - int(bites or 0))], (pie, bites)
 

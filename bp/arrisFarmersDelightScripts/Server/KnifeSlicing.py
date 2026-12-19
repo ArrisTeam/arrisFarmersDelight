@@ -16,7 +16,7 @@ from .Helpers.Drops import PopItem
 from .Helpers.Engine import compFactory, levelId, System, GetBlockEntityData, GetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import IsKnife
-from .Helpers.MinedDrops import ReplaceDrops, SilkTouch
+from .Helpers.MinedDrops import ReplaceDrops
 from .Helpers.Player import IsCreative, SetPlayerUsedCD
 from ..Shared.Data import Slicing as Data
 from ..Shared.Data import Tags
@@ -136,8 +136,8 @@ def OnBrokeSliceable(args):
     dimensionId = args["dimensionId"]
     for itemName, count in _tickets.take((dimensionId,) + blockPos, args["playerId"], time.time()):
         _spawn(dimensionId, blockPos, itemName, count)
-    if args["fullName"] in Data.pieSliceItems and SilkTouch(args["playerId"], dimensionId):
-        ReplaceDrops(args, [], "派")
+    if args["fullName"] in Data.pieSliceItems:
+        ReplaceDrops(args, [], "派")                    # 派自己掉出来了只能是精准采集；不看手里，工具这一下可能正好用坏了
 
 
 @registerHandler("DestroyBlockEvent", match=Data.PUMPKIN)
