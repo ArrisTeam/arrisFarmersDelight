@@ -220,6 +220,7 @@ except Exception:
 | `remainder_queries` | 两端 | `ext.remainderOf(物品, pot=False)`：这件东西用掉以后剩下什么（§6.4） |
 | `villager_food` | 服务端 | `ext.registerVillagerFood(物品名)`：村民把它当吃的（照胡萝卜：会捡、多了分给别的村民）（§6.5） |
 | `bee_flowers` | 服务端 | `ext.registerBeeFlower(方块名, 物品名=None)`：蜜蜂把它当花（照虞美人：找它采蜜、被它的物品吸引、拿它繁殖和喂小蜜蜂；物品名给 `False` 只采蜜）（§6.6） |
+| `flat_displays` | 两端 | `ext.registerFlatDisplay(物品名, 显示用的物品名=None)`：JE 里物品是一张平面图的方块，砧板上平躺着画、站点里拿在手上照平面物品画（§6.9） |
 | `cabinets` | 服务端 | 下游的柜子（没有新方法，靠方块标签）：登记进 `farmersdelight:cabinets` / `cabinets/wooden` 的方块当橱柜，带 `arris:facing` / `arris:open` 的和农夫乐事的橱柜一样换样子（§6.7） |
 | `item_tags` | 两端 | `ext.tags`（§7） |
 | `recipe_json_files` | 服务端 | 行为包里的 `farmersdelight_recipes/`（[RECIPE-JSON.md](RECIPE-JSON.md)；跨行为包读文件 2026-11-26 在游戏里核过） |
@@ -259,7 +260,7 @@ except Exception:
 | `invalid_states` | `registerHeatSource` 的 `states` 写法不对（§6.1） | `message`：哪里不对 |
 | `invalid_twin` | `registerStove` 的 `unlit` 和已有的炉灶对不上：和点着的是同一个方块、它本身是点着的炉灶、已经是别的炉灶的熄灭版、这座炉灶已经有别的熄灭版（§6.3） | `message`：哪里不对 |
 
-客户端调登记类方法一律返回 `server_only`、不抛异常：两端可以共用同一份登记代码。
+客户端调登记类方法一律返回 `server_only`、不抛异常：两端可以共用同一份登记代码（`registerFlatDisplay` 两端都能登，§6.9）。
 
 ---
 
@@ -495,6 +496,7 @@ ext.recipes.toolFits("farmersdelight:cutting/arris/cabbage", knife)    # True / 
 | `ext.registerRemainder(物品名, 剩下的)` | 这件物品用掉以后剩下的容器（JE 的物品属性 `craftRemainder`：紫颂酱剩碗、奶瓶剩玻璃瓶），见 §6.4（能力 `remainders`） |
 | `ext.registerVillagerFood(物品名)` | 村民把它当吃的，照胡萝卜那一项进村民的 `minecraft:shareables`，见 §6.5（能力 `villager_food`） |
 | `ext.registerBeeFlower(方块名, 物品名=None)` | 蜜蜂把这种方块当花，照虞美人那一项进蜜蜂的四处（物品名给 `False` 只进找花的那一处），见 §6.6（能力 `bee_flowers`） |
+| `ext.registerFlatDisplay(物品名, 显示用的物品名=None)` | JE 里物品是一张平面图的方块：砧板上平躺着画、站点里拿在手上照平面物品画，见 §6.9（能力 `flat_displays`，两端都能登） |
 
 - **刀和热源优先用标签**：在你自己的 `netease_tags` 里把刀登记进 `common:knife`、热源方块登记进 `farmersdelight:heat_sources`
   （方块有点燃状态的——`lit` / `*:lit` / `extinguished`——点着才算，和 JE 一样），见 TAGS.md。这几个登记口是给没法用标签的情况。
@@ -698,6 +700,32 @@ if ext.hasCapability("knife_drops"):
 - 不看是谁、拿什么打的，也不看游戏规则、是不是幼年：JE 的幼年动物不掷战利品表，农夫乐事自己也不给幼年的加，你问之前一样要判。
 - 玩家真拿着刀打死的，农夫乐事自己已经加过了（`EntityDieLoottableServerEvent`），别再加一遍。
 - 不认识的生物、参数不对、客户端都是 `[]`，不抛。
+
+### 6.9 砧板上、手上画成平面图：registerFlatDisplay（两端，能力 `flat_displays`）
+
+```python
+if ext.hasCapability("flat_displays"):
+    ext.registerFlatDisplay("mymod:coconut", "mymod:coconut_look")     # 引擎画成立体模型或薄片的：换成另一件平面物品来画
+    ext.registerFlatDisplay("mymod:wild_corn")                         # 引擎已经画成一张平面图的：画它自己
+```
+
+JE 里有的方块物品是一张图（物品模型是 `item/generated`：野生作物、菌落、椰子……），摆在砧板上像食物一样平躺，拿在手上也是一张图。
+基岩版的物品类型（`itemType`）都是 `block`，农夫乐事分不出来，没登记的一律当方块立着。登记以后，砧板上（沉浸式交互前置的砧板站点、没开站时的世界展示、
+没装前置包的砧板都算）平躺着画，在农夫乐事的四个站点里拿在手上照平面物品画。只换画出来的样子：板上存的、切的、取回的、掉的都还是它自己。
+
+怎么登看引擎把这件方块物品画成什么（掉在地上、拿在手里的样子）：
+
+| 你的方块 | 引擎画成 | 怎么登 |
+| --- | --- | --- |
+| 新格式（`minecraft:geometry`，写没写 `minecraft:item_visual` 都一样）；网易方块模型（`netease_model`）没写 `item_texture` 的 | 立体模型，或者一张立着的薄片 | 另做一件只用来显示的平面物品，图标用 JE 物品模型的 `layer0` 那张贴图，`"register_to_create_menu": false` 不进创造栏；第二个参数写它 |
+| 网易方块模型的 `description` 写了 `item_texture` 的 | 一张平面图，整体抬高 0.2 格（和原版的花一样） | 不用另做物品，只写物品名；抬高的那段农夫乐事摆的时候扣掉 |
+
+- 写在两端各自的 ready 回调里都行；只在服务端登的随表同步到客户端，那之前已经画好的砧板收到以后重画一遍。两端各登一次、再登记同样的都照样 `ok`，登记成别的就换成新的。
+- 比物品名，不看 aux。两个名字都写 `命名空间:名字`，哪个写法不对都是 `invalid_name`，什么都不改；有没有显示用的那件物品这里不核对，名字写错了就画不出来。
+  返回 §4 的字典，`"id"` 是物品名。
+- **切口按整格算**：刀口的虚线、切开的缝照图标的轮廓走，轮廓是农夫乐事离线从自己的和原版的贴图里读出来的（`Shared/Data/ItemMasks.py`），你的物品没有，
+  按 16×16 的整格画：线从图标的一边画到另一边，比 JE 长一点。切法、产物不受影响。
+- 沉浸式交互前置自己的站点（工作台、熔炉……）不看这张表。
 
 ---
 

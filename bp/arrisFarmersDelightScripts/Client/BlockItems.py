@@ -6,10 +6,11 @@
 摆法在 Shared/Rules/BlockDisplay.py，姿态换算在 Shared/Rules/ItemPose.py。掉落物是纯客户端渲染，每个客户端各画各的。
 加载事件可能重复触发、服务端 SetBlockNew 放的方块客户端不发加载事件（机械动力的实机记录）：渲染一律先清后画（幂等），
 内容一律以广播为准。站点自己画某个方块上的东西时（煎锅站点要让食物翻面）用 hide 让本端先不画，还原时按最后一份内容重画。
+下游登记的平面物品（ext.registerFlatDisplay）随表同步过来时，砧板可能已经当方块画好了：重画一遍（_redrawBoards）。
 """
 from ..QuModLibs.Client import AllowCall, Listen
 from .Engine import addDropItem, compFactory, levelId, unwrapDeep, blockEntityExData
-from ..Shared.Rules import BlockDisplay, BoardStation, GrillBlocks, ItemPose, Knives, PotModelMath, StoveFacing
+from ..Shared.Rules import BlockDisplay, BoardStation, GrillBlocks, ItemPose, Knives, PotModelMath, StoveFacing, SyncTables
 from ..Shared.Rules.HandsOn import BoardScene
 
 BOARD_BLOCKS = ("arris:cutting_board",)
@@ -117,7 +118,7 @@ def _layoutOf(kind, items, pos):
     offset = _boardOffset(pos) if kind == BlockDisplay.KIND_BOARD else (0.0, 0.0)
     flag = items.get(BoardStation.CARVED)             # 板上那件是不是插着的（服务端的 IsItemCarved 标记；没有 = 老存档，照老办法推断）
     if kind == BlockDisplay.KIND_BOARD and BlockDisplay.isItem(items.get("0")):       # 读方块实体数据得来的空值可能是整数之类的占位，不是 None
-        items = dict(items, **{"0": BoardStation.shownItem(items["0"])})       # 蘑菇丛画成它的平面物品（JE 里它是一张贴图）
+        items = dict(items, **{"0": BoardStation.shownItem(items["0"])})       # 蘑菇丛（和下游登记的）画成它的平面物品（JE 里它是一张贴图）
     return BlockDisplay.layout(kind, items, _itemType, pos, offset, _facingYaw(pos), lambda item: _boardEnv.isCarving(item, flag), _boardEnv.isBlock,
                                _maxStack)
 
@@ -144,6 +145,17 @@ def show(dimensionId, pos, kind, items):
             shown.append(entityId)
     if shown:
         _shown[(dimensionId, pos)] = shown
+
+
+def _redrawBoards(table):
+    """表同步并进了"画成哪一件"的对照表：已经画着的砧板照新的样子重画。"""
+    if table == "ShownAs":
+        for (dimensionId, pos), (kind, items) in list(_last.items()):
+            if kind == BlockDisplay.KIND_BOARD:
+                show(dimensionId, pos, kind, items)
+
+
+SyncTables.watch(_redrawBoards)
 
 
 def _itemsFromExData(kind, exData):

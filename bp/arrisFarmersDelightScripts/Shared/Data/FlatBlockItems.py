@@ -17,9 +17,12 @@ JE 里它们的物品模型也是一张贴图（item/generated，贴图 block/<�
 bp/netease_items_beh/arris_*_mushroom_colony_look.json，创造栏里没有）：板上、世界里的展示、手上画的都是那一件，照普通贴图物品平躺。表里是 21 件。
 引擎画这 21 件和画贴图物品还有一处不同：照方块物品的规矩整体抬高 0.2 格、轴心在离贴图底边 5/16 处，摆的时候要扣掉（Shared/Rules/ItemPose.raisedShift，
 BoardStation.Env.isRaised 说是不是这一类）——不扣的话平躺在板上会浮起 0.2 格。
-这几件的图标掩码（刀口怎么穿过它）在 Shared/Data/ItemMasks，也由 tools/gen_item_masks.py 生成；下游往配方里追加的花不在这里，照旧画成方块。
+这几件的图标掩码（刀口怎么穿过它）在 Shared/Data/ItemMasks，也由 tools/gen_item_masks.py 生成。
+下游往配方里追加的方块物品不登记就照旧画成立着的方块；JE 里是一张平面图的经 ext.registerFlatDisplay（能力 flat_displays）写进 ShownAs，
+随表同步到客户端（Shared/Rules/SyncTables）。下游的没有图标掩码，刀口线按整格算。
 """
-# 画出来换成另一件物品的（只用来显示）：真物品名 -> 显示用的物品名。换过之后就是一件普通的贴图物品（不是 block、不用扣抬高）
+# JE 里是一张平面图的方块物品画成哪一件：真物品名 -> 显示用的物品名。换成另一件的（只用来显示、不进创造栏），画出来就是一件普通的贴图物品（不是 block、不用扣抬高）；
+# 写它自己的是引擎已经把它画成一张平面图（网易方块模型写了 item_texture），和下面那张表一样要扣抬高。读它的是 Shared/Rules/BoardStation 的 shownItem / drawnFlat
 ShownAs = {
     "arris:brown_mushroom_colony": "arris:brown_mushroom_colony_look",
     "arris:red_mushroom_colony": "arris:red_mushroom_colony_look",

@@ -49,12 +49,17 @@ def _tools():
 
 
 def shownItem(item):
-    """这件东西画出来用哪件物品：蘑菇丛换成只用来显示的平面物品（Data/FlatBlockItems.ShownAs，数量照旧），别的就是它自己。
+    """这件东西画出来用哪件物品：蘑菇丛（和下游登记的）换成只用来显示的平面物品（Data/FlatBlockItems.ShownAs，数量照旧），别的就是它自己。
     站点里画板上的东西（Compat/Diegesis/BoardThing）、没开站时的世界展示（Client/BlockItems）、手上拿着的（前置包的 shownAs 钩子）都问它。"""
     key = keyOf(item)
-    if key is None or key[0] not in ShownAs:
+    if key is None or ShownAs.get(key[0], key[0]) == key[0]:
         return item
     return {"newItemName": ShownAs[key[0]], "newAuxValue": 0, "count": item.get("count", 1) or 1}
+
+
+def drawnFlat(name):
+    """这件方块物品画的是它自己、引擎把它画成一张平面图（花、野生作物；下游登记成画它自己的）：平躺，引擎照方块物品的规矩抬高着画，摆的时候要扣掉。"""
+    return ShownAs.get(name, name) == name and (name in FlatBlockItems or name in ShownAs)
 
 
 def acceptsNothing(item):
@@ -166,7 +171,7 @@ class Env(object):
 
     def isBlock(self, item):
         """板上这件东西画成立着的方块、还是平躺的图标（JE：物品模型立体才是方块，HoD 的 ItemVoxels.icon / FD 的 CuttingBoardRenderer 的 isGui3d）。
-        基岩版的物品类型是 block 的才可能是方块，其中花、野生作物、蘑菇丛的模型在 JE 里是一张贴图（Data/FlatBlockItems），要平躺。
+        基岩版的物品类型是 block 的才可能是方块，其中花、野生作物、蘑菇丛（和下游登记的）的模型在 JE 里是一张贴图（Data/FlatBlockItems），要平躺。
         站点里画板上的东西（Compat/Diegesis/BoardDraw）、没开站时的世界展示（Shared/Rules/BlockDisplay）、切一刀的效果里的 block（BoardChop）都问它，说同一个答案。"""
         key = keyOf(item)
         return key is not None and self.typeOf(item) == "block" and key[0] not in FlatBlockItems and key[0] not in ShownAs
@@ -175,7 +180,7 @@ class Env(object):
         """平躺着画的这件东西，引擎是不是照方块物品的规矩抬高着画的（物品类型是 block、掉落物却是一张贴图：花、野生作物）：
         摆的时候要把这段扣掉（Shared/Rules/ItemPose.raisedShift），不然浮在板上。站点里和没开站时的世界展示都问它。"""
         key = keyOf(item)
-        return key is not None and self.typeOf(item) == "block" and key[0] in FlatBlockItems
+        return key is not None and self.typeOf(item) == "block" and drawnFlat(key[0])
 
     def isDone(self, onBoard):
         """板上的东西是不是"没活干"，该给新的食物让位（BoardLogic.isDone，245-248）：插着的工具，或没有刀切得了的东西（做好的菜）。"""

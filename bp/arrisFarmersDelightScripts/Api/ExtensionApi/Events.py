@@ -57,6 +57,7 @@ SERVER_CAPABILITIES = frozenset([
     "remainders",                # ext.registerRemainder（下游物品用掉以后剩下的容器：厨锅吐出、砧板摆盘还、缺省的厨锅容器）
     "villager_food",             # ext.registerVillagerFood（村民把它当吃的：照胡萝卜进 minecraft:shareables）
     "bee_flowers",               # ext.registerBeeFlower（蜜蜂把它当花：照虞美人进找花、吸引、繁殖、喂小蜜蜂四处）
+    "flat_displays",             # ext.registerFlatDisplay（JE 里是一张平面图的方块物品：砧板上平躺、站点里拿在手上照平面物品画）
     "cabinets",                  # 下游的柜子：方块标签 farmersdelight:cabinets（含 cabinets/wooden）里的当橱柜，带 arris:facing / arris:open 的换样子（没有新方法）
     "remainder_queries",         # ext.remainderOf（只读：这件东西用掉以后剩下什么，工作台 / 厨锅两种）
     "item_tags",                 # ext.tags（标签的只读查询、词表的名字常量）
@@ -83,4 +84,5 @@ CLIENT_CAPABILITIES = frozenset([
     "cutting_by_tool",           # findRecipe(..., tool=)、findRecipes：客户端读表同步过来的第二条起的配方
     "knife_query",               # ext.isKnife：客户端的刀表是表同步过来的，标签问本端的引擎
     "remainder_queries",         # ext.remainderOf：客户端的剩余物表是表同步过来的
+    "flat_displays",             # ext.registerFlatDisplay：画的是客户端，自己登也行，不等表同步
 ])

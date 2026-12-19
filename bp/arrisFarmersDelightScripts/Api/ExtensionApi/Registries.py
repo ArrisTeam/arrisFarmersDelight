@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Registries - 门面上配方以外的登记口（刀、热源方块、炉灶方块、可堆肥的物品、合成剩余物、村民的食物、蜜蜂的花）和标签的只读查询 ext.tags（双端，不碰引擎）
+"""Registries - 门面上配方以外的登记口（刀、热源方块、炉灶方块、可堆肥的物品、合成剩余物、村民的食物、蜜蜂的花、画成平面图的方块物品）和标签的只读查询 ext.tags（双端，不碰引擎）
 
 刀、热源优先用标签：把自己的刀登记进 common:knife、热源方块登记进 farmersdelight:heat_sources（docs/TAGS.md），
 这几个登记口是给没法用标签的情况。登记就是往旧接口的那几张表里追加（knifeList、CanProvideHeatBlockList、StoveList、ComposterItemDict），
-表同步照旧发给客户端（堆肥表只有服务端读，不同步）；已经在表里的不重复加，照样返回 ok。只在服务端（客户端返回 server_only，不抛）。
+表同步照旧发给客户端；已经在表里的不重复加，照样返回 ok。只在服务端（客户端返回 server_only，不抛）；registerFlatDisplay 例外，画的是客户端，两端都能登。
 热源带状态条件（registerHeatSource 的 states）时写的是状态条件表 HeatSourceStateDict，不进名单（见那个方法）。
 炉灶登记点着的那个方块（进 StoveList）；给了熄灭版（unlit）农夫乐事替它点火 / 灭火、换方块带东西（StoveUnlitDict），coverCheck 照 JE 判盖住（StoveCoverList），
 flame=False 火口自己画（StoveOwnFlameList），unlitTicks=False 熄着时不走一步（StoveStillList）。
@@ -14,6 +14,7 @@ from ...Shared.Data.Cooking import (CanProvideHeatBlockList, HeatSourceStateDict
                                     StoveStillList, StoveUnlitDict)
 from ...Shared.Data.Cutting import knifeList
 from ...Shared.Data.Farming import ComposterItemDict
+from ...Shared.Data.FlatBlockItems import ShownAs
 from ...Shared.Data.Mobs import (ANIMAL_FOOD, BEE, BEE_BLOCK_ROWS, BEE_FLOWER_LIKE, BEE_ITEM_ROWS, SHAREABLES, VILLAGER,
                                  VILLAGER_FOOD_LIKE)
 from ...Shared.Data.Remainders import CRAFT
@@ -181,6 +182,18 @@ class Registries(object):
         if isinstance(chance, bool) or not isinstance(chance, INT_TYPES + (float,)) or not 0 < chance <= 100:
             return _answer(False, "invalid_chance", found)
         ComposterItemDict[(found, aux)] = chance
+        return _answer(True, None, found)
+
+    def registerFlatDisplay(self, itemName, shownItemName=None):
+        """这件方块物品在 JE 里是一张平面图（物品模型是 item/generated：菌落、野生作物……）：砧板上平躺着画，站点里拿在手上照平面物品画，不当方块立着。
+        引擎把它自己画成立体模型或一张薄片的，给 shownItemName——一件只用来显示的平面物品，画成那一件；不给是引擎已经把它画成一张平面图的
+        （网易方块模型写了 item_texture），画的还是它自己，扣掉引擎给方块物品抬高的那段。只换画出来的样子，存的、掉的、取回的都是它自己；比物品名，不看 aux。
+        写进 Shared/Data/FlatBlockItems.ShownAs（同一件再登记换成新的）：两端都能登，只在服务端登的随表同步到客户端。名字写法不对是 invalid_name。"""
+        found = _name(itemName)
+        shown = found if shownItemName is None else _name(shownItemName)
+        if found is None or shown is None:
+            return _answer(False, "invalid_name", itemName if found is None else found)
+        ShownAs[found] = shown
         return _answer(True, None, found)
 
 

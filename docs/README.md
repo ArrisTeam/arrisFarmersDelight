@@ -74,6 +74,7 @@
 | `ext.registerVillagerFood(物品名)`：村民把它当吃的 | 服务端 | `villager_food` | §6.5 |
 | `ext.registerBeeFlower(方块名, 物品名=None)`：蜜蜂把它当花 | 服务端 | `bee_flowers` | §6.6 |
 | 柜子：没有方法，登记进方块标签 `farmersdelight:cabinets/wooden` | 服务端 | `cabinets` | §6.7 |
+| `ext.registerFlatDisplay(物品名, 显示用的物品名=None)`：JE 里是一张平面图的方块物品，砧板上平躺、拿在手上照平面物品画 | 两端 | `flat_displays` | §6.9 |
 
 **标签 `ext.tags`**（只读）
 

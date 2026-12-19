@@ -201,7 +201,7 @@ Compat/
                         TableHooksLink（服务端，前置包的原版工作台站点上登补还剩余物（本包的无序配方，别的无序配方按剩余物表）和砧板菜否决，table / board 两步调它）+ TableServerLink / TableClientLink（table 步骤；客户端那一步给前置包配方书的登记口登砧板菜不进书）；
                         TouchFeel（客户端，四个站点共用：触屏的轻震、双击间隔、点选的东西飞上站点，问前置包的 view.buzz / view.doubleSeconds / view.flyIn，老版本没有就算了，
                         docs/diegesis/DESIGN.md §9；砧板、煎锅、炉灶在发 place 的地方调 flyIn，只在照客户端的状态放得上去时调，厨锅走内核自己的点击）；
-                        FlatSprites（客户端，纯逻辑，四个站点的表现类共用：答前置包的可选钩子 flatSprite，手上拿着的方块物品里哪些引擎画成一张平面图——查 Shared/Data/FlatBlockItems；
+                        FlatSprites（客户端，纯逻辑，四个站点的表现类共用：答前置包的可选钩子 flatSprite，手上拿着的方块物品里哪些引擎画成一张平面图——查 Shared/Data/FlatBlockItems（下游经 ext.registerFlatDisplay 登的也在里面）；
                         前置包没有 FLAT_SPRITES 就不挂，docs/diegesis/DESIGN.md §9；同一个模块还答 shownAs：蘑菇丛在手上画成它那件只用来显示的平面物品，前置包没有 SHOWN_AS 就不挂）；
                         HoldMenu + PotHold / BoardHold / PanHold / GrillHold（客户端，触屏长按菜单：前置包的可选钩子 onHold 的条目和各站点的判断，只给和点一下不一样的右键 /
                         Shift 点击变体，老版本的前置包没有 HOLD_MENU 就永远不会被问，docs/diegesis/DESIGN.md §9）；
@@ -373,10 +373,12 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 服务端登记的条件客户端也要知道）和它派生的 `HeatSourceAuxDict`（`{方块名: [满足条件的 aux]}`：只有服务端问得出方块状态，`Server/HeatAux` 照引擎的
 `GetBlockStatesFromAuxValue` 算，`TableSync._refresh` 每次算差异之前先让它跟上，所以条件和 aux 集合在同一版差异里到）；客户端读它们的是
 `HeatSources.heatsByAux`（`Client/Input._nearHeat`：手持煎锅身边有没有热源，见「厨锅 / 煎锅下面的热源」）。
+2026-12-19 又加了 `ShownAs`（`Shared/Data/FlatBlockItems`：JE 里是一张平面图的方块物品画成哪一件，`ext.registerFlatDisplay` 往里写）：读它的是
+`BoardStation` 的 `shownItem` / `drawnFlat`；并进新内容以后 `Client/BlockItems._redrawBoards` 把已经画着的砧板重画一遍。
 
 没有同步的（`SyncTables.NOT_SYNCED` 逐个写着原因，测试核对"白名单 = 同步的（除了契约之外那两张）+ 这里的"，新增变量时会红）：`itemChangeBlockDict`、`shapedRecipeContainerDict`、`pieList`、
 `canClimbList`、`cabinetList`、`WildCropDict`、`cropsDict`、`negativeEffect`、`horseComponentsDict`、`wolfComponentsDict`（只有服务端读），`uiGuideBookPath / Screen`（字符串常量，契约没法往里追加）。
-联动契约之外的表（`BrothColors / FoodColors / ItemMasks`、`Remainders`……）下游本来就够不到，没有"追加"可同步：下游的菜用兜底汤色，没有刀口遮罩。
+联动契约之外的表（`BrothColors / FoodColors / ItemMasks`……）下游本来就够不到，没有"追加"可同步：下游的菜用兜底汤色，没有刀口遮罩（刀口线按整格画）。
 
 **怎么同步**（纯规则在 `Shared/Rules/`，服务端和客户端各一个薄模块）：
 - **基线与差异**（`TableDiff.Syncer`，服务端）：`Server/TableSync.py` 导入时建一个，记下各表那一刻的编码——下游在 `LoadServerAddonScriptsAfter` 里才追加，晚于任何模块的导入，
@@ -2121,6 +2123,10 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
   砧板上的那一件画成它（`BoardStation.shownItem`：站点里 `BoardThing`、世界里 `Client/BlockItems._layoutOf`），手上的经前置包的可选钩子 `shownAs`（`Compat/Diegesis/FlatSprites`）。板上存的、取回的仍是蘑菇丛本身。
   实机：红蘑菇丛放上板，客户端画的是那件平面物品（平躺的两片），取回后没有残留。`tests/test_colony_looks.py`。
+  下游的方块物品经 `ext.registerFlatDisplay`（能力 `flat_displays`，2026-12-19；EXTENSION-API.md §6.9）写进同一张 `ShownAs`：下界乐事的两种菌落、蟹农的椰子换成各自的平面物品；
+  写它自己的（玉米乐事的野生玉米：网易方块模型写了 `item_texture`，引擎已经画成抬高 0.2 格的平面图）和花、野生作物同一类（`BoardStation.drawnFlat`），摆的时候扣掉抬高。
+  没登记的照旧当方块立着。下游的没有图标掩码，刀口线按整格算。`tests/test_extension_flat_display.py`；游戏内自检 `Server/Debug/McdkFlatDisplayTest`
+  （登记的每一件和三块对照排成一排）。还没进游戏看过。
 - **JEI 里的"砧板摆盘"分类**（HoD 的 `HandsOnJeiPlugin` + `AssemblyCategory`；`Compat/Jei/BoardAssembly.py`，纯规则在 `Shared/Rules/DishJei.py`）：只在联动着、砧板站点开着时登记
   （`JeiClient` 用 `HandsOnMode.whenDecided("client", ...)` 等判定）。一道菜一页：打底的那一样躺在板上（提示多一行"先放在砧板上"），别的层三个一排，箭头，成品；只差一个位置的几行并成一页、那个位置轮着显示
   （JE 的 `Ingredient`；`Dishes.DishList` 的 86 行并成 48 页）。界面是 `rp/ui/jei_farmers_delight.json` 的 `jeiBoardAssemblyRecipe`，位置照 HoD 的 `AssemblyLayout`。

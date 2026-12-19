@@ -3,23 +3,21 @@
 
 手上拿着的东西（前置包的光标栈）里，方块物品引擎有的画成一个小立方体、有的画成一张平面图（花、野生作物：物品类型是 block，掉落物却是一张贴图）；
 前置包只看得到物品类型，分不出这两种，所以让表现说（前置包的可选钩子 flatSprite(item)，Protocol.FLAT_SPRITES）。答案是 Shared/Data/FlatBlockItems——
-砧板画板上的东西用的同一张表（BoardStation.Env.isRaised，实机量过这 21 件）：在表里的前置包就当贴图物品画（边长、往后仰、影子都和别的贴图物品一样），
+砧板画板上的东西用的同一张表（BoardStation.drawnFlat，实机量过这 21 件；下游经 ext.registerFlatDisplay 登记的也在里面）：在表里的前置包就当贴图物品画（边长、往后仰、影子都和别的贴图物品一样），
 并按引擎的规矩抬高着摆（前置包的 PropMath.raisedShift，和 Shared/Rules/ItemPose.raisedShift 同一个公式），不再画成两倍大的立方体和方形的影子。
 老版本的前置包没有这个钩子（api 上没有 FLAT_SPRITES）：表现类不挂它，和从前一样。四个站点（厨锅、砧板、煎锅、炉灶）的表现类都挂：
 手上拿着的东西在哪个站点里都画。
 """
-from ...Shared.Data.FlatBlockItems import FlatBlockItems
-from ...Shared.Rules.BoardStation import shownItem
+from ...Shared.Rules.BoardStation import drawnFlat, shownItem
 
 
 def flatSprite(owner, item):
     """表现的 flatSprite 钩子：这件方块物品引擎画成一张平面图吗（前置包只对方块物品问）。"""
-    name = item.get("newItemName") if item else None
-    return name in FlatBlockItems
+    return bool(item) and drawnFlat(item.get("newItemName"))
 
 
 def shownAs(owner, item):
-    """表现的 shownAs 钩子（前置包的 Protocol.SHOWN_AS）：手上这件画出来用哪件物品——蘑菇丛换成它的平面物品，别的不换（None）。"""
+    """表现的 shownAs 钩子（前置包的 Protocol.SHOWN_AS）：手上这件画出来用哪件物品——蘑菇丛（和下游登记的）换成它的平面物品，别的不换（None）。"""
     shown = shownItem(item) if item else item
     return shown if shown is not item else None
 

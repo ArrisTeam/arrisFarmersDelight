@@ -204,7 +204,7 @@ def testTheSyncerNeverTouchesTheTablesItWatches():
     syncer.refresh()
     assert [(name, id(container)) for name, _kind, container in tables] == ids and K.snapshot(server) == before
     legacy, outside = server.load("Api.LegacyModAttr"), server.load("Shared.Rules.SyncTables").OUTSIDE_CONTRACT
-    homes = [server.load("Shared.Data." + module) for module in ("Cooking", "Cutting", "Remainders")]
+    homes = [server.load("Shared.Data." + module) for module in ("Cooking", "Cutting", "Remainders", "FlatBlockItems")]
     for name, _kind, container in tables:
         if name in outside:
             assert any(getattr(home, name, None) is container for home in homes), "契约之外的表登记的也是 Shared/Data 里的那个对象：%s" % name
@@ -276,6 +276,24 @@ def testASecondCuttingRecipeOfTheSameThingReachesTheClientAndItsRemovalToo():
     assert pearl not in mine.CuttingVariantDict and K.snapshot(server) == K.snapshot(client)
 
 
+def testAFlatDisplayRegisteredOnTheServerReachesTheClient():
+    """画成平面物品的方块物品（ext.registerFlatDisplay）只在服务端登也行：客户端的砧板、手上照同步过来的表画；客户端自己登过同样的，并表什么都不改。"""
+    server, client, syncer = _pair()
+    ext, mine = server.load("Api.ExtensionApi.Facade").getExtensionApi("server"), client.load("Shared.Data.FlatBlockItems").ShownAs
+    assert ext.registerFlatDisplay("x:coconut", "x:coconut_look")["ok"] and ext.registerFlatDisplay("x:wild_corn")["ok"]
+    results = _sync(server, client, syncer)
+    assert [result["table"] for result in results if result["changed"]] == ["ShownAs"] and not any(result["problems"] for result in results), results
+    assert mine["x:coconut"] == "x:coconut_look" and mine["x:wild_corn"] == "x:wild_corn" and K.snapshot(server) == K.snapshot(client)
+    station = client.load("Shared.Rules.BoardStation")
+    assert station.shownItem({"newItemName": "x:coconut", "newAuxValue": 0, "count": 2}) == {"newItemName": "x:coconut_look", "newAuxValue": 0, "count": 2}
+    assert station.drawnFlat("x:wild_corn") and not station.drawnFlat("x:coconut")
+
+    server, client, syncer = _pair()
+    for package, side in ((server, "server"), (client, "client")):
+        assert package.load("Api.ExtensionApi.Facade").getExtensionApi(side).registerFlatDisplay("x:coconut", "x:coconut_look")["ok"]
+    assert not any(result["changed"] for result in _sync(server, client, syncer)), "两端各登一次：并表什么都不改"
+
+
 def testEveryWhitelistedTableIsEitherSyncedOrExplained():
     """联动契约白名单里的每个变量：要么同步（而且登记的就是契约交出去的那个对象），要么写明为什么客户端不用。新加变量时这里会红。
     契约之外也同步的表（热源的状态条件和它派生的 aux 集合、砧板同一样原料第二条起的配方）在 OUTSIDE_CONTRACT 里写明原因，不在白名单里。"""
@@ -286,7 +304,7 @@ def testEveryWhitelistedTableIsEitherSyncedOrExplained():
     assert synced | explained == names and not (synced & explained), (sorted(names - synced - explained), sorted((synced | explained) - names))
     assert outside <= set(tables.BY_NAME) and not outside & names, "契约之外的表要真的同步、又不在白名单里"
     assert outside == set(["HeatSourceStateDict", "HeatSourceAuxDict", "CuttingVariantDict", "StoveUnlitDict", "StoveCoverList", "StoveOwnFlameList",
-                           "RemainderDict"]) and all(tables.OUTSIDE_CONTRACT[name] for name in outside)
+                           "RemainderDict", "ShownAs"]) and all(tables.OUTSIDE_CONTRACT[name] for name in outside)
     for name in synced:
         assert tables.BY_NAME[name][1] is legacy._TARGETS[name], name
         assert tables.NOT_SYNCED.get(name) is None

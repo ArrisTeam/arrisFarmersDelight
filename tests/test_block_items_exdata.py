@@ -5,7 +5,7 @@
 实机量到的（3.10，2026-11-19）：服务端把方块实体数据的一个键清成 None 之后，客户端读到的不是 None、也不是没有这个键，而是引擎的"空"记号
 {"__type__": 1, "__value__": 2}（一个值为 2 的字节）；服务端自己读是 None。所以客户端这边：物品要过 BlockDisplay.isItem 才当物品，
 插着的标记（isItemCarved）只认存进去的 1 / 0——不然取回过东西的空板一重新加载就报错，清掉的标记读成"插着"。
-蘑菇丛按它那件只用来显示的平面物品画。
+蘑菇丛按它那件只用来显示的平面物品画；下游登记的（ext.registerFlatDisplay）也是，只在服务端登的要等表同步过来，已经画好的砧板那时重画。
 """
 from __future__ import print_function
 
@@ -58,6 +58,30 @@ def testAColonyIsLaidOutAsItsFlatLookItem():
     items, placements = _board({"cuttingDict": _stack("arris:red_mushroom_colony", 3)})
     assert [placement.item["newItemName"] for placement in placements] == ["arris:red_mushroom_colony_look"] * 2 and all(placement.flat for placement in placements)
     assert items["0"]["newItemName"] == "arris:red_mushroom_colony", "记着的还是真物品，只是画的时候换"
+
+
+def testABoardDrawnBeforeTheFlatTableArrivesIsDrawnAgain():
+    """远端的客户端进世界时，砧板可能在服务端登记的对照表同步到之前就画好了（当方块立着）：表一到，画着的砧板照新的样子重画，别的方块不动。"""
+    Sync, Wire = C.load("Client.TableSync"), C.load("Shared.Rules.SyncTables")
+    Shown, kept = C.load("Shared.Data.FlatBlockItems").ShownAs, dict(C.load("Shared.Data.FlatBlockItems").ShownAs)
+    pan, coconut = (5, 64, 5), {"newItemName": "x:coconut", "newAuxValue": 0, "count": 1}
+    world.blocks[POS], world.blocks[pan], world.itemTypes["x:coconut"] = ("arris:cutting_board", 0), ("arris:skillet", 0), "block"
+    try:
+        Items.show(0, POS, BD.KIND_BOARD, {"0": coconut})
+        Items.show(0, pan, BD.KIND_SKILLET, {"0": {"newItemName": "minecraft:beef", "newAuxValue": 0, "count": 1}})
+        before = dict(world.drops)
+        assert sorted(drop["item"]["newItemName"] for drop in before.values()) == ["minecraft:beef", "x:coconut"]
+        Sync.OnTableSync({"proto": Wire.PROTOCOL, "table": "ShownAs", "kind": Wire.MAP, "rev": 1, "ops": [{"k": "x:coconut", "v": "x:coconut_look"}]})
+        assert sorted(drop["item"]["newItemName"] for drop in world.drops.values()) == ["minecraft:beef", "x:coconut_look"], world.drops
+        beef = [key for key, drop in before.items() if drop["item"]["newItemName"] == "minecraft:beef"]
+        assert beef[0] in world.drops and Items.itemsAt(0, POS)["0"] == coconut, "煎锅上的不动；记着的还是真物品"
+        drawn = set(world.drops)
+        Sync.OnTableSync({"proto": Wire.PROTOCOL, "table": "ShownAs", "kind": Wire.MAP, "rev": 1, "ops": [{"k": "x:coconut", "v": "x:coconut_look"}]})
+        assert set(world.drops) == drawn, "重复收到同一份：什么都不改，也不重画"
+    finally:
+        Shown.clear()
+        Shown.update(kept)
+        Items.clearAll()
 
 
 if __name__ == "__main__":
