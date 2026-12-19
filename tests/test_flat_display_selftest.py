@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""砧板上照 JE 平躺的方块物品那份游戏内自检（Server/Debug/McdkFlatDisplayTest）离线跑一遍：登记的每一件和三块对照排成一排、每块板上放好并广播给客户端，
+"""砧板上照 JE 平躺的方块物品那份游戏内自检（Server/Debug/McdkFlatDisplayTest）离线跑一遍：登记的每一件、名单里砧板不切的 12 种和三块对照排成一排、每块板上放好并广播给客户端，
 登记写错的（物品没有定义、不是方块物品、显示用的不对）在 wrong 里报得出来，collect 把板上的清掉、方块放回原来的。画成什么样在 test_extension_flat_display.py。
 """
 from __future__ import print_function
@@ -14,7 +14,10 @@ skilletkit.extend(world)
 T = fdtest.load("Server.Debug.McdkFlatDisplayTest")
 Data = fdtest.load("Shared.Data.FlatBlockItems")
 ext = fdtest.load("Api.ExtensionApi.Facade").getExtensionApi("server")
-BLOCKS = ("minecraft:poppy", "minecraft:oak_log", "arris:brown_mushroom_colony", "arris:red_mushroom_colony", "x:coconut", "x:wild_corn", "x:block_look")
+UNCUT = tuple("minecraft:" + name for name in ("bamboo", "brown_mushroom", "crimson_fungus", "crimson_roots", "glow_lichen", "hanging_roots", "red_mushroom", "sea_pickle",
+                                               "seagrass", "twisting_vines", "warped_fungus", "warped_roots"))
+COLONIES = ("arris:brown_mushroom_colony", "arris:red_mushroom_colony")
+BLOCKS = ("minecraft:poppy", "minecraft:oak_log", "x:coconut", "x:wild_corn", "x:block_look") + COLONIES + UNCUT
 ITEMS = ("minecraft:beef", "arris:brown_mushroom_colony_look", "arris:red_mushroom_colony_look", "x:coconut_look", "x:apple")
 
 
@@ -60,16 +63,23 @@ def _published():
     return [(tuple(call[2]["pos"]), call[2]["items"]["0"].get("newItemName")) for call in world.calls if call[1] == "OnBlockItems"]
 
 
+def _spots(count):
+    """玩家在 (0.5, 64, 0.5)：一行 12 块从西往东，排满了往北隔一格再排。"""
+    return [(index % 12 - 6, 64, -4 - 2 * (index // 12)) for index in range(count)]
+
+
 def testEveryRegisteredThingLiesOnItsOwnBoardNextToTheControls():
     kept = dict(Data.ShownAs)
     try:
         started = _start(("x:coconut", "x:coconut_look"), ("x:wild_corn", None))
-        names = ["arris:brown_mushroom_colony", "arris:red_mushroom_colony", "x:coconut", "x:wild_corn"] + list(T.CONTROLS)
+        names = list(COLONIES + UNCUT) + ["x:coconut", "x:wild_corn"] + list(T.CONTROLS)
+        spots = _spots(len(names))
         assert started["ok"] and started["wrong"] == [] and started["missing"] == [], started
-        assert [row["item"] for row in started["boards"]] == names and [row["pos"] for row in started["boards"]] == [[x, 64, -4] for x in range(-3, 4)]
-        assert [row["shown"] for row in started["boards"]][2:4] == ["x:coconut_look", "x:wild_corn"]
-        assert _published() == [((x, 64, -4), name) for x, name in zip(range(-3, 4), names)], "每块都广播给客户端画"
-        assert all(world.blockName(x, 63, -4) == T.STONE and world.blockName(x, 64, -4) == T.BOARD for x in range(-3, 4))
+        assert [row["item"] for row in started["boards"]] == names and [tuple(row["pos"]) for row in started["boards"]] == spots
+        assert dict((row["item"], row["shown"]) for row in started["boards"] if row["shown"] != row["item"]) == dict(
+            [(name, name + "_look") for name in COLONIES] + [("x:coconut", "x:coconut_look")])
+        assert _published() == list(zip(spots, names)), "每块都广播给客户端画"
+        assert all(world.blockName(x, y - 1, z) == T.STONE and world.blockName(x, y, z) == T.BOARD for x, y, z in spots)
         assert T.mcdk_test_flat_display_start()["error"] == "already running"
         collected = T.mcdk_test_flat_display_collect()
         assert collected["ok"] and collected["not_restored"] == [], collected
@@ -85,7 +95,7 @@ def testALongListGoesOnInRowsFurtherNorth():
     try:
         started = _start(*[("x:wild_corn%d" % index, None) for index in range(12)])
         spots = [tuple(row["pos"]) for row in started["boards"]]
-        assert len(spots) == len(set(spots)) == 17 and spots[:12] == [(x, 64, -4) for x in range(-6, 6)] and spots[12:] == [(x, 64, -6) for x in range(-6, -1)], spots
+        assert len(set(spots)) == 2 + 12 + 12 + 3 and spots == _spots(29) and spots[24:] == [(x, 64, -8) for x in range(-6, -1)], spots
         assert started["missing"] == [] and T.mcdk_test_flat_display_collect()["ok"]
     finally:
         Data.ShownAs.clear()

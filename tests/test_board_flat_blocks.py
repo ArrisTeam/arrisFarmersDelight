@@ -1,16 +1,24 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""砧板上花、野生作物是平躺的图标，不是立着的方块（Shared/Data/FlatBlockItems、BoardStation.Env.isBlock / isRaised、图标掩码）；蘑菇丛照旧立着。
+"""砧板上、手上花、野生作物、蘑菇和菌这些是平着的图标，不是立着的方块（Shared/Data/FlatBlockItems、BoardStation.Env.isBlock / isRaised、图标掩码）。
 
-JE：HoD 的 ItemVoxels.icon / FD 的 CuttingBoardRenderer 都看物品模型立不立体（isGui3d）：花、野生作物、蘑菇丛的物品模型是 item/generated（一张贴图），
-像别的食物一样平躺着切；基岩版的 itemType 对它们也是 block（3.10 实机问过），引擎画的也是一张平面的图，所以按名字认。
-这张表是照 JE 1.20.1 的物品模型（原版 assets/minecraft/models/item、农夫乐事 data 生成的 assets/farmersdelight/models/item）逐件查出来的：
-砧板配方里模型是 item/generated 的方块类物品正好 23 件；FD 自己的 flat_on_cutting_board 标签（三叉戟、望远镜、别的模组的火鸡 / 箭袋）一件也不在砧板配方里。
-23 件里的两种蘑菇丛不在表里：实机（3.10，2026-11-18）它们的掉落物是方块模型缩小的立体小蘑菇，不是一张贴图，放平是侧躺的一小撮，所以照旧当方块立着。
-表里的 21 件引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉（tests/test_item_pose_raised.py）。
+JE：HoD 的 ItemVoxels.icon / FD 的 CuttingBoardRenderer 都看物品模型立不立体（isGui3d）：这些的物品模型是 item/generated（一张贴图），像别的食物一样平躺；
+基岩版的 itemType 对它们也是 block（3.10 实机问过），引擎画的也是一张平面的图，所以按名字认。
+- 表里该有哪些照 JE 1.20.1 的物品模型（原版 assets/minecraft/models/item、农夫乐事 data 生成的 assets/farmersdelight/models/item）反推：四个站点的配方用到的、做出来的
+  每一件（砧板切的、厨锅的料和容器、煎锅 / 炉灶烤的、砧板摆盘的料），是方块物品、模型又是一张图的，都得在表里，或者说得出为什么不在；
+  2026-12-19 以前只从砧板配方推，厨锅的蘑菇、骨头汤里的发光地衣和垂根、下界沙拉的两种菌漏了，拿在手上直直立着；
+- 附属包的配方用到的 5 种原版东西也在表里（DOWNSTREAM）：它们自己也能登，表里有就不靠它们是哪一版；
+- 两种蘑菇丛不在表里：引擎把它们画成立着的薄片（2026-12-19 以前是立体小蘑菇），不是一张图，另换一件平面物品来画（ShownAs）；
+- 表里的引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉（tests/test_item_pose_raised.py）；砧板能切的 21 件有图标掩码，刀口线照它的轮廓走。
 """
 from __future__ import print_function
 
+import io
+import json
+import os
+import zipfile
+
+import blockkit
 import fdtest
 
 Station = fdtest.load("Shared.Rules.BoardStation")
@@ -18,14 +26,33 @@ CuttingStation = fdtest.load("Shared.Rules.CuttingStation")
 Cutting = fdtest.load("Shared.Rules.HandsOn.Cutting")
 Flat = fdtest.load("Shared.Data.FlatBlockItems").FlatBlockItems
 Table = fdtest.load("Shared.Data.Cutting")
+Pot = fdtest.load("Shared.Data.CookingPotRecipes")
+Cooking = fdtest.load("Shared.Data.Cooking")
+Dishes = fdtest.load("Shared.Data.Dishes")
+ItemTags = fdtest.load("Shared.Rules.ItemTags")
 Masks = fdtest.load("Shared.Data.ItemMasks").ItemMasks
 Icon = fdtest.load("Shared.Rules.HandsOn.BoardIcon")
 
 FLOWERS = ("allium", "azure_bluet", "blue_orchid", "cornflower", "dandelion", "lily_of_the_valley", "orange_tulip", "oxeye_daisy", "pink_tulip",
            "poppy", "red_tulip", "torchflower", "white_tulip", "wither_rose")
 CROPS = ("wild_beetroots", "wild_cabbages", "wild_carrots", "wild_onions", "wild_potatoes", "wild_rice", "wild_tomatoes")
+STEW = ("brown_mushroom", "red_mushroom", "glow_lichen", "hanging_roots")            # 厨锅：蘑菇（好几道菜），骨头汤里的发光地衣、垂根
+SALAD = ("crimson_fungus", "warped_fungus")                                          # 砧板摆盘：下界沙拉
+YIELD = ("bamboo",)                                                                  # 斧子切竹篮切出来的
+DOWNSTREAM = ("crimson_roots", "sea_pickle", "seagrass", "twisting_vines", "warped_roots")      # 只有附属包的厨锅配方用到（下界乐事、蟹农乐事）
 COLONIES = ("brown_mushroom_colony", "red_mushroom_colony")
 MUSHROOMS = tuple("arris:" + name for name in COLONIES)
+CUT = frozenset(["minecraft:" + name for name in FLOWERS] + ["arris:" + name for name in CROPS])
+# 反推得出来、还没在游戏里看过引擎怎么画的：先不收。六种整盘的大菜（五种砧板上摆出来的、厨锅的填馅南瓜）：物品是方块，JE 里是一张图，网易方块模型也写了 item_texture；
+# 漏斗（拆漏斗矿车切出来的）：引擎说它是不是 block 也没问过
+NOT_SEEN = frozenset(["arris:%s_block_stage0" % name for name in ("gleaming_salad", "honey_glazed_ham", "rice_roll_medley", "roast_chicken", "shepherds_pie",
+                                                                   "stuffed_pumpkin")] + ["minecraft:hopper"])
+# 这边的名字和 JE 的不一样的方块（农夫乐事的整盘大菜去掉 _stage0）
+JAVA = {"arris:basket": "bamboo_basket", "minecraft:brick_block": "bricks", "minecraft:nether_brick": "nether_bricks", "minecraft:fence_gate": "oak_fence_gate",
+        "minecraft:melon_block": "melon", "minecraft:trapdoor": "oak_trapdoor", "minecraft:wooden_button": "oak_button",
+        "minecraft:wooden_door": "oak_door", "minecraft:wooden_pressure_plate": "oak_pressure_plate"}
+CLIENT_JAR = os.path.expanduser(os.path.join("~", ".gradle", "caches", "fabric-loom", "1.20.1", "minecraft-client.jar"))
+JE_ITEMS = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "generated", "resources", "assets", "farmersdelight", "models", "item")
 # 图标上实心（alpha >= 128）的像素数，数自 JE 的贴图：原版 assets/minecraft/textures/block/<名>.png、农夫乐事 textures/block/<名>.png
 # （野生稻是 wild_rice_top，蘑菇丛是 stage3：JE 的物品模型用的就是它们）
 JE_SOLID = {"minecraft:allium": 38, "minecraft:azure_bluet": 43, "minecraft:blue_orchid": 44, "minecraft:cornflower": 35, "minecraft:dandelion": 32,
@@ -50,12 +77,92 @@ def _item(name, count=1):
     return {"newItemName": name, "newAuxValue": 0, "count": count}
 
 
-def testTheFlatListIsTheFlowersAndWildCropsTheBoardCuts():
-    expected = set(["minecraft:" + name for name in FLOWERS] + ["arris:" + name for name in CROPS])
-    assert set(Flat) == expected and len(Flat) == 21
+def testTheFlatListIsWhatTheFourStationsAndTheAddonsUse():
+    expected = set(CUT) | set("minecraft:" + name for name in STEW + SALAD + YIELD + DOWNSTREAM)
+    assert set(Flat) == expected and len(Flat) == 33, sorted(set(Flat) ^ expected)
     for name in Flat:
-        assert (name, 0) in Table.CuttingBoardDict, "表里的每一件都是砧板能切的：%s" % name
+        assert ((name, 0) in Table.CuttingBoardDict) == (name in CUT), name
+    for name in CUT:
         assert CuttingStation.strokeOf(Table.CuttingBoardDict[(name, 0)]) == Cutting.TOOL_CUT, "都是刀切的：不响材质破坏声，所以切一刀效果里的 block 变了声音不变：%s" % name
+
+
+def _used():
+    """四个站点的配方用到的、做出来的：{物品名: 哪几处}（标签展开成词表里的成员）。"""
+    found = {}
+
+    def add(option, where):
+        name = option[0] if isinstance(option, tuple) else option
+        for member in ItemTags.itemsOf(name[1:]) if name.startswith("#") else (name,):
+            found.setdefault(member, set()).add(where)
+    for (name, _aux), entry in Table.CuttingBoardDict.items():
+        add(name, "砧板")
+        for out in entry["itemList"]:
+            add(out["itemName"], "砧板切出来")
+    for tag in Table.CuttingTagDict:
+        add("#" + tag, "砧板")
+    for row in Pot.CookingPotRecipeList:
+        for option in [option for slot in row["Slots"] for option in slot] + [row.get("Vessel") or "minecraft:bowl"]:
+            add(option, "厨锅")
+        add(row["CookResult"], "厨锅做出来")
+    for name, result in Cooking.CanCookedFoodDict.items():
+        add(name, "煎锅、炉灶")
+        add(result, "煎锅、炉灶烤出来")
+    for row in Dishes.DishList:
+        for part in row["ingredients"]:
+            add(part, "摆盘")
+        add(row["result"], "摆盘做出来")
+    return found
+
+
+def _javaName(name):
+    return JAVA.get(name) or name.split(":", 1)[1].replace("_stage0", "")
+
+
+def _isPicture(namespace, name, jar):
+    """JE 里这件物品的模型是不是一张图：父模型一路找上去是 item/generated。没有这个模型是 None。"""
+    rel = "item/" + name
+    for _step in range(8):
+        if rel == "item/generated":
+            return True
+        path = os.path.join(JE_ITEMS, rel.split("/", 1)[1] + ".json")
+        if namespace == "farmersdelight" and rel.startswith("item/") and os.path.isfile(path):
+            with io.open(path, encoding="utf-8") as handle:
+                body = json.load(handle)
+        elif namespace == "minecraft" and "assets/minecraft/models/%s.json" % rel in jar.namelist():
+            body = json.loads(jar.read("assets/minecraft/models/%s.json" % rel).decode("utf-8"))
+        else:
+            return None if _step == 0 else False                      # 农夫乐事自己的方块模型（block/…）：立体的
+        if "parent" not in body:
+            return False
+        parent = body["parent"]
+        namespace, rel = parent.split(":", 1) if ":" in parent else ("minecraft", parent)
+    raise AssertionError(name)
+
+
+def testEveryFlatPictureTheStationsUseIsInTheListOrAccountedFor():
+    if not os.path.isfile(CLIENT_JAR) or not os.path.isdir(JE_ITEMS):
+        print("跳过：没有 JE 的客户端 jar（%s）或者 .refs/FarmersDelight" % CLIENT_JAR)
+        return
+    own, used, pictures = blockkit.blocks(), _used(), set()
+    with zipfile.ZipFile(CLIENT_JAR) as jar:
+        states = set(name.rsplit("/", 1)[1][:-5] for name in jar.namelist() if name.startswith("assets/minecraft/blockstates/"))
+
+        def isBlock(name):
+            """引擎说它是 block 吗：本包的看有没有这个方块；原版的 JE 也有同名的方块，除了物品另是一件的（门、告示牌、蛋糕、海带实机问过答空串，小麦也是）。"""
+            java = _javaName(name)
+            if not name.startswith("minecraft:"):
+                return name in own
+            return java in states and not java.endswith(("_door", "_sign")) and java not in ("cake", "kelp", "wheat")
+        for name in used:
+            if isBlock(name):
+                picture = _isPicture({"arris": "farmersdelight"}.get(name.split(":")[0], "minecraft"), _javaName(name), jar)
+                assert picture is not None, "JE 里叫什么名字要写进 JAVA：%s" % name
+                if picture:
+                    pictures.add(name)
+        for name in DOWNSTREAM:
+            assert "minecraft:" + name not in used and isBlock("minecraft:" + name) and _isPicture("minecraft", name, jar), name
+    assert pictures == (set(Flat) - set("minecraft:" + name for name in DOWNSTREAM)) | set(MUSHROOMS) | NOT_SEEN, \
+        sorted((name, sorted(used.get(name, ()))) for name in pictures ^ set(Flat))
 
 
 def testOnlyBlocksTheEngineCallsBlocksAndJavaDrawsAsBlocksStandUp():
@@ -75,7 +182,7 @@ def testOnlyBlocksTheEngineCallsBlocksAndJavaDrawsAsBlocksStandUp():
 
 
 def testOnlyTheFlatOnesTheEngineCallsBlocksAreDrawnRaised():
-    """花、野生作物：物品类型是 block、掉落物却是一张贴图，引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉。
+    """表里的（花、野生作物、蘑菇……）：物品类型是 block、掉落物却是一张贴图，引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉。
     真的方块（立方体，另有它的算法）、蘑菇丛、食物都不是；引擎不说它是 block 的也不是（没有那段抬高）。"""
     for name in Flat:
         assert ENV.isRaised(_item(name)) and ENV.isRaised(dict(_item(name, 7), newAuxValue=3)), name
@@ -95,8 +202,10 @@ def testTheTypeTheEngineGivesIsStillWhatDecidesWhetherSomethingCanBeABlockAtAll(
 
 
 def testEveryFlatThingHasItsOwnIconMaskLikeFoodSoTheKnifeLinesFollowItsOutline():
-    """平躺的东西刀口线按图标的轮廓走（BoardMarks / BoardIcon.iconOf 读 ItemMasks）；没有掩码就按整格实心算，不是 JE 的样子。掩码的实心像素就是 JE 贴图的。"""
-    for name in Flat:
+    """平躺的东西刀口线按图标的轮廓走（BoardMarks / BoardIcon.iconOf 读 ItemMasks）；没有掩码就按整格实心算，不是 JE 的样子。掩码的实心像素就是 JE 贴图的。
+    砧板不切的（厨锅、摆盘用的）没有刀口线，也就没有掩码。"""
+    assert not [name for name in Flat if name in Masks and name not in CUT]
+    for name in CUT:
         assert name in Masks, "没有掩码：%s" % name
         width, height, rows = Masks[name]
         assert (width, height) == (16, 16) and len(rows) == 16

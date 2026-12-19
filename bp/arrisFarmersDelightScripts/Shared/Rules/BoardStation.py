@@ -58,7 +58,7 @@ def shownItem(item):
 
 
 def drawnFlat(name):
-    """这件方块物品画的是它自己、引擎把它画成一张平面图（花、野生作物；下游登记成画它自己的）：平躺，引擎照方块物品的规矩抬高着画，摆的时候要扣掉。"""
+    """这件方块物品画的是它自己、引擎把它画成一张平面图（花、野生作物、蘑菇和菌；下游登记成画它自己的）：平躺，引擎照方块物品的规矩抬高着画，摆的时候要扣掉。"""
     return ShownAs.get(name, name) == name and (name in FlatBlockItems or name in ShownAs)
 
 
@@ -171,13 +171,13 @@ class Env(object):
 
     def isBlock(self, item):
         """板上这件东西画成立着的方块、还是平躺的图标（JE：物品模型立体才是方块，HoD 的 ItemVoxels.icon / FD 的 CuttingBoardRenderer 的 isGui3d）。
-        基岩版的物品类型是 block 的才可能是方块，其中花、野生作物、蘑菇丛（和下游登记的）的模型在 JE 里是一张贴图（Data/FlatBlockItems），要平躺。
+        基岩版的物品类型是 block 的才可能是方块，其中花、野生作物、蘑菇和菌、蘑菇丛（和下游登记的）的模型在 JE 里是一张贴图（Data/FlatBlockItems），要平躺。
         站点里画板上的东西（Compat/Diegesis/BoardDraw）、没开站时的世界展示（Shared/Rules/BlockDisplay）、切一刀的效果里的 block（BoardChop）都问它，说同一个答案。"""
         key = keyOf(item)
         return key is not None and self.typeOf(item) == "block" and key[0] not in FlatBlockItems and key[0] not in ShownAs
 
     def isRaised(self, item):
-        """平躺着画的这件东西，引擎是不是照方块物品的规矩抬高着画的（物品类型是 block、掉落物却是一张贴图：花、野生作物）：
+        """平躺着画的这件东西，引擎是不是照方块物品的规矩抬高着画的（物品类型是 block、掉落物却是一张贴图：花、野生作物、蘑菇和菌）：
         摆的时候要把这段扣掉（Shared/Rules/ItemPose.raisedShift），不然浮在板上。站点里和没开站时的世界展示都问它。"""
         key = keyOf(item)
         return key is not None and self.typeOf(item) == "block" and drawnFlat(key[0])

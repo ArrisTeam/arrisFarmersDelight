@@ -201,7 +201,7 @@ Compat/
                         TableHooksLink（服务端，前置包的原版工作台站点上登补还剩余物（本包的无序配方，别的无序配方按剩余物表）和砧板菜否决，table / board 两步调它）+ TableServerLink / TableClientLink（table 步骤；客户端那一步给前置包配方书的登记口登砧板菜不进书）；
                         TouchFeel（客户端，四个站点共用：触屏的轻震、双击间隔、点选的东西飞上站点，问前置包的 view.buzz / view.doubleSeconds / view.flyIn，老版本没有就算了，
                         docs/diegesis/DESIGN.md §9；砧板、煎锅、炉灶在发 place 的地方调 flyIn，只在照客户端的状态放得上去时调，厨锅走内核自己的点击）；
-                        FlatSprites（客户端，纯逻辑，四个站点的表现类共用：答前置包的可选钩子 flatSprite，手上拿着的方块物品里哪些引擎画成一张平面图——查 Shared/Data/FlatBlockItems（下游经 ext.registerFlatDisplay 登的也在里面）；
+                        FlatSprites（客户端，纯逻辑，四个站点的表现类共用：答前置包的可选钩子 flatSprite，手上拿着的方块物品里哪些引擎画成一张平面图——查 Shared/Data/FlatBlockItems（从四个站点的配方推出来的；下游经 ext.registerFlatDisplay 登的也在里面）；
                         前置包没有 FLAT_SPRITES 就不挂，docs/diegesis/DESIGN.md §9；同一个模块还答 shownAs：蘑菇丛在手上画成它那件只用来显示的平面物品，前置包没有 SHOWN_AS 就不挂）；
                         HoldMenu + PotHold / BoardHold / PanHold / GrillHold（客户端，触屏长按菜单：前置包的可选钩子 onHold 的条目和各站点的判断，只给和点一下不一样的右键 /
                         Shift 点击变体，老版本的前置包没有 HOLD_MENU 就永远不会被问，docs/diegesis/DESIGN.md §9）；
@@ -2118,6 +2118,12 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   2026-12-10 之前借的是站点的细屑 `arris:board_dust`（半边长 0.0047 ~ 0.0094 格，JE 的十分之一；写死向上 1.2 格/秒、散布也小一半）；站点自己的碎屑照旧用它。
   `tests/test_board_crumbs.py`（JE 的数从 `.refs` 的源码读回来对、粒子文件对 JE、和方块碎屑同一套物理、客户端端点）；游戏内自检 `Server/Debug/McdkBoardCrumbsTest`
   （摆砧板、放 2 个卷心菜、拿铁刀真点一下，记下发出去的那一阵，`puff` 再发一遍好截图；`tests/test_board_crumbs_selftest.py` 离线跑一遍）。没进过游戏，新粒子要完整重启。
+- **花、野生作物、蘑菇和菌这些方块物品在砧板上、手上照 JE 画成平着的图**（`Shared/Data/FlatBlockItems.FlatBlockItems`，33 件）：JE 看物品模型立不立体，它们是一张图（`item/generated`）；
+  基岩版的物品类型却都是 `block`，没列的一律当方块立着。该列哪些从四个站点的配方推：砧板切的和切出来的、厨锅的料、煎锅 / 炉灶烤的、砧板摆盘的料和做出来的，逐件查 JE 的物品模型
+  （`tests/test_board_flat_blocks.py`，多了、漏了都会红）。2026-12-19 以前只推砧板的，厨锅的两种蘑菇、骨头汤的发光地衣和垂根、下界沙拉的两种菌漏了，拿在手上直直立着
+  （第二十轮实机，影子是图标的形状：引擎画的本来就是平面图）；切竹篮切出来的竹子、附属包的厨锅配方用到的 5 种原版东西（两种菌索、缠怨藤、海泡菜、海草）一起补上。
+  **推得出来、还没收的**：六种整盘的大菜（`arris:*_block_stage0`，五种砧板上摆出来的、厨锅的填馅南瓜）和漏斗，没在游戏里看过引擎怎么画，照旧。
+  引擎照方块物品的规矩把它们抬高 0.2 格画，摆的时候扣掉（`ItemPose.raisedShift`）。这 12 种躺在板上什么样还没进游戏看过（`Server/Debug/McdkFlatDisplayTest` 会摆出来）。
 - **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物以前是缩小的立体小模型、
   2026-12-19 起是一张立着的薄片（`item_visual`，见「蘑菇菌落」），直接拿来画都躺不平。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
