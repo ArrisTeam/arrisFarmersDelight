@@ -27,69 +27,69 @@
                         ],
                         "uv": {
                             "down": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
-                                    7
+                                    3.5,
+                                    11.5
                                 ],
                                 "uv_size": [
-                                    2,
-                                    2
+                                    1,
+                                    1
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
+                                    11.5,
                                     0
                                 ],
                                 "uv_size": [
-                                    2,
-                                    16
+                                    1,
+                                    8
                                 ]
                             },
                             "north": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
+                                    4.5,
                                     0
                                 ],
                                 "uv_size": [
-                                    -2,
-                                    16
+                                    -1,
+                                    8
                                 ]
                             },
                             "south": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
+                                    4.5,
                                     0
                                 ],
                                 "uv_size": [
-                                    -2,
-                                    16
+                                    -1,
+                                    8
                                 ]
                             },
                             "up": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
-                                    9
+                                    12.5,
+                                    12.5
                                 ],
                                 "uv_size": [
-                                    -2,
-                                    -2
+                                    -1,
+                                    -1
                                 ]
                             },
                             "west": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
+                                    11.5,
                                     0
                                 ],
                                 "uv_size": [
-                                    2,
-                                    16
+                                    1,
+                                    8
                                 ]
                             }
                         }
@@ -291,6 +291,10 @@
         "description": {
             "identifier": "arris:crop_with_rope",
             "textures_descriptions": [
+                {
+                    "length": 16,
+                    "width": 16
+                },
                 {
                     "length": 16,
                     "width": 16

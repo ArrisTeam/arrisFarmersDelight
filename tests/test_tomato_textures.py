@@ -5,7 +5,7 @@
 JE 的 blockstates（budding_tomatoes.json、tomatoes.json、tomatoes_on_rope 的模型）：番茄苗年龄 0-3 用 budding_tomatoes_stage0..3，
 地上那株番茄藤 0-3 用 tomatoes_stage0..3（ropelogged = false；绑在旧绳子上的 true 才用 tomatoes_old_stage*），绳上的番茄藤用 tomatoes_on_rope_stage0..3。
 这边：番茄苗那一族（CropGrowth 的 arris:budding_tomatoes_stage，年龄轴接上地上的番茄藤）每一级方块在 rp/blocks.json 的 model_textures
-→ terrain_texture.json → png；绳上的番茄藤（arris:tomatoes_vine_stage0..3）的网易模型把绳子画在贴图正中两列（x 7、8），别的像素是 JE 的 tomatoes_on_rope_stage*。
+→ terrain_texture.json → png；绳上的番茄藤（arris:tomatoes_vine_stage0..3）就是 JE 的 tomatoes_on_rope_stage*，中间那根绳子另有一张图（tests/test_rope_shades.py）。
 2026-12-10 之前地上那株 0 龄（budding_tomatoes_stage3）用的是 tomatoes_on_rope_stage0 那张（和 tomatoes_old_stage0 一个轮廓），复核时逐像素比出来的。
 没有 .refs（别人的机器、CI）跳过。
 """
@@ -23,7 +23,6 @@ RP = os.path.join(fdtest.ROOT, "rp")
 JE = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "resources", "assets", "farmersdelight", "textures", "block")
 BUDDING = "arris:budding_tomatoes_stage"
 VINE = "arris:tomatoes_vine_stage"
-ROPE_COLUMNS = (7, 8)
 
 
 def _json(path):
@@ -68,17 +67,12 @@ def testTheGroundTomatoAtAgeZeroIsNotTheOldRopeLoggedPicture():
         assert ours != _pixels(os.path.join(JE, wrong + ".png")), wrong
 
 
-def testTheRopeTomatoesAreJavasPictureWithTheRopeDrawnInTheMiddle():
+def testTheRopeTomatoesAreJavasPicture():
     if not os.path.isdir(JE):
         print("跳过：没有 JE 的源码（.refs/FarmersDelight）")
         return
     for stage in range(CropGrowth.lastStage(VINE) + 1):
-        ours = _pixels(_texturePath(CropGrowth.stageName(VINE, stage)))
-        java = _pixels(os.path.join(JE, "tomatoes_on_rope_stage%d.png" % stage))
-        for y in range(16):
-            for x in range(16):
-                if x not in ROPE_COLUMNS:
-                    assert ours[y][x] == java[y][x], (stage, x, y)
+        assert _pixels(_texturePath(CropGrowth.stageName(VINE, stage))) == _pixels(os.path.join(JE, "tomatoes_on_rope_stage%d.png" % stage)), stage
 
 
 if __name__ == "__main__":

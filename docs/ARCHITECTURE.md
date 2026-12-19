@@ -1137,7 +1137,7 @@ JE 的作物、番茄、稻、蘑菇菌落、有机肥、沃土 / 沃土耕地�
   （`tests/test_crop_field_selftest.py` 离线跑一遍）。
 - 番茄这几族的贴图都是 JE 的原图（`tests/test_tomato_textures.py` 有 `.refs` 时逐像素比）：番茄苗那一族每一级照它覆盖的 JE 年龄（`CropGrowth.ageRange`）
   用 `budding_tomatoes_stage0..3`、地上那株番茄藤用 `tomatoes_stage0..3`（JE blockstate 里 `ropelogged = false` 的那一套）；绳上的番茄藤是
-  `tomatoes_on_rope_stage0..3`，网易模型把绳子画在贴图正中两列（x 7、8），别的像素和 JE 一样。2026-12-10 之前地上那株 0 龄（`budding_tomatoes_stage3.png`）
+  `tomatoes_on_rope_stage0..3`（中间那根绳子另有一张 `tomatoes_coiled_rope_shade`，见「引擎坑」里按面变暗那条）。2026-12-10 之前地上那株 0 龄（`budding_tomatoes_stage3.png`）
   用的是 `tomatoes_on_rope_stage0` 那张（和绑在旧绳子上的 `tomatoes_old_stage0` 一个轮廓），对照表 L-003，换成了 `tomatoes_stage0`。
 - 番茄苗 JE 年龄 3 那张外观（对照表 A-030）：JE 的 `budding_tomatoes` 年龄 0-3 有 4 张模型，这边原来只有 `arris:budding_tomatoes_stage0..2` 三个方块，
   stage2 顶着年龄 2 和 3（一级合两次转变）；`stage3..6` 早就是地上那株番茄藤的四级，名字不能挪，所以年龄 3 用一个新名字的方块 `arris:budding_tomatoes_age3`
@@ -2486,6 +2486,11 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `alpha_test` 也是：没有厚度的面片只贴一面，另一面不写，或者写 `"uv_size": [0, 0]`（引擎不出这个面）。照 JE 两面都贴，左右不对称的图就是重影；开着 `use_ao` 时
   朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物都只贴了一面；闪耀沙拉的菜叶、沃土上的瓜藤两面都贴，但两张图正好重合、两面一样亮
   （沙拉发光，引擎不走 `use_ao`；瓜藤关着），看不出来。
+- JE 按面变暗（朝上 1、南北 0.8、东西 0.6、朝下 0.5，元素写 `shade: false` 的不变）。网易方块模型开着 `use_ao` 时引擎也按面变暗（侧面都是 0.8），可是面照它朝着的那一格
+  的光，没有厚度的面片、贴着别的方块的面会黑；关着就六面一样亮。关着、JE 又变暗的，把明暗乘进贴图：`<名>_shade.png` 是 2 × 2 拼的四份，模型的面取自己那一格。绳子和爬绳番茄藤
+  中间那根是这样（`py -3 tools/gen_rope_shades.py` 写，`tests/test_rope_shades.py` 逐像素和 JE 比）。贴图名单写在 `blocks.json` 的 `model_textures` 里时，引擎会清掉模型的
+  `textures_descriptions`、UV 一律按 16 × 16 算（Strata 引擎研究 NETEASE_BLOCK_MODEL_ENGINE §3.2），几个方块又共用同一个模型对象：番茄藤那张 32 × 32 的图在模型里按 16 × 16 写。
+  安全网只有朝上一片，JE 朝上不变暗，一样；从下面看 JE 暗一半，这边一片两面一样亮，要分开就得叠两层，斜看有重影，没做。
 - 十字形植物的两片面照 JE 写长：JE 的 14.4 像素带 `rescale`，转 45° 后实际是 20.3647 像素（-2.1823 到 18.1823），原版的花也是这么宽；写成 16 像素就窄两成。长在耕地上的
   （`arris:web_preset` = JE 的 `template_crop_cross`，`arris:crop_with_rope` = `template_crop_with_rope`）从 -1 到 15，JE 用原版 `block/cross` 的（稻子、沃土上的火把花是
   `arris:cross`，沙生灌木、野生作物各有一个模型）从 0 到 16。洋葱和沃土上的小麦、胡萝卜、马铃薯、甜菜根是井字形（JE 的 `block/crop`，这边 `arris:crop`），四片 16 像素，别改长。

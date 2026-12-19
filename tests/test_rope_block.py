@@ -76,9 +76,10 @@ def testTheBellTieShowsWhenTheBlockAboveConnects():
     low, high = blockkit.cubeBounds(tie["cubes"][0])
     assert (low, high) == ((7.0625, 16, 7.0625), (8.9375, 22, 8.9375)), (low, high)
     uv = tie["cubes"][0]["uv"]
-    assert uv["north"] == uv["south"] == {"texture": 0, "uv": [9, 10], "uv_size": [-2, 6]}
-    assert uv["east"] == uv["west"] == {"texture": 0, "uv": [7, 10], "uv_size": [2, 6]}
-    assert uv["up"] == {"texture": 0, "uv": [9, 9], "uv_size": [-2, -2]} and uv["down"] == {"texture": 0, "uv": [7, 7], "uv_size": [2, 2]}
+    # 贴图是按面乘好明暗的那张（2 x 2 拼四份，tests/test_rope_shades.py）：南北第一格、东西 +16 列、朝下 +16 行、朝上都加
+    assert uv["north"] == uv["south"] == {"texture": 1, "uv": [9, 10], "uv_size": [-2, 6]}
+    assert uv["east"] == uv["west"] == {"texture": 1, "uv": [23, 10], "uv_size": [2, 6]}
+    assert uv["up"] == {"texture": 1, "uv": [25, 25], "uv_size": [-2, -2]} and uv["down"] == {"texture": 1, "uv": [7, 23], "uv_size": [2, 2]}
     post = [cube for cube in bones["center"]["cubes"]]
     assert [blockkit.cubeBounds(cube) for cube in post] == [((7, 0, 7), (9, 16, 9))]
     image = _ropeTexture()

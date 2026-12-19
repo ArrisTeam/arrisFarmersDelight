@@ -1025,7 +1025,8 @@
     "arris:tomatoes_vine_stage0": {
         "model_item_texture": "arris:tomatoes_vine_stage0",
         "model_textures": [
-            "arris:tomatoes_vine_stage0"
+            "arris:tomatoes_vine_stage0",
+            "arris:tomatoes_coiled_rope_shade"
         ],
         "netease_model": "arris:crop_with_rope",
         "sound": "grass"
@@ -1033,7 +1034,8 @@
     "arris:tomatoes_vine_stage1": {
         "model_item_texture": "arris:tomatoes_vine_stage1",
         "model_textures": [
-            "arris:tomatoes_vine_stage1"
+            "arris:tomatoes_vine_stage1",
+            "arris:tomatoes_coiled_rope_shade"
         ],
         "netease_model": "arris:crop_with_rope",
         "sound": "grass"
@@ -1041,7 +1043,8 @@
     "arris:tomatoes_vine_stage2": {
         "model_item_texture": "arris:tomatoes_vine_stage2",
         "model_textures": [
-            "arris:tomatoes_vine_stage2"
+            "arris:tomatoes_vine_stage2",
+            "arris:tomatoes_coiled_rope_shade"
         ],
         "netease_model": "arris:crop_with_rope",
         "sound": "grass"
@@ -1049,7 +1052,8 @@
     "arris:tomatoes_vine_stage3": {
         "model_item_texture": "arris:tomatoes_vine_stage3",
         "model_textures": [
-            "arris:tomatoes_vine_stage3"
+            "arris:tomatoes_vine_stage3",
+            "arris:tomatoes_coiled_rope_shade"
         ],
         "netease_model": "arris:crop_with_rope",
         "sound": "grass"

@@ -565,6 +565,9 @@
         "arris:rope_item": {
             "textures": "textures/items/rope"
         },
+        "arris:rope_shade": {
+            "textures": "textures/blocks/rope_shade"
+        },
         "arris:safety_net": {
             "textures": "textures/blocks/safety_net"
         },
@@ -714,6 +717,9 @@
         },
         "arris:tomato_crate_top": {
             "textures": "textures/blocks/tomato_crate_top"
+        },
+        "arris:tomatoes_coiled_rope_shade": {
+            "textures": "textures/blocks/tomatoes_coiled_rope_shade"
         },
         "arris:tomatoes_vine_stage0": {
             "textures": "textures/blocks/tomatoes_vine_stage0"

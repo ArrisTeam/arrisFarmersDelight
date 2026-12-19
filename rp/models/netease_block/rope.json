@@ -34,11 +34,11 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    7
+                                    0
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     9,
                                     0
@@ -56,7 +56,7 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "south": {
@@ -67,18 +67,18 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "up": {
                                 "texture": 0,
                                 "uv": [
                                     0,
-                                    7
+                                    0
                                 ],
                                 "uv_size": [
                                     0,
-                                    -7
+                                    0
                                 ]
                             },
                             "west": {
@@ -140,11 +140,11 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    7
+                                    0
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     9,
                                     0
@@ -162,7 +162,7 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "south": {
@@ -173,18 +173,18 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "up": {
                                 "texture": 0,
                                 "uv": [
                                     0,
-                                    7
+                                    0
                                 ],
                                 "uv_size": [
                                     0,
-                                    -7
+                                    0
                                 ]
                             },
                             "west": {
@@ -246,13 +246,13 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    7
+                                    0
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
+                                    25,
                                     0
                                 ],
                                 "uv_size": [
@@ -268,7 +268,7 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "south": {
@@ -279,18 +279,18 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "up": {
                                 "texture": 0,
                                 "uv": [
                                     0,
-                                    7
+                                    0
                                 ],
                                 "uv_size": [
                                     0,
-                                    -7
+                                    0
                                 ]
                             },
                             "west": {
@@ -352,13 +352,13 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    7
+                                    0
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
+                                    25,
                                     0
                                 ],
                                 "uv_size": [
@@ -374,7 +374,7 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "south": {
@@ -385,18 +385,18 @@
                                 ],
                                 "uv_size": [
                                     0,
-                                    16
+                                    0
                                 ]
                             },
                             "up": {
                                 "texture": 0,
                                 "uv": [
                                     0,
-                                    7
+                                    0
                                 ],
                                 "uv_size": [
                                     0,
-                                    -7
+                                    0
                                 ]
                             },
                             "west": {
@@ -451,10 +451,10 @@
                         ],
                         "uv": {
                             "down": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     7,
-                                    7
+                                    23
                                 ],
                                 "uv_size": [
                                     2,
@@ -462,9 +462,9 @@
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
+                                    23,
                                     0
                                 ],
                                 "uv_size": [
@@ -473,7 +473,7 @@
                                 ]
                             },
                             "north": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     9,
                                     0
@@ -484,7 +484,7 @@
                                 ]
                             },
                             "south": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     9,
                                     0
@@ -495,10 +495,10 @@
                                 ]
                             },
                             "up": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
-                                    9
+                                    25,
+                                    25
                                 ],
                                 "uv_size": [
                                     -2,
@@ -506,9 +506,9 @@
                                 ]
                             },
                             "west": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
+                                    23,
                                     0
                                 ],
                                 "uv_size": [
@@ -556,10 +556,10 @@
                         ],
                         "uv": {
                             "down": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     7,
-                                    7
+                                    23
                                 ],
                                 "uv_size": [
                                     2,
@@ -567,9 +567,9 @@
                                 ]
                             },
                             "east": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
+                                    23,
                                     10
                                 ],
                                 "uv_size": [
@@ -578,7 +578,7 @@
                                 ]
                             },
                             "north": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     9,
                                     10
@@ -589,7 +589,7 @@
                                 ]
                             },
                             "south": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
                                     9,
                                     10
@@ -600,10 +600,10 @@
                                 ]
                             },
                             "up": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    9,
-                                    9
+                                    25,
+                                    25
                                 ],
                                 "uv_size": [
                                     -2,
@@ -611,9 +611,9 @@
                                 ]
                             },
                             "west": {
-                                "texture": 0,
+                                "texture": 1,
                                 "uv": [
-                                    7,
+                                    23,
                                     10
                                 ],
                                 "uv_size": [
@@ -642,12 +642,17 @@
             "identifier": "arris:rope",
             "item_texture": "arris:rope_item",
             "textures": [
-                "arris:rope"
+                "arris:rope",
+                "arris:rope_shade"
             ],
             "textures_descriptions": [
                 {
                     "length": 16,
                     "width": 16
+                },
+                {
+                    "length": 32,
+                    "width": 32
                 }
             ],
             "use_ao": false
