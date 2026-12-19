@@ -2075,6 +2075,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   碰撞 0..16 × 0..24 × 7..9，和 JSON 一样；aux 1 / 3 转成 7..9 × 0..16）。
 - 模型里的零厚度片（栅栏的臂、门的布）用一个面双面渲染：栅栏臂贴图左右镜像对称，所以背面和 JE 的另一个面完全一样；门的布两面颜色略有差别，
   所以北、南各出一片并错开 1/16 像素（网易模型坐标的最小刻度）。
+- 背包里：JE 两样都是立体的。门不写 `item_texture`，引擎画缩小的模型，和 JE 一样（2026-12-20 以前画的是正面那张图，左下角还带着柱子顶面用的那一小块）。
+  栅栏当物品画时四面都算没连上，只剩中间一根细柱子，所以留着照 JE `rope_fence_inventory` 的正面拼的那张图。
 - 含水：绳栅栏 2026-12-10 写上了 `netease:water_source`（JE `RopeFenceBlock` 是 `CrossCollisionBlock`，会含水），门不含水（原版 `FenceGateBlock`），
   见「方块 JSON 照 JE 的方块属性」的含水一条。
 - 没做的：拴绳（JE 的 `use` 里 `LeadItem.bindPlayerMobs`）、红石开关门、栅栏只连"门轴向对得上"的门（现在连所有朝向）、
@@ -2558,6 +2560,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   在末地乐事、下界乐事发光的盛宴上也是这样），`minecraft:block_light_emission` 大于 0 的一律六面一样亮；JE 给发光的方块只关柔和光照，按面变暗还在。
   本包用网易方块模型又发光的只有还剩几份的闪亮沙拉：`use_ao` 关着，明暗乘进贴图（`py -3 tools/gen_salad_shades.py` 写模型和 `*_shade.png`；`tests/test_lit_shades.py`
   把每个发光的网易方块模型逐面查一遍，新加的忘了做会红）。
+- 方块物品在背包里画成什么：网易方块模型写了 `item_texture` 的画那张图，没写的画缩小的模型——十字形的植物漏写，就是一个小一半的立体十字（2026-12-20 在暇事的野生咖啡丛上看到的）；
+  新格式的方块画方块，要画平图得写 `minecraft:item_visual`；`client_entity` 写了 `hand_model_use_client_entity` 的只能画 `block_icon` 一张图。该是哪种照 JE 的物品模型：
+  `item/generated` 的是图，方块模型的是立体的。`tests/test_picture_or_model.py` 列着进创造栏的每个方块，有 `.refs` 时从 JE 反推，漏写、多写、没登记都红；别的几个附属包各有一份一样的。
 - 十字形植物的两片面照 JE 写长：JE 的 14.4 像素带 `rescale`，转 45° 后实际是 20.3647 像素（-2.1823 到 18.1823），原版的花也是这么宽；写成 16 像素就窄两成。长在耕地上的
   （`arris:web_preset` = JE 的 `template_crop_cross`，`arris:crop_with_rope` = `template_crop_with_rope`）从 -1 到 15，JE 用原版 `block/cross` 的（稻子、沃土上的火把花是
   `arris:cross`，沙生灌木、野生作物各有一个模型，两种蘑菇菌落是新格式的几何 `geometry.wild_crop`）从 0 到 16。洋葱和沃土上的小麦、胡萝卜、马铃薯、甜菜根是井字形

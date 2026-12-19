@@ -373,7 +373,6 @@
         ],
         "description": {
             "identifier": "arris:rope_fence_gate",
-            "item_texture": "arris:rope_fence_gate",
             "textures": [
                 "arris:rope_fence_gate",
                 "arris:rope_fence_gate_wall",

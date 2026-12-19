@@ -215,13 +215,14 @@ def testTexturesNamesSoundsAndModelsAreRegistered():
     names = blockkit.langNames()
     for identifier, label in ((FENCE, "绳栅栏"), (GATE, "绳栅栏门"), (OPEN, "绳栅栏门")):
         geometry = blockkit.model(identifier)
-        for texture in geometry["description"]["textures"] + [geometry["description"]["item_texture"]]:
+        for texture in geometry["description"]["textures"]:
             assert texture in registered and blockkit.textureFileExists(registered[texture]), (identifier, texture)
         assert resource[identifier] == {"netease_model": identifier, "sound": "wood"}, identifier       # copy(OAK_FENCE)：木头声
         assert names["tile.%s.name" % identifier] == label, identifier                                  # JE zh_cn
-    # 栅栏的物品图标是照 JE rope_fence_inventory 的正面拼的，门直接用正面贴图
+    # JE 两样的物品都是立体的。门不写 item_texture，引擎画缩小的模型，和 JE 一样；栅栏当物品画时四面都算没连上，只剩一根柱子，所以照 JE rope_fence_inventory 的正面拼了一张图
     assert blockkit.model(FENCE)["description"]["item_texture"] == "arris:rope_fence_icon"
-    assert blockkit.model(GATE)["description"]["item_texture"] == "arris:rope_fence_gate"
+    assert registered["arris:rope_fence_icon"] == "textures/blocks/rope_fence_icon" and blockkit.textureFileExists("textures/blocks/rope_fence_icon")
+    assert "item_texture" not in blockkit.model(GATE)["description"] and "item_texture" not in blockkit.model(OPEN)["description"]
 
 
 def testRopeAlsoBurnsLikeJava():
