@@ -13,6 +13,7 @@ from .FarmWorld import FarmWorld
 from .Helpers import Deeds
 from .Helpers.Engine import compFactory, levelId, System, GetBlockName, GetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerPlaySound
+from .Helpers.MinedDrops import ReplaceDrops
 from .Helpers.Player import SetPlayerUsedCD, SetNotCreateItem
 from .BoneMeal import ApplyBoneMeal
 from .MushroomColony import PlaceColony
@@ -90,6 +91,12 @@ def OnVineRemoved(args):
     # 下一刻看那一格是什么再定（这个事件和方块真正换掉谁先谁后不一定）
     pos = (args["x"], args["y"], args["z"])
     compFactory.CreateGame(levelId).AddTimer(0.0, _ropeBack, pos, args["dimension"])
+
+
+@registerHandler("DestroyBlockEvent", match=TomatoVine.VINES)
+def OnVineMined(args):
+    # 精准采集不查战利品表、掉这一节藤自己：换成战利品表该掉的。上面绳子放回来了，藤再到手就能放下再挖、绳子一直刷
+    ReplaceDrops(args, TomatoVine.drops(args["fullName"], random), "爬绳番茄藤")
 
 
 @registerHandler("BlockNeighborChangedServerEvent", match="arris:rice_supporting")

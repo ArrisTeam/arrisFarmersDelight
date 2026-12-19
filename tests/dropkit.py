@@ -89,14 +89,17 @@ def center(pos):
 
 
 def loot(blockName):
-    """本包方块照战利品表掷一次：[(物品, 个数)]；没写战利品表的、原版的方块掉自己一个。只认这几份表用得到的写法。"""
+    """本包方块照战利品表掷一次：[(物品, 个数)]；没写战利品表的、原版的方块掉自己一个。只认这几份表用得到的写法（每池一个条目，条件只有 random_chance）。"""
     table = components(blockName).get("minecraft:loot")
     path = table["table"] if isinstance(table, dict) else table
     if not path:
         return [(blockName, 1)]
     found = []
     for pool in _json(os.path.join(fdtest.BP, *path.split("/"))).get("pools") or ():
-        assert not pool.get("conditions"), "没见过的条件 %r" % (pool["conditions"],)
+        conditions = pool.get("conditions") or ()
+        assert all(row["condition"] == "random_chance" for row in conditions), "没见过的条件 %r" % (conditions,)
+        if any(random.random() >= row["chance"] for row in conditions):
+            continue
         for entry in pool["entries"]:
             assert len(pool["entries"]) == 1 and not entry.get("conditions"), path
             count = 1

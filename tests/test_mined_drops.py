@@ -7,6 +7,7 @@ dropEntityIds 整单删掉，刚并进去的、地上原有的那一叠一起没
 - 厨锅（空的、带着菜、改过名）、煎锅（附魔、磨损、改过名的）：四个朝向，空手、镐、精准采集各挖一次，正好掉一份、数据都在；最后一下把精准采集的镐挖坏了也一样；
   锅里的食材、经验照掉；锅里放着一口带菜的锅不会被当成引擎掉的；创造模式不掉；脚本那一份造不出来时留着引擎的；
 - 四种派：精准采集不再把吃过几口的挖回一整个；拿刀拆照掉剩下的切片；
+- 爬绳番茄藤：精准采集照战利品表掉（没熟的什么都不掉），绳子照放回来，不再多给一节藤——藤放下再挖，绳子能一直刷；
 - 刀拆南瓜、刀收稻穗：地上原有的同样的一叠一个不少，多的正好是该多的；
 - 游戏内自检 Server/Debug/McdkMinedTest 在这里先跑一遍：全过、场地和玩家身上的放回了；这几处改回老样子它报得出来。
 """
@@ -29,12 +30,15 @@ _package.__path__ = []
 _server.AllowCall = _server.InjectHttpPlayerId = lambda func: func             # Server/CookingPot 的端点装饰器
 _server.MultiClientsCall = lambda *args, **kwargs: None
 sys.modules[_qu], sys.modules[_qu + ".Server"] = _package, _server
+sys.modules[fakeengine.ENGINE_MODULE].IsLiving = lambda entityId: False        # Server/FarmlandKeep（Crops 导入它）要的；这里没有生物
 Registry = fdtest.load("Server.EventRegistry")
 CookingPot = fdtest.load("Server.CookingPot")
 CookingPotItem = fdtest.load("Server.CookingPotItem")
 Skillet = fdtest.load("Server.Skillet")
 fdtest.load("Server.KnifeSlicing")
 fdtest.load("Server.Straw")
+fdtest.load("Server.Crops")
+TomatoVine = fdtest.load("Shared.Rules.TomatoVine")
 PotContainer = fdtest.load("Server.Helpers.PotContainer")
 PotItem = fdtest.load("Shared.Rules.PotItem")
 Slicing = fdtest.load("Shared.Data.Slicing")
@@ -189,6 +193,29 @@ def testAPieIsNotMadeWholeAgain():
             assert _mine() == [], (pie, aux, bites, tool, breaks, dropkit.ground(world))
         _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), KNIFE)
         assert _mine() == [(Slicing.pieSliceItems[pie], 0, 4 - int(bites or 0))], (pie, bites)
+
+
+def testAVineGivesWhatItsLootTableGivesAndTheRopeStays():
+    tomato, rotten = "arris:tomato", "arris:rotten_tomato"
+    dropkit.random.seed(19)                                  # 熟的那一节挖 400 次，四种结果都要见到：骰子定死，免得偶尔没掷到
+    for vine, tool, breaks in itertools.product(TomatoVine.VINES, TOOLS, (False, True)):
+        seen = set()
+        for _again in range(400 if vine == TomatoVine.VINES[-1] else 2):
+            _scene(vine, 0, None, tool, breaks=breaks)
+            seen.add(tuple(_mine()))
+            world.runTimers()
+            assert world.blockName(*POS) == TomatoVine.ROPE, "JE HangingTomatoBlock：藤没了，绳子放回来"
+        if vine != TomatoVine.VINES[-1]:
+            assert seen == {()}, (vine, tool, breaks, seen)
+        else:
+            assert seen == {((tomato, 0, 1),), ((tomato, 0, 2),), ((rotten, 0, 1), (tomato, 0, 1)), ((rotten, 0, 1), (tomato, 0, 2))}, (tool, breaks, seen)
+
+
+def testTheRipeVinesDropsAreItsLootTable():
+    (first, second), chance = dropkit._json(dropkit.os.path.join(fdtest.BP, *"loot_tables/mature_tomato_vines.json".split("/")))["pools"], TomatoVine.ROTTEN_CHANCE
+    assert first["entries"][0]["name"] == "arris:tomato" and first["entries"][0]["functions"] == [
+        {"function": "set_count", "count": {"min": TomatoVine.TOMATOES[0], "max": TomatoVine.TOMATOES[1]}}]
+    assert second["entries"][0]["name"] == "arris:rotten_tomato" and second["conditions"] == [{"condition": "random_chance", "chance": chance}]
 
 
 def testAKnifeOnAPumpkinTakesOnlyThatPumpkin():

@@ -1284,6 +1284,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   容器里的东西还掉不掉没量过。爆炸、活塞、水冲、命令拆的不来 `DestroyBlockEvent`，没有第二份。`tests/test_mined_drops.py` 在假引擎上（掉落物照引擎当场合堆，
   `tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。游戏内自检 `Server/Debug/McdkMinedTest.mcdk_test_mined()` 一次调用挖 84 次：厨锅（空的、带着菜、改过名、
   格子里有东西）、煎锅（新的、附魔磨损改过名的、煎着东西的）、派，地上先躺着南瓜 / 稻穗时拿刀拆；同一个测试文件先离线把它跑一遍。
+- 精准采集挖爬绳番茄藤（`Crops.OnVineMined`）：藤没了绳子会放回原地（JE `HangingTomatoBlock`，`OnVineRemoved`），引擎再掉一节藤自己的话，放下再挖，绳子能一直刷。
+  换成战利品表该掉的（`TomatoVine.drops`，和 `mature_tomato_vines.json` 一样；没熟的什么都不掉）。
 - 刀切：手里拿刀右键派在 `FoodBlocks.py`；蛋糕与"用刀拆方块"在 `KnifeSlicing.py`。原版蛋糕要 `AddBlockItemListenForUseEvent` 登记才有
   `ServerBlockUseEvent`；`DestroyBlockEvent` 读不到派的口数和蛋糕的状态，所以先在 `ServerPlayerTryDestroyBlockEvent`（方块还在）记一张切片单，
   方块真的没了才兑现（`Shared/Rules/Slicing.SliceTickets`，认玩家、会过期）。派的战利品表照 JE 是空的；精准采集时引擎照样掉方块自己、不记得吃过几口（吃剩一口的

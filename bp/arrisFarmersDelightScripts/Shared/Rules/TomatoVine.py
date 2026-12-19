@@ -20,6 +20,8 @@ _BEARING = tuple(range(FAMILIES[BASE_PREFIX]["climbFrom"], lastStage(BASE_PREFIX
 # arris:budding_tomatoes_stage3），绳上的熟藤退回藤的第 0 龄。玩家右键摘和新联动接口 ext.crops 的收获都按它（Server/Crops.PickTomato）
 PICKED = {stageName(BASE_PREFIX, lastStage(BASE_PREFIX)): stageName(BASE_PREFIX, FAMILIES[BASE_PREFIX]["climbFrom"]),
           stageName(VINE_PREFIX, lastStage(VINE_PREFIX)): stageName(VINE_PREFIX, 0)}
+# 熟了的那一节挖掉掉的（loot_tables/mature_tomato_vines.json，JE tomatoes.json 带 ropelogged 的那几支）：番茄几个到几个，另外掉一个烂番茄的概率
+TOMATOES, ROTTEN_CHANCE = (1, 2), 0.05
 # 摘番茄（TomatoBlock.use，java:65）：FD 的 block.tomatoes.pick_tomatoes 就是原版甜浆果丛的采摘声（FD sounds.json；采样 pick_from_bush1-2，
 # 基岩版 block.sweet_berry_bush.pick 同），1.0、音调 0.8 + nextFloat() * 0.4，在方块中心放
 PICK_SOUND = "block.sweet_berry_bush.pick"
@@ -37,6 +39,13 @@ def holds(belowName):
     if not belowName:
         return False
     return isVine(belowName) or isFamilyBlock(belowName, BASE_PREFIX, _BEARING)
+
+
+def drops(name, rng):
+    """精准采集挖掉一节藤该掉的 [(物品, 个数)]：照它的战利品表掷一次（引擎不查表、掉的是藤自己），没熟的什么都不掉。rng 给 random() 和 randint(a, b)。"""
+    if name != VINES[-1]:
+        return []
+    return [("arris:tomato", rng.randint(*TOMATOES))] + ([("arris:rotten_tomato", 1)] if rng.random() < ROTTEN_CHANCE else [])
 
 
 def ropeBack(nowName):
