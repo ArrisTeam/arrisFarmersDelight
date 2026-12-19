@@ -1284,7 +1284,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   `tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。
 - 刀切：手里拿刀右键派在 `FoodBlocks.py`；蛋糕与"用刀拆方块"在 `KnifeSlicing.py`。原版蛋糕要 `AddBlockItemListenForUseEvent` 登记才有
   `ServerBlockUseEvent`；`DestroyBlockEvent` 读不到派的口数和蛋糕的状态，所以先在 `ServerPlayerTryDestroyBlockEvent`（方块还在）记一张切片单，
-  方块真的没了才兑现（`Shared/Rules/Slicing.SliceTickets`，认玩家、会过期）。
+  方块真的没了才兑现（`Shared/Rules/Slicing.SliceTickets`，认玩家、会过期）。派的战利品表照 JE 是空的；精准采集时引擎照样掉方块自己、不记得吃过几口（吃剩一口的
+  挖回一整个），`OnBrokeSliceable` 经 `MinedDrops` 拿走。
 - 刀切下的那一片怎么出来（对照表 B-250、B-238；`Shared/Rules/Slicing.cakeSliceDrop / pieSliceDrop`，数在 `Shared/Data/Slicing`，经 `Helpers/Drops.PopItem` 带初速生成）：
   蛋糕照 `KnifeItem.onCakeInteraction`——`(x + 已吃口数 × 0.1, y + 0.2, z + 0.5)`、初速 `(-0.05, 0, 0)`，从切口那边往西飞（JE 的蛋糕从西边吃起）；
   插蜡烛的蛋糕写的是 `pos.getX()`，当已吃 0 口；派照 `PieBlock.cutSlice`——方块中心往上 0.3、初速朝玩家那边 0.15（玩家面朝方向的反方向，

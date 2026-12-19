@@ -4,7 +4,8 @@
 照 JE：
 - 手里拿刀右键蛋糕（含插蜡烛的）切下一片，不吃、不耗刀（KnifeItem.onCakeInteraction）；插蜡烛的那一支看的是方块标签
   farmersdelight:drops_cake_slice：名单（Slicing.CANDLE_CAKES）∪ 这个标签，别的模组登记进来的方块也照插蜡烛的蛋糕切；
-- 用刀破坏派 / 蛋糕，掉剩下口数的切片（PastrySlicingModifier：slicing_*.json），插蜡烛的蛋糕额外掉 7 片；
+- 用刀破坏派 / 蛋糕，掉剩下口数的切片（PastrySlicingModifier：slicing_*.json），插蜡烛的蛋糕额外掉 7 片；派的战利品表是空的，精准采集也什么都不掉
+  （引擎照样掉方块自己、不记得吃过几口：拿走，Helpers/MinedDrops）；
 - 用刀破坏南瓜（没有精准采集）掉 4 片南瓜片，不掉南瓜（scavenging_pumpkin.json）。
 手里拿刀右键派切下一片在 FoodBlocks.py。创造模式破坏方块本来就不掉东西，这里也不补。
 """
@@ -15,6 +16,7 @@ from .Helpers.Drops import PopItem
 from .Helpers.Engine import compFactory, levelId, System, DestroyEntity, GetBlockEntityData, GetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import IsKnife
+from .Helpers.MinedDrops import ReplaceDrops, SilkTouch
 from .Helpers.Player import IsCreative, SetPlayerUsedCD
 from ..Shared.Data import Slicing as Data
 from ..Shared.Data import Tags
@@ -134,6 +136,8 @@ def OnBrokeSliceable(args):
     dimensionId = args["dimensionId"]
     for itemName, count in _tickets.take((dimensionId,) + blockPos, args["playerId"], time.time()):
         _spawn(dimensionId, blockPos, itemName, count)
+    if args["fullName"] in Data.pieSliceItems and SilkTouch(args["playerId"], dimensionId):
+        ReplaceDrops(args, [], "派")
 
 
 @registerHandler("DestroyBlockEvent", match=Data.PUMPKIN)

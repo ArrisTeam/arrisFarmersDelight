@@ -6,6 +6,7 @@
 （原因见 Shared/Rules/MinedDrops 的头）。
 - 厨锅（空的、带着菜、改过名）、煎锅（附魔、磨损、改过名的）：四个朝向，空手、镐、精准采集各挖一次，正好掉一份、数据都在；最后一下把精准采集的镐挖坏了也一样；
   锅里的食材、经验照掉；锅里放着一口带菜的锅不会被当成引擎掉的；创造模式不掉；脚本那一份造不出来时留着引擎的；
+- 四种派：精准采集不再把吃过几口的挖回一整个；拿刀拆照掉剩下的切片；
 """
 from __future__ import print_function
 
@@ -29,14 +30,17 @@ Registry = fdtest.load("Server.EventRegistry")
 CookingPot = fdtest.load("Server.CookingPot")
 CookingPotItem = fdtest.load("Server.CookingPotItem")
 Skillet = fdtest.load("Server.Skillet")
+fdtest.load("Server.KnifeSlicing")
 PotContainer = fdtest.load("Server.Helpers.PotContainer")
 PotItem = fdtest.load("Shared.Rules.PotItem")
+Slicing = fdtest.load("Shared.Data.Slicing")
 dropkit.extend(world, Registry.dispatch)
 
 POS, POT, PAN, PAN_ITEM = (3, 64, 5), "arris:cooking_pot", "arris:skillet", "arris:skillet_item"
 BARE = None
 PICKAXE = {"newItemName": "minecraft:iron_pickaxe", "newAuxValue": 0, "count": 1}
 SILK = dict(PICKAXE, enchantData=[(16, 1)])
+KNIFE = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
 TOOLS = (BARE, PICKAXE, SILK)
 SAUCE = {"newItemName": "arris:tomato_sauce", "newAuxValue": 0, "count": 3}
 NAME = "我的锅"
@@ -171,6 +175,16 @@ def testWhenTheScriptCannotDropTheEnginesOneStays():
             assert _mine() == [(block, 1, 1)], (block, dropkit.ground(world))
         finally:
             module.System = real
+
+
+def testAPieIsNotMadeWholeAgain():
+    """JE 的派战利品表是空的、不看精准采集；拿刀拆掉剩下的切片。"""
+    for pie, aux, bites in itertools.product(sorted(Slicing.pieSliceItems), range(4), (None, 1.0, 3.0)):
+        for tool in TOOLS:
+            _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), tool)
+            assert _mine() == [], (pie, aux, bites, tool, dropkit.ground(world))
+        _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), KNIFE)
+        assert _mine() == [(Slicing.pieSliceItems[pie], 0, 4 - int(bites or 0))], (pie, bites)
 
 
 if __name__ == "__main__":
