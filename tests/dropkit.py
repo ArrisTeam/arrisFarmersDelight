@@ -180,10 +180,10 @@ def selftest(world, dataOf):
 
     def blockInfo(target):
         def setBlock(pos, block, handling=0, dim=0, *rest):
-            """只能待在水里的（netease:water_only）放不进空气；泡在水里的写成别的，先冒上来的是那格水，再写一遍才是要的；箱子式方块（netease:block_chest）只收
-            aux 0～7，带着引擎给的朝向那几位（8 往上）的摆不上（都是 2026-12-19 实机）。"""
+            """只能待在水里的（netease:water_only）放不进空气；泡在水里的写成别的，先冒上来的是那格水，再写一遍才是要的（2026-12-19 实机）；
+            箱子式方块（netease:block_chest）只收 aux 0～5，6 往上全摆不上（2026-12-20 第二十一轮实机，三种橱柜 0～11 正反各量过）。"""
             cell, name, made = (dim,) + tuple(pos), block["name"], components(block["name"])
-            if "netease:block_chest" in made and (block.get("aux") or 0) > 7:
+            if "netease:block_chest" in made and (block.get("aux") or 0) > 5:
                 return False
             inWater = world.blockName(pos[0], pos[1], pos[2], dim) == WATER
             if "netease:water_only" in made and not inWater:

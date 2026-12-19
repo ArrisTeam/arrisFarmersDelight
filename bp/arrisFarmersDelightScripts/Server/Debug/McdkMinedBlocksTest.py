@@ -6,8 +6,8 @@
     from arrisFarmersDelightScripts.Server.Debug import McdkMinedBlocksTest as T
     return T.mcdk_test_mined_blocks()
 该掉什么、各几个到几个在 MinedCases（生成的）。每一次：摆好方块（只能待在水里的稻苗、野生稻先放一格水），手里换成那件工具，替玩家挖掉，当场数、收走（MinedScene）：
-- silk（精准采集的铁镐）：133 种各一次；其中带朝向、方块态的 44 种换成 aux 1 再一次；掉的都该是 aux 0。橱柜的 aux 脚本只摆得上 0～7（引擎给的朝向在 8 往上，
-  玩家手放的才有，带着它摆不上），这样摆一个橱柜引擎日志里两行 Invalid CardinalDirection 255，不算错；
+- silk（精准采集的铁镐）：133 种各一次；其中带朝向、方块态的 44 种换成 aux 1 再一次；掉的都该是 aux 0。橱柜的 aux 脚本只摆得上 0～5，
+  6 往上（柜门朝东的、玩家手放的）全摆不上；脚本摆一个橱柜引擎日志里两行 Invalid CardinalDirection 255，不算错；
 - shears / silk_shears（剪刀 / 精准采集的剪刀）：沙地灌木和七种野生作物各一次，该是它自己一个；
 - last（精准采集的铁镐只剩最后一下，挖掉这一块就坏了）：开着门的（aux 1）橡木橱柜、有机肥第二级。
 返回：ok（wrong、not_placed、not_restored、left 都空着）；mined 挖了几次，该是 195；wrong 是不对的 [{block, aux, tool, drops 掉的 [[物品, aux, 个数]], wanted 该掉的
