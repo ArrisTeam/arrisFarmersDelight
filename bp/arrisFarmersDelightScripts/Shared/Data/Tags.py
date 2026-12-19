@@ -130,6 +130,8 @@ TRAY_HEAT_SOURCES = "farmersdelight:tray_heat_sources"     # 锅 / 煎锅放在�
 COMPOST_ACTIVATORS = "farmersdelight:compost_activators"   # 有机肥堆沤的催化剂：Farming.COMPOST_ACTIVATORS
 UNAFFECTED_BY_RICH_SOIL = "farmersdelight:unaffected_by_rich_soil"     # 沃土不催熟的植物：Farming.UNAFFECTED_BY_RICH_SOIL
 MUSHROOM_COLONY_GROWABLE_ON = "farmersdelight:mushroom_colony_growable_on"     # 蘑菇菌落在上面才长：ColonyRules.GROWABLE_ON
+# JE 原版的方块标签，基岩版没有，名字照 JE、成员由农夫乐事写：下游的土登记进来（JE 的下界乐事就是往这个原版标签里加它的三种土）
+MUSHROOM_GROW_BLOCK = "minecraft:mushroom_grow_block"      # 蘑菇菌落在它上面多亮都站得住：ColonyGround.GROW_BLOCKS
 PLANTED_FROM_BELOW = "farmersdelight:planted_from_below"   # 倒挂着长、沃土在上面才催熟的植物（洞穴藤蔓）：Farming.PLANTED_FROM_BELOW
 DROPS_CAKE_SLICE = "farmersdelight:drops_cake_slice"       # 拿刀右键切下一片蛋糕（JE 的 KnifeItem.onCakeInteraction）：Slicing.CANDLE_CAKES
 ROPES = "farmersdelight:ropes"                             # 番茄藤能爬的绳子（JE 的 TomatoBlock.canClimbBlock）：CropTick.ROPES
@@ -290,6 +292,10 @@ BLOCK_TAG_FILES = {
                               "arris:sandy_shrub", "arris:brown_mushroom_colony", "arris:red_mushroom_colony",
                               "#" + WILD_CROPS),
     MUSHROOM_COLONY_GROWABLE_ON: ("arris:rich_soil",),
+    # JE 原版：菌丝、灰化土、两种菌岩；农夫乐事加了有机肥（基岩版按阶段是四个方块）、沃土
+    MUSHROOM_GROW_BLOCK: ("minecraft:mycelium", "minecraft:podzol", "minecraft:crimson_nylium", "minecraft:warped_nylium",
+                          "arris:organic_compost_stage0", "arris:organic_compost_stage1", "arris:organic_compost_stage2",
+                          "arris:organic_compost_stage3", "arris:rich_soil"),
     # JE：洞穴藤蔓的头、身两个方块（cave_vines、cave_vines_plant，结不结果是方块态）；基岩版是没结果的 cave_vines（头、身都是它）和结了果的头、身两个
     PLANTED_FROM_BELOW: ("minecraft:cave_vines", "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries"),
     DROPS_CAKE_SLICE: tuple("minecraft:%scandle_cake" % color for color in (
@@ -410,6 +416,7 @@ JE_NAMES = {
     COMPOST_ACTIVATORS: (COMPOST_ACTIVATORS,),
     UNAFFECTED_BY_RICH_SOIL: (UNAFFECTED_BY_RICH_SOIL,),
     MUSHROOM_COLONY_GROWABLE_ON: (MUSHROOM_COLONY_GROWABLE_ON,),
+    MUSHROOM_GROW_BLOCK: (MUSHROOM_GROW_BLOCK,),
     PLANTED_FROM_BELOW: (PLANTED_FROM_BELOW,),
     DROPS_CAKE_SLICE: (DROPS_CAKE_SLICE,),
     ROPES: (ROPES,),

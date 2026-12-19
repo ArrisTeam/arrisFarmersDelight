@@ -35,8 +35,9 @@ def _solidRender(name):
 
 def _survives(pos, dimensionId, ground):
     """菌落在 pos、脚下是 ground 时站不站得住（ColonyGround.survives）。"""
+    tagged = ItemTags.blockListed(ground, ColonyGround.GROW_BLOCKS, Tags.MUSHROOM_GROW_BLOCK)
     light = compFactory.CreateBlockInfo(levelId).GetBlockLightLevel(tuple(pos), dimensionId)
-    return ColonyGround.survives(ground, ground not in ColonyGround.GROW_BLOCKS and _solidRender(ground), light)
+    return ColonyGround.survives(ground, not tagged and _solidRender(ground), light, tagged)
 
 
 def PlaceColony(world, pos, colonyName):

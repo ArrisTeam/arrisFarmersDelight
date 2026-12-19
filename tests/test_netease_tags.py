@@ -318,7 +318,8 @@ def testTheVocabulary():
     itemTags, blockTags = set(Tags.ITEM_TAGS), set(Tags.BLOCK_TAGS)
     assert itemTags & blockTags == set(Tags.CATEGORY_BLOCK_TAGS), "物品、方块两边同名的只有 JE 农夫乐事的分类标签（JE 两份都有）"
     assert not (itemTags | blockTags) & set(Tags.VANILLA_TAGS)
-    assert all(tag.split(":")[0] in ("common", "farmersdelight") for tag in itemTags - {Tags.LEGACY_KNIFE} | blockTags)
+    ours = itemTags - {Tags.LEGACY_KNIFE} | blockTags - {Tags.MUSHROOM_GROW_BLOCK}        # 那一个是 JE 原版的名字，基岩版没有，农夫乐事自己写成员
+    assert all(tag.split(":")[0] in ("common", "farmersdelight") for tag in ours)
     assert not set(Tags.WITHOUT_MEMBERS) & (itemTags | blockTags) and "common:flour" not in itemTags, "机械动力的小麦粉是 common:wheat_flour"
     for table in (Tags.ITEM_TAGS, Tags.BLOCK_TAGS, Tags.VANILLA_TAGS):
         for tag, members in table.items():
@@ -391,6 +392,18 @@ LISTED = {
 # （规则 Shared/Rules/HeatSources.heats）：{JE 的名字: (这边的方块, 状态条件)}
 BY_STATE = {"minecraft:lava_cauldron": ("minecraft:cauldron", {"cauldron_liquid": "lava", "fill_level": {"min": 1}})}
 JE_BLOCKS.update((jeName, (name,)) for jeName, (name, _conditions) in BY_STATE.items())
+
+
+def testTheJavaVanillaTagFarmersDelightFillsIn():
+    """JE 原版有、基岩版没有的方块标签 minecraft:mushroom_grow_block：成员是菌落的那张名单，JE 农夫乐事往里加的（有机肥、沃土）都在。"""
+    tag = Tags.MUSHROOM_GROW_BLOCK
+    assert sorted(Tags.BLOCK_TAGS[tag]) == sorted(fdtest.load("Shared.Rules.ColonyGround").GROW_BLOCKS) and Tags.JE_NAMES[tag] == (tag,)
+    path = os.path.join(JE_DATA, "minecraft", "tags", "blocks", "mushroom_grow_block.json")
+    if not os.path.isfile(path):
+        print("跳过：没有 JE 源码（.refs/FarmersDelight）")
+        return
+    for jeName in _json(path)["values"]:
+        assert set(JE_BLOCKS.get(jeName, (jeName.replace("farmersdelight:", "arris:"),))) <= set(Tags.BLOCK_TAGS[tag]), jeName
 
 
 def testFarmersDelightsOwnBlockTagsAreTheirListsAndCoverJava():

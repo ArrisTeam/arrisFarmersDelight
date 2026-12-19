@@ -16,6 +16,9 @@
   （`farmersdelight:unaffected_by_rich_soil`：蘑菇菌落、野生作物、沙地灌木）、这一下没长、写方块没写上都答 `False`。不掷概率、不问下游的处理者。
   给下界乐事的复生土这类"照 JE 催熟上面的植物"的土用；菌落在你的土上长不长看 `farmersdelight:mushroom_colony_growable_on`。
   见 [EXTENSION-API.md](EXTENSION-API.md) §12.3。
+- **方块标签 `minecraft:mushroom_grow_block`**（没有新方法、没有新能力名）：蘑菇菌落在它上面多亮都放得下、站得住。名字照 JE 的原版标签，基岩版没有这个标签，
+  农夫乐事写了成员（菌丝、灰化土、两种菌岩、有机肥、沃土，以前只认这张名单）；别的模组的土登记进来就算。想让菌落在你的土上还能长，另登记进
+  `farmersdelight:mushroom_colony_growable_on`。见 [TAGS.md](TAGS.md)。
 - **换炉灶 `ext.devices.replaceStove(blockPos, dimensionId, newBlockName)`**（服务端，能力 `stove_replace`）：把这一格上农夫乐事认的炉灶（`StoveList` 里点着的、
   登记过的熄灭版）换成另一座认的炉灶，和农夫乐事自己点火 / 灭火换方块同一步——六个烤位上的东西、烤到哪、手放的进度、朝向原样带过去，旧方块的移除不当拆炉灶，
   世界里的展示照常重发；不响声、不扣东西。给"一座炉灶几种火"用（下界乐事的普通火 / 灵魂火是两个方块），下游不用再自己搬农夫乐事炉灶方块实体里的键。

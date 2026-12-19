@@ -111,5 +111,19 @@ def testAColonyGrowsOnATaggedGround():
     _reset()
 
 
+def testAColonyStandsInTheLightOnATaggedGround():
+    """JE canSurvive：脚下在原版标签 mushroom_grow_block 里，什么光都站得住。别的模组的土登记进同名的标签，亮处的菌落不掉；没登记的（不是实心整块）掉。"""
+    for tagged in (False, True):
+        level = _fresh().put((0, 0, 0), "mymod:compost").put((0, 1, 0), "arris:brown_mushroom_colony", **{"arris:growth": 2})
+        level.light[(0, 0, 1, 0)] = 15
+        if tagged:
+            _tagged(Tags.MUSHROOM_GROW_BLOCK, "mymod:compost")
+        Registry.dispatch("BlockNeighborChangedServerEvent", {"blockName": "arris:brown_mushroom_colony", "posX": 0, "posY": 1, "posZ": 0, "dimensionId": 0,
+                                                              "neighborPosX": 1, "neighborPosY": 1, "neighborPosZ": 0, "toBlockName": "minecraft:torch"},
+                          "arris:brown_mushroom_colony")
+        assert (level.nameAt((0, 1, 0)) == "arris:brown_mushroom_colony") == tagged, tagged
+    _reset()
+
+
 if __name__ == "__main__":
     raise SystemExit(fdtest.run(globals()))

@@ -119,6 +119,7 @@
 | `farmersdelight:compost_activators` | 方块 | 有机堆肥周围有它，变成沃土快一点 | TAGS.md「JE 农夫乐事自己的标签」 |
 | `farmersdelight:unaffected_by_rich_soil` | 方块 | 长在沃土、沃土耕地上也不被催熟 | 同上 |
 | `farmersdelight:mushroom_colony_growable_on` | 方块 | 蘑菇菌落在它上面才长 | 同上 |
+| `minecraft:mushroom_grow_block` | 方块 | 蘑菇菌落在它上面多亮都站得住（你的土想放得下菌落就登记它） | 同上 |
 | `farmersdelight:planted_from_below` | 方块 | 倒挂着长的植物：沃土在它上面时，催熟问你登记的 `boneMeal` | EXTENSION-API.md §12.2 |
 | `farmersdelight:drops_cake_slice` | 方块 | 拿刀右键切下一片蛋糕 | TAGS.md「JE 农夫乐事自己的标签」 |
 | `farmersdelight:ropes` | 方块 | 番茄藤能沿着它往上爬 | 同上 |

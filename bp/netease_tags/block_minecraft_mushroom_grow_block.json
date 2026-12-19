@@ -1,0 +1,15 @@
+{
+  "type": "block",
+  "identifier": "minecraft:mushroom_grow_block",
+  "items": [
+    "minecraft:mycelium",
+    "minecraft:podzol",
+    "minecraft:crimson_nylium",
+    "minecraft:warped_nylium",
+    "arris:organic_compost_stage0",
+    "arris:organic_compost_stage1",
+    "arris:organic_compost_stage2",
+    "arris:organic_compost_stage3",
+    "arris:rich_soil"
+  ]
+}
