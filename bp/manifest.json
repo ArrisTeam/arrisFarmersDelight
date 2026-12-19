@@ -2,21 +2,21 @@
   "modules": [
     {
       "type": "data",
-      "uuid": "3a675bc4-b8be-470f-a945-ba10f764084c",
+      "uuid": "d578b38b-8657-416e-8683-b356d9864164",
       "version": [
         1,
         0,
-        6
+        7
       ],
       "description": "棱花Arris-农夫乐事 前置行为包（全部内容；单独装也能玩，装有沉浸式交互前置时启用联动）"
     }
   ],
   "header": {
-    "uuid": "ad4a7356-f730-4b2a-acbf-7edd1e2348b0",
+    "uuid": "dc644cfd-cd2b-4edd-8306-80e9317ebceb",
     "version": [
       1,
       0,
-      6
+      7
     ],
     "description": "棱花Arris-农夫乐事 前置行为包（全部内容；单独装也能玩，装有沉浸式交互前置时启用联动）",
     "name": "棱花Arris-农夫乐事 前置",
