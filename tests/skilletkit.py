@@ -40,9 +40,9 @@ def extend(world):
     world.deferBlockEntity = False   # True：SetBlockNew 放煎锅后方块实体还没建好
 
     def reset():
-        for name in ("entities", "players", "blocks", "itemEntities", "modAttr"):
+        for name in ("entities", "players", "blocks", "itemEntities", "itemSpots", "modAttr"):
             getattr(world, name).clear()
-        for name in ("spawned", "destroyed", "sounds", "soundArgs", "calls", "timers", "listened"):
+        for name in ("spawned", "spawnedIds", "destroyed", "sounds", "soundArgs", "calls", "timers", "listened"):
             del getattr(world, name)[:]
         world.offhand.clear()
         world.sneaking.clear()

@@ -6,6 +6,7 @@ Helpers 里别的模块（Fx、Items、Player、Placement）也只依赖它。�
 就能在没有引擎的开发机上用事件参数字典驱动它们，检查：条件判断、取消标志、消耗物品、生成的掉落物、记下的音效。
 
 假引擎只记录调用、按测试预设返回，不模拟游戏规则；没有预设的接口一律报 AttributeError，免得悄悄放过拼错的 API 名。
+只有掉落物照引擎当场合堆（tests/dropkit.py）：造在同样的一叠旁边就并进去、返回那一叠的 ID；spawned 照旧每造一次记一条，itemEntities 是地上真有的那几叠。
 用法：
     world = fakeengine.install()
     Livestock = fdtest.load("Server.Livestock")      # 之后才能导入 Server 里的玩法模块
@@ -17,6 +18,7 @@ from __future__ import print_function
 import sys
 import types
 
+import dropkit
 import fdtest
 
 ENGINE_MODULE = fdtest.SCRIPTS + ".Server.Helpers.Engine"
@@ -43,8 +45,11 @@ class FakeWorld(object):
         self.players = {}       # id -> {"hand", "creative", "pos", "hunger", "given"}
         self.blocks = {}        # (dim, x, y, z) -> {"name", "states", "data"}
         self.collisions = {}    # 方块名 -> 碰撞盒（相对这一格的 (minX, minY, minZ, maxX, maxY, maxZ)，None 是没有碰撞盒）；没列的：空气 / 液体没有，别的是整格
-        self.itemEntities = {}  # id -> itemDict
+        self.itemEntities = {}  # id -> itemDict（newItemName / newAuxValue / count 一定有）
+        self.itemSpots = {}     # 掉落物 id -> (维度, 坐标)；没有的（测试直接写进 itemEntities 的）不参加合堆
+        self.fallen = None      # 正在挖一块时是列表：这一下里造过的掉落物 id（DestroyBlockEvent 的 dropEntityIds，dropkit 用）
         self.spawned = []       # [(itemDict, dim, pos)]
+        self.spawnedIds = []    # spawned 里每一次造出来的返回的是哪一个 id（并进了身边那一叠的是那一叠的）
         self.motions = {}       # 掉落物实体 id -> SetMotion 给的初速（每刻几格；id 是 CreateEngineItemEntity 返回的 item1000、item1001……）
         self.destroyed = []     # 被 DestroyEntity 删掉的实体 id
         self.sounds = []        # [(声音名, 位置)]
@@ -84,6 +89,24 @@ class FakeWorld(object):
     def blockAux(self, x, y, z, dim=DIMENSION):
         """方块的 aux（只有朝向状态的方块就是 direction 状态 0 南 1 西 2 北 3 东）；没给的是 0。"""
         return self.blocks.get((dim, x, y, z), {}).get("aux", 0)
+
+    def drop(self, itemDict, dim, pos):
+        """造一个掉落物：照引擎并进身边同样的那一叠、返回它的 id，并不进去就是新的一叠。"""
+        item = dropkit.normal(itemDict)
+        piles = [(entityId, self.itemEntities[entityId], where) for entityId, (dimension, where) in sorted(self.itemSpots.items())
+                 if dimension == dim and entityId in self.itemEntities]
+        entityId = dropkit.merge(piles, item, pos)
+        if entityId is None:
+            entityId = "item%d" % self._nextId[0]
+            self._nextId[0] += 1
+            self.itemEntities[entityId], self.itemSpots[entityId] = item, (dim, tuple(pos))
+        if self.fallen is not None:
+            self.fallen.append(entityId)
+        return entityId
+
+    def removeDrop(self, entityId):
+        self.itemEntities.pop(entityId, None)
+        self.itemSpots.pop(entityId, None)
 
     def runTimers(self):
         timers, self.timers = self.timers, []
@@ -189,13 +212,17 @@ class FakeWorld(object):
         return {"AddActorComponent": lambda name, value: self.components.setdefault(target, {}).__setitem__(name, value) or True}
 
     def _Pos(self, target):
-        return {"GetFootPos": lambda: self.players[target]["pos"] if target in self.players else self.entities[target].get("pos", (5.5, 64.0, 5.5))}
+        def footPos():
+            if target in self.itemSpots:
+                return self.itemSpots[target][1]
+            return self.players[target]["pos"] if target in self.players else self.entities[target].get("pos", (5.5, 64.0, 5.5))
+        return {"GetFootPos": footPos}
 
     def _Rot(self, target):
         return {"GetRot": lambda: (self.entities.get(target) or {}).get("rot", (0.0, 0.0))}
 
     def _Dimension(self, target):
-        return {"GetEntityDimensionId": lambda: DIMENSION}
+        return {"GetEntityDimensionId": lambda: self.itemSpots[target][0] if target in self.itemSpots else DIMENSION}
 
     def _Player(self, target):
         def setHunger(value):
@@ -258,11 +285,9 @@ class _System(object):
         self._world = world
 
     def CreateEngineItemEntity(self, itemDict, dimensionId, pos):
-        entityId = "item%d" % self._world._nextId[0]
-        self._world._nextId[0] += 1
         self._world.spawned.append((dict(itemDict), dimensionId, tuple(pos)))
-        self._world.itemEntities[entityId] = dict(itemDict)
-        return entityId
+        self._world.spawnedIds.append(self._world.drop(itemDict, dimensionId, tuple(pos)))
+        return self._world.spawnedIds[-1]
 
 
 class _ItemPosType(object):
@@ -281,6 +306,7 @@ def install():
 
     def destroyEntity(entityId):
         world.destroyed.append(entityId)
+        world.removeDrop(entityId)
         return True
 
     module.DestroyEntity = destroyEntity

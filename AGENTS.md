@@ -92,6 +92,8 @@
 - **取别的模组的模块一律经 `Compat/OtherMods.find`**（取门面时才导入它自己模块的那种调用经 `OtherMods.call`）：对方的模块在、它自己导入时出错，引擎的 `ImportModule` 不给 `None`，而是把异常原样抛给调用的人，不接住就带倒农夫乐事的入口模块；对方装着但没有这个模块也是抛异常（`ImportError: No module named …`），`find` 安静地当没装（详见 `docs/ARCHITECTURE.md`「引擎坑」）。
 - 显示名在登记的时候问不到（自定义物品那时还只有语言键），显示的时候再问。联机时两端问到的名字可能不一样：凡是"客户端选了哪一个"都按身份（行号、ID）传，不按过滤后的序号。
 - **不整文件覆盖原版实体**：给原版动物加喂食 / 驯服物品走 `Server/AnimalFood.py`（读生效的实体定义，`AddActorComponent` 动态加组件，和别的模组的改动合并）。
+- **精准采集不查战利品表**，引擎照样掉方块自己一个：东西由脚本掉、战利品表写空的方块要经 `Helpers/ScriptDrops` 拿走那一份，不然一个挖出两个。`DestroyBlockEvent` 的 `dropEntityIds` 里
+  可能是地上原有的一叠（引擎当场合堆），换掉落经 `Helpers/MinedDrops.ReplaceDrops`，别自己整单删。
 - 有序合成配方的容器写在 `result` 数组里；无序配方的由 `Server/CraftReturns.py` 补还，一次合成最多还一次、认不出配方就不还——动这条线先想清楚会不会刷物品。
 - 完整不透明的方块才写吸光 15，其余写 0（网易缺省是不透明）；`tests/test_block_light.py` 里有表。
 - 给玩家看的字放 `rp/texts/*.lang`，有官方中文翻译的照 JE 的翻译；标签写 `%` 要写成 `%%`；给玩家看的句子不用全角冒号，写英文冒号加一个空格（句末和换行前的只换成英文冒号；照 JE 翻译抄的也一样换；提示、成就文字、物品悬停文字、指南书都算；ID、网址、时间里的冒号不用管；游戏字体把全角标点画得窄、后面不留空；`tests/test_player_text_colons.py` 守着）。

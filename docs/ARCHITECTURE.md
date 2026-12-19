@@ -109,6 +109,8 @@ Server/                 服务端
   Helpers/              Engine（引擎入口唯一出处）Player Fx Heat Items Placement BlockItems（方块上的物品：广播 + 清理旧展示实体）
                         Drops（东西从方块里掉出来 / 弹出去：位置照 JE 的 dropItemStack，初速经 SetMotion 给——设不上只打日志；PopFromBoard / PopFromPan 读方块朝向往侧面弹）
                         Settle（设备上东西的结算：方块实体数据几个键的快照 / 撤回、扣手给手没成就撤回、表现层出错只打一次日志，见「设备接口 ext.devices」）
+                        MinedDrops（玩家挖掉一块时，把引擎替这一格掉的换成该掉的）ScriptDrops（战利品表是空的、东西由脚本掉的厨锅、煎锅：精准采集时拿走引擎多掉的那一份），
+                        见「战利品、刀与喂养」
                         PotContainer（厨锅容器格与预览槽的读写：出一份、加份数、装碗转出）
                         BoardDish（砧板摆盘的存档：叠着的层、做好的那叠；经典右键还回、拆板掉落）
                         PackJson（读全部行为包里某个目录下的 JSON：引擎内部的 server_resource，经 traceback.sys.modules 取，只在这里碰它；2026-11-26 游戏里核过）
@@ -316,7 +318,8 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   真拿工具挖得快不快没量过。
 - 拆下来的物品 aux 是 0（`tests/test_block_drops.py`）：带方块态的方块（`face_directional`、`block_chest`、自己写的方块态）都写战利品表，表里给出这些方块的物品的条目
   都带 `set_data 0`（不写表时引擎掉它自己、方块态进 aux，见「引擎坑」）。11 种橱柜、两种篮子、短垫、砧板各一张只掉自己的表；长垫的脚和头、关着和开着的门、
-  点着和熄着的炉灶两两共用一张。厨锅、煎锅的战利品表是空的，物品由脚本掉（厨锅 aux 0；煎锅掉存着的那件煎锅物品）。
+  点着和熄着的炉灶两两共用一张。厨锅、煎锅的战利品表是空的，物品由脚本掉（厨锅 aux 0；煎锅掉存着的那件煎锅物品；
+  精准采集不查表，引擎多掉的那一份由 `Helpers/ScriptDrops` 拿走，见「战利品、刀与喂养」）。
   2026-12-09 实机：放成别的朝向（aux 1–3）再用 `SetBlockNew(…, 1, …)` 带掉落地拆，橱柜、红树橱柜、竹篮、木篮、短垫、长垫的脚、关着的门、砧板、点着的炉灶
   都掉一个 aux 0 的自己，熄着的炉灶掉 aux 0 的点着的；橡木橱柜里放的苹果照掉、橱柜自己只掉一个。点着的炉灶（`destroy_special`）这样拆也掉，拿空手 / 镐真拆没量。
 - 游戏内自检：`Server/Debug/McdkBlockPropsTest.py`（`mcdk_test_blockprops_start()`，约 8 秒后 `mcdk_test_blockprops_collect()`；摆的方块和预期在同目录的
@@ -777,7 +780,8 @@ JE 的厨锅拆下来菜还在锅里：战利品表的 `copy_meal` 把"盛出格
 - 方块的战利品表是空的（`air_loot.json`），厨锅物品由脚本在 `BlockRemoveServerEvent` 里掉：预览槽里煮好还没装碗的那叠菜记进物品字典的 `extraId`
   （`arris_pot_meal|物品名|aux|份数`），悬停文字写进 `customTips`（JE 的"装有 N 份:" + 菜名，冒号换成了英文的（见「引擎坑」），前面留着 `%name%%category%…` 那几个占位符）。
   玩家是创造模式时（`ServerPlayerTryDestroyBlockEvent` 记一笔）不掉。活塞推不动厨锅（见「活塞推不动带方块实体的方块」），方块没了就是拆了。
-  和煎锅一样，命令 / 脚本把厨锅换掉也会掉一口锅（方块没了的事件里分不出是谁拆的）。
+  和煎锅一样，命令 / 脚本把厨锅换掉也会掉一口锅（方块没了的事件里分不出是谁拆的）。精准采集不查战利品表，引擎照样再掉一口空锅（2026-12-19 实机：一口挖出两口），
+  `OnPotMined`（`DestroyBlockEvent`）经 `Helpers/ScriptDrops` 把它拿走，见「战利品、刀与喂养」。
 - 拆锅时煮过几份还没领的经验在锅心（方块中心）弹出来（`OnCookingPotRemove` -> `PotContainer.awardExperience`，FD 的 `onRemove` 里 `getUsedRecipesAndPopExperience`）：
   不看是谁拆的，创造模式拆也弹。
 - 经验按哪条配方（2026-12-16，JE 的 `usedRecipeTracker` 按配方 id 记）：`Server/HandCooking` 煮的时候把这一份按的配方表行号（`PotRecipeMemory` 记着的
@@ -1267,6 +1271,17 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 - 刀杀死生物的额外掉落、玩家杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
   表在 `Shared/Data/MobLoot.py`，概率照 JE 的 `random_chance_with_looting`（基础 + 手持物抢夺等级 × 每级加成），着火读 `CreateAttr.IsEntityOnFire`。
   幼年的动物刀杀不多掉（JE 的 `LivingEntity.shouldDropLoot` 是 `!isBaby()`，`Monster` 一系才照掷：小僵尸还会掉洋葱）。同一张表经 `ext.knifeDrops` 给下游问（能力 `knife_drops`）。
+- 玩家挖掉一块以后地上有什么（`Helpers/MinedDrops`，规则 `Shared/Rules/MinedDrops`）。引擎的两件事（2026-12-19 第十九轮实机）：精准采集掉方块自己一个、带着它的 aux，
+  **不查战利品表**，写空表拦不住；造掉落物时当场并进身边半格以内同样的那一叠（同名、同 aux、数据一样、加起来不超过一叠），返回的是那一叠的 ID——
+  `DestroyBlockEvent` 的 `dropEntityIds` 里可能是地上原有的一叠，不能整单删。`ReplaceDrops(args, wanted, what, given)` 把引擎替这一格掉的（`given`，不写就是精准采集掉的方块自己）
+  换成该掉的：一样的留下，多的从那一叠里拿走正好那么多个（基岩版改不了掉落物的数量：整叠拿掉，剩下的连数据放回原处），差的补上；该补的造不出来、
+  地上找不到引擎掉的都照旧，不让东西凭空没了。
+- 战利品表是空的、东西由脚本在 `BlockRemoveServerEvent` 里掉的方块（厨锅、煎锅）：精准采集时引擎在脚本后面再掉一份，一口锅挖出两口，煎锅挖出一件煎锅加一个方块物品
+  （2026-12-19 实机）。`Helpers/ScriptDrops` 管这件事，**新写这样的方块三处都要调**：`ServerPlayerTryDestroyBlockEvent` 里 `aim` 记下是不是拿着精准采集（最后一下把工具挖坏了的话，
+  `DestroyBlockEvent` 时手上已经空了），脚本掉出来时 `made` 记下那一份的 ID，`DestroyBlockEvent` 里 `settle` 把引擎那一份拿走；带着菜的、改过名的同名物品
+  （锅里放着的一口锅）不是它。脚本那一份没造出来就留着引擎的。`ServerPlayerTryDestroyBlockEvent` 的 `spawnResources` 没有用：置成 False 时精准采集掉不掉、
+  容器里的东西还掉不掉没量过。爆炸、活塞、水冲、命令拆的不来 `DestroyBlockEvent`，没有第二份。`tests/test_mined_drops.py` 在假引擎上（掉落物照引擎当场合堆，
+  `tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。
 - 刀切：手里拿刀右键派在 `FoodBlocks.py`；蛋糕与"用刀拆方块"在 `KnifeSlicing.py`。原版蛋糕要 `AddBlockItemListenForUseEvent` 登记才有
   `ServerBlockUseEvent`；`DestroyBlockEvent` 读不到派的口数和蛋糕的状态，所以先在 `ServerPlayerTryDestroyBlockEvent`（方块还在）记一张切片单，
   方块真的没了才兑现（`Shared/Rules/Slicing.SliceTickets`，认玩家、会过期）。
@@ -1653,6 +1668,7 @@ float 运算后 6 秒，火焰附加 I 4 秒、II 起 3 秒（下限 60 刻）�
   派也走同一个 `targetCell`（JE 的派也照 `BlockItem` 放，2026-12-10 跟着改了，见「盛宴和派的放置条件」）。游戏内自检 `Server/Debug/McdkSkilletPlaceTest` 放进水、草、一层雪、两层雪、熔岩、花各读一次，
   2026-12-10 实机六格都对：水里放进去、液体层是水、拆完那一格是水；草、一层雪那一格放进去；两层雪放到雪上面、雪还在；熔岩里放进去、熔岩没了；虞美人放不进、花还在。
 - 拆掉：方块的战利品表改成空的（`air_loot.json`），`Skillet.OnSkilletRemove`（`BlockRemoveServerEvent`）调 `SkilletItem.dropStored` 掉出存着的那件；
+  精准采集时引擎照样再掉一个煎锅的方块物品，`SkilletItem.OnSkilletMined` 经 `Helpers/ScriptDrops` 拿走（见「战利品、刀与喂养」）；
   创造模式在 `ServerPlayerTryDestroyBlockEvent` 记一笔（`SkilletRules.BreakMarks`，按位置、5 秒过期），方块真没了时认这笔记录不掉煎锅；
   没存过的（/setblock、旧存档）掉一把新的。方块的火焰附加读 `skilletItem`，`Skillet._timerStart` 换成倒计时起点（秒数 + 1）。
 - 含水的煎锅（液体层 `GetLiquidBlock` 有水）：放食物提示"被水泡着可没法烹饪啊……"，锅里已有的东西浮出来（JE `cookingTick`）；
@@ -2523,6 +2539,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   另外 `SetBlockNew` 往本来就是空气的格子写空气返回 False，不是没写上：要知道放没放回，读回来看。
   每个收场放回方块的自检，返回里都有 `not_restored`（读回来对不上的格子 `[坐标, 要的方块名, 读到的方块名]`，不影响 ok；start 没摆全、当场收回的那次也有；
   定时器里收场的先记在自己的 run 里、collect 再交）；`tests/test_selftest_restore.py` 也扫这一条：放回方块的调用不许单独成一句、把结果扔掉。
+- 精准采集挖掉的方块掉它自己（带着 aux），不查战利品表：空表、按阶段掉别的东西的表都拦不住；引擎造掉落物时当场并进身边半格以内同样的那一叠、返回那一叠的 ID，
+  所以 `dropEntityIds` 里可能是玩家先前掉在那儿的一叠，整单删会把它一起删了。换掉落经 `Helpers/MinedDrops.ReplaceDrops`，空表加脚本掉的经 `Helpers/ScriptDrops`
+  （见「战利品、刀与喂养」，2026-12-19 实机）。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。
@@ -2688,6 +2707,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   JE 资源在场时重转模型比对，`FD_JE_ASSETS` 指定位置）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）；
   六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）；
   派和盛宴的"可放置"提示：`test_placeable_tips.py`。
+- 挖掉以后地上有什么：`test_mined_drops.py`（真的处理函数和注册表在 `fakeengine.py` 上走，`dropkit.py` 管掉落物当场合堆、挖一块的那一串事件）。
 - 篮子 / 绳子 / 安全网 / 炉灶（对照 JE，期望值抄自 JE 代码）：`test_basket_rules.py`（收集区、塞的次序、冷却）、`test_basket_server.py`（接线：事件与轮询两条路、红石、
   满了、吸一半、叠放的两个篮子）、`test_rope_reel.py`、`test_safety_net.py`、`test_stove_burn.py`、`test_wooden_basket.py`（配方 / 砧板 / 模型 / 贴图 / 名字）、
   `test_block_strength.py`（硬度、爆炸抗性（JSON 写 JE × 5）、亮度；`bp/netease_blocks` 里每个方块都在它的表里）、`test_event_wiring.py`（每个 `registerHandler` 的事件在 ModServer 里有人监听，触发组件在方块 JSON 里）。

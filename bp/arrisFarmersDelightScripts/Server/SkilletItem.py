@@ -5,7 +5,8 @@ JE：SkilletItem.place（不潜行不放，右键走手持烹饪，见 SkilletHa
 （放下去的那件连耐久、附魔、名字一起存在方块里，火焰附加会缩短方块煎东西的时间）、CopySkilletFunction（拆掉时战利品表把存着的
 那件原样掉出来；创造模式没有战利品）、hurtEnemy / mineBlock（打一下、挖一块都只磨损 1 点）。
 放置本身还是 Server/ItemToBlock.py 那一份（与派共用）：这里在它前面挡一道潜行判断，放好后把那件煎锅记进方块实体数据 "skilletItem"。
-方块的战利品表是空的（bp/loot_tables/air_loot.json），掉落全在这里：Skillet.py 的 BlockRemoveServerEvent 处理调 dropStored。
+方块的战利品表是空的（bp/loot_tables/air_loot.json），掉落全在这里：Skillet.py 的 BlockRemoveServerEvent 处理调 dropStored；
+精准采集不查战利品表，引擎照样再掉一个煎锅的方块物品，挖掉以后把它拿走（Helpers/ScriptDrops）。
 旧存档 / 命令放出来的煎锅没有 "skilletItem"：火焰附加按 0 级，拆掉掉一把新的。
 """
 import time
@@ -14,6 +15,7 @@ from . import SkilletHand
 from .EventRegistry import registerHandler
 from .Helpers.Engine import compFactory, System, GetBlockEntityData, GetBlockName, GetCarriedItem
 from .Helpers.Player import IsCreative
+from .Helpers.ScriptDrops import ScriptDrops
 from .ItemToBlock import OnPlaceItemAsBlock, targetCell
 from ..Shared.Rules import SkilletRules as Rules
 
@@ -23,6 +25,7 @@ _PENDING_SECONDS = 5.0
 _PENDING_LIMIT = 32
 _pending = {}      # (维度, 坐标) -> (记进去的那件煎锅, 过期时间)
 _creativeBreaks = Rules.BreakMarks()
+_drops = ScriptDrops("煎锅")
 
 
 def _itemName(args):
@@ -75,6 +78,7 @@ def OnUseSkilletItem(args):
 @registerHandler("ServerPlayerTryDestroyBlockEvent", match=Rules.SKILLET_BLOCK)
 def OnTryBreakSkillet(args):
     # 创造模式的玩家拆煎锅：JE 战利品表只在非创造时结算，所以不掉煎锅（方块真没了时在 dropStored 里认这笔记录）
+    _drops.aim(args)
     if IsCreative(args["playerId"]):
         _creativeBreaks.put((args["dimensionId"], args["x"], args["y"], args["z"]), time.time())
 
@@ -91,4 +95,11 @@ def dropStored(blockEntityData, dimensionId, blockPos):
     if _creativeBreaks.take((dimensionId,) + tuple(blockPos), time.time()):
         return
     item = Rules.restoreItem(blockEntityData[STORED_KEY] if blockEntityData else None)
-    System.CreateEngineItemEntity(item, dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5))
+    entityId = System.CreateEngineItemEntity(item, dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5))
+    _drops.made(dimensionId, blockPos, entityId)
+
+
+@registerHandler("DestroyBlockEvent", match=Rules.SKILLET_BLOCK)
+def OnSkilletMined(args):
+    # 精准采集：引擎照样掉的那个方块物品拿走，留 dropStored 掉的那一件
+    _drops.settle(args)

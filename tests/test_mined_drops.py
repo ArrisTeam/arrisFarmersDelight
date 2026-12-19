@@ -1,0 +1,177 @@
+# -*- coding: utf-8 -*-
+# runner: both
+"""玩家挖掉一块方块以后地上有什么：真的处理函数、真的注册表在假引擎上走，掉落物照引擎当场合堆、精准采集不查战利品表（tests/dropkit.py）
+
+2026-12-19 第十九轮实机：精准采集一口厨锅挖出两口、一个煎锅挖出两样（空战利品表拦不住精准采集，引擎照样掉方块自己，脚本又掉一份）
+（原因见 Shared/Rules/MinedDrops 的头）。
+- 厨锅（空的、带着菜、改过名）、煎锅（附魔、磨损、改过名的）：四个朝向，空手、镐、精准采集各挖一次，正好掉一份、数据都在；最后一下把精准采集的镐挖坏了也一样；
+  锅里的食材、经验照掉；锅里放着一口带菜的锅不会被当成引擎掉的；创造模式不掉；脚本那一份造不出来时留着引擎的；
+"""
+from __future__ import print_function
+
+import itertools
+import sys
+import types
+
+import dropkit
+import fakeengine
+import fdtest
+import skilletkit
+
+world = skilletkit.extend(fakeengine.install())
+_qu = fdtest.SCRIPTS + ".QuModLibs"
+_package, _server = types.ModuleType(str(_qu)), types.ModuleType(str(_qu + ".Server"))
+_package.__path__ = []
+_server.AllowCall = _server.InjectHttpPlayerId = lambda func: func             # Server/CookingPot 的端点装饰器
+_server.MultiClientsCall = lambda *args, **kwargs: None
+sys.modules[_qu], sys.modules[_qu + ".Server"] = _package, _server
+Registry = fdtest.load("Server.EventRegistry")
+CookingPot = fdtest.load("Server.CookingPot")
+CookingPotItem = fdtest.load("Server.CookingPotItem")
+Skillet = fdtest.load("Server.Skillet")
+PotContainer = fdtest.load("Server.Helpers.PotContainer")
+PotItem = fdtest.load("Shared.Rules.PotItem")
+dropkit.extend(world, Registry.dispatch)
+
+POS, POT, PAN, PAN_ITEM = (3, 64, 5), "arris:cooking_pot", "arris:skillet", "arris:skillet_item"
+BARE = None
+PICKAXE = {"newItemName": "minecraft:iron_pickaxe", "newAuxValue": 0, "count": 1}
+SILK = dict(PICKAXE, enchantData=[(16, 1)])
+TOOLS = (BARE, PICKAXE, SILK)
+SAUCE = {"newItemName": "arris:tomato_sauce", "newAuxValue": 0, "count": 3}
+NAME = "我的锅"
+WORN = {"newItemName": PAN_ITEM, "newAuxValue": 0, "count": 1, "durability": 77, "enchantData": [(13, 2), (17, 1)],
+        "userData": {"display": {"Name": {"__type__": 8, "__value__": "我的煎锅"}}}}
+
+
+class _Raising(object):
+    """处理函数出错：分发器打印堆栈的地方直接抛出去。"""
+    @staticmethod
+    def print_exc():
+        raise sys.exc_info()[1]
+
+
+Registry.traceback = _Raising
+
+
+def _scene(block, aux, data, hand, creative=False, breaks=False, lying=(), contents=()):
+    """摆好一块方块、地上先躺着 lying = [(物品, aux, 个数)]，玩家拿着 hand；返回挖之前的。"""
+    world.reset()
+    CookingPotItem._creativeBreaks._marks.clear()
+    Skillet.SkilletItem._creativeBreaks._marks.clear()
+    world.addPlayer("p1", hand=dict(hand) if hand else None, creative=creative)
+    world.setBlock(POS[0], POS[1], POS[2], block, data=data, aux=aux)
+    world.contents = {(0,) + POS: list(contents)}
+    for item, itemAux, count in lying:
+        world.drop({"newItemName": item, "newAuxValue": itemAux, "count": count}, 0, dropkit.center(POS))
+    world.toolBreaks = breaks
+
+
+def _mine():
+    assert world.mine("p1", POS) is True and world.blockName(*POS) == "minecraft:air"
+    return dropkit.ground(world)
+
+
+def _lying(name):
+    """地上叫 name 的每一叠。"""
+    return [item for item in world.itemEntities.values() if item["newItemName"] == name]
+
+
+def _pot(meal=None, name=None):
+    data = skilletkit.EngineData(previewItemSlot=[dict(meal)] if meal else [{}])
+    if name:
+        data["customName"] = name
+    return data
+
+
+def _nameOf(item):
+    return world.comp("Item", "p1").GetCustomName(item) or None
+
+
+def testAPotGivesExactlyOnePotWithEverythingOnIt():
+    for aux, tool, meal, name, breaks in itertools.product(range(4), TOOLS, (None, SAUCE), (None, NAME), (False, True)):
+        _scene(POT, aux, _pot(meal, name), tool, breaks=breaks)
+        case = (aux, tool, meal, name, breaks, _mine())
+        (pot,) = _lying(POT) if len(_lying(POT)) == 1 else [None]
+        assert pot is not None and case[-1] == [(POT, 0, 1)], ("正好一口", case)
+        assert PotItem.mealOf(pot.get("extraId") or "") == meal and _nameOf(pot) == name, ("菜和名字都在", case, pot)
+
+
+def testWhatIsInThePotStillFallsOut():
+    carrots, bowls = {"newItemName": "minecraft:carrot", "newAuxValue": 0, "count": 2}, {"newItemName": "minecraft:bowl", "newAuxValue": 0, "count": 3}
+    inside = PotItem.itemOf(SAUCE, "番茄酱")
+    for tool in TOOLS:
+        _scene(POT, 0, _pot(), tool, contents=(carrots, bowls, inside))
+        assert _mine() == [(POT, 0, 2), ("minecraft:bowl", 0, 3), ("minecraft:carrot", 0, 2)], (tool, dropkit.ground(world))
+        meals = sorted(str(PotItem.mealOf(pot.get("extraId") or "")) for pot in _lying(POT))
+        assert meals == sorted(["None", str(PotItem.mealOf(inside["extraId"]))]), "格子里放着的那口带菜的锅还在，拿走的是引擎掉的空锅"
+
+
+def testTheTwoAreToldApartEvenWhenTheyStack():
+    """厨锅一叠 1 个，引擎那一份并不进脚本那一份。能叠的方块也用 ScriptDrops 的话会当场并成一叠 2 个（返回的是同一个 ID）：拿走的也正好是一个。"""
+    dropkit.stackOf(POT)
+    dropkit._stacks[POT] = 64
+    try:
+        for aux, lying, name in itertools.product(range(4), (0, 5), (None, NAME)):
+            _scene(POT, aux, _pot(name=name), SILK, lying=[(POT, 0, lying)] if lying else ())
+            assert _mine() == [(POT, 0, lying + 1)], (aux, lying, name, dropkit.ground(world))
+            assert sorted(_nameOf(pot) or "" for pot in _lying(POT) if _nameOf(pot)) == ([name] if name else []), (aux, lying, name)
+    finally:
+        dropkit._stacks[POT] = 1
+
+
+def testThePotsExperienceStillPops():
+    awarded, real = [], PotContainer.awardExperience
+    CookingPot.PotContainer.awardExperience = lambda data, pos, dim: awarded.append((pos, dim))
+    try:
+        for tool in TOOLS:
+            del awarded[:]
+            _scene(POT, 2, _pot(SAUCE), tool)
+            _mine()
+            assert awarded == [((POS[0] + 0.5, POS[1] + 0.5, POS[2] + 0.5), 0)], tool
+    finally:
+        CookingPot.PotContainer.awardExperience = real
+
+
+def testASkilletGivesBackTheVeryOneThatWasPutDown():
+    stored = Skillet.SkilletItem.Rules.storeItem(WORN)
+    for aux, tool, kept, breaks in itertools.product(range(4), TOOLS, (None, stored), (False, True)):
+        _scene(PAN, aux, skilletkit.EngineData(skilletItem=kept), tool, breaks=breaks)
+        assert _mine() == [(PAN_ITEM, 0, 1)], ("正好一把，没有方块物品", aux, tool, dropkit.ground(world))
+        (pan,) = _lying(PAN_ITEM)
+        assert (pan.get("durability"), pan.get("enchantData")) == ((77, [(13, 2), (17, 1)]) if kept else (None, None)), pan
+        assert _nameOf(pan) == ("我的煎锅" if kept else None)
+
+
+def testHiddenSkilletsLyingThereAreNotMultiplied():
+    """地上先躺着煎锅的方块物品（以前精准采集挖出来的）：引擎掉的并了进去，拿走的正好是它那一个，原有的一个不多一个不少。"""
+    for aux, lying in itertools.product(range(4), (1, 5)):
+        _scene(PAN, aux, skilletkit.EngineData(), SILK, lying=[(PAN, aux, lying)])
+        assert _mine() == sorted([(PAN, aux, lying), (PAN_ITEM, 0, 1)]), (aux, lying, dropkit.ground(world))
+
+
+def testCreativeDropsNeither():
+    for aux, tool in itertools.product(range(4), TOOLS):
+        _scene(POT, aux, _pot(SAUCE, NAME), tool, creative=True)
+        assert _mine() == [], (aux, tool)
+        _scene(PAN, aux, skilletkit.EngineData(), tool, creative=True)
+        assert _mine() == [], (aux, tool)
+
+
+def testWhenTheScriptCannotDropTheEnginesOneStays():
+    """脚本那一份没造出来：引擎掉的那一口空锅留着，不让东西凭空没了。"""
+    class Refusing(object):
+        @staticmethod
+        def CreateEngineItemEntity(_item, _dimensionId, _pos):
+            return None
+    for module, block, data in ((CookingPotItem, POT, _pot(SAUCE)), (Skillet.SkilletItem, PAN, skilletkit.EngineData())):
+        real, module.System = module.System, Refusing
+        try:
+            _scene(block, 1, data, SILK)
+            assert _mine() == [(block, 1, 1)], (block, dropkit.ground(world))
+        finally:
+            module.System = real
+
+
+if __name__ == "__main__":
+    raise SystemExit(fdtest.run(globals()))

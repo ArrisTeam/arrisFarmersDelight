@@ -56,9 +56,8 @@ def _item(name, count=1, **extra):
 
 
 def _pops():
-    """生成的掉落物：[(物品, 位置, 初速)]，按生成的先后（初速是 SetMotion 给的，没给的是 None）。"""
-    ids = sorted(world.itemEntities, key=lambda entityId: int(entityId[len("item"):]))
-    return [(item, pos, world.motions.get(entityId)) for (item, _dimension, pos), entityId in zip(world.spawned, ids)]
+    """生成的掉落物：[(物品, 位置, 初速)]，按生成的先后（初速是 SetMotion 给的，没给的是 None；并进了身边那一叠的看那一叠的）。"""
+    return [(item, pos, world.motions.get(entityId)) for (item, _dimension, pos), entityId in zip(world.spawned, world.spawnedIds)]
 
 
 def _inside(pos):

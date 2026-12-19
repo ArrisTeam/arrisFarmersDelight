@@ -75,6 +75,11 @@ class Comp(object):
         item["userData"] = dict(item.get("userData") or {}, display={"Name": {"__type__": 8, "__value__": name}})
         return True
 
+    def GetDroppedItem(self, itemEntityId, getUserData=False):
+        """掉落物现在是什么：CreateEngineItemEntity 返回的 itemN 就是 spawned 的第 N 条（测试清过 spawned 的没有）。"""
+        index = int(itemEntityId[len("item"):]) - 1
+        return copy.deepcopy(self.fake.spawned[index][0]) if index < len(self.fake.spawned) else None
+
     def GetItemBasicInfo(self, name, aux=0):
         return {"maxStackSize": self.fake.stackOf(name), "itemName": "name:" + name, "itemType": "food"}
 

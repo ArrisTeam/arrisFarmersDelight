@@ -5,7 +5,8 @@ JE：厨锅的战利品表用 copy_meal 把盛出格里那叠菜写进掉落的�
 从物品里读回菜，setPlacedBy 把物品的名字给方块实体（界面标题用它，CookingPotBlockEntity.getName）；食材格、容器格、成品格里的东西照常掉出来；
 创造模式拆不出物品（菜也就没了）。
 基岩版：方块的战利品表改成空的，厨锅物品由这里在方块没了的时候掉——带着菜的把菜记在物品的 extraId 里、悬停文字写进 customTips
-（规则见 Shared/Rules/PotItem.py），改过名的用官方接口 SetCustomName 写回名字（对照表 B-084）；放置前（ServerEntityTryPlaceBlockEvent，
+（规则见 Shared/Rules/PotItem.py），改过名的用官方接口 SetCustomName 写回名字（对照表 B-084）；精准采集不查战利品表，引擎照样再掉一口空锅，
+挖掉以后把它拿走（Helpers/ScriptDrops）；放置前（ServerEntityTryPlaceBlockEvent，
 这时还看得到手里的物品）记下它带的菜和名字（GetCustomName），方块实体建好时菜写进预览槽、名字写进 customName。界面标题读 customName
 （Server/CookingPotHost.titleOf）。活塞推不动厨锅（JE 也是，Server/Pistons.py），方块没了就是拆了。
 """
@@ -15,12 +16,14 @@ from .EventRegistry import registerHandler
 from .Helpers import PotContainer
 from .Helpers.Engine import compFactory, levelId, System, GetCarriedItem
 from .Helpers.Player import IsCreative
+from .Helpers.ScriptDrops import ScriptDrops
 from ..Shared.Rules import PotItem
 from ..Shared.Rules.SkilletRules import BreakMarks
 
 NAME_KEY = "customName"         # 方块实体数据里锅的名字（str；没改过名的没有这个键）
 _pending = PotItem.Pending()
 _creativeBreaks = BreakMarks()
+_drops = ScriptDrops("厨锅")
 
 
 def _nameOf(playerId, item):
@@ -56,6 +59,7 @@ def attachPending(blockEntityData, dimensionId, blockPos):
 @registerHandler("ServerPlayerTryDestroyBlockEvent", match=PotItem.POT)
 def OnTryBreakPot(args):
     # 创造模式的玩家拆厨锅：JE 的战利品表只在非创造时结算，不掉厨锅（方块真没了时在 dropPot 里认这笔记录）
+    _drops.aim(args)
     if IsCreative(args["playerId"]):
         _creativeBreaks.put((args["dimensionId"], args["x"], args["y"], args["z"]), time.time())
 
@@ -73,4 +77,11 @@ def dropPot(blockEntityData, dimensionId, blockPos):
     name = blockEntityData[NAME_KEY] if blockEntityData else None
     if name:
         itemComp.SetCustomName(item, name)
-    System.CreateEngineItemEntity(item, dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5))
+    entityId = System.CreateEngineItemEntity(item, dimensionId, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5))
+    _drops.made(dimensionId, blockPos, entityId)
+
+
+@registerHandler("DestroyBlockEvent", match=PotItem.POT)
+def OnPotMined(args):
+    # 精准采集：引擎照样掉的那一口空锅拿走，留 dropPot 掉的那一口
+    _drops.settle(args)
