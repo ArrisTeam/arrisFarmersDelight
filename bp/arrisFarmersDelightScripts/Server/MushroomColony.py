@@ -6,6 +6,7 @@ farmersdelight:mushroom_colony_growable_on）。
 放下菌落物品照 MushroomColonyItem：满龄。引擎放下的是方块的缺省状态（growth 0，物品的 aux 不管用，3.10 实机），
 EntityPlaceBlockAfterServerEvent（实体拿方块物品放下方块之后）里改成满龄；脚本 SetBlockNew、/setblock、世界生成放的不发这个事件。
 掉落（年龄 0-3 掉 2/3/4/5 个蘑菇，剪刀剪满龄的菌落掉菌落本身）写在 loot_tables/arris_*_mushroom_colony*.json 里。
+精准采集不查战利品表、几龄的都掉菌落自己，而菌落放下就是满龄（一个蘑菇种下、挖起来、再放下就是五个，能一直刷）：挖掉以后换成战利品表该掉的。
 右键收获照 MushroomColonyBlock.use：剪刀剪一个蘑菇、年龄 -1；刀割下全部蘑菇、年龄清零；都飞收之前那个年龄的菌落碎屑（Shared/Rules/BlockCrumbs）。
 放得下、站得住照 MushroomColonyBlock.canSurvive（Shared/Rules/ColonyGround.py）：放下前（ServerEntityTryPlaceBlockEvent）问，不行就取消；
 任何一个邻居变了（BlockNeighborChangedServerEvent）再问，不行就带掉落拆掉。"实心渲染的整块"问引擎的方块基本信息（实心、挡光 15），
@@ -18,6 +19,7 @@ from .FarmWorld import FarmWorld
 from .Helpers.Engine import compFactory, levelId, GetBlockName, GetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound, ToAllPlayerBlockCrumbs
 from .Helpers.Items import IsKnife
+from .Helpers.MinedDrops import ReplaceDrops
 from .Helpers.Player import SetPlayerUsedCD, SetCarriedDurability
 from ..Shared.Data import Tags
 from ..Shared.Data.CrumbColors import CrumbColors
@@ -115,3 +117,12 @@ def OnMushroomColonyUse(args):
     ToAllPlayerBlockCrumbs(dimensionId, BlockCrumbs.burst(kind, pos, BlockCrumbs.textureOf(args["blockName"], before), CrumbColors))
     SetCarriedDurability(playerId, held, dimensionId, pos)
     args["cancel"] = True
+
+
+@registerHandler("DestroyBlockEvent", match=ColonyRules.COLONY_BLOCKS)
+def OnMushroomColonyMined(args):
+    # 精准采集掉的菌落自己换成战利品表该掉的（剪刀剪满龄的照样是菌落）。方块已经没了，几龄从事件给的 aux 换算
+    name = args["fullName"]
+    states = compFactory.CreateBlockState(levelId).GetBlockStatesFromAuxValue(name, int(args.get("auxData") or 0)) or {}
+    shears = _toolOf(GetCarriedItem(args["playerId"])) == "shears"
+    ReplaceDrops(args, ColonyRules.drops(name, states.get(ColonyRules.GROWTH_STATE) or 0, shears), "蘑菇菌落")

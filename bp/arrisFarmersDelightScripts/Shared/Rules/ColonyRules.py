@@ -54,6 +54,13 @@ def mushroomsOfGrowth(growth):
     return SPROUT_MUSHROOMS if growth in SPROUT_GROWTH else MUSHROOMS_OF_AGE[ageOfGrowth(growth)]
 
 
+def drops(colony, growth, shears):
+    """玩家打掉一个菌落该掉的 [(物品, 个数)]（和方块 JSON 指的战利品表一样，精准采集引擎不查表）：剪刀剪满龄的掉菌落自己，别的照年龄掉蘑菇。"""
+    if shears and ageOfGrowth(growth) == MAX_AGE:
+        return [(colony, 1)]
+    return [(MUSHROOM_OF_COLONY[colony], mushroomsOfGrowth(growth))]
+
+
 def tickGrowth(growth, rnd):
     """一次随机刻（脚下是沃土）后的 arris:growth；没有变化返回 None。"""
     age = ageOfGrowth(growth)

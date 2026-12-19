@@ -15,12 +15,13 @@ import os
 import random
 
 import fdtest
+import loottest
 
 REACH = 0.5 + 0.125                     # 半格，加掉落物碰撞箱的一半
 AIR = "minecraft:air"
 SILK_TOUCH = 16
 VANILLA_STACKS = {"minecraft:snowball": 16, "minecraft:egg": 16, "minecraft:bucket": 16, "minecraft:iron_axe": 1, "minecraft:iron_pickaxe": 1}
-_definitions, _stacks = {}, {}
+_definitions, _permutations, _stacks = {}, {}, {}
 
 
 def _json(path):
@@ -44,6 +45,7 @@ def components(blockName):
         for path in _files("netease_blocks"):
             block = _json(path)["minecraft:block"]
             _definitions[block["description"]["identifier"]] = block.get("components") or {}
+            _permutations[block["description"]["identifier"]] = block.get("permutations") or ()
     return _definitions.get(blockName, {})
 
 
@@ -88,27 +90,25 @@ def center(pos):
     return tuple(value + 0.5 for value in pos)
 
 
-def loot(blockName):
-    """本包方块照战利品表掷一次：[(物品, 个数)]；没写战利品表的、原版的方块掉自己一个。只认这几份表用得到的写法（每池一个条目，条件只有 random_chance）。"""
+def loot(blockName, aux=0, tool=None):
+    """本包方块拿着 tool（物品名，空手 None）照战利品表掷一次：[(物品, 个数)]；没写战利品表的、原版的方块掉自己一个。每样掉几个的概率由 loottest 算。
+    按方块态换表的（菌落）只有一个方块态，它的值就是 aux。"""
     table = components(blockName).get("minecraft:loot")
+    for permutation in _permutations.get(blockName, ()):
+        if "minecraft:loot" in permutation["components"] and int(permutation["condition"].rsplit("==", 1)[1]) == aux:
+            table = permutation["components"]["minecraft:loot"]
     path = table["table"] if isinstance(table, dict) else table
     if not path:
         return [(blockName, 1)]
     found = []
-    for pool in _json(os.path.join(fdtest.BP, *path.split("/"))).get("pools") or ():
-        conditions = pool.get("conditions") or ()
-        assert all(row["condition"] == "random_chance" for row in conditions), "没见过的条件 %r" % (conditions,)
-        if any(random.random() >= row["chance"] for row in conditions):
-            continue
-        for entry in pool["entries"]:
-            assert len(pool["entries"]) == 1 and not entry.get("conditions"), path
-            count = 1
-            for function in entry.get("functions") or ():
-                if function["function"] == "set_count":
-                    count = function["count"]
-                    count = random.randint(count["min"], count["max"]) if isinstance(count, dict) else count
-            if count:
-                found.append((entry["name"], int(count)))
+    for item, chances in sorted(loottest.evaluate(_json(os.path.join(fdtest.BP, *path.split("/"))), tool).items()):
+        roll = random.random()
+        for count, chance in sorted(chances.items()):
+            roll -= chance
+            if roll < 0:
+                break
+        if count:
+            found.append((item, count))
     return found
 
 
@@ -146,7 +146,7 @@ def extend(world, dispatch):
             if silk:
                 own = [(name, aux, 1)]
             elif attempt["spawnResources"]:
-                own = [(item, 0, count) for item, count in loot(name)]
+                own = [(item, 0, count) for item, count in loot(name, aux, held.get("newItemName"))]
         for item, itemAux, count in own:
             world.drop({"newItemName": item, "newAuxValue": itemAux, "count": count}, dimensionId, center(pos))
         if world.toolBreaks:
@@ -167,7 +167,7 @@ def extend(world, dispatch):
 def selftest(world, dataOf):
     """游戏内自检（Server/Debug/McdkMinedTest）在 extend 过的假世界上跑还要的几样：摆方块带着 aux 和方块实体数据（dataOf() 给一份空的）、往方块的格子里放东西、
     按区域找掉落物、切游戏模式、飞。耐久 0 的工具挖一下就坏。"""
-    base = dict((name, getattr(world, name)) for name in ("_BlockInfo", "_Item", "_Game", "_Player"))
+    base = dict((name, getattr(world, name)) for name in ("_BlockInfo", "_Item", "_Game", "_Player", "_BlockState"))
     world.flying = set()
 
     def blockInfo(target):
@@ -209,5 +209,9 @@ def selftest(world, dataOf):
         return {"IsPlayerFlying": lambda: target in world.flying,
                 "ChangePlayerFlyState": lambda isFly, enter=True: (world.flying.add if isFly else world.flying.discard)(target) or True}
 
-    world._BlockInfo, world._Item, world._Game, world._Player, world._Fly = blockInfo, item, game, player, fly
+    def blockState(target):
+        """只有一个方块态的方块（菌落）：aux 就是它的值。"""
+        return dict(base["_BlockState"](target), GetBlockAuxValueFromStates=lambda name, states: list(states.values())[0] if len(states) == 1 else None)
+
+    world._BlockInfo, world._Item, world._Game, world._Player, world._Fly, world._BlockState = blockInfo, item, game, player, fly, blockState
     return world

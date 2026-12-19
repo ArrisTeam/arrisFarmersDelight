@@ -8,6 +8,7 @@ dropEntityIds 整单删掉，刚并进去的、地上原有的那一叠一起没
   锅里的食材、经验照掉；锅里放着一口带菜的锅不会被当成引擎掉的；创造模式不掉；脚本那一份造不出来时留着引擎的；
 - 四种派：精准采集不再把吃过几口的挖回一整个；拿刀拆照掉剩下的切片；
 - 爬绳番茄藤：精准采集照战利品表掉（没熟的什么都不掉），绳子照放回来，不再多给一节藤——藤放下再挖，绳子能一直刷；
+- 蘑菇菌落：精准采集照年龄掉蘑菇、不掉菌落自己（菌落放下就是满龄：一个蘑菇种下、挖起来、再放下就是五个，能一直刷）；剪刀剪满龄的照样掉菌落；
 - 刀拆南瓜、刀收稻穗：地上原有的同样的一叠一个不少，多的正好是该多的；
 - 游戏内自检 Server/Debug/McdkMinedTest 在这里先跑一遍：全过、场地和玩家身上的放回了；这几处改回老样子它报得出来。
 """
@@ -39,6 +40,7 @@ fdtest.load("Server.KnifeSlicing")
 fdtest.load("Server.Straw")
 fdtest.load("Server.Crops")
 TomatoVine = fdtest.load("Shared.Rules.TomatoVine")
+ColonyRules = fdtest.load("Shared.Rules.ColonyRules")
 PotContainer = fdtest.load("Server.Helpers.PotContainer")
 PotItem = fdtest.load("Shared.Rules.PotItem")
 Slicing = fdtest.load("Shared.Data.Slicing")
@@ -49,6 +51,7 @@ BARE = None
 PICKAXE = {"newItemName": "minecraft:iron_pickaxe", "newAuxValue": 0, "count": 1}
 SILK = dict(PICKAXE, enchantData=[(16, 1)])
 KNIFE = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
+SHEARS = {"newItemName": "minecraft:shears", "newAuxValue": 0, "count": 1}
 TOOLS = (BARE, PICKAXE, SILK)
 SAUCE = {"newItemName": "arris:tomato_sauce", "newAuxValue": 0, "count": 3}
 NAME = "我的锅"
@@ -64,6 +67,8 @@ class _Raising(object):
 
 
 Registry.traceback = _Raising
+for _colony in ColonyRules.COLONY_BLOCKS:
+    world.auxStates[_colony] = lambda aux: {ColonyRules.GROWTH_STATE: aux}                    # 只有这一个方块态：aux 就是它
 
 
 def _scene(block, aux, data, hand, creative=False, breaks=False, lying=(), contents=()):
@@ -218,6 +223,19 @@ def testTheRipeVinesDropsAreItsLootTable():
     assert second["entries"][0]["name"] == "arris:rotten_tomato" and second["conditions"] == [{"condition": "random_chance", "chance": chance}]
 
 
+def testAColonyGivesItsMushroomsNotItself():
+    for colony, growth, lying in itertools.product(ColonyRules.COLONY_BLOCKS, range(8), (0, 6)):
+        mushroom, ripe = ColonyRules.MUSHROOM_OF_COLONY[colony], growth == ColonyRules.PLACED_GROWTH
+        before = [(mushroom, 0, lying), (colony, 0, lying)] if lying else [(mushroom, 0, 0), (colony, 0, 0)]
+        for tool, breaks in itertools.product(TOOLS + (SHEARS, dict(SHEARS, enchantData=[(16, 1)])), (False, True)):
+            if breaks and tool and tool["newItemName"] == SHEARS["newItemName"]:
+                continue                                     # 剪刀正好用坏了：手上已经看不出是剪刀
+            _scene(colony, growth, None, tool, breaks=breaks, lying=[row for row in before if row[2]])
+            gives = (0, 1) if ripe and tool and tool["newItemName"] == SHEARS["newItemName"] else (ColonyRules.mushroomsOfGrowth(growth), 0)
+            wanted = [(name, aux, count + more) for (name, aux, count), more in zip(before, gives)]
+            assert _mine() == sorted(row for row in wanted if row[2]), (colony, growth, tool, breaks, lying, dropkit.ground(world))
+
+
 def testAKnifeOnAPumpkinTakesOnlyThatPumpkin():
     pumpkin, slices = Slicing.PUMPKIN, (Slicing.PUMPKIN_SLICE, 0, Slicing.PUMPKIN_SLICES)
     for lying in (0, 1, 6, 63):
@@ -292,14 +310,14 @@ def testTheVineSelfTestRunsCleanHere():
 
 def testTheInGameSelfTestSeesTheOldWays():
     """挖掉以后什么都不做（改之前的厨锅、煎锅、派）、把名单上的全删掉（改之前的南瓜、稻穗）：自检报得出来。"""
-    ScriptDrops, KnifeSlicing, Straw = (fdtest.load(name) for name in ("Server.Helpers.ScriptDrops", "Server.KnifeSlicing", "Server.Straw"))
+    names = ("Server.Helpers.ScriptDrops", "Server.KnifeSlicing", "Server.Straw")
+    modules = [fdtest.load(name) for name in names]
 
     def everything(args, wanted, _what, given=None):
         for entityId in (args.get("dropEntityIds") or ()) if given else ():
             world.removeDrop(entityId)
         for item, count in wanted:
             world.drop({"newItemName": item, "newAuxValue": 0, "count": count}, 0, dropkit.center((args["x"], args["y"], args["z"])))
-    modules = (ScriptDrops, KnifeSlicing, Straw)
     real = [module.ReplaceDrops for module in modules]
     for module in modules:
         module.ReplaceDrops = everything
