@@ -8,7 +8,7 @@
             },
             "minecraft:geometry": "geometry.wild_crop",
             "minecraft:item_visual": {
-                "geometry": "geometry.farmersdelight.mushroom_colony_item",
+                "geometry": "geometry.farmersdelight.brown_mushroom_colony_item",
                 "material_instances": {
                     "*": {
                         "ambient_occlusion": false,

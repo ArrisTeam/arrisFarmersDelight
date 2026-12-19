@@ -1179,11 +1179,13 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 `tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
 游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
 右键收获（剪刀 / 刀）飞的碎屑见「盛菜、吃派、切派、收菌落的碎屑」（对照表 A-114）。
-背包图标照 JE 的物品模型画 stage3 那张平图（满的一丛）：`minecraft:item_visual` 指一张朝南的薄片（`rp/models/blocks/farmersdelight_mushroom_colony_item.geo.json`，
-照下界乐事的菌落写的），不写时画的是缺省状态——一颗小蘑菇（2026-12-19 实机）。它要方块文件 1.21.50 以上，所以这两份从 1.20.10 升到 1.21.90：`properties` 改叫 `states`，
-方块态的名字、取值没变（引擎读旧文件时自己也这样改名），存档照样读。`item_visual` 连手里、掉落物一起管，那里现在也是这张薄片（JE 也是平图）。`tests/test_block_icons.py`。
-拿在手里、挂在展示框里的摆法写在几何的 `item_display_transforms` 里，数是照引擎画普通平面物品（苹果）那条矩阵链反解出来的，四个角重合；不写的槽引擎用给立体方块的缺省值，
-薄片会拿歪。展示框要转 180°，不然露出来的是背面、左右反着。`tests/test_held_icons.py` 两条链各算一遍再比。
+背包图标照 JE 的物品模型画 stage3 那张平图（满的一丛）：`minecraft:item_visual` 指一份平图几何（`rp/models/blocks/farmersdelight_flat_items.geo.json`，两种各一份），
+不写时画的是缺省状态——一颗小蘑菇（2026-12-19 实机）。它要方块文件 1.21.50 以上，所以这两份从 1.20.10 升到 1.21.90：`properties` 改叫 `states`，
+方块态的名字、取值没变（引擎读旧文件时自己也这样改名），存档照样读。`item_visual` 连手里、掉落物一起管，那里现在也是这张平图（JE 也是）。`tests/test_block_icons.py`。
+平图几何由 `py -3 tools/gen_flat_items.py` 照贴图写：引擎画普通平面物品是把贴图挤出 1 像素厚，这里照样挤——正面、背面只盖不透明的像素，侧面只朝透明的邻居出，连着的合成一条。
+先前只有一张没有厚度的面片，第三人称从正面看只剩一条线，掉在地上转到侧面会消失一下（2026-12-20 实机）。`tests/test_flat_items.py`（轮廓、侧面条数、贴的是自己那一排像素）。
+拿在手里、挂在展示框里的摆法写在几何的 `item_display_transforms` 里，数是照引擎画普通平面物品（苹果）那条矩阵链反解出来的，八个角重合；不写的槽引擎用给立体方块的缺省值，
+平图会拿歪。展示框要转 180°，不然露出来的是背面、左右反着。`tests/test_held_icons.py` 两条链各算一遍再比。
 - 放得下、站得住（对照表 A-110，规则 `Shared/Rules/ColonyGround.py`）：JE 的 `MushroomColonyBlock.canSurvive`——脚下在 `#minecraft:mushroom_grow_block`
   （菌丝、灰化土、两种菌岩，FD 加了沃土和有机肥）什么光都行；否则这一格的原始亮度 < 13，并且脚下 canSustainPlant（菌落是 Forge 的 PLAINS 植物：
   实心渲染的整块、`#minecraft:dirt`、原版耕地、沃土耕地）。JE 放下时（BlockItem）和邻居一变（`updateShape`）都问它，这边 `Server/MushroomColony`
@@ -2128,7 +2130,7 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   （`GetItemType` / `BoardInv.typeOf`），引擎那儿照样是方块物品，`isRaised` 按名字认——以前没认，做好的大菜在开着的站点里浮在板上 0.2 格。没开站时还在摆的层（下界沙拉的两种菌）也扣
   （`BlockDisplay.boardDishLayout`）。砧板不切的这 18 种躺在板上什么样还没进游戏看过（`Server/Debug/McdkFlatDisplayTest` 会摆出来；开着站点的样子要自己开站看）。
 - **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物以前是缩小的立体小模型、
-  2026-12-19 起是一张立着的薄片（`item_visual`，见「蘑菇菌落」），直接拿来画都躺不平。另做了两件只用来显示的平面物品
+  2026-12-19 起是一张立着的平图（`item_visual`，见「蘑菇菌落」），直接拿来画都躺不平。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
   砧板上的那一件画成它（`BoardStation.shownItem`：站点里 `BoardThing`、世界里 `Client/BlockItems._layoutOf`），手上的经前置包的可选钩子 `shownAs`（`Compat/Diegesis/FlatSprites`）。板上存的、取回的仍是蘑菇丛本身。
   实机：红蘑菇丛放上板，客户端画的是那件平面物品（平躺的两片），取回后没有残留。`tests/test_colony_looks.py`。

@@ -8,7 +8,7 @@ item_display_transforms 里，没写的场合用引擎的缺省值（Strata 引�
 亮度正好是 0.73、0.5）。
 - 11 种橱柜：JE 的物品模型是 block/orientable，display.gui 在 block/block 里：柜门露在右边。只改 gui，别的场合和不写 item_visual 时一样
   （几何的 UV 同 full_block、材质是缺省状态那一份、item_display_transforms 里只有 gui）。
-- 两种蘑菇菌落：JE 的物品模型是一张平图（item/generated，stage3 那张满的一丛）；不写时画的是缺省状态，一颗小蘑菇。照下界乐事的菌落画成朝南的薄片，
+- 两种蘑菇菌落：JE 的物品模型是一张平图（item/generated，stage3 那张满的一丛）；不写时画的是缺省状态，一颗小蘑菇。几何是这张图挤成 1 像素厚的（tests/test_flat_items.py），
   正对着、占满一格。材质要关掉按面变暗：引擎画图标时南北面只有 0.5 亮（BLOCK_GEOMETRY_ENGINE §7.2；玉米乐事的玉米片 2026-12-19 实机就是暗了一半）。
 """
 from __future__ import print_function
@@ -51,12 +51,15 @@ def _geometry(identifier):
     return found[0]
 
 
-def _cube(identifier):
-    """图标几何里唯一的那个立方体：{面: [(JE 方块坐标里的位置, UV)]}。"""
+def _cubes(identifier):
+    """图标几何里的立方体，每个是 {面: [(JE 方块坐标里的位置, UV)]}。"""
     _version, body = _geometry(identifier)
     (bone,) = body["bones"]
-    (cube,) = bone["cubes"]
-    assert "rotation" not in cube and "rotation" not in bone
+    assert "rotation" not in bone and not any("rotation" in cube for cube in bone["cubes"])
+    return [_faces(cube) for cube in bone["cubes"]]
+
+
+def _faces(cube):
     found = {}
     for face, spec in cube["uv"].items():
         (u, v), (w, h) = spec["uv"], spec["uv_size"]
@@ -98,7 +101,8 @@ def testCabinetIconsShowTheDoorLikeJavas():
         visual, _parts = visuals[name]
         version, body = _geometry(visual["geometry"])
         assert version == "1.21.0", "item_display_transforms 从 1.21.0 起才认"
-        ours = _seen(_cube(visual["geometry"]), body["item_display_transforms"]["gui"])
+        (cube,) = _cubes(visual["geometry"])
+        ours = _seen(cube, body["item_display_transforms"]["gui"])
         assert ours == java, (name, ours, java)
         for face in java:
             path = terrain[visual["material_instances"][face]["texture"]]
@@ -113,7 +117,8 @@ def testInTheHandAndOnTheGroundCabinetsLookAsBefore():
         assert visual["material_instances"] == parts["minecraft:material_instances"], name
     _version, body = _geometry(visual["geometry"])
     assert list(body["item_display_transforms"]) == ["gui"]
-    for face, corners in _cube(visual["geometry"]).items():
+    (cube,) = _cubes(visual["geometry"])
+    for face, corners in cube.items():
         right, up = [FACES[side] for side in FULL_BLOCK[face]]
         for point, (u, v) in corners:
             along = [sum((value - 8) * part for value, part in zip(point, side)) for side in (right, up)]
@@ -126,9 +131,11 @@ def testColonyIconsAreJavasFlatPictures():
     for name in COLONIES:
         visual, _parts = _visuals()[name]
         version, body = _geometry(visual["geometry"])
-        assert version == "1.21.0" and list(_cube(visual["geometry"])) == ["south"], "没有厚度的面片只贴一面"
-        seen = _seen(_cube(visual["geometry"]), body["item_display_transforms"]["gui"])
-        assert seen == {"south": sorted([(-8, 8, 0, 0), (8, 8, 16, 0), (-8, -8, 0, 16), (8, -8, 16, 16)])}, (name, seen, "正着、占满一格")
+        assert version == "1.21.0", "item_display_transforms 从 1.21.0 起才认"
+        seen = [_seen(cube, body["item_display_transforms"]["gui"]) for cube in _cubes(visual["geometry"])]
+        assert set(face for faces in seen for face in faces) == {"south"}, (name, "正对着：看得见的只有正面")
+        for faces in seen:
+            assert all((x + 8, 8 - y) == (u, v) for x, y, u, v in faces.get("south", ())), (name, faces, "占满一格：屏幕上第几个像素就是图里第几个像素")
         (instance,) = visual["material_instances"].values()
         assert instance["render_method"] == "alpha_test" and instance["face_dimming"] is False and instance["ambient_occlusion"] is False, (name, "不按面变暗")
         short, path = name.split(":")[1], terrain[instance["texture"]]

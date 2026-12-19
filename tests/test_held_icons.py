@@ -6,19 +6,21 @@
 那边和 DLL 里真跑出来的矩阵逐个比过）。都从挂上手的骨骼（第一人称是镜头，展示框是框面）之后算起：
 - 平面物品：手里的固定变换 · 物品变换 · 挤出的网格（列、厚度、行，像素）；
 - 数据驱动的方块：这一槽的底座 · 手里那一挪 · 几何 item_display_transforms 的这一槽（平移 / 16 · Rx · Ry · Rz · 缩放，左手两槽先镜像：平移 x、转角 y 和 z 取反） · 方块。
-槽没写时用引擎的缺省值，那是给立体方块的（第三人称 [70, 45, 0]、缩放 0.375），薄片那样拿是歪的。这里把两条链各算一遍，薄片的四个角要和苹果的重合。
-2026-12-19 用 Strata 渲过：苹果，和贴着苹果图的薄片，叠在一起重合；只差厚度，苹果挤出来有 1 像素厚，薄片没有。
-没改的：掉在地上（ground）比苹果大一成，看不出来；戴在头上（head）用不到，这几样戴不上。第一人称挥手的那一下引擎乘在槽的后面，薄片转的轴和苹果不一样，停下来就一样。
+槽没写时用引擎的缺省值，那是给立体方块的（第三人称 [70, 45, 0]、缩放 0.375），平图那样拿是歪的。这里把两条链各算一遍，平图正反两面的八个角要和苹果的重合
+（2026-12-20 起几何是贴图挤成 1 像素厚的，和苹果一样厚：tests/test_flat_items.py）。2026-12-19、12-20 用 Strata 渲过：苹果，和贴着苹果图的平图，叠在一起重合。
+没改的：掉在地上（ground）比苹果大一成，看不出来；戴在头上（head）用不到，这几样戴不上。第一人称挥手的那一下引擎乘在槽的后面，平图转的轴和苹果不一样，停下来就一样。
 """
 from __future__ import print_function
 
+import importlib
 import math
 import os
+import sys
 
-import blockkit
-import fdtest
+import fdtest as kit
 
-GEOMETRY = os.path.join(fdtest.ROOT, "rp", "models", "blocks", "farmersdelight_mushroom_colony_item.geo.json")
+sys.path.insert(0, os.path.join(kit.ROOT, "tools"))
+Gen = importlib.import_module("gen_flat_items")
 GENERIC = [("t", 0.3125, 0.1875, -0.1875), ("s", 0.375), ("z", 60), ("x", -90), ("z", 20)]                     # 普通物品手里的固定变换，主手、副手一样
 IN_HAND = [("s", 1.5), ("y", 50), ("z", 335), ("t", 0.075, -0.245, -0.1), ("s", 1 / 16), ("z", 90), ("x", -90), ("y", -90), ("t", 0, 0, -16)]
 HAND_STEP = ("t", 0, 0.15625, -0.1875)
@@ -59,20 +61,20 @@ def _slot(name, written):
 
 
 def _worst(name, written):
-    """薄片的四个角离苹果的最远差多少像素。图的左上角在薄片的 -x、+y；苹果厚 1 像素，取中间那一层。"""
+    """平图的八个角离苹果的最远差多少像素。图的左上角在 -x、+y，正面朝 +z；苹果的网格厚 1 像素，y = 1 那一面是正面。"""
     apple, before = CHAINS[name]
-    pairs = [(_place(apple, (column, 0.5, row)), _place(before + _slot(name, written), (column / 16 - 0.5, 0.5 - row / 16, 0))) for column in (0, 16) for row in (0, 16)]
+    pairs = [(_place(apple, (column, depth, row)), _place(before + _slot(name, written), (column / 16 - 0.5, 0.5 - row / 16, (depth - 0.5) / 16)))
+             for column in (0, 16) for row in (0, 16) for depth in (0, 1)]
     return max(math.sqrt(sum((a - b) ** 2 for a, b in zip(one, two))) for one, two in pairs) * 16
 
 
 def testItIsHeldLikeAnApple():
-    (body,) = blockkit.readJson(GEOMETRY)["minecraft:geometry"]
-    (cube,) = body["bones"][0]["cubes"]
-    assert (cube["origin"], cube["size"], list(cube["uv"])) == ([-8, 0, 0], [16, 16, 0], ["south"]), "整格见方、过方块中心、图朝南"
-    written = body["item_display_transforms"]
-    for name in sorted(CHAINS):
-        assert name in written, (name, "没写就是引擎给立体方块的缺省摆法")
-        assert _worst(name, written[name]) < 0.02, (name, written[name], "离苹果差几像素", round(_worst(name, written[name]), 3))
+    for body in Gen.readJson(Gen.OUT)["minecraft:geometry"]:
+        item, written = body["description"]["identifier"], body["item_display_transforms"]
+        assert set(cube["origin"][2] + end for cube in body["bones"][0]["cubes"] for end in (0, cube["size"][2])) == {-0.5, 0.5}, (item, "厚 1 像素，方块中心在正中")
+        for name in sorted(CHAINS):
+            assert name in written, (item, name, "没写就是引擎给立体方块的缺省摆法")
+            assert _worst(name, written[name]) < 0.02, (item, name, written[name], "离苹果差几像素", round(_worst(name, written[name]), 3))
 
 
 def testTheEnginesDefaultWouldBeCrooked():
@@ -82,4 +84,4 @@ def testTheEnginesDefaultWouldBeCrooked():
 
 
 if __name__ == "__main__":
-    raise SystemExit(fdtest.run(globals()))
+    raise SystemExit(kit.run(globals()))

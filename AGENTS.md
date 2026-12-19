@@ -27,6 +27,7 @@
   | 榻榻米贴图 | `py -3 tools/gen_tatami.py` |
   | 稻草捆、稻米捆的贴图 | `py -3 tools/gen_bales.py` |
   | 橱柜的方块 JSON、贴图（11 种，整份由工具写） | `py -3 tools/gen_cabinets.py` |
+  | 蘑菇菌落的图标贴图（stage3），别的要画成平图的新格式方块（`minecraft:item_visual`） | `py -3 tools/gen_flat_items.py`（把图挤成 1 像素厚的几何） |
   | JE 的炉灶顶面贴图换了（包里的是转了半圈的） | `py -3 tools/gen_stove_tops.py` |
   | JE 的绳子、爬绳番茄藤贴图换了（绳子按面乘了明暗） | `py -3 tools/gen_rope_shades.py` |
   | 闪亮沙拉的贴图（发光的方块引擎不按面变暗，明暗乘在贴图里；四个阶段的模型也由它写） | `py -3 tools/gen_salad_shades.py` |
