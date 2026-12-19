@@ -5,7 +5,8 @@
 - 按方块名 + 方块状态记、按方块状态放回，不按 aux：树叶置了 update_bit 以后 GetBlockNew 读回 aux 1，按 (名字, aux) 写回去成了深色橡木树叶
   （2026-12-17 核对员在农夫暇事的 SceneUndo 上实测）。放回时 SetBlockNew 只给方块名（aux 0），状态再用 SetBlockStates 写；
 - 放完读回核对：往本来就是空气的格子写空气 SetBlockNew 返回 False（实机），读回来是空气就算放回了；真没写上的列出来；
-- 倒着放回（摆的先后反过来：先上面的东西，再地面）。
+- 倒着放回（摆的先后反过来：先上面的东西，再地面）；
+- 泡在水里的方块写成空气，液体层那格水冒上来，再写一遍；原来就是水的格子照样放回水。
 """
 from __future__ import print_function
 
@@ -17,6 +18,7 @@ Undo = fdtest.load("Server.Debug.SceneUndo")
 _baseBlockInfo = world._BlockInfo
 WRITES = []
 REFUSE = set()
+WET = set()                      # 这些格子的方块泡在水里：写成空气，液体层那格水冒上来
 
 
 def _blockInfo(target):
@@ -30,6 +32,9 @@ def _blockInfo(target):
             return False
         if blockDict["name"] == Undo.AIR and world.blockName(pos[0], pos[1], pos[2], dim) == Undo.AIR:
             return False
+        if blockDict["name"] == Undo.AIR and tuple(pos) in WET:
+            WET.discard(tuple(pos))
+            return base(pos, {"name": "minecraft:water", "aux": 0}, handling, dim, *rest)
         return base(pos, blockDict, handling, dim, *rest)
 
     methods["SetBlockNew"] = setBlockNew
@@ -44,6 +49,18 @@ def _reset():
     world.blocks.clear()
     del WRITES[:]
     REFUSE.clear()
+    WET.clear()
+
+
+def testTheWaterLeftByABlockThatStoodInWaterIsTakenAwayToo():
+    _reset()
+    world.setBlock(6, 64, 5, "minecraft:water")
+    saved = [((5, 64, 5), Undo.snapshot((5, 64, 5), 0)), ((6, 64, 5), Undo.snapshot((6, 64, 5), 0))]
+    for x in (5, 6):
+        world.setBlock(x, 64, 5, "arris:rice_stage0")
+        WET.add((x, 64, 5))
+    assert Undo.restore(saved, 0) == []
+    assert world.blockName(5, 64, 5) == Undo.AIR and world.blockName(6, 64, 5) == "minecraft:water"
 
 
 def testLeavesWithTheUpdateBitComeBackByTheirStatesNotByTheAuxTheyReadAs():

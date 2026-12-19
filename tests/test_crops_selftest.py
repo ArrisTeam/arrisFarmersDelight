@@ -45,6 +45,9 @@ def _acting(self, pos, blockDict, handling=0, dimensionId=0, isLegacy=False, upd
     if (dimensionId,) + tuple(pos) in REFUSED:
         return False
     before = LEVEL.nameAt(pos, dimensionId)
+    if before in WATERLOGGED and (dimensionId,) + tuple(pos) in LEVEL.water and blockDict["name"] not in WATERLOGGED:
+        LEVEL.water.discard((dimensionId,) + tuple(pos))         # 泡在水里的写成别的：只换掉方块，液体层那格水冒上来（2026-12-19 实机）
+        blockDict = {"name": WATER, "aux": 0}
     _setBlockNew(self, pos, blockDict, handling, dimensionId, isLegacy, updateNeighbors)
     if blockDict["name"] == WATER:                              # 水的 aux 就是 liquid_depth（2026-12-10 实机：aux 3 读回 liquid_depth 3）
         LEVEL.put(pos, WATER, dimensionId, liquid_depth=blockDict.get("aux") or 0)

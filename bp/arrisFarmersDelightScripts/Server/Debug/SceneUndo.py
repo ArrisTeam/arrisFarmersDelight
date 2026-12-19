@@ -5,10 +5,13 @@
 写回去成了深色橡木树叶（2026-12-17 核对员在农夫暇事的 SceneUndo 上实测）——aux 拼方块状态的规矩读、写两头对不上的方块都会这样。
 还原：先 SetBlockNew 放方块名（aux 0），方块状态和放下来的不一样再 SetBlockStates 写回；放完读回核对方块名和方块状态，对上了就算放回了。
 不看 SetBlockNew 的返回值：往本来就是空气的格子写空气它返回 False，那不是没放回。aux 也记着，只给人看。
+泡在水里的方块（种下的稻米、含水的厨锅）写成别的：只换掉方块，液体层那格水冒上来成了水源，再写一遍才是要的（2026-12-19 实机：McdkCropsTest
+种稻米那格留了水，把旁边的草冲掉了）。
 """
 from ..Helpers.Engine import compFactory, levelId
 
 AIR = "minecraft:air"
+WATER = ("minecraft:water", "minecraft:flowing_water")
 
 
 def snapshot(pos, dim):
@@ -28,7 +31,10 @@ def matches(pos, block, dim):
 def place(pos, block, dim):
     """把 snapshot 记下的 block 放回 pos：先放方块名，方块状态和放下来的不一样再写回。返回读回来对不对。"""
     pos = tuple(pos)
-    compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, {"name": block["name"], "aux": 0}, 0, dim)
+    info = compFactory.CreateBlockInfo(levelId)
+    info.SetBlockNew(pos, {"name": block["name"], "aux": 0}, 0, dim)
+    if block["name"] not in WATER and (info.GetBlockNew(pos, dim) or {}).get("name") in WATER:
+        info.SetBlockNew(pos, {"name": block["name"], "aux": 0}, 0, dim)
     wanted = block.get("states") or {}
     stateComp = compFactory.CreateBlockState(levelId)
     if wanted and (stateComp.GetBlockStates(pos, dim) or {}) != wanted:
