@@ -65,6 +65,7 @@
 | --- | --- | --- | --- |
 | `ext.registerKnife(物品名)` | 服务端 | `knives` | §6 |
 | `ext.isKnife(物品)`：算不算刀，和农夫乐事自己问的同一条规则 | 两端 | `knife_query` | §6.2 |
+| `ext.knifeDrops(生物, burning=False, looting=0)`：这种生物被刀打死多掉什么，照农夫乐事自己的表掷一次 | 服务端 | `knife_drops` | §6.8 |
 | `ext.registerHeatSource(方块名, states=None)` | 服务端 | `heat_sources`；带状态条件的是 `heat_source_states` | §6、§6.1 |
 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)` | 服务端 | `stoves`；后四个参数是 `stove_twins` | §6、§6.3 |
 | `ext.registerCompostable(物品名, 概率, aux=0)`：原版堆肥桶收它 | 服务端 | `compostables` | §6 |

@@ -16,6 +16,8 @@
   （`farmersdelight:unaffected_by_rich_soil`：蘑菇菌落、野生作物、沙地灌木）、这一下没长、写方块没写上都答 `False`。不掷概率、不问下游的处理者。
   给下界乐事的复生土这类"照 JE 催熟上面的植物"的土用；菌落在你的土上长不长看 `farmersdelight:mushroom_colony_growable_on`。
   见 [EXTENSION-API.md](EXTENSION-API.md) §12.3。
+- **刀杀多掉什么 `ext.knifeDrops(生物, burning=False, looting=0)`**（服务端，能力 `knife_drops`）：把农夫乐事自己"刀杀死生物多掉皮革、羽毛、火腿……"的那张表、那套概率露出来，
+  掷一次、只给答案 `[(物品名, 个数), ...]`，不碰世界。给下游自己改掉落时用（下界乐事的盗猎）。见 [EXTENSION-API.md](EXTENSION-API.md) §6.8。
 - **方块标签 `minecraft:mushroom_grow_block`**（没有新方法、没有新能力名）：蘑菇菌落在它上面多亮都放得下、站得住。名字照 JE 的原版标签，基岩版没有这个标签，
   农夫乐事写了成员（菌丝、灰化土、两种菌岩、有机肥、沃土，以前只认这张名单）；别的模组的土登记进来就算。想让菌落在你的土上还能长，另登记进
   `farmersdelight:mushroom_colony_growable_on`。见 [TAGS.md](TAGS.md)。

@@ -20,6 +20,8 @@
                              炉灶（Registries.py）：熄灭版、盖住判定、火口自己画、熄着时走不走一步（能力 stove_twins）
                              配方以外的登记口（Registries.py；刀、热源优先用标签；热源可以带状态条件 states）
     ext.isKnife(物品)        这件东西算不算刀（两端，能力 knife_query）：和砧板、刀切蛋糕、刀收稻草……问的同一条规则（Shared/Rules/Knives.isKnife）
+    ext.knifeDrops(生物, burning=False, looting=0)
+                             这种生物被刀打死多掉什么（服务端，能力 knife_drops）：照农夫乐事自己的表掷一次（Shared/Rules/MobLoot.knifeDrops）
     ext.registerRemainder(物品名, 剩下的) / remainderOf(物品, pot=False)
                              合成剩余物（Shared/Data/Remainders）：登记只在服务端（能力 remainders），查两端都能（能力 remainder_queries）
     ext.tags                 标签的只读查询和词表的名字（Registries.TagView）
@@ -35,7 +37,7 @@ from .Recipes import Recipes, asTool
 from .Registries import Registries, TagView
 from .Version import HOST_VERSION
 from ...Shared.Data import Remainders
-from ...Shared.Rules import Knives
+from ...Shared.Rules import Knives, MobLoot
 
 try:
     _STRING_TYPES = (basestring,)  # noqa: F821 - py2
@@ -124,6 +126,14 @@ class ExtensionApiFacade(object):
         物品字典照 ext.devices 的 item 查（count 0、aux 不是整数……都不算一件物品）；不是一件物品是 False，不抛。两端都能问（客户端的刀表是表同步过来的）。"""
         held = asTool(item)
         return held is not None and bool(Knives.isKnife(held[0]))
+
+    def knifeDrops(self, entityName, burning=False, looting=0):
+        """这种生物（"minecraft:cow"）被刀打死多掉什么：[(物品名, 个数)]，照农夫乐事自己用的那张表、那套概率掷一次（Shared/Rules/MobLoot.knifeDrops），
+        不碰世界、不看是谁拿什么打的。burning：死的时候着着火（火腿换成烟熏火腿）；looting：抢夺等级。没有的生物、参数不对、客户端都是 []，不抛。
+        幼年的动物不掉（JE 不掷战利品表），问之前自己判。"""
+        if self._side != "server" or not isinstance(entityName, _STRING_TYPES) or isinstance(looting, bool) or not isinstance(looting, int):
+            return []
+        return [tuple(drop) for drop in MobLoot.knifeDrops(str(entityName), bool(burning), max(0, looting))]
 
     def hasCapability(self, name):
         """这一端有没有这项能力。名字不是字符串（None、列表……）就是没有，不抛。"""

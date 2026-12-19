@@ -211,6 +211,7 @@ except Exception:
 | `knives` | 服务端 | `ext.registerKnife`（§6） |
 | `knife_query` | 两端 | `ext.isKnife(物品)`：这件东西算不算刀，和农夫乐事自己问的同一条规则（§6.2） |
 | `heat_sources` | 服务端 | `ext.registerHeatSource`（§6） |
+| `knife_drops` | 服务端 | `ext.knifeDrops(生物, burning=False, looting=0)`：这种生物被刀打死多掉什么，照农夫乐事自己的表掷一次（§6.8） |
 | `heat_source_states` | 服务端 | `ext.registerHeatSource(方块名, states=...)`：带状态条件的热源（§6.1） |
 | `stoves` | 服务端 | `ext.registerStove`（§6） |
 | `stove_twins` | 服务端 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)`：农夫乐事替下游炉灶点火 / 灭火、换方块时带着烤位上的东西；盖住判定照 JE 只对要判的炉灶；火口的火、烟和噼啪声谁画；熄着时走不走一步（§6.3） |
@@ -679,6 +680,24 @@ JE 里蜜蜂认花靠标签：方块标签 `minecraft:flowers`（包括 `small_f
 - 声音的开 / 关靠客户端的箱子界面事件，客户端也按这个方块标签认（远端的客户端也认得到，只追加进兼容入口 `cabinetList` 的不行：那张表不同步）。
 - 兼容入口的 `cabinetList` 照旧算橱柜，规则一样（带不带那两个方块态）。
 - 同时登记同名的**物品标签**（JE 的 `farmersdelight:cabinets/wooden` 物品标签，给别的模组认），农夫乐事不读它。
+
+### 6.8 刀杀多掉什么：ext.knifeDrops（服务端，能力 `knife_drops`）
+
+```python
+if ext.hasCapability("knife_drops"):
+    ext.knifeDrops("minecraft:cow")                                # [("minecraft:leather", 1)]
+    ext.knifeDrops("minecraft:pig", burning=True, looting=2)       # 70% 是 [("arris:smoked_ham", 1)]，不然 []
+    ext.knifeDrops("minecraft:zombie")                             # []：刀杀没有额外掉落
+```
+
+玩家拿刀打死牛、马、鸡、兔、蜘蛛、潜影贝、猪、疣猪兽时，农夫乐事在掉落后面多加皮革、羽毛、兔子皮、线、潜影壳、火腿（JE 的 `scavenging_*` 战利品修改器）。
+这里把它自己用的那张表、那套概率露出来，**掷一次、只给答案**：你自己改掉落时用（下界乐事的盗猎照"被拿着燧石刀的猪灵蛮兵打死"再掷一遍），
+不用抄一份表，表改了也跟着变。
+
+- 回答 `[(物品名, 个数), ...]`，没有是 `[]`；火腿按概率（猪 50%，抢夺每级加 10%；疣猪兽必掉），`burning` 为真时是烟熏火腿。
+- 不看是谁、拿什么打的，也不看游戏规则、是不是幼年：JE 的幼年动物不掷战利品表，农夫乐事自己也不给幼年的加，你问之前一样要判。
+- 玩家真拿着刀打死的，农夫乐事自己已经加过了（`EntityDieLoottableServerEvent`），别再加一遍。
+- 不认识的生物、参数不对、客户端都是 `[]`，不抛。
 
 ---
 

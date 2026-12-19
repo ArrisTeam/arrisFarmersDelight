@@ -1266,6 +1266,7 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 - 刀杀死生物的额外掉落、玩家杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
   表在 `Shared/Data/MobLoot.py`，概率照 JE 的 `random_chance_with_looting`（基础 + 手持物抢夺等级 × 每级加成），着火读 `CreateAttr.IsEntityOnFire`。
+  幼年的动物刀杀不多掉（JE 的 `LivingEntity.shouldDropLoot` 是 `!isBaby()`，`Monster` 一系才照掷：小僵尸还会掉洋葱）。同一张表经 `ext.knifeDrops` 给下游问（能力 `knife_drops`）。
 - 刀切：手里拿刀右键派在 `FoodBlocks.py`；蛋糕与"用刀拆方块"在 `KnifeSlicing.py`。原版蛋糕要 `AddBlockItemListenForUseEvent` 登记才有
   `ServerBlockUseEvent`；`DestroyBlockEvent` 读不到派的口数和蛋糕的状态，所以先在 `ServerPlayerTryDestroyBlockEvent`（方块还在）记一张切片单，
   方块真的没了才兑现（`Shared/Rules/Slicing.SliceTickets`，认玩家、会过期）。

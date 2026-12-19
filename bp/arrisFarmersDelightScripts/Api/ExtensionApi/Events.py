@@ -72,6 +72,7 @@ SERVER_CAPABILITIES = frozenset([
     "stove_replace",             # ext.devices.replaceStove（把一座炉灶换成另一座认的炉灶：烤位上的东西、进度、朝向带过去，和点火 / 灭火同一步）
     "cutting_by_tool",           # 同一样原料按工具分几条砧板配方：登记工具不重的第二条起、findRecipe(..., tool=)、findRecipes、设备的 recipes 键
     "knife_query",               # ext.isKnife（只读：这件东西算不算刀，和砧板、刀切蛋糕……问的同一条规则）
+    "knife_drops",               # ext.knifeDrops（只读：这种生物被刀打死多掉什么，照农夫乐事自己的表掷一次）
 ] + (["recipe_json_files"] if RECIPE_JSON_FILES_VERIFIED else []))   # 行为包里的 farmersdelight_recipes/（docs/RECIPE-JSON.md）
 CLIENT_CAPABILITIES = frozenset([
     "recipe_queries",            # 客户端读的是表同步过来的那一份
