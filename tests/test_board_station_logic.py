@@ -169,6 +169,24 @@ def testAnEmptyHandCutsWithTheKnifeInTheInventoryAndItStaysInItsSlot():
     assert K.hand(manager) is None, "手上还是空的"
 
 
+def testAToolWithNothingLeftStillCutsOnceAndOnlyThenBreaks():
+    """和经典玩法、引擎一样，剩余耐久降到 0 以下才碎：剩 1 的切一件剩 0、还在；剩 0 的还能切最后一件，切完碎、响一声；一刀切一批时在碎的那一件停下。
+    2026-12-20 以前站点里剩 0 的刀一件也切不了（最后一刀总被拒），剩 1 的切一件就碎。"""
+    for left, count, cut, after in ((1, 1, 1, 0), (0, 1, 1, None), (0, 3, 1, None), (1, 3, 2, None), (2, 2, 2, 0)):
+        manager, data = K.setup()
+        K.opened(manager)
+        assert _place(manager, CABBAGE, count)
+        K.effects()
+        _knife(7, left)
+        del fake.calls[:]
+        assert _chop(manager, 0) and _names(K.effects()) == ["chopped"], (left, count)
+        assert K.count("arris:cabbage_leaf") == 2 * cut and K.board(data) == ((CABBAGE, count - cut) if count > cut else None), (left, count)
+        knife = _inv(7)
+        assert (knife["durability"] if knife and knife["newItemName"] == KNIFE else None) == after and K.count(KNIFE) == (after is not None), (left, count, knife)
+        broken = [args[0]["soundName"] for _player, key, args in fake.calls if key == "OnPlaySound" and args[0]["soundName"] == "random.break"]
+        assert len(broken) == (after is None), (left, count, broken)
+
+
 def testTheSelectedSlotsKnifeIsPickedBeforeTheOffHandAndTheRest():
     manager, data = K.setup()
     K.opened(manager)
@@ -347,7 +365,7 @@ def testAKnifeThatBreaksStopsTheBatchAndLeavesItsSlotEmpty():
     _knife(7, 5)
     sounds = len([c for c in fake.calls if c[1] == "OnPlaySound"])
     assert _chop(manager, 0)
-    assert K.board(data) == (CABBAGE, 7) and K.count("arris:cabbage_leaf") == 10, "刀还剩 5 次：只切 5 个"
+    assert K.board(data) == (CABBAGE, 6) and K.count("arris:cabbage_leaf") == 12, "刀还剩 5 点耐久：切 5 个剩 0，第 6 个上碎（降到 0 以下才碎）"
     assert _inv(7) is None, "刀坏了，那一格是空的（产物没有落进去被盖掉）"
     heard = [c[2][0]["soundName"] for c in fake.calls if c[1] == "OnPlaySound"][sounds:]
     assert heard == ["random.break"], "服务端只放刀坏了的破碎声；刀声由站点两边的客户端按声音表放（BoardSounds）"
@@ -385,7 +403,7 @@ def testAnUnbreakingKnifeStillBreaksWhenTheRollsSayWear():
         assert _chop(manager, 0)
     finally:
         random.randint = saved
-    assert K.board(data) == (CABBAGE, 7) and K.count("arris:cabbage_leaf") == 10 and _inv(7) is None, "和没有附魔一样：切 5 个、刀坏了"
+    assert K.board(data) == (CABBAGE, 6) and K.count("arris:cabbage_leaf") == 12 and _inv(7) is None, "和没有附魔一样：切 6 个、刀碎了"
 
 
 def testCreativeModeWearsNothing():

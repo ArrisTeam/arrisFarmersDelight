@@ -9,6 +9,7 @@ import fdtest
 
 Rules = fdtest.load("Shared.Rules.CuttingStation")
 Cutting = fdtest.load("Shared.Rules.HandsOn.Cutting")
+KnifeWear = fdtest.load("Shared.Rules.KnifeWear")
 Data = fdtest.load("Shared.Data.Cutting")
 
 
@@ -104,16 +105,30 @@ def testEachItemOfAChanceResultIsRolledOnItsOwn():
 
 def testUnbreakingSkipsSomeWearAndTheBatchStopsWhenTheToolBreaks():
     assert Rules.unbreakingOf({"enchantData": [(9, 1), (17, 3)]}) == 3 and Rules.unbreakingOf({}) == 0 and Rules.unbreakingOf(None) == 0
-    assert Rules.wearFor(12, 5) == (5, 5), "没有附魔：磨一件少一点耐久，耐久用完批就停"
+    assert Rules.wearFor(12, 5) == (6, 6), "没有附魔：磨一件少一点耐久，剩 0 的还能切一件，第 6 件上降到 0 以下、碎了，批就停"
     assert Rules.wearFor(40, None) == (Rules.BATCH, 0), "创造模式 / 不会坏的工具：整批 16 件，不磨"
     assert Rules.wearFor(3, 100) == (3, 3)
-    assert Rules.wearFor(0, 5) == (0, 0) and Rules.wearFor(5, 0) == (0, 0)
-    picks = [0, 1, 2, 0, 0]                # 等级 2：取到 0 才磨（1 / 3），1、2 是免掉的（2 / 3）
-    assert Rules.wearFor(12, 3, 2, pick=lambda low, high: picks.pop(0)) == (5, 3), "耐久 3 的刀在第 5 件上坏了：磨 3 次、切 5 件"
+    assert Rules.wearFor(0, 5) == (0, 0) and Rules.wearFor(5, 0) == (1, 1) and Rules.wearFor(1, 1) == (1, 1)
+    picks = [0, 1, 2, 0, 0, 1, 0]          # 等级 2：取到 0 才磨（1 / 3），1、2 是免掉的（2 / 3）
+    assert Rules.wearFor(12, 3, 2, pick=lambda low, high: picks.pop(0)) == (7, 4), "耐久 3 的刀在第 7 件上碎了：磨 4 次、切 7 件"
     assert not picks
     assert Rules.wearFor(12, 5, 3, pick=lambda low, high: high) == (12, 0), "每一下都免磨：12 件切完，耐久没动"
     asked = []
     assert Rules.wearFor(2, 5, 0, pick=lambda low, high: asked.append(1) or 0) == (2, 2) and not asked, "没有附魔不掷骰子"
+
+
+def testAStackCutInOneStrokeWearsTheToolLikeCuttingItOneByOne():
+    """站点一刀切一批（wearFor），经典玩法一件一件切（KnifeWear.hurt，和引擎同一个约定：降到 0 以下才碎）：同一把刀、同样的骰子，切得了几件、剩几点、碎没碎两边一样。"""
+    for level in (0, 1, 3):
+        for left in range(20):
+            for count in (1, 2, 7, 16):
+                seed = level * 10000 + left * 100 + count
+                durability, cut, broke, pick = left, 0, False, random.Random(seed).randint
+                while cut < count and not broke:
+                    outcome, after = KnifeWear.hurt(durability, 250, level, False, pick)
+                    cut, broke, durability = cut + 1, outcome == KnifeWear.BREAK, after if outcome == KnifeWear.WEAR else durability
+                batch, spent = Rules.wearFor(count, left, level, random.Random(seed).randint)
+                assert (batch, left - spent < 0) == (cut, broke) and (broke or left - spent == durability), (level, left, count)
 
 
 def testTheUnbreakingRollIsLevelOverLevelPlusOne():
@@ -143,7 +158,7 @@ def testTheLastChopCutsTheWholeStackWithinTheToolsDurability():
     assert Rules.toolLeft(knife) == 5 and Rules.toolLeft({"newItemName": "x"}) is None
     assert Rules.toolLeft(knife, 126) == 5
     assert Rules.toolLeft({"newItemName": "mod:stone_knife", "durability": 0}, 0) is None, "不会损坏的刀：耐久读作 0 也不限"
-    assert Cutting.batchSize(12, Rules.toolLeft(knife)) == 5
+    assert Cutting.batchSize(12, Rules.toolLeft(knife)) == 6, "剩 5 点切得了 6 件：剩 0 的还能切一件"
     assert Cutting.batchSize(40, None) == Rules.BATCH == 16, "一刀切透 16 件；板上能放整叠，不是 16 个（BoardStation.BOARD_MAX）"
 
 

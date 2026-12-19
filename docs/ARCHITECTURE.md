@@ -1566,6 +1566,10 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
 - 脚本扣的那一点都走 `Server/Helpers/Player.SetCarriedDurability`：经典砧板切一件、菌落收割、锄沃土（碎了在方块那里响），刀挖方块、雕南瓜
   （`Tools.WearHeldKnife`，碎了在玩家那里响）。JE 这几处都是 `hurtAndBreak(1)`，所以一律照 `KnifeWear.hurt`：创造模式、不会坏的不扣，耐久魔咒按概率免掉
   （每扣一点只掷一次），剩余耐久降到 0 以下才碎。"会不会坏"按最大耐久认、不按物品类型（组件式的刀类型是 `""`）。
+- 砧板站点一刀切一批也是这个约定（`CuttingStation.wearFor`、`BoardTools.worn`）：剩 0 的刀还能切一件，切完碎，一刀切一批和经典玩法一件一件切结果一样（测试拿同样的骰子对过）；
+  2026-12-20 以前站点里剩 0 就碎，别处用到剩 0 的刀拿进站点一件也切不了。客户端不预演耐久：够不够切、碎没碎只有服务端判，客户端照背包和手上的东西画。
+  剩 0 的刀写回背包还是剩 0：引擎读物品字典时 `durability` 写了 0（或更小）就是损耗到顶，盖过 `userData` 里的 `Damage`；没写这个键、或写的不小于最大耐久，才照 `Damage`
+  （2026-12-20 读 3.9.0.401155 和 3.10.0.467018 的 DLL：`NeteaseItemHelper::addItemStackByPyDict`、`addItemStackByObjectDict` 都是这样；没有在游戏里另外量）。
 
 代码里认刀的地方都不看物品类型：`Knives.isKnife`（knifeList、`arris:knife`、`common:knife`，五把刀在 knifeList 里）；`GetItemBasicInfo` 对组件式的刀给
 `itemType` 空串、`itemTierLevel` −1、`weaponDamage` 0、`enchant_slot_type` 仍是 16。砧板上插着的刀怎么画按物品类型挑转角（`BoardScene.carvedRoll`），

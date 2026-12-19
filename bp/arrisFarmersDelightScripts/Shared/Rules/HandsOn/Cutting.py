@@ -200,9 +200,9 @@ class BoardCut(object):
 
 
 def batchSize(stackCount, toolLeft=None):
-    """最后一刀一次切开几件：整叠最多 BATCH 件，每件磨损工具 1 点，所以不超过工具剩余耐久（None = 不磨损）。"""
+    """最后一刀一次切开几件：整叠最多 BATCH 件，每件磨损工具 1 点，降到 0 以下才碎，所以最多比工具剩余耐久多 1 件（None = 不磨损）。"""
     done = min(BATCH, stackCount)
-    return done if toolLeft is None else max(0, min(done, toolLeft))
+    return done if toolLeft is None else max(0, min(done, toolLeft + 1))
 
 
 def toolKindOf(name):

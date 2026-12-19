@@ -84,9 +84,9 @@ def _cutTheStack(logic, playerId, item, recipe, where, tool, look):
     直接写进引擎的（副手里的刀、刀碎的声音）排在最后一步：动作里前面哪一步抛了异常，站点和背包窗口由前置包放回原样，副手的刀却撤不回来，
     先写了就是刀磨损了（或没了）、产物没出。"""
     wears = not IsCreative(playerId) and BoardTools.maxDurability(tool) > 0
-    batch, spent = Rules.wearFor(item["count"], BoardTools.usesLeft(tool) if wears else None, Rules.unbreakingOf(tool))
+    batch, spent = Rules.wearFor(item["count"], BoardTools.durabilityLeft(tool) if wears else None, Rules.unbreakingOf(tool))
     if batch <= 0:
-        logic.restart()                  # 工具已经没有耐久（或板上没有可切的）：刀口落满了不重布的话，以后每一刀都被拒
+        logic.restart()                  # 一件也没切成（板上的个数不对）：刀口落满了不重布的话，以后每一刀都被拒
         return refuse(logic)
     pieces = Rules.resultsFor(recipe, batch, fortune=Rules.fortuneOf(tool))
     worn = broke = None

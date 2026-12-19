@@ -40,15 +40,15 @@ def maxDurability(tool):
     return info.get("maxDurability") or 0
 
 
-def usesLeft(tool):
-    """工具还能切几件；不会损坏的返回 None（不限）。"""
+def durabilityLeft(tool):
+    """工具还剩几点耐久；不会损坏的返回 None（不限）。"""
     return Rules.toolLeft(tool, maxDurability(tool))
 
 
-def worn(tool, uses):
-    """用了 uses 次之后的工具：(新的物品或 None（坏了）, 是不是坏了)。不会损坏的原样。"""
-    if usesLeft(tool) is None:
+def worn(tool, spent):
+    """磨掉 spent 点之后的工具：(新的物品或 None（碎了）, 是不是碎了)。不会损坏的原样。降到 0 以下才碎（引擎和经典玩法的约定，KnifeWear.hurt）。"""
+    if durabilityLeft(tool) is None:
         return tool, False
     after = copy.deepcopy(tool)
-    after["durability"] = tool["durability"] - uses
-    return (None, True) if after["durability"] <= 0 else (after, False)
+    after["durability"] = tool["durability"] - spent
+    return (None, True) if after["durability"] < 0 else (after, False)

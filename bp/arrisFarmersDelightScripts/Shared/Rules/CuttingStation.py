@@ -101,12 +101,13 @@ def ignoresWear(item, pick=None):
 
 def wearFor(count, left, level=0, pick=None):
     """板上有 count 件、工具还剩 left 点耐久（None 是不磨损：创造模式、不会坏的工具）、耐久附魔 level 级，最后一刀这一批：
-    (切了几件, 磨掉几点耐久)。一件一件切，每件磨一点（免磨的不磨）；耐久磨到 0 刀就坏了，批在那里停（BoardLogic.chop 的循环）。"""
+    (切了几件, 磨掉几点耐久)。一件一件切，每件磨一点（免磨的不磨）；剩 0 的还能切一件，降到 0 以下刀才碎，批在那里停（BoardLogic.chop 的循环）。
+    和经典玩法、引擎同一个约定（KnifeWear.hurt）：同一把刀一刀切一批和一件一件切结果一样。"""
     most = min(BATCH, max(0, int(count)))
     if left is None:
         return most, 0
     done = spent = 0
-    while done < most and left - spent > 0:
+    while done < most and left - spent >= 0:
         done += 1
         if level <= 0 or (pick or random.randint)(0, level) == 0:
             spent += 1
@@ -133,7 +134,7 @@ def pickTool(candidates, recipe, isKnife, itemTypeOf):
 
 
 def toolLeft(item, maxDurability=None):
-    """工具还能用几次；不会损坏的返回 None（不限）。
+    """工具还剩几点耐久（剩 0 的还能再用一次，见 wearFor）；不会损坏的返回 None（不限）。
     网易的物品字典里，不会损坏的物品 durability 也读作 0，所以要看物品的最大耐久（GetItemBasicInfo 的 maxDurability）。"""
     durability = item.get("durability")
     if durability is None or (maxDurability is not None and maxDurability <= 0):

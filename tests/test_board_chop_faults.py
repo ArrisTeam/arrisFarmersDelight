@@ -79,13 +79,13 @@ def testWhateverFailsInTheLastChopTheKnifeInTheOffHandIsNotWorn():
 
 
 def testABrokenKnifeInTheOffHandIsStillThereWhenTheChopFails():
-    manager, data = _setup(offhand=1)
+    manager, data = _setup(offhand=0)                      # 剩 0：还能切一件，切完碎
     undo = _failing(manager, "emit")
     try:
         assert not _chop(manager)
     finally:
         undo()
-    assert fake.world.players["a"]["offhand"] == {"newItemName": KNIFE, "newAuxValue": 0, "count": 1, "durability": 1}, "最后一点耐久也还在"
+    assert fake.world.players["a"]["offhand"] == {"newItemName": KNIFE, "newAuxValue": 0, "count": 1, "durability": 0}, "刀原样还在"
     assert K.board(data) == (CABBAGE, 2)
     assert _chop(manager), "钩子好了：同一刀马上切得下去"
     assert fake.world.players["a"]["offhand"] is None, "切成功了：刀用坏，副手空了"

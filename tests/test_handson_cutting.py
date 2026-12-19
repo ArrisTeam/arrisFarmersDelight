@@ -175,9 +175,9 @@ def testSixteenAreCutAtOnce():
 
 
 def testTheToolsDurabilityLimitsTheBatch():
-    assert Cut.batchSize(20, toolLeft=5) == 5, "每切一件磨损 1 点：最多切到工具坏"
+    assert Cut.batchSize(20, toolLeft=5) == 6, "每切一件磨损 1 点：最多切到工具坏（降到 0 以下）"
     assert Cut.batchSize(20, toolLeft=100) == 16 and Cut.batchSize(3, toolLeft=100) == 3
-    assert Cut.batchSize(20, toolLeft=0) == 0 and Cut.batchSize(0) == 0
+    assert Cut.batchSize(20, toolLeft=0) == 1 and Cut.batchSize(0) == 0 and Cut.batchSize(0, toolLeft=0) == 0
 
 
 def testAnotherCookKeepsTheMarks():
