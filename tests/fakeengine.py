@@ -313,7 +313,7 @@ def install():
     module.GetBlockEntityData = lambda dim, pos: (world.blocks.get((dim,) + tuple(pos)) or {}).get("data")
     module.GetBlockName = lambda pos, dim: world.blockName(pos[0], pos[1], pos[2], dim)
     module.GetBlockAux = lambda pos, dim: world.blockAux(pos[0], pos[1], pos[2], dim)
-    module.GetEngineTypeStr = lambda entityId: (world.entities.get(entityId) or {}).get("type")
+    module.GetEngineTypeStr = lambda entityId: "minecraft:item" if entityId in world.itemEntities else (world.entities.get(entityId) or {}).get("type")
     module.GetCarriedItem = lambda playerId, getUserData=False: world.comp("Item", playerId).GetPlayerItem(0, 0, getUserData)
     module.SetCarriedItem = lambda playerId, itemDict: world.comp("Item", playerId).SetEntityItem(0, itemDict, 0)
     module.ShowTip = lambda playerId, tip, *values: world.calls.append((playerId, "ShowTip", fdtest.tipText(tip, values)))

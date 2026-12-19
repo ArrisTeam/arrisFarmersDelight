@@ -7,7 +7,8 @@ dropEntityIds 整单删掉，刚并进去的、地上原有的那一叠一起没
 - 厨锅（空的、带着菜、改过名）、煎锅（附魔、磨损、改过名的）：四个朝向，空手、镐、精准采集各挖一次，正好掉一份、数据都在；最后一下把精准采集的镐挖坏了也一样；
   锅里的食材、经验照掉；锅里放着一口带菜的锅不会被当成引擎掉的；创造模式不掉；脚本那一份造不出来时留着引擎的；
 - 四种派：精准采集不再把吃过几口的挖回一整个；拿刀拆照掉剩下的切片；
-- 刀拆南瓜、刀收稻穗：地上原有的同样的一叠一个不少，多的正好是该多的。
+- 刀拆南瓜、刀收稻穗：地上原有的同样的一叠一个不少，多的正好是该多的；
+- 游戏内自检 Server/Debug/McdkMinedTest 在这里先跑一遍：全过、场地和玩家身上的放回了；这几处改回老样子它报得出来。
 """
 from __future__ import print_function
 
@@ -19,6 +20,7 @@ import dropkit
 import fakeengine
 import fdtest
 import skilletkit
+import undokit
 
 world = skilletkit.extend(fakeengine.install())
 _qu = fdtest.SCRIPTS + ".QuModLibs"
@@ -211,6 +213,60 @@ def testAKnifeOnARipePanicleTakesOnlyThatPanicle():
         assert found == sorted(before + [(rice, 0, 1)]), ("地上原有的稻穗一个不少", lying, found)
         _scene(block, 0, None, BARE, lying=before)
         assert _mine() == [(panicle, 0, lying + 1)], lying
+
+
+def _selfTest(creative=True):
+    world.reset()
+    world.contents.clear()
+    dropkit.selftest(world, skilletkit.EngineData)
+    held = {"newItemName": "minecraft:stick", "newAuxValue": 0, "count": 5}
+    world.addPlayer("p1", hand=dict(held), creative=creative, pos=(0.5, 64.0, 5.5))
+    world.flying.add("p1")
+    world.drop({"newItemName": POT, "newAuxValue": 0, "count": 1}, 0, (2.5, 64.5, 4.5))             # 场地旁边玩家自己丢着的一口锅：不算、不动
+    watch = undokit.Watch(fdtest.load("Server.Debug.SceneUndo"), undokit.fakeWorld(world))
+    try:
+        report = fdtest.load("Server.Debug.McdkMinedTest").mcdk_test_mined()
+    finally:
+        watch.close()
+    assert watch.cells and not watch.wrong(), watch.wrong()
+    player = world.players["p1"]
+    assert player["hand"] == held and player["creative"] is creative and "p1" in world.flying, player
+    assert dropkit.ground(world) == [(POT, 0, 1)], "场地上的收干净了，别人的没动"
+    return report
+
+
+def testTheInGameSelfTestRunsCleanHere():
+    for creative in (True, False):
+        report = _selfTest(creative)
+        assert report["ok"] is True and report["wrong"] == [] and report["not_restored"] == [] and report["left"] == [], report
+        assert (report["mined"], report["merged"], report["last"]) == (84, 2, [[0, True], [0, True]]), report
+
+
+def testTheInGameSelfTestSeesTheOldWays():
+    """挖掉以后什么都不做（改之前的厨锅、煎锅、派）、把名单上的全删掉（改之前的南瓜、稻穗）：自检报得出来。"""
+    ScriptDrops, KnifeSlicing, Straw = (fdtest.load(name) for name in ("Server.Helpers.ScriptDrops", "Server.KnifeSlicing", "Server.Straw"))
+
+    def everything(args, wanted, _what, given=None):
+        for entityId in (args.get("dropEntityIds") or ()) if given else ():
+            world.removeDrop(entityId)
+        for item, count in wanted:
+            world.drop({"newItemName": item, "newAuxValue": 0, "count": count}, 0, dropkit.center((args["x"], args["y"], args["z"])))
+    modules = (ScriptDrops, KnifeSlicing, Straw)
+    real = [module.ReplaceDrops for module in modules]
+    for module in modules:
+        module.ReplaceDrops = everything
+    try:
+        report = _selfTest()
+    finally:
+        for module, func in zip(modules, real):
+            module.ReplaceDrops = func
+    found = {}
+    for row in report["wrong"]:
+        found.setdefault(row["what"], []).append(row["tool"])
+    silk = dict((what, ["silk"] * 4) for what in ("pot_empty", "pot_meal", "pot_renamed", "pan_new", "pan_worn"))
+    silk.update(dict((what, ["silk"]) for what in ("pot_filled", "pan_cooking")), pot_last=["last"], pan_last=["last"], pumpkin=["knife"], panicle=["knife"])
+    silk.update(dict(("pie_" + pie.split(":")[1], ["silk"]) for pie in Slicing.pieSliceItems))
+    assert report["ok"] is False and found == silk, found
 
 
 if __name__ == "__main__":

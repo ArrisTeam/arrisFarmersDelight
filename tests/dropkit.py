@@ -153,7 +153,58 @@ def extend(world, dispatch):
         return True
 
     def blockInfo(target):
-        return dict(baseBlockInfo(target), PlayerDestroyBlock=lambda pos, particle=1, sendInv=False: mine(target, pos))
+        def dig(pos, particle=1, sendInv=False):
+            return mine(target, pos)
+        return dict(baseBlockInfo(target), PlayerDestroyBlock=dig, PlayerDestoryBlock=dig)        # 官方文档写的是后一个，前一个实机也在
 
     world.mine, world._BlockInfo, world.toolBreaks = mine, blockInfo, False
+    return world
+
+
+def selftest(world, dataOf):
+    """游戏内自检（Server/Debug/McdkMinedTest）在 extend 过的假世界上跑还要的几样：摆方块带着 aux 和方块实体数据（dataOf() 给一份空的）、往方块的格子里放东西、
+    按区域找掉落物、切游戏模式、飞。耐久 0 的工具挖一下就坏。"""
+    base = dict((name, getattr(world, name)) for name in ("_BlockInfo", "_Item", "_Game", "_Player"))
+    world.flying = set()
+
+    def blockInfo(target):
+        def setBlock(pos, block, handling=0, dim=0, *rest):
+            data = dataOf() if "netease:block_entity" in components(block["name"]) else None
+            world.setBlock(pos[0], pos[1], pos[2], block["name"], data=data, dim=dim, aux=block.get("aux") or 0)
+            world.contents.pop((dim,) + tuple(pos), None)
+            return True
+
+        def dig(pos, particle=1, sendInv=False):
+            world.toolBreaks = (world.players[target]["hand"] or {}).get("durability") == 0
+            try:
+                return world.mine(target, pos)
+            finally:
+                world.toolBreaks = False
+        return dict(base["_BlockInfo"](target), SetBlockNew=setBlock, PlayerDestroyBlock=dig, PlayerDestoryBlock=dig)
+
+    def item(target):
+        def toContainer(itemDict, slot, pos, dim=0):
+            world.contents.setdefault((dim,) + tuple(pos), []).append(dict(itemDict))
+            return True
+        return dict(base["_Item"](target), SpawnItemToContainer=toContainer)
+
+    def game(target):
+        def inArea(_entityId, low, high, dim=0):
+            return [entityId for entityId, (dimension, spot) in sorted(world.itemSpots.items()) if entityId in world.itemEntities and dimension == dim
+                    and all(low[axis] <= spot[axis] < high[axis] for axis in range(3))]
+        return dict(base["_Game"](target), GetEntitiesInSquareArea=inArea)
+
+    def player(target):
+        def setMode(mode):
+            world.players[target]["creative"] = mode == 1
+            if mode != 1:
+                world.flying.discard(target)
+            return True
+        return dict(base["_Player"](target), SetPlayerGameType=setMode)
+
+    def fly(target):
+        return {"IsPlayerFlying": lambda: target in world.flying,
+                "ChangePlayerFlyState": lambda isFly, enter=True: (world.flying.add if isFly else world.flying.discard)(target) or True}
+
+    world._BlockInfo, world._Item, world._Game, world._Player, world._Fly = blockInfo, item, game, player, fly
     return world
