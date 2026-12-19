@@ -78,9 +78,9 @@ def skip(why):
 
 def lint(packDir, scripts, ignore=()):
     """对 packDir 下的脚本根 scripts 跑机审口径的 pylint，返回命中的行（"路径:行:列: 码 名字: 说明 (所在)"）。
-    pylint 自己没跑成（fatal、参数不对）抛 RuntimeError：一处都没报不等于过了。"""
+    pylint 自己没跑成（fatal、参数不对）抛 RuntimeError：一处都没报不等于过了。F 类也开着：不开的话找不到要查的包退出码也是 0，等于没查也算过。"""
     py2 = python2()
-    command = py2 + ["-m", "pylint", "-j", str(min(8, multiprocessing.cpu_count())), "--disable=all", "--enable=E",
+    command = py2 + ["-m", "pylint", "-j", str(min(8, multiprocessing.cpu_count())), "--disable=all", "--enable=E,F",
                      "--disable=" + ",".join(NOT_CHECKED), "--reports=n", "--persistent=n",
                      "--msg-template={path}:{line}:{column}: {msg_id} {symbol}: {msg} ({obj})"]
     if ignore:
