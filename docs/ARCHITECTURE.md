@@ -1282,8 +1282,9 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   `DestroyBlockEvent` 时手上已经空了），脚本掉出来时 `made` 记下那一份的 ID，`DestroyBlockEvent` 里 `settle` 把引擎那一份拿走；带着菜的、改过名的同名物品
   （锅里放着的一口锅）不是它。脚本那一份没造出来就留着引擎的。`ServerPlayerTryDestroyBlockEvent` 的 `spawnResources` 没有用：置成 False 时精准采集掉不掉、
   容器里的东西还掉不掉没量过。爆炸、活塞、水冲、命令拆的不来 `DestroyBlockEvent`，没有第二份。`tests/test_mined_drops.py` 在假引擎上（掉落物照引擎当场合堆，
-  `tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。游戏内自检 `Server/Debug/McdkMinedTest.mcdk_test_mined()` 一次调用挖 84 次：厨锅（空的、带着菜、改过名、
-  格子里有东西）、煎锅（新的、附魔磨损改过名的、煎着东西的）、派，地上先躺着南瓜 / 稻穗时拿刀拆；同一个测试文件先离线把它跑一遍。
+  `tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。游戏内自检 `Server/Debug/McdkMinedTest.mcdk_test_mined()` 一次调用挖 104 次：厨锅（空的、带着菜、改过名、
+  格子里有东西）、煎锅（新的、附魔磨损改过名的、煎着东西的）、派、每个年龄的蘑菇菌落，地上先躺着南瓜 / 稻穗时拿刀拆；同一个测试文件先离线把它跑一遍。
+  搭场景、换工具、挖、数、还原在 `Server/Debug/MinedScene`，再有"挖掉以后掉什么"的方块往 `McdkMinedTest` 的用例里加。
 - 精准采集挖爬绳番茄藤（`Crops.OnVineMined`）：藤没了绳子会放回原地（JE `HangingTomatoBlock`，`OnVineRemoved`），引擎再掉一节藤自己的话，放下再挖，绳子能一直刷。
   换成战利品表该掉的（`TomatoVine.drops`，和 `mature_tomato_vines.json` 一样；没熟的什么都不掉）。自检 `McdkMinedTest.mcdk_test_mined_vine()` / `_collect()`。
 - 精准采集挖蘑菇菌落（`MushroomColony.OnMushroomColonyMined`）：几龄的都掉菌落自己，而菌落物品放下就是满龄（JE `MushroomColonyItem`），一个蘑菇种下、挖起来、再放下就是

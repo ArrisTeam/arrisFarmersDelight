@@ -18,8 +18,8 @@ import re
 import fdtest
 
 DEBUG = os.path.join(fdtest.BP, fdtest.SCRIPTS, "Server", "Debug")
-HELPER_MODULES = ("SceneUndo.py", "GrowthScene.py", "CabinetScene.py")     # 放回方块的那几个公共件本身
-SCENES = ("SceneUndo", "Scene", "GrowthScene", "CabinetScene")             # 自检里引它们用的名字（GrowthScene / CabinetScene 常 as Scene）
+HELPER_MODULES = ("SceneUndo.py", "GrowthScene.py", "CabinetScene.py", "MinedScene.py")     # 放回方块的那几个公共件本身
+SCENES = ("SceneUndo", "Scene", "GrowthScene", "CabinetScene", "MinedScene")                # 自检里引它们用的名字（后三个常 as Scene）
 # 原来的写法：按记下的 aux 放回、记下 (名字, aux) 或只记名字当"原来的方块"
 OLD_WAYS = (
     (re.compile(r'"aux":\s*block\["aux"\]'), "按记下的 aux 放回"),
@@ -59,9 +59,10 @@ def testTheScenesThatRememberBlocksUseSceneUndo():
 
 
 def _putsBack(call):
-    """SceneUndo.restore / place、GrowthScene / CabinetScene 的 restore 这一类放回方块的调用。"""
+    """SceneUndo.restore / place、GrowthScene / CabinetScene 的 restore、MinedScene 的 restoreScene 这一类放回方块的调用。"""
     func = call.func
-    return isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in SCENES and func.attr in ("restore", "place")
+    return isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in SCENES \
+        and func.attr in ("restore", "place", "restoreScene")
 
 
 def _calledName(call):

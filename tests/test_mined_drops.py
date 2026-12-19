@@ -284,7 +284,7 @@ def testTheInGameSelfTestRunsCleanHere():
     for creative in (True, False):
         report = _selfTest(creative)
         assert report["ok"] is True and report["wrong"] == [] and report["not_restored"] == [] and report["left"] == [], report
-        assert (report["mined"], report["merged"], report["last"]) == (84, 2, [[0, True], [0, True]]), report
+        assert (report["mined"], report["merged"], report["last"]) == (104, 2, [[0, True], [0, True]]), report
 
 
 def testTheVineSelfTestRunsCleanHere():
@@ -309,11 +309,13 @@ def testTheVineSelfTestRunsCleanHere():
 
 
 def testTheInGameSelfTestSeesTheOldWays():
-    """挖掉以后什么都不做（改之前的厨锅、煎锅、派）、把名单上的全删掉（改之前的南瓜、稻穗）：自检报得出来。"""
-    names = ("Server.Helpers.ScriptDrops", "Server.KnifeSlicing", "Server.Straw")
+    """挖掉以后什么都不做（改之前的厨锅、煎锅、派、菌落）、把名单上的全删掉（改之前的南瓜、稻穗）：自检报得出来。"""
+    names = ("Server.Helpers.ScriptDrops", "Server.KnifeSlicing", "Server.Straw", "Server.MushroomColony")
     modules = [fdtest.load(name) for name in names]
 
     def everything(args, wanted, _what, given=None):
+        if args["fullName"] in ColonyRules.COLONY_BLOCKS:
+            return
         for entityId in (args.get("dropEntityIds") or ()) if given else ():
             world.removeDrop(entityId)
         for item, count in wanted:
@@ -332,6 +334,7 @@ def testTheInGameSelfTestSeesTheOldWays():
     silk = dict((what, ["silk"] * 4) for what in ("pot_empty", "pot_meal", "pot_renamed", "pan_new", "pan_worn"))
     silk.update(dict((what, ["silk"]) for what in ("pot_filled", "pan_cooking")), pot_last=["last"], pan_last=["last"], pumpkin=["knife"], panicle=["knife"])
     silk.update(dict(("pie_" + pie.split(":")[1], ["silk"]) for pie in Slicing.pieSliceItems))
+    silk.update(dict(("colony_" + mushroom.split(":")[1], ["silk"] * 8 + ["silk_shears"]) for mushroom in ColonyRules.MUSHROOM_OF_COLONY.values()))
     assert report["ok"] is False and found == silk, found
 
 
