@@ -80,6 +80,20 @@ def testBurningPigDropsSmokedHamOtherwiseHam():
         _restore(original)
 
 
+def testBabyAnimalsDropNothingMoreButBabyZombiesStillDropOnions():
+    """JE 幼年动物不掷战利品表（shouldDropLoot 是 !isBaby()），刀杀的皮革、羽毛、火腿也没有；Monster 一系照掷，小僵尸还会掉洋葱。"""
+    original = _withRoll(ALWAYS)
+    try:
+        for victim in ("minecraft:cow", "minecraft:chicken", "minecraft:pig", "minecraft:hoglin"):
+            _setUp(victimType=victim, baby=True)
+            args = _die(itemList=[])
+            assert args["itemList"] == [] and args["dirty"] is False, victim
+        _setUp(victimType="minecraft:zombie", baby=True)
+        assert _names(_die(itemList=[])) == [("arris:onion", 1)]
+    finally:
+        _restore(original)
+
+
 def testLootingLevelOfTheKnifeRaisesTheHamChance():
     original = _withRoll(_recording)
     try:

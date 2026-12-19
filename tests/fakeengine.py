@@ -180,7 +180,7 @@ class FakeWorld(object):
                 "GetAttrValue": getAttr, "SetAttrValue": setAttr}
 
     def _EntityDefinitions(self, target):
-        return {"IsTamed": lambda: self.entities[target]["tamed"]}
+        return {"IsTamed": lambda: self.entities[target]["tamed"], "IsBaby": lambda: self.entities[target].get("baby", False)}
 
     def _ActorOwner(self, target):
         return {"GetEntityOwner": lambda: self.entities[target]["owner"]}

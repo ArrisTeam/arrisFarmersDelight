@@ -38,7 +38,8 @@ def _killerPlayer(attackerId):
 
 @registerHandler("EntityDieLoottableServerEvent")
 def OnMobLoot(args):
-    # 手里拿着刀杀死生物额外掉落（皮革、羽毛、火腿……）；玩家杀死僵尸、灾厄村民有概率掉洋葱（用什么武器都行）
+    # 手里拿着刀杀死生物额外掉落（皮革、羽毛、火腿……），幼年的不掉（JE 的幼年动物不掷战利品表：LivingEntity.shouldDropLoot）；
+    # 玩家杀死僵尸、灾厄村民有概率掉洋葱（用什么武器都行；怪物一类 JE 幼年的照掷，小僵尸也掉）
     playerId = _killerPlayer(args.get("attacker"))
     if playerId is None:
         return
@@ -47,7 +48,7 @@ def OnMobLoot(args):
     handItemDict = GetCarriedItem(playerId, True)
     looting = MobLoot.enchantLevel(handItemDict, MobLoot.LOOTING)
     drops = []
-    if handItemDict and IsKnife(handItemDict["newItemName"]):
+    if handItemDict and IsKnife(handItemDict["newItemName"]) and not compFactory.CreateEntityDefinitions(dieEntityId).IsBaby():
         burning = entityName in KNIFE_HAM and bool(compFactory.CreateAttr(dieEntityId).IsEntityOnFire())
         drops.extend(MobLoot.knifeDrops(entityName, burning, looting))
     drops.extend(MobLoot.onionDrops(entityName, looting))
