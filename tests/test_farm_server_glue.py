@@ -459,7 +459,7 @@ def testAMushroomPutOnRichSoilIsStillAnAgeZeroColony():
                                  ("minecraft:red_mushroom", "arris:red_mushroom_colony")):
             level = _fresh().put((0, 0, 0), ground)
             _hold(level, "p1", mushroom)
-            args = {"itemDict": dict(level.hands["p1"]), "blockName": ground, "x": 0, "y": 0, "z": 0, "face": 1,
+            args = {"itemDict": level.readItem(level.hands["p1"], True), "blockName": ground, "x": 0, "y": 0, "z": 0, "face": 1,
                     "dimensionId": 0, "entityId": "p1", "ret": False}
             Registry.dispatch("ServerItemUseOnEvent", args, ground)
             assert level.nameAt((0, 1, 0)) == colony and level.statesAt((0, 1, 0))["arris:growth"] == 2, (ground, mushroom)
@@ -570,7 +570,7 @@ def testPickingTomatoesPlantingRiceAndRichSoilCropsAreReportedAsDeeds():
         del seen[:]
         level = _fresh().put((0, 0, 0), "minecraft:dirt").put((0, 1, 0), "minecraft:water")
         _hold(level, "p1", "arris:rice")
-        args = {"itemDict": dict(level.hands["p1"]), "blockName": "minecraft:dirt", "x": 0, "y": 0, "z": 0, "face": 1,
+        args = {"itemDict": level.readItem(level.hands["p1"], True), "blockName": "minecraft:dirt", "x": 0, "y": 0, "z": 0, "face": 1,
                 "dimensionId": 0, "entityId": "p1", "ret": False}
         Registry.dispatch("ServerItemUseOnEvent", args, "minecraft:dirt")
         assert level.nameAt((0, 1, 0)) == "arris:rice_stage0" and seen == [("placed_block", "p1", "arris:rice_stage0")]
@@ -597,7 +597,7 @@ def testBoneMealOnlyClaimsTheClickForBlocksItKnows():
                            ("arris:rice_supporting", True), ("arris:red_mushroom_colony", True)):
             level = _fresh().put((0, 1, 0), name)
             _hold(level, "p1", "minecraft:bone_meal")
-            useOn = {"itemDict": dict(level.hands["p1"]), "blockName": name, "x": 0, "y": 1, "z": 0, "face": 1,
+            useOn = {"itemDict": level.readItem(level.hands["p1"], True), "blockName": name, "x": 0, "y": 1, "z": 0, "face": 1,
                      "dimensionId": 0, "entityId": "p1", "ret": False}
             Registry.dispatch("ServerItemUseOnEvent", useOn, name)
             assert (claimed == ["p1"], applied == [name]) == (ours, ours), (name, claimed, applied)
@@ -620,7 +620,7 @@ def testBoneMealOnARipeTomatoStillPicksIt():
             if sneaking:
                 level.sneaking.add("p1")
             _hold(level, "p1", "minecraft:bone_meal")
-            useOn = {"itemDict": dict(level.hands["p1"]), "blockName": ripe, "x": 0, "y": 1, "z": 0, "face": 1,
+            useOn = {"itemDict": level.readItem(level.hands["p1"], True), "blockName": ripe, "x": 0, "y": 1, "z": 0, "face": 1,
                      "dimensionId": 0, "entityId": "p1", "ret": False}
             Registry.dispatch("ServerItemUseOnEvent", useOn, ripe)
             args = _use(ripe, (0, 1, 0))

@@ -131,7 +131,7 @@ def _setUp(hand=HAND, creative=False, sneaking=False):
 def _click(pos, face=NORTH):
     hand = world.players["p1"]["hand"]
     args = {"x": pos[0], "y": pos[1], "z": pos[2], "face": face, "dimensionId": 0, "entityId": "p1",
-            "blockName": world.blockName(*pos), "itemDict": dict(hand), "ret": False}
+            "blockName": world.blockName(*pos), "itemDict": world.readItem("p1", hand, True), "ret": False}
     Registry.dispatch("ServerItemUseOnEvent", args, args["blockName"])
     world.runTimers()
     return args
@@ -191,7 +191,7 @@ def testHoldingTheButtonPlacesOncePerCooldown():
     _setUp()
     _hang(70, 3)
     hand = world.players["p1"]["hand"]
-    args = {"x": 5, "y": 70, "z": 5, "face": NORTH, "dimensionId": 0, "entityId": "p1", "blockName": ROPE, "itemDict": dict(hand), "ret": False}
+    args = {"x": 5, "y": 70, "z": 5, "face": NORTH, "dimensionId": 0, "entityId": "p1", "blockName": ROPE, "itemDict": world.readItem("p1", hand, True), "ret": False}
     Registry.dispatch("ServerItemUseOnEvent", dict(args), ROPE)
     Registry.dispatch("ServerItemUseOnEvent", dict(args), ROPE)        # 冷却没过（计时器还没跑）
     assert _ropes() == [67, 68, 69, 70]

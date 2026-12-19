@@ -186,7 +186,7 @@ def _settle():
 def _click(mob):
     """投递的右键：引擎发 PlayerDoInteractServerEvent，itemDict 是点之前手里的东西。"""
     hand = world.players["p1"]["hand"] or {}
-    Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": mob, "itemDict": dict(hand)})
+    Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": mob, "itemDict": world.readItem("p1", hand, True)})
 
 
 def _tamedRound(kind, food, armor, count):

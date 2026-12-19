@@ -11,6 +11,7 @@ import random
 import sys
 import types
 
+import engineitem
 import fdtest
 
 PACKAGE = fdtest.SCRIPTS + ".Server.Helpers"
@@ -52,6 +53,13 @@ class Level(object):
         self.maxDurability = {}     # 物品名 → GetItemBasicInfo 的 maxDurability（没写的是 0：不会坏）
         self.collisions = {}        # (维度, x, y, z) → GetBlockCollision 的 {"min", "max"}（世界坐标）；没写的六个数全是 0（没有碰撞盒）
         self.basic = {}             # 方块名 → GetBlockBasicInfo 给的字典（"solid"、"blockLightAbsorption"……）；没写的给空字典
+
+    # ---- 物品：读出来照引擎的样子带全套键，写进来只记设置了的（tests/engineitem.py）----
+    def readItem(self, item, getUserData=False):
+        return engineitem.read(item, getUserData, self.maxDurability.get(item["newItemName"], 0)) if item else None
+
+    def writtenItem(self, item):
+        return engineitem.written(item, self.maxDurability.get(item.get("newItemName"), 0))
 
     # ---- 摆世界 ----
     def put(self, pos, name, dim=0, **states):
@@ -139,12 +147,10 @@ class _Item(object):
 
     def GetEntityItem(self, posType, slotPos=0, getUserData=False):
         """实体（玩家、生物）身上的东西：只做主手（ItemPosType.CARRIED），读 level.hands（和 GetCarriedItem 同一份）。"""
-        item = self.level.hands.get(self.entityId) if posType == ItemPosType.CARRIED else None
-        return dict(item) if item else None
+        return self.level.readItem(self.level.hands.get(self.entityId), getUserData) if posType == ItemPosType.CARRIED else None
 
     def GetDroppedItem(self, itemEntityId, getUserData=False):
-        item = self.level.drops.get(itemEntityId)
-        return dict(item) if item else None
+        return self.level.readItem(self.level.drops.get(itemEntityId), getUserData)
 
 
 class ItemPosType(object):
@@ -274,16 +280,16 @@ def install(level):
     class System(object):
         @staticmethod
         def CreateEngineItemEntity(itemDict, dimensionId, pos):
-            level.entities.append((dict(itemDict), dimensionId, tuple(pos)))
+            level.entities.append((level.writtenItem(itemDict), dimensionId, tuple(pos)))
             return "entity%d" % len(level.entities)
 
     engine.System = System
     engine.GetBlockName = lambda pos, dim: level.nameAt(pos, dim)
-    engine.GetCarriedItem = lambda playerId, getUserData=False: level.hands.get(playerId)
+    engine.GetCarriedItem = lambda playerId, getUserData=False: level.readItem(level.hands.get(playerId), getUserData)
 
     def setCarried(playerId, itemDict):
         if itemDict:
-            level.hands[playerId] = dict(itemDict)
+            level.hands[playerId] = level.writtenItem(itemDict)
         else:
             level.hands.pop(playerId, None)
         return True

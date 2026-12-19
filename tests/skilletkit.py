@@ -58,13 +58,12 @@ def extend(world):
 
         def getPlayerItem(posType, slot, getUserData=False):
             if posType == ItemPos.OFFHAND:
-                item = world.offhand.get(target)
-                return dict(item) if item else None
+                return world.readItem(target, world.offhand.get(target), getUserData)
             return mainGet(posType, slot, getUserData)
 
         def setEntityItem(posType, itemDict, slot):
             if posType == ItemPos.OFFHAND:
-                world.offhand[target] = dict(itemDict) if itemDict and itemDict.get("count", 0) > 0 else None
+                world.offhand[target] = world.writtenItem(target, itemDict)
                 return True
             return mainSet(posType, itemDict, slot)
 

@@ -7,13 +7,13 @@ sendAction 的记录、粒子的记录；站点坐标和世界坐标的换算用
 """
 from __future__ import print_function
 
-import copy
 import math
 import sys
 import types
 
 import prereq  # noqa: F401 - 前置包不在这个仓库里：旁边没有它就跳过（tests/prereq.py）
 import dgtest
+import engineitem
 import fdtest
 import linkkit
 
@@ -24,6 +24,7 @@ TYPES = {"arris:iron_knife": "sword", "arris:flint_knife": "sword", "minecraft:i
          "minecraft:iron_shovel": "shovel", "minecraft:iron_pickaxe": "pickaxe", "minecraft:shears": "shears",
          "minecraft:poppy": "block", "arris:wild_cabbages": "block", "arris:red_mushroom_colony": "block",        # 花、野生作物、蘑菇丛：3.10 实机的 itemType 也是 block，引擎画的却是一张平面图
          "minecraft:crimson_fungus": "block", "minecraft:warped_fungus": "block"}
+TOOL_DURABILITY = 250                                     # 刀、斧这些的满耐久（客户端只拿来画，是多少不要紧）
 FEASTS = tuple("arris:%s_block_stage0" % name for name in ("gleaming_salad", "honey_glazed_ham", "rice_roll_medley", "roast_chicken", "shepherds_pie", "stuffed_pumpkin"))
 TYPES.update((name, "block") for name in FEASTS)          # 整盘的大菜：引擎那儿是方块物品，我们两端的 typeOf 按食物算
 
@@ -61,7 +62,11 @@ class FakeClientEngine(object):
         return self.selected
 
     def GetOffhandItem(self, getUserData=False):
-        return copy.deepcopy(self.offhand)
+        return self.readItem(self.offhand, getUserData)
+
+    def readItem(self, item, getUserData=False):
+        """玩法代码读到的一件：照引擎的样子带全套键（tests/engineitem.py）；工具满耐久。"""
+        return engineitem.read(item, getUserData, TOOL_DURABILITY if item and TYPES.get(item["newItemName"], "food") not in ("food", "block") else 0)
 
     def GetBlock(self, pos):
         return self.block
@@ -230,7 +235,8 @@ class FakeState(object):
 
 class FakePorts(object):
     def inventory(self):
-        return [copy.deepcopy(item) for item in engine.inventory]
+        """前置包每帧的背包快照（GetPlayerAllItems 不要 userData 的那种）。"""
+        return [engine.readItem(item) for item in engine.inventory]
 
     def maxStack(self, item):
         return 64

@@ -123,7 +123,7 @@ def testTheCakeSliceFliesOutWestFromTheCutSide():
 
 def _sneakUse(blockName, aux=0, hand=KNIFE):
     args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "blockName": blockName, "blockAuxValue": aux,
-            "itemDict": dict(hand) if hand else None, "face": 1, "ret": False}
+            "itemDict": world.readItem("p1", hand, True), "face": 1, "ret": False}
     handled = Registry.dispatch("ServerItemUseOnEvent", args, blockName)
     world.runTimers()
     return args, handled

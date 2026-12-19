@@ -157,7 +157,7 @@ class _Factory(object):
         def feed(entityId):
             if entityId not in WORLD.actors:
                 return False
-            _listeners["PlayerFeedEntityServerEvent"]({"entityId": entityId, "itemDict": dict(LEVEL.hands["p1"])})
+            _listeners["PlayerFeedEntityServerEvent"]({"entityId": entityId, "itemDict": LEVEL.readItem(LEVEL.hands["p1"], True)})
             return True
         return _object(PlayerUseItemToEntity=feed)
 

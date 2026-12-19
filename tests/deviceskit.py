@@ -13,7 +13,6 @@ fakeengine + skilletkit 的假引擎（不要沉浸式交互前置），再补�
 from __future__ import print_function
 
 import contextlib
-import copy
 import sys
 
 import fakeengine
@@ -53,14 +52,11 @@ def _item(target):
 
     def getContainerItem(pos, slot, dim=0, getUserData=False):
         slots = world.containers.get((dim,) + tuple(pos))
-        found = copy.deepcopy(slots[slot]) if slots and slots[slot] else None
-        if found is not None and not getUserData:
-            found.pop("userData", None)
-        return found
+        return world.readItem(target, slots[slot], getUserData) if slots else None
 
     def spawnToContainer(item, slot, pos, dim=0):
         slots = world.containers.setdefault((dim,) + tuple(pos), [None] * 9)
-        slots[slot] = copy.deepcopy(item) if item and item.get("count", 0) > 0 else None
+        slots[slot] = world.writtenItem(target, item)
         return True
 
     methods["GetContainerItem"], methods["SpawnItemToContainer"] = getContainerItem, spawnToContainer
@@ -110,7 +106,24 @@ HandCooking = fdtest.load("Server.HandCooking")
 HandFrying = fdtest.load("Server.HandFrying")
 HandGrill = fdtest.load("Server.HandGrill")
 PotContainer = fdtest.load("Server.Helpers.PotContainer")
-devices = Facade.getExtensionApi("server").devices
+
+
+class _Caller(object):
+    """ext.devices，交来放进设备的东西照引擎读出来的样子（女仆这样的模组从自己背包里读了就交过来，带着全套键）：insert 的 item 名字写对了的先补全。"""
+
+    def __init__(self, real):
+        self._real = real
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+    def insert(self, actorId, blockPos, dimensionId, action, item=None, *args, **kwargs):
+        if isinstance(item, dict) and isinstance(item.get("newItemName"), str):
+            item = world.readItem(MAID, item, True)
+        return self._real.insert(actorId, blockPos, dimensionId, action, item, *args, **kwargs)
+
+
+devices = _Caller(Facade.getExtensionApi("server").devices)
 
 
 def item(name, count=1, aux=0, **extra):

@@ -50,7 +50,7 @@ def _setUp(hand=PIE, sneaking=False, creative=False):
 
 def _use(blockName="minecraft:stone", face=1, then=True, at=CLICKED):
     args = {"entityId": "p1", "x": at[0], "y": at[1], "z": at[2], "face": face, "dimensionId": 0,
-            "blockName": blockName, "itemDict": dict(world.players["p1"]["hand"]), "ret": False}
+            "blockName": blockName, "itemDict": world.readItem("p1", world.players["p1"]["hand"], True), "ret": False}
     Registry.dispatch("ServerItemUseOnEvent", args, blockName)
     if then:
         world.runTimers()          # 过了交互冷却，下一次点击才算新的一次

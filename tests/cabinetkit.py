@@ -34,14 +34,13 @@ def extend(world):
         methods = dict(baseItem(target))
 
         def getItem(pos, slot, dim, getUserData=False):
-            item = box(pos, dim)[slot]
-            return copy.deepcopy(item) if item else None
+            return world.readItem(target, box(pos, dim)[slot], getUserData)
 
         def spawn(itemDict, slot, pos, dim):
             empty = not itemDict or itemDict.get("newItemName") == "minecraft:air" or not itemDict.get("count")
             if not empty and _key(dim, pos) + (slot,) in world.refuse:
                 return False
-            box(pos, dim)[slot] = None if empty else copy.deepcopy(itemDict)
+            box(pos, dim)[slot] = None if empty else world.writtenItem(target, itemDict)
             return True
 
         methods.update(GetContainerItem=getItem, SpawnItemToContainer=spawn, GetContainerSize=lambda pos, dim: SLOTS)

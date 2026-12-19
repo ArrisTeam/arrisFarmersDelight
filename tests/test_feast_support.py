@@ -190,7 +190,7 @@ def _placePie(below, face=1):
         world.setBlock(spot[0], spot[1] - 1, spot[2], below)
     world.addPlayer("p1", hand={"newItemName": "arris:apple_pie_item", "newAuxValue": 0, "count": 2})
     args = {"entityId": "p1", "x": clicked[0], "y": clicked[1], "z": clicked[2], "face": face, "dimensionId": 0, "blockName": "minecraft:stone",
-            "itemDict": dict(world.players["p1"]["hand"]), "ret": False}
+            "itemDict": world.readItem("p1", world.players["p1"]["hand"], True), "ret": False}
     ItemToBlock.GetBlockEntityData = lambda dimensionId, pos: None
     ItemToBlock.OnPlaceItemAsBlock(args)
     return spot

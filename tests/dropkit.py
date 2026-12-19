@@ -23,6 +23,7 @@ REACH = 0.5 + 0.125                     # 半格，加掉落物碰撞箱的一�
 AIR, WATER = "minecraft:air", "minecraft:water"
 SILK_TOUCH = 16
 VANILLA_STACKS = {"minecraft:snowball": 16, "minecraft:egg": 16, "minecraft:bucket": 16, "minecraft:iron_axe": 1, "minecraft:iron_pickaxe": 1}
+TOOL_DURABILITY = {"minecraft:iron_pickaxe": 250, "minecraft:shears": 238, "arris:iron_knife": 250}      # 自检拿来挖的几件会坏：满耐久照 JE
 _definitions, _permutations, _stacks = {}, {}, {}
 
 
@@ -207,10 +208,16 @@ def selftest(world, dataOf):
         return dict(base["_BlockInfo"](target), SetBlockNew=setBlock, PlayerDestroyBlock=dig, PlayerDestoryBlock=dig)
 
     def item(target):
+        methods = dict(base["_Item"](target))
+        basicInfo = methods["GetItemBasicInfo"]
+
         def toContainer(itemDict, slot, pos, dim=0):
             world.contents.setdefault((dim,) + tuple(pos), []).append(dict(itemDict))
             return True
-        return dict(base["_Item"](target), SpawnItemToContainer=toContainer)
+
+        def info(name, aux=0):
+            return dict(basicInfo(name, aux) or {}, **({"maxDurability": TOOL_DURABILITY[name]} if name in TOOL_DURABILITY else {}))
+        return dict(methods, SpawnItemToContainer=toContainer, GetItemBasicInfo=info)
 
     def game(target):
         def inArea(_entityId, low, high, dim=0):

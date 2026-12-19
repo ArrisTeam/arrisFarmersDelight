@@ -7,6 +7,7 @@ Helpers 里别的模块（Fx、Items、Player、Placement）也只依赖它。�
 
 假引擎只记录调用、按测试预设返回，不模拟游戏规则；没有预设的接口一律报 AttributeError，免得悄悄放过拼错的 API 名。
 只有掉落物当场合堆（tests/dropkit.py）：造在同样的一叠旁边就并进去、返回那一叠的 ID（脚本造的引擎就是这样）；spawned 照旧每造一次记一条，itemEntities 是地上真有的那几叠。
+物品读出来照引擎的样子带全套键、写进去只记设置了的（tests/engineitem.py）：手里、副手、合成格、掉落物、给进背包的都是，所以测试比的还是自己写的那几个键。
 用法：
     world = fakeengine.install()
     Livestock = fdtest.load("Server.Livestock")      # 之后才能导入 Server 里的玩法模块
@@ -19,6 +20,7 @@ import sys
 import types
 
 import dropkit
+import engineitem
 import fdtest
 
 ENGINE_MODULE = fdtest.SCRIPTS + ".Server.Helpers.Engine"
@@ -92,7 +94,7 @@ class FakeWorld(object):
 
     def drop(self, itemDict, dim, pos):
         """造一个掉落物：照引擎并进身边同样的那一叠、返回它的 id，并不进去就是新的一叠。"""
-        item = dropkit.normal(itemDict)
+        item = dropkit.normal(engineitem.written(itemDict, self.fullOf(LEVEL_ID, itemDict)))
         piles = [(entityId, self.itemEntities[entityId], where) for entityId, (dimension, where) in sorted(self.itemSpots.items())
                  if dimension == dim and entityId in self.itemEntities]
         entityId = dropkit.merge(piles, item, pos)
@@ -107,6 +109,17 @@ class FakeWorld(object):
     def removeDrop(self, entityId):
         self.itemEntities.pop(entityId, None)
         self.itemSpots.pop(entityId, None)
+
+    def fullOf(self, target, item):
+        """这样东西的满耐久（不会坏的 0）：问这个假世界的 GetItemBasicInfo（测试按名字补过的也算）。"""
+        name = (item or {}).get("newItemName")
+        return (self._Item(target)["GetItemBasicInfo"](name, item.get("newAuxValue") or 0) or {}).get("maxDurability") or 0 if name else 0
+
+    def readItem(self, target, item, getUserData=False):
+        return engineitem.read(item, getUserData, self.fullOf(target, item))
+
+    def writtenItem(self, target, item):
+        return engineitem.written(item, self.fullOf(target, item)) if item and item.get("count", 0) > 0 else None
 
     def runTimers(self):
         timers, self.timers = self.timers, []
@@ -125,20 +138,18 @@ class FakeWorld(object):
 
     def _Item(self, target):
         def getPlayerItem(posType, slot, getUserData=False):
-            hand = self.players[target]["hand"]
-            return dict(hand) if hand else None
+            return self.readItem(target, self.players[target]["hand"], getUserData)
 
         def setEntityItem(posType, itemDict, slot):
-            self.players[target]["hand"] = dict(itemDict) if itemDict and itemDict.get("count", 0) > 0 else None
+            self.players[target]["hand"] = self.writtenItem(target, itemDict)
             return True
 
         def spawnToInv(itemDict, playerId):
-            self.players[playerId]["given"].append(dict(itemDict))
+            self.players[playerId]["given"].append(self.writtenItem(target, itemDict))
             return True
 
         def getUiItem(playerId, slot, getUserData=False, isNeteaseUI=False):
-            stack = self.uiSlots.get(playerId, {}).get(slot)
-            return dict(stack) if stack else None
+            return self.readItem(target, self.uiSlots.get(playerId, {}).get(slot), getUserData)
 
         def setUiItem(playerId, slot, itemDict, needBack=True, isNeteaseUI=False):
             if not self.uiOpen:
@@ -165,7 +176,7 @@ class FakeWorld(object):
                 "GetPlayerUIItem": getUiItem, "SetPlayerUIItem": setUiItem,
                 "GetCustomName": getCustomName, "SetCustomName": setCustomName,
                 "GetItemTags": lambda name: self.tags.get(name, []),
-                "GetDroppedItem": lambda entityId, getUserData=False: self.itemEntities.get(entityId),
+                "GetDroppedItem": lambda entityId, getUserData=False: self.readItem(target, self.itemEntities.get(entityId), getUserData),
                 "GetItemBasicInfo": lambda name, aux=0: {"itemType": "food", "maxDurability": 0,
                                                          "maxStackSize": self.maxStack.get(name, 64)}}
 
@@ -292,7 +303,7 @@ class _System(object):
         self._world = world
 
     def CreateEngineItemEntity(self, itemDict, dimensionId, pos):
-        self._world.spawned.append((dict(itemDict), dimensionId, tuple(pos)))
+        self._world.spawned.append((engineitem.written(itemDict, self._world.fullOf(LEVEL_ID, itemDict)), dimensionId, tuple(pos)))
         self._world.spawnedIds.append(self._world.drop(itemDict, dimensionId, tuple(pos)))
         return self._world.spawnedIds[-1]
 

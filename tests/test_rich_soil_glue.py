@@ -40,7 +40,7 @@ def _hold(level, player, itemName, durability=None, enchants=None):
 # ---------------- 锄沃土（A-131）----------------
 
 def _hoe(level, pos=(0, 0, 0), face=1, player="p1"):
-    args = {"itemDict": dict(level.hands[player]), "blockName": RICH_SOIL, "x": pos[0], "y": pos[1], "z": pos[2], "face": face,
+    args = {"itemDict": level.readItem(level.hands[player], True), "blockName": RICH_SOIL, "x": pos[0], "y": pos[1], "z": pos[2], "face": face,
             "dimensionId": 0, "entityId": player}
     Registry.dispatch("ItemUseOnAfterServerEvent", args, RICH_SOIL)
 

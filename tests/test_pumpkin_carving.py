@@ -57,7 +57,7 @@ def _use(hand, face, yaw=0.0, sneaking=False, creative=False, block="minecraft:p
     world.sneaking.clear()
     if sneaking:
         world.sneaking.add("p1")
-    args = {"entityId": "p1", "itemDict": dict(hand) if hand else None, "blockName": block, "x": POS[0], "y": POS[1], "z": POS[2], "face": face,
+    args = {"entityId": "p1", "itemDict": world.readItem("p1", hand, True), "blockName": block, "x": POS[0], "y": POS[1], "z": POS[2], "face": face,
             "dimensionId": 0, "ret": False}
     Registry.dispatch("ServerItemUseOnEvent", args, block)
     return args

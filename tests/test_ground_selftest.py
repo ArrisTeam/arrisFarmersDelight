@@ -64,7 +64,7 @@ class _Blocks(object):
         assert self.target == "p1" and posType == 2 and slotPos == 0 and facing == 1, (self.target, posType, slotPos, facing)
         name = LEVEL.hands["p1"]["newItemName"]
         _uses.append((tuple(pos), name))
-        use = {"itemDict": dict(LEVEL.hands["p1"]), "blockName": LEVEL.nameAt(pos), "x": pos[0], "y": pos[1], "z": pos[2],
+        use = {"itemDict": LEVEL.readItem(LEVEL.hands["p1"], True), "blockName": LEVEL.nameAt(pos), "x": pos[0], "y": pos[1], "z": pos[2],
                "face": facing, "dimensionId": 0, "entityId": "p1", "ret": False}
         Registry.dispatch("ServerItemUseOnEvent", use, use["blockName"])
         cell = (pos[0], pos[1] + 1, pos[2])

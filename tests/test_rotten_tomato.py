@@ -102,7 +102,7 @@ def _setUp():
 
 def testThrowingPlaysTheSnowballThrowAtTheFeet():
     _setUp()
-    args = {"entityId": "p1", "itemDict": dict(world.players["p1"]["hand"])}
+    args = {"entityId": "p1", "itemDict": world.readItem("p1", world.players["p1"]["hand"], True)}
     Registry.dispatch("ItemUseAfterServerEvent", args, ITEM)
     assert thrown == [("p1", ITEM)] and world.players["p1"]["hand"]["count"] == 2
     assert world.sounds == [("random.bow", (1.5, 64.0, 2.5))]

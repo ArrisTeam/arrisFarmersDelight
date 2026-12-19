@@ -2759,6 +2759,8 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
 与引擎交互的部分用 Strata 的 `script_inspect` / `script_run`（沙箱加载、按剧本驱动事件）和游戏内实测。
 
 - `fdtest.py`：农夫乐事包的导入与用例收集（`tipText`：服务端的一句提示在中文的游戏里显示成什么，假引擎的 `ShowTip` 记它）；`test_handson_*.py` 是 HoD 规则内核的测试。
+- `engineitem.py`：引擎把物品读出来是什么样——没设置的也带着全套键（耐久 0、空的附魔列表、空串的 `customTips` / `extraId`、None 的 `userData`……，2026-12-20 实机）。各个假引擎存测试写的那几个键，
+  读给玩法代码的经 `read` 补全、写进来的经 `written` 去掉没设置的（`test_engine_item.py`）；新写的假引擎也要这样，不然"有没有这个键"写错了离线看不出来。
 - 按玩家的语言给的字：`test_tips.py`（服务端提示：语言文件、JE 的键、每一处调用、载荷、真的 `ShowTip` / `OnTip`）、`test_pot_screen_texts.py`（经典厨锅界面）、`test_jei_texts.py`（JEI 五类；砧板页的概率另在 `test_jei_cutting_chance.py`，分解页在 `test_jei_decomposition.py`），
   站点上的字在 `test_station_texts.py`（要前置包）。
 - 食物 / 小刀对 JE 1.3.4 的核对：`jefood.py`（参照表，抄自 FoodValues.java / ModItems.java，不依赖 .refs）、`test_food_values.py`

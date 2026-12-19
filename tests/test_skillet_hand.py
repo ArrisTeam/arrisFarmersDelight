@@ -246,7 +246,7 @@ def testTheSkilletItemReportsSneakingClicksOnBlocks():
     SkilletItem = fdtest.load("Server.SkilletItem")
     _setUp()
     SkilletHand._blockClicks.clear()
-    args = {"entityId": "p1", "itemDict": dict(SKILLET), "x": 5, "y": 63, "z": 5, "blockName": "minecraft:stone", "face": 1, "dimensionId": 0,
+    args = {"entityId": "p1", "itemDict": world.readItem("p1", SKILLET, True), "x": 5, "y": 63, "z": 5, "blockName": "minecraft:stone", "face": 1, "dimensionId": 0,
             "ret": False}
     SkilletItem.OnUseSkilletItem(dict(args))
     assert "p1" not in SkilletHand._blockClicks

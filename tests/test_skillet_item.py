@@ -46,7 +46,7 @@ def _setUp(creative=False, sneaking=True, hand=SKILLET):
 
 def _click(face=1, target=GROUND, blockName="minecraft:stone"):
     world.runTimers()                      # 交互冷却到期
-    args = {"entityId": "p1", "itemDict": dict(world.players["p1"]["hand"] or SKILLET), "x": target[0], "y": target[1], "z": target[2],
+    args = {"entityId": "p1", "itemDict": world.readItem("p1", world.players["p1"]["hand"] or SKILLET, True), "x": target[0], "y": target[1], "z": target[2],
             "blockName": blockName, "face": face, "dimensionId": 0, "ret": False}
     return Registry.dispatch("ServerItemUseOnEvent", args, blockName), args
 

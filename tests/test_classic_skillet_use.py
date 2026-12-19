@@ -199,7 +199,7 @@ def _click(hand, sneaking=False, pan=None):
         world.sneaking.add("p1")
     else:
         _use()
-    args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "itemDict": dict(hand), "ret": False}
+    args = {"x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1", "itemDict": world.readItem("p1", hand, True), "ret": False}
     return Skillet.OnUseItemOnPlacedSkillet(args), args
 
 

@@ -50,7 +50,7 @@ def testPickingARipeTomatoSoundsLikeJavaWithItsRandomPitchAtTheBlockCentre():
 def testTillingRichSoilPlaysTheTillSoundAtFullVolumeAtTheBlockCentre():
     level = _fresh().put((2, 0, 2), "arris:rich_soil")
     level.hands["p1"] = {"newItemName": "minecraft:iron_hoe", "newAuxValue": 0, "count": 1}
-    args = {"itemDict": dict(level.hands["p1"]), "blockName": "arris:rich_soil", "x": 2, "y": 0, "z": 2, "face": 1, "dimensionId": 0,
+    args = {"itemDict": level.readItem(level.hands["p1"], True), "blockName": "arris:rich_soil", "x": 2, "y": 0, "z": 2, "face": 1, "dimensionId": 0,
             "entityId": "p1"}
     Registry.dispatch("ItemUseOnAfterServerEvent", args, "arris:rich_soil")
     assert level.nameAt((2, 0, 2)) == "arris:rich_soil_farmland"

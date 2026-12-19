@@ -55,7 +55,7 @@ def _item(target):
     methods = dict(fakeengine.FakeWorld._Item(world, target))
 
     def setEntityItem(posType, itemDict, slot):
-        held = dict(itemDict) if itemDict and itemDict.get("count", 0) > 0 else None
+        held = world.writtenItem(target, itemDict)
         if held and held["newItemName"] in MAX_DURABILITY:
             held.setdefault("durability", MAX_DURABILITY[held["newItemName"]])
         world.players[target]["hand"] = held

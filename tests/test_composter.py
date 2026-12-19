@@ -76,7 +76,7 @@ def _useOn(lucky):
     Storage.probability = lambda percent: lucky
     hand = world.players["p1"]["hand"]
     args = {"x": POS[0], "y": POS[1], "z": POS[2], "face": 1, "dimensionId": 0, "entityId": "p1", "blockName": "minecraft:composter",
-            "itemDict": dict(hand), "ret": False}
+            "itemDict": world.readItem("p1", hand, True), "ret": False}
     claimed = Registry.dispatch("ServerItemUseOnEvent", args, "minecraft:composter")
     return args, claimed
 

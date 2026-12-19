@@ -30,13 +30,12 @@ def _item(target):
         return world.containers.setdefault((dim, tuple(pos)), [None] * 27)
 
     def setSlot(itemDict, index, pos, dim):
-        container(pos, dim)[index] = dict(itemDict) if itemDict and itemDict.get("count", 0) > 0 else None
+        container(pos, dim)[index] = world.writtenItem(target, itemDict)
         return True
 
     methods.update({
-        "GetContainerItem": lambda pos, index, dim, getUserData=False: container(pos, dim)[index],
+        "GetContainerItem": lambda pos, index, dim, getUserData=False: world.readItem(target, container(pos, dim)[index], getUserData),
         "SpawnItemToContainer": setSlot,
-        "GetDroppedItem": lambda entityId, getUserData=False: world.itemEntities.get(entityId),
         "GetItemBasicInfo": lambda name, aux=0: {"maxStackSize": 16 if name == "minecraft:egg" else 64},
     })
     return methods

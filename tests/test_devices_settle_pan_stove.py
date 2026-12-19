@@ -42,7 +42,7 @@ def _useSkillet():
 
 def _useStove(hand):
     world.runTimers()
-    Stove.OnServerStoveItemUse({"itemDict": dict(hand), "x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1",
+    Stove.OnServerStoveItemUse({"itemDict": world.readItem("p1", hand, True), "x": POS[0], "y": POS[1], "z": POS[2], "dimensionId": 0, "entityId": "p1",
                                 "ret": False})
 
 

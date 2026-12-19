@@ -41,7 +41,7 @@ def _setUp(hand, creative=False):
 def _interact(victim="v1", itemDict=None):
     """真点了一下（引擎发 PlayerDoInteractServerEvent：playerId、interactEntityId、点之前手里的东西；Server/ModServer 不给匹配键）。"""
     hand = world.players["p1"]["hand"]
-    args = {"playerId": "p1", "interactEntityId": victim, "itemDict": dict(itemDict if itemDict is not None else hand)}
+    args = {"playerId": "p1", "interactEntityId": victim, "itemDict": world.readItem("p1", itemDict if itemDict is not None else hand, True)}
     Registry.dispatch("PlayerDoInteractServerEvent", args)
     world.runTimers()
     return args
@@ -50,7 +50,7 @@ def _interact(victim="v1", itemDict=None):
 def _aim(victim="v1"):
     """准星对上它、没点（引擎发 PlayerInteractServerEvent；原来 Server/ModServer 拿手里的物品名作匹配键）。"""
     hand = world.players["p1"]["hand"]
-    args = {"playerId": "p1", "victimId": victim, "cancel": False, "itemDict": dict(hand)}
+    args = {"playerId": "p1", "victimId": victim, "cancel": False, "itemDict": world.readItem("p1", hand, True)}
     Registry.dispatch("PlayerInteractServerEvent", args, hand["newItemName"])
     world.runTimers()
     return args
@@ -247,10 +247,10 @@ def testTwoInteractionsWithinTheCooldownFeedOnce():
     world.addEntity("v1", "minecraft:horse", tamed=True, health=1.0)
     hand = world.players["p1"]["hand"]
     for _click in range(2):
-        Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": "v1", "itemDict": dict(hand)})
+        Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": "v1", "itemDict": world.readItem("p1", hand, True)})
     assert _count() == 2 and len(world.entities["v1"]["effects"]) == 2
     world.runTimers()
-    Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": "v1", "itemDict": dict(hand)})
+    Registry.dispatch("PlayerDoInteractServerEvent", {"playerId": "p1", "interactEntityId": "v1", "itemDict": world.readItem("p1", hand, True)})
     assert _count() == 1
 
 
