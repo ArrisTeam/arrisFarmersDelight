@@ -12,6 +12,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         Dishes（砧板摆盘的菜谱，tools/gen_dishes.py 从合成配方生成）
                         Remainders（原料用掉后剩下的容器：JE 的合成剩余物 + 厨锅的特例表）
                         CraftReturns（无序合成配方补还的剩余物，tools/gen_crafts.py 从合成配方生成）
+                        MinedDrops（精准采集挖掉也照战利品表掉的方块 -> 哪张表，tools/gen_mined_drops.py 从方块 JSON 和战利品表生成）
                         CrumbArt  CrumbColors（盛菜、吃 / 切派、收菌落飞的方块碎屑：每块方块用 JE 哪张粒子贴图；那张贴图的颜色，FoodColors 同一个算法，tools/gen_crumb_colors.py 从 JE 的贴图生成）
                         FoodColors  BrothColors（按贴图算的颜色：FoodColors 是厨锅汤色用的图标加权平均；BrothColors 里有汤色、碎料色、倒进锅里的液体色，和砧板碎屑、煎锅 / 炉灶上东西朝上那面的熟色用的主色 MainColors，tools/gen_food_colors.py / gen_broth_colors.py 生成）
                         Fishes（JE 的物品标签 minecraft:fishes：煎着的东西朝上那面"肉和鱼"多带一点焦色的鱼那一半）
@@ -117,6 +118,7 @@ Server/                 服务端
                         Deeds（玩家做成了某件事的登记点：砧板切开一件、手持煎锅煎好一件、脚本替玩家放下方块、右键采摘；玩法模块在做成的地方报一声，
                         想知道的订阅——成就联动 Compat/Advancements 用它；没人订阅时就是一次字典查找，核心里没有"成就"这回事）
   CookingPot Skillet Stove CuttingBoard ItemToBlock Crops BoneMeal RichSoil WildCrops
+  MinedBlocks           精准采集挖掉的方块照自己的战利品表掉，不掉方块自己（见「战利品、刀与喂养」）
   SkilletStock          放下的煎锅里那一叠的放进去 / 取出来（经典右键 Skillet.py 和设备接口 DevicePan 共用这一步）
   BoardStock StoveStock 砧板上那一叠的放上去 / 取下来 / 切一件，炉灶六个烤位的缺省数据 / 空烤位 / 放上去（经典右键 CuttingBoard.py、Stove.py 和
                         设备接口 DeviceBoard、DeviceStove 共用这一步；每一步分"结算"和"表现"两半，见「设备接口 ext.devices」）
@@ -1289,6 +1291,13 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   换成战利品表该掉的（`TomatoVine.drops`，和 `mature_tomato_vines.json` 一样；没熟的什么都不掉）。自检 `McdkMinedTest.mcdk_test_mined_vine()` / `_collect()`。
 - 精准采集挖蘑菇菌落（`MushroomColony.OnMushroomColonyMined`）：几龄的都掉菌落自己，而菌落物品放下就是满龄（JE `MushroomColonyItem`），一个蘑菇种下、挖起来、再放下就是
   五个。换成战利品表该掉的（`ColonyRules.drops`：照年龄掉蘑菇，剪刀剪满龄的照样掉菌落），几龄从事件的 `auxData` 经 `GetBlockStatesFromAuxValue` 换算。
+- 别的方块拿精准采集挖，照自己的战利品表掉（`Server/MinedBlocks`）：JE 农夫乐事的方块战利品表没有一张看精准采集，引擎却掉方块自己，没熟的作物、吃剩的大菜、
+  湿的沃土耕地、野生作物都能挖成物品（2026-12-19 实机扫出 112 个）。`Shared/Data/MinedDrops` 是方块 -> 战利品表的表，**改了方块的 `minecraft:loot` 或
+  `bp/loot_tables` 就重跑 `tools/gen_mined_drops.py`**。骰子让引擎掷：`CreateLoot(玩家).GetLootItems`（拿 `levelId` 建的总是回空），掷的时候手里当作没有工具，
+  所以剪刀剪的沙地灌木、野生作物另外放过，还是它自己。熟的稻穗在 `Straw.OnDestroyRipePanicle`（刀收的是稻米）；时运、稻草是另外往上加的，不会换两遍。
+  本来就掉自己的：有自定义方块态的（橱柜、两种捆、榻榻米）也在表里，把带着状态的 aux 归 0，不然和合成的叠不到一起；只有朝向的（炉灶、砧板、篮子、米袋……）
+  不换，捡起来和合成的叠得到一起（对照表 L-002；没动过的大菜本来就一叠一个）。`tests/test_mined_blocks.py` 把本包每一种方块各挖一遍；游戏内自检
+  `Server/Debug/McdkMinedBlocksTest.mcdk_test_mined_blocks()` 一次调用挖 195 次，该掉什么在同一个工具生成的 `Server/Debug/MinedCases`。
 - 刀切：手里拿刀右键派在 `FoodBlocks.py`；蛋糕与"用刀拆方块"在 `KnifeSlicing.py`。原版蛋糕要 `AddBlockItemListenForUseEvent` 登记才有
   `ServerBlockUseEvent`；`DestroyBlockEvent` 读不到派的口数和蛋糕的状态，所以先在 `ServerPlayerTryDestroyBlockEvent`（方块还在）记一张切片单，
   方块真的没了才兑现（`Shared/Rules/Slicing.SliceTickets`，认玩家、会过期）。派的战利品表照 JE 是空的；精准采集时引擎照样掉方块自己、不记得吃过几口（吃剩一口的
@@ -2548,8 +2557,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   每个收场放回方块的自检，返回里都有 `not_restored`（读回来对不上的格子 `[坐标, 要的方块名, 读到的方块名]`，不影响 ok；start 没摆全、当场收回的那次也有；
   定时器里收场的先记在自己的 run 里、collect 再交）；`tests/test_selftest_restore.py` 也扫这一条：放回方块的调用不许单独成一句、把结果扔掉。
 - 精准采集挖掉的方块掉它自己（带着 aux），不查战利品表：空表、按阶段掉别的东西的表都拦不住；引擎造掉落物时当场并进身边半格以内同样的那一叠、返回那一叠的 ID，
-  所以 `dropEntityIds` 里可能是玩家先前掉在那儿的一叠，整单删会把它一起删了。换掉落经 `Helpers/MinedDrops.ReplaceDrops`，空表加脚本掉的经 `Helpers/ScriptDrops`
-  （见「战利品、刀与喂养」，2026-12-19 实机）。
+  所以 `dropEntityIds` 里可能是玩家先前掉在那儿的一叠，整单删会把它一起删了。换掉落经 `Helpers/MinedDrops.ReplaceDrops`，空表加脚本掉的经 `Helpers/ScriptDrops`，
+  照自己战利品表掉的由 `Server/MinedBlocks` 照生成的表换（见「战利品、刀与喂养」，2026-12-19 实机）。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。

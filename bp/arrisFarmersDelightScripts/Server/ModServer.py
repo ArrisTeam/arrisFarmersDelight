@@ -36,6 +36,7 @@ from . import ExtensionCrops  # noqa: F401  新联动接口 ext.crops 的种下 
 from . import BoneMeal  # noqa: F401
 from . import RichSoil  # noqa: F401
 from . import WildCrops  # noqa: F401
+from . import MinedBlocks  # noqa: F401
 from . import FortuneDrops  # noqa: F401
 from . import FoodBlocks  # noqa: F401
 from . import Storage  # noqa: F401

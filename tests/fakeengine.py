@@ -169,6 +169,13 @@ class FakeWorld(object):
                 "GetItemBasicInfo": lambda name, aux=0: {"itemType": "food", "maxDurability": 0,
                                                          "maxStackSize": self.maxStack.get(name, 64)}}
 
+    def _Loot(self, target):
+        """引擎掷一张战利品表：手里当作没有工具，各个池出各的、不并到一起。组件要拿玩家 ID 建，拿 levelId 建的总是回空（2026-12-18 实机）。"""
+        def getLootItems(path, entityId="-1", killerId="-1", luck=0.0, getUserData=False):
+            rolled = dropkit.roll(path) if target in self.players else []
+            return [{"newItemName": item, "newAuxValue": 0, "count": 1} for item, count in rolled for _one in range(count)]
+        return {"GetLootItems": getLootItems}
+
     def _Game(self, target):
         return {"GetPlayerGameType": lambda playerId: 1 if self.players[playerId]["creative"] else 0,
                 "AddTimer": lambda seconds, func, *params: self.timers.append((seconds, func, params)),

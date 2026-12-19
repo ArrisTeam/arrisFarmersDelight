@@ -20,6 +20,11 @@ def _pile(entityId):
     return (item["newItemName"], int(item.get("newAuxValue") or 0), int(item.get("count") or 0)) if item else None
 
 
+def DroppedNames(args):
+    """这一下（DestroyBlockEvent）掉出来的都叫什么。"""
+    return [pile[0] for pile in [_pile(entityId) for entityId in args.get("dropEntityIds") or ()] if pile]
+
+
 def _take(entityId, count):
     """从地上的这一叠里拿走 count 个：基岩版改不了掉落物的数量（Server/Basket 也是这样），整叠拿掉，剩下的连数据放回原处。"""
     item = compFactory.CreateItem(levelId).GetDroppedItem(entityId, True)

@@ -15,83 +15,25 @@ dropEntityIds 整单删掉，刚并进去的、地上原有的那一叠一起没
 from __future__ import print_function
 
 import itertools
-import sys
-import types
 
 import dropkit
-import fakeengine
 import fdtest
 import skilletkit
 import undokit
+from minedkit import BARE, KNIFE, PICKAXE, POS, SHEARS, SILK, TOOLS, CookingPotItem, Skillet, lying as _lying, mine as _mine, scene as _scene, world
 
-world = skilletkit.extend(fakeengine.install())
-_qu = fdtest.SCRIPTS + ".QuModLibs"
-_package, _server = types.ModuleType(str(_qu)), types.ModuleType(str(_qu + ".Server"))
-_package.__path__ = []
-_server.AllowCall = _server.InjectHttpPlayerId = lambda func: func             # Server/CookingPot 的端点装饰器
-_server.MultiClientsCall = lambda *args, **kwargs: None
-sys.modules[_qu], sys.modules[_qu + ".Server"] = _package, _server
-sys.modules[fakeengine.ENGINE_MODULE].IsLiving = lambda entityId: False        # Server/FarmlandKeep（Crops 导入它）要的；这里没有生物
-Registry = fdtest.load("Server.EventRegistry")
 CookingPot = fdtest.load("Server.CookingPot")
-CookingPotItem = fdtest.load("Server.CookingPotItem")
-Skillet = fdtest.load("Server.Skillet")
-fdtest.load("Server.KnifeSlicing")
-fdtest.load("Server.Straw")
-fdtest.load("Server.Crops")
 TomatoVine = fdtest.load("Shared.Rules.TomatoVine")
 ColonyRules = fdtest.load("Shared.Rules.ColonyRules")
 PotContainer = fdtest.load("Server.Helpers.PotContainer")
 PotItem = fdtest.load("Shared.Rules.PotItem")
 Slicing = fdtest.load("Shared.Data.Slicing")
-dropkit.extend(world, Registry.dispatch)
 
-POS, POT, PAN, PAN_ITEM = (3, 64, 5), "arris:cooking_pot", "arris:skillet", "arris:skillet_item"
-BARE = None
-PICKAXE = {"newItemName": "minecraft:iron_pickaxe", "newAuxValue": 0, "count": 1}
-SILK = dict(PICKAXE, enchantData=[(16, 1)])
-KNIFE = {"newItemName": "arris:iron_knife", "newAuxValue": 0, "count": 1}
-SHEARS = {"newItemName": "minecraft:shears", "newAuxValue": 0, "count": 1}
-TOOLS = (BARE, PICKAXE, SILK)
+POT, PAN, PAN_ITEM = "arris:cooking_pot", "arris:skillet", "arris:skillet_item"
 SAUCE = {"newItemName": "arris:tomato_sauce", "newAuxValue": 0, "count": 3}
 NAME = "我的锅"
 WORN = {"newItemName": PAN_ITEM, "newAuxValue": 0, "count": 1, "durability": 77, "enchantData": [(13, 2), (17, 1)],
         "userData": {"display": {"Name": {"__type__": 8, "__value__": "我的煎锅"}}}}
-
-
-class _Raising(object):
-    """处理函数出错：分发器打印堆栈的地方直接抛出去。"""
-    @staticmethod
-    def print_exc():
-        raise sys.exc_info()[1]
-
-
-Registry.traceback = _Raising
-for _colony in ColonyRules.COLONY_BLOCKS:
-    world.auxStates[_colony] = lambda aux: {ColonyRules.GROWTH_STATE: aux}                    # 只有这一个方块态：aux 就是它
-
-
-def _scene(block, aux, data, hand, creative=False, breaks=False, lying=(), contents=()):
-    """摆好一块方块、地上先躺着 lying = [(物品, aux, 个数)]，玩家拿着 hand；返回挖之前的。"""
-    world.reset()
-    CookingPotItem._creativeBreaks._marks.clear()
-    Skillet.SkilletItem._creativeBreaks._marks.clear()
-    world.addPlayer("p1", hand=dict(hand) if hand else None, creative=creative)
-    world.setBlock(POS[0], POS[1], POS[2], block, data=data, aux=aux)
-    world.contents = {(0,) + POS: list(contents)}
-    for item, itemAux, count in lying:
-        world.drop({"newItemName": item, "newAuxValue": itemAux, "count": count}, 0, dropkit.center(POS))
-    world.toolBreaks = breaks
-
-
-def _mine():
-    assert world.mine("p1", POS) is True and world.blockName(*POS) == "minecraft:air"
-    return dropkit.ground(world)
-
-
-def _lying(name):
-    """地上叫 name 的每一叠。"""
-    return [item for item in world.itemEntities.values() if item["newItemName"] == name]
 
 
 def _pot(meal=None, name=None):

@@ -18,7 +18,7 @@ import fdtest
 import loottest
 
 REACH = 0.5 + 0.125                     # 半格，加掉落物碰撞箱的一半
-AIR = "minecraft:air"
+AIR, WATER = "minecraft:air", "minecraft:water"
 SILK_TOUCH = 16
 VANILLA_STACKS = {"minecraft:snowball": 16, "minecraft:egg": 16, "minecraft:bucket": 16, "minecraft:iron_axe": 1, "minecraft:iron_pickaxe": 1}
 _definitions, _permutations, _stacks = {}, {}, {}
@@ -90,26 +90,28 @@ def center(pos):
     return tuple(value + 0.5 for value in pos)
 
 
+def roll(path, tool=None):
+    """拿着 tool（物品名，空手 None）照一张战利品表掷一次：[(物品, 个数)]。每样掉几个的概率由 loottest 算。"""
+    found = []
+    for item, chances in sorted(loottest.evaluate(_json(os.path.join(fdtest.BP, *path.split("/"))), tool).items()):
+        dice = random.random()
+        for count, chance in sorted(chances.items()):
+            dice -= chance
+            if dice < 0:
+                break
+        if count:
+            found.append((item, count))
+    return found
+
+
 def loot(blockName, aux=0, tool=None):
-    """本包方块拿着 tool（物品名，空手 None）照战利品表掷一次：[(物品, 个数)]；没写战利品表的、原版的方块掉自己一个。每样掉几个的概率由 loottest 算。
-    按方块态换表的（菌落）只有一个方块态，它的值就是 aux。"""
+    """本包方块拿着 tool 照战利品表掉的：[(物品, 个数)]；没写战利品表的、原版的方块掉自己一个。按方块态换表的（菌落）只有一个方块态，它的值就是 aux。"""
     table = components(blockName).get("minecraft:loot")
     for permutation in _permutations.get(blockName, ()):
         if "minecraft:loot" in permutation["components"] and int(permutation["condition"].rsplit("==", 1)[1]) == aux:
             table = permutation["components"]["minecraft:loot"]
     path = table["table"] if isinstance(table, dict) else table
-    if not path:
-        return [(blockName, 1)]
-    found = []
-    for item, chances in sorted(loottest.evaluate(_json(os.path.join(fdtest.BP, *path.split("/"))), tool).items()):
-        roll = random.random()
-        for count, chance in sorted(chances.items()):
-            roll -= chance
-            if roll < 0:
-                break
-        if count:
-            found.append((item, count))
-    return found
+    return roll(path, tool) if path else [(blockName, 1)]
 
 
 def ground(world):
@@ -122,8 +124,9 @@ def ground(world):
 
 
 def extend(world, dispatch):
-    """给 fakeengine 的假世界加上 mine；dispatch(事件名, 参数, 匹配键) 是真的注册表的。world.contents[(维度, x, y, z)] = [物品字典]：方块格子里装着的。"""
-    world.contents = {}
+    """给 fakeengine 的假世界加上 mine；dispatch(事件名, 参数, 匹配键) 是真的注册表的。world.contents[(维度, x, y, z)] = [物品字典]：方块格子里装着的；
+    world.wet 是泡在水里的方块在哪几格：挖掉以后那一格是水（2026-12-10 实机）。"""
+    world.contents, world.wet = {}, set()
     baseBlockInfo = world._BlockInfo
 
     def mine(playerId, pos, dimensionId=0):
@@ -140,6 +143,9 @@ def extend(world, dispatch):
         for item in world.contents.pop((dimensionId,) + pos, ()):
             world.drop(item, dimensionId, center(pos))
         world.blocks.pop((dimensionId,) + pos, None)
+        if (dimensionId,) + pos in world.wet:
+            world.wet.discard((dimensionId,) + pos)
+            world.setBlock(pos[0], pos[1], pos[2], WATER, dim=dimensionId)
         silk = any(entry[0] == SILK_TOUCH for entry in held.get("enchantData") or ())
         own = []
         if not player["creative"]:
@@ -172,9 +178,19 @@ def selftest(world, dataOf):
 
     def blockInfo(target):
         def setBlock(pos, block, handling=0, dim=0, *rest):
-            data = dataOf() if "netease:block_entity" in components(block["name"]) else None
-            world.setBlock(pos[0], pos[1], pos[2], block["name"], data=data, dim=dim, aux=block.get("aux") or 0)
-            world.contents.pop((dim,) + tuple(pos), None)
+            """只能待在水里的（netease:water_only）放不进空气；泡在水里的写成别的，先冒上来的是那格水，再写一遍才是要的（2026-12-19 实机）。"""
+            cell, name, made = (dim,) + tuple(pos), block["name"], components(block["name"])
+            inWater = world.blockName(pos[0], pos[1], pos[2], dim) == WATER
+            if "netease:water_only" in made and not inWater:
+                return False
+            if cell in world.wet:
+                world.wet.discard(cell)
+                name, made = WATER, {}
+            elif inWater and "netease:water_source" in made:
+                world.wet.add(cell)
+            data = dataOf() if "netease:block_entity" in made else None
+            world.setBlock(pos[0], pos[1], pos[2], name, data=data, dim=dim, aux=0 if name == WATER else block.get("aux") or 0)
+            world.contents.pop(cell, None)
             return True
 
         def dig(pos, particle=1, sendInv=False):
