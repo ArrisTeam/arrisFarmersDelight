@@ -2481,6 +2481,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 带 `netease:face_directional` 的旧格式整格方块（贴图写在 `blocks.json`），顶面那张图的上沿朝背面，JE 的 `orientable` 一族朝正面：四个朝向都差半圈，底面两边一样
   （Strata 引擎研究 BLOCK_LEGACY_ENGINE §3.3、§10.3；2026-12-19 在下界乐事的炉灶上实机量过）。JE 里跟着 `facing` 转、顶面图又分得出方向的，进包的图先转半圈（`*_cw180.png`），
   会动的每帧各转各的；本包只有两个炉灶方块是这样。
+- 网易方块模型挂 alpha 层时两面都画（原版 `terrain.material` 里 `terrain_alpha` 关了剔背面，opaque、blend 没关；2026-12-19 在下界乐事里实机看到的），新格式几何的
+  `alpha_test` 也是：没有厚度的面片只贴一面，另一面不写，或者写 `"uv_size": [0, 0]`（引擎不出这个面）。照 JE 两面都贴，左右不对称的图就是重影；开着 `use_ao` 时
+  朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物都只贴了一面；闪耀沙拉的菜叶、沃土上的瓜藤两面都贴，但两张图正好重合、两面一样亮
+  （沙拉发光，引擎不走 `use_ao`；瓜藤关着），看不出来。
 - 旧写法 `minecraft:block_light_emission` 是 0~1 的小数，引擎 ×15 取整：写 0.8 / 0.6 / 0.4 / 0.2 这种乘 15 正好落在整数上的值，别靠取整的方向碰运气。
 - 方块的爆炸抗性在 JSON 里写 **JE 的数 × 5**：旧写法 `minecraft:explosion_resistance {"value": n}`、1.19.20 起的 `minecraft:destructible_by_explosion {"explosion_resistance": n}`
   都是这个刻度，引擎运行时存的是 n × 0.2（Strata 知识库的反编译读法）；硬度（`destroy_time` / `seconds_to_destroy`）照 JE 的数写，不乘（空手挖炉灶 10 秒，和 JE 一样）。
