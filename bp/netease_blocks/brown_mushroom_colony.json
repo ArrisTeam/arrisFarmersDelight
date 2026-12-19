@@ -1,5 +1,5 @@
 {
-    "format_version": "1.20.10",
+    "format_version": "1.21.90",
     "minecraft:block": {
         "components": {
             "minecraft:collision_box": false,
@@ -7,8 +7,27 @@
                 "seconds_to_destroy": 0.0
             },
             "minecraft:geometry": "geometry.wild_crop",
+            "minecraft:item_visual": {
+                "geometry": "geometry.farmersdelight.mushroom_colony_item",
+                "material_instances": {
+                    "*": {
+                        "ambient_occlusion": false,
+                        "face_dimming": false,
+                        "render_method": "alpha_test",
+                        "texture": "brown_mushroom_colony_stage3"
+                    }
+                }
+            },
             "minecraft:light_dampening": 0,
             "minecraft:light_emission": 1,
+            "minecraft:material_instances": {
+                "*": {
+                    "ambient_occlusion": false,
+                    "face_dimming": false,
+                    "render_method": "alpha_test",
+                    "texture": "mushroom_brown"
+                }
+            },
             "netease:neighborchanged_sendto_script": {
                 "value": true
             },
@@ -30,7 +49,7 @@
             "category": "arris_farmers_delight",
             "identifier": "arris:brown_mushroom_colony",
             "register_to_creative_menu": true,
-            "properties": {
+            "states": {
                 "arris:growth": [
                     0,
                     1,
@@ -68,7 +87,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 0"
+                "condition": "query.block_state('arris:growth') == 0"
             },
             {
                 "components": {
@@ -94,7 +113,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 1"
+                "condition": "query.block_state('arris:growth') == 1"
             },
             {
                 "components": {
@@ -120,7 +139,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 2"
+                "condition": "query.block_state('arris:growth') == 2"
             },
             {
                 "components": {
@@ -146,7 +165,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 3"
+                "condition": "query.block_state('arris:growth') == 3"
             },
             {
                 "components": {
@@ -172,7 +191,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 4"
+                "condition": "query.block_state('arris:growth') == 4"
             },
             {
                 "components": {
@@ -198,7 +217,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 5"
+                "condition": "query.block_state('arris:growth') == 5"
             },
             {
                 "components": {
@@ -224,7 +243,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 6"
+                "condition": "query.block_state('arris:growth') == 6"
             },
             {
                 "components": {
@@ -250,7 +269,7 @@
                         ]
                     }
                 },
-                "condition": "query.block_property('arris:growth') == 7"
+                "condition": "query.block_state('arris:growth') == 7"
             }
         ]
     }

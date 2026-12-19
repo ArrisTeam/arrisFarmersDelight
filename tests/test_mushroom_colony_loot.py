@@ -58,7 +58,7 @@ def testColonyBlockGrowthStatesMatchTheRules():
     # 方块定义里每个 arris:growth 的战利品与贴图，必须和 ColonyRules 的年龄对应一致
     for color in ("brown", "red"):
         block = _colonyBlock(color)
-        assert block["description"]["properties"]["arris:growth"] == list(range(8))
+        assert block["description"]["states"]["arris:growth"] == list(range(8))
         textures = {}
         for permutation in block["permutations"]:
             growth = int(permutation["condition"].rsplit("==", 1)[1])

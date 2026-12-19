@@ -8,6 +8,8 @@ item_display_transforms 里，没写的场合用引擎的缺省值（Strata 引�
 亮度正好是 0.73、0.5）。
 - 11 种橱柜：JE 的物品模型是 block/orientable，display.gui 在 block/block 里：柜门露在右边。只改 gui，别的场合和不写 item_visual 时一样
   （几何的 UV 同 full_block、材质是缺省状态那一份、item_display_transforms 里只有 gui）。
+- 两种蘑菇菌落：JE 的物品模型是一张平图（item/generated，stage3 那张满的一丛）；不写时画的是缺省状态，一颗小蘑菇。照下界乐事的菌落画成朝南的薄片，
+  正对着、占满一格。材质要关掉按面变暗：引擎画图标时南北面只有 0.5 亮（BLOCK_GEOMETRY_ENGINE §7.2；玉米乐事的玉米片 2026-12-19 实机就是暗了一半）。
 """
 from __future__ import print_function
 
@@ -23,6 +25,7 @@ from test_bale_look import CLIENT_JAR
 from test_je_model_convert import jeFace, rotate
 
 CABINETS = ["arris:%s_cabinet" % wood for wood in blockkit.CABINET_WOODS]
+COLONIES = ["arris:%s_mushroom_colony" % color for color in ("brown", "red")]
 FACES = {"down": (0, -1, 0), "up": (0, 1, 0), "north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0)}
 # 新格式几何每个面四个顶点取哪一头（x, y, z；0 小 1 大；文件的 +x 朝世界西），次序配 UV 的四个角 (u, v)、(u, v+h)、(u+w, v+h)、(u+w, v)（BLOCK_GEOMETRY_ENGINE §3.6）
 CORNERS = {"down": ((0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)), "up": ((0, 1, 1), (0, 1, 0), (1, 1, 0), (1, 1, 1)),
@@ -76,13 +79,14 @@ def _seen(faces, gui):
         placed = []
         for point, uv in corners:
             x, y, _z = _turned([(value - 8) * scale for value, scale in zip(point, gui["scale"])], gui["rotation"])
-            placed.append((round(x + gui["translation"][0], 3) + 0.0, round(y + gui["translation"][1], 3) + 0.0) + tuple(uv))
+            dx, dy, _dz = gui.get("translation", (0, 0, 0))
+            placed.append((round(x + dx, 3) + 0.0, round(y + dy, 3) + 0.0) + tuple(uv))
         found[face] = sorted(placed)
     return found
 
 
 def testOnlyTheseBlocksHaveTheirOwnIcon():
-    assert sorted(_visuals()) == sorted(CABINETS), sorted(_visuals())
+    assert sorted(_visuals()) == sorted(CABINETS + COLONIES), sorted(_visuals())
 
 
 def testCabinetIconsShowTheDoorLikeJavas():
@@ -114,6 +118,29 @@ def testInTheHandAndOnTheGroundCabinetsLookAsBefore():
         for point, (u, v) in corners:
             along = [sum((value - 8) * part for value, part in zip(point, side)) for side in (right, up)]
             assert (u, v) == (8 + along[0], 8 - along[1]), (face, point, (u, v), "和 full_block 贴得不一样")
+
+
+def testColonyIconsAreJavasFlatPictures():
+    assets = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src")
+    terrain = blockkit.terrainTextures()
+    for name in COLONIES:
+        visual, _parts = _visuals()[name]
+        version, body = _geometry(visual["geometry"])
+        assert version == "1.21.0" and list(_cube(visual["geometry"])) == ["south"], "没有厚度的面片只贴一面"
+        seen = _seen(_cube(visual["geometry"]), body["item_display_transforms"]["gui"])
+        assert seen == {"south": sorted([(-8, 8, 0, 0), (8, 8, 16, 0), (-8, -8, 0, 16), (8, -8, 16, 16)])}, (name, seen, "正着、占满一格")
+        (instance,) = visual["material_instances"].values()
+        assert instance["render_method"] == "alpha_test" and instance["face_dimming"] is False and instance["ambient_occlusion"] is False, (name, "不按面变暗")
+        short, path = name.split(":")[1], terrain[instance["texture"]]
+        assert path == "textures/blocks/%s_stage3" % short, path
+        if not os.path.isdir(assets):
+            print("跳过：没有 JE 的源码（.refs/FarmersDelight）")
+            return
+        item = blockkit.readJson(os.path.join(assets, "generated", "resources", "assets", "farmersdelight", "models", "item", short + ".json"))
+        assert item["parent"] == "minecraft:item/generated" and item["textures"]["layer0"] == "farmersdelight:block/%s_stage3" % short, item
+        with io.open(os.path.join(assets, "main", "resources", "assets", "farmersdelight", "textures", "block", short + "_stage3.png"), "rb") as java:
+            with io.open(os.path.join(fdtest.ROOT, "rp", path + ".png"), "rb") as ours:
+                assert java.read() == ours.read(), short
 
 
 def testJavasDisplayIsCopiedRight():

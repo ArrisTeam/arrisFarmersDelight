@@ -1,0 +1,31 @@
+{
+    "format_version": "1.21.0",
+    "minecraft:geometry": [
+        {
+            "description": {
+                "identifier": "geometry.farmersdelight.mushroom_colony_item",
+                "texture_width": 16,
+                "texture_height": 16,
+                "visible_bounds_width": 2,
+                "visible_bounds_height": 2.5,
+                "visible_bounds_offset": [0, 0.75, 0]
+            },
+            "bones": [
+                {
+                    "name": "icon",
+                    "pivot": [0, 8, 0],
+                    "cubes": [
+                        {"origin": [-8, 0, 0], "size": [16, 16, 0], "uv": {"south": {"uv": [0, 0], "uv_size": [16, 16]}}}
+                    ]
+                }
+            ],
+            "item_display_transforms": {
+                "gui": {"rotation": [0, 0, 0], "scale": [1, 1, 1]},
+                "firstperson_righthand": {"rotation": [0, -24, -12], "translation": [-1, 2.5, -0.7], "scale": [0.42, 0.42, 0.42]},
+                "firstperson_lefthand": {"rotation": [0, -24, -12], "translation": [-1, 2.5, -0.7], "scale": [0.42, 0.42, 0.42]},
+                "fixed": {"rotation": [0, 0, 0], "scale": [1, 1, 1]},
+                "ground": {"translation": [0, 4, 0], "scale": [0.5, 0.5, 0.5]}
+            }
+        }
+    ]
+}

@@ -307,7 +307,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   液体层都是水，拆掉那一格是水；放在空气里液体层空着、拆完是空气）；厨锅、砧板、绳栅栏的 9 格是后加的，还没在游戏里跑（厨锅是 `netease:block_container`、
   砧板和厨锅带方块实体，和 `water_source` 放在一起引擎认不认，就看这 9 格）。
 - 形状（`tests/test_block_shapes.py`）：`netease:aabb` 的 `clip`（准星）、`collision`（碰撞）照 JE 各方块类的 `getShape`（作物这类 noCollission 的只有选取框，碰撞写全 0）；
-  菌落（1.20.10 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、沃土上的胡萝卜 / 土豆；番茄苗第 2 级 2026-12-10 拆成了两级，各是一个年龄）取这几个年龄的外接盒，
+  菌落（1.21.90 格式）写在每个 permutation 的 `minecraft:selection_box`。一个方块盖着 JE 好几个年龄的（洋葱、沃土上的胡萝卜 / 土豆；番茄苗第 2 级 2026-12-10 拆成了两级，各是一个年龄）取这几个年龄的外接盒，
   盛宴取托盘和菜的外接盒（托盘 1..15 见方、菜在它里面，哪个朝向都一样），饭卷拼盘按朝向写外接盒、由引擎跟着 `direction` 转（JSON 写 direction 0 朝南的
   1..15 × 0..3 × 2..14，见「和 JE 的出入」），菌落多出来的"单个蘑菇"那一档照原版蘑菇（6 × 6 × 6）。沃土耕地的碰撞 15 像素高
   （JE 的耕地形状就是碰撞）：砧板的支撑照碰撞箱判（`BoardSupport`），所以它和原版耕地一样撑不住砧板（照 JE 代码读也撑不住：支撑形状缺省就是碰撞箱）。
@@ -1177,6 +1177,9 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 `tests/test_farm_misc_rules.py`（`PLACED_GROWTH`、世界生成四个年龄一样多、没有 growth 0–1）、`tests/test_colony_selftest.py`；
 游戏内自检 `Server/Debug/McdkColonyTest.py`（真的拿菌落物品放、`PlaceColony`、拿蘑菇点沃土，start 当场读、collect 过几秒再读）。
 右键收获（剪刀 / 刀）飞的碎屑见「盛菜、吃派、切派、收菌落的碎屑」（对照表 A-114）。
+背包图标照 JE 的物品模型画 stage3 那张平图（满的一丛）：`minecraft:item_visual` 指一张朝南的薄片（`rp/models/blocks/farmersdelight_mushroom_colony_item.geo.json`，
+照下界乐事的菌落写的），不写时画的是缺省状态——一颗小蘑菇（2026-12-19 实机）。它要方块文件 1.21.50 以上，所以这两份从 1.20.10 升到 1.21.90：`properties` 改叫 `states`，
+方块态的名字、取值没变（引擎读旧文件时自己也这样改名），存档照样读。`item_visual` 连手里、掉落物一起管，那里现在也是这张薄片（JE 也是平图）。`tests/test_block_icons.py`。
 - 放得下、站得住（对照表 A-110，规则 `Shared/Rules/ColonyGround.py`）：JE 的 `MushroomColonyBlock.canSurvive`——脚下在 `#minecraft:mushroom_grow_block`
   （菌丝、灰化土、两种菌岩，FD 加了沃土和有机肥）什么光都行；否则这一格的原始亮度 < 13，并且脚下 canSustainPlant（菌落是 Forge 的 PLAINS 植物：
   实心渲染的整块、`#minecraft:dirt`、原版耕地、沃土耕地）。JE 放下时（BlockItem）和邻居一变（`updateShape`）都问它，这边 `Server/MushroomColony`
@@ -2111,7 +2114,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   2026-12-10 之前借的是站点的细屑 `arris:board_dust`（半边长 0.0047 ~ 0.0094 格，JE 的十分之一；写死向上 1.2 格/秒、散布也小一半）；站点自己的碎屑照旧用它。
   `tests/test_board_crumbs.py`（JE 的数从 `.refs` 的源码读回来对、粒子文件对 JE、和方块碎屑同一套物理、客户端端点）；游戏内自检 `Server/Debug/McdkBoardCrumbsTest`
   （摆砧板、放 2 个卷心菜、拿铁刀真点一下，记下发出去的那一阵，`puff` 再发一遍好截图；`tests/test_board_crumbs_selftest.py` 离线跑一遍）。没进过游戏，新粒子要完整重启。
-- **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物是缩小的立体小模型。另做了两件只用来显示的平面物品
+- **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物以前是缩小的立体小模型、
+  2026-12-19 起是一张立着的薄片（`item_visual`，见「蘑菇菌落」），直接拿来画都躺不平。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），
   砧板上的那一件画成它（`BoardStation.shownItem`：站点里 `BoardThing`、世界里 `Client/BlockItems._layoutOf`），手上的经前置包的可选钩子 `shownAs`（`Compat/Diegesis/FlatSprites`）。板上存的、取回的仍是蘑菇丛本身。
   实机：红蘑菇丛放上板，客户端画的是那件平面物品（平躺的两片），取回后没有残留。`tests/test_colony_looks.py`。
