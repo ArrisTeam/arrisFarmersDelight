@@ -2,7 +2,7 @@
 """McdkMinedTest - 挖掉以后地上有什么的游戏内自检：厨锅、煎锅、派、菌落、爬绳番茄藤、刀拆南瓜、刀收稻穗（服务端）：测试函数，仅供 MCDK-MCP 的 execute_code / 开发调试调用
 
 不会自动运行，没有 RPC 端点，不进发布包。2026-12-19 第十九轮实机：精准采集一口厨锅挖出两口、一个煎锅挖出两样（引擎不查战利品表、照样掉方块自己，脚本又掉一份：
-Server/Helpers/ScriptDrops）；刀拆南瓜、刀收稻穗把地上原有的一叠一起删了（引擎造掉落物时当场并进旁边同样的一叠：Server/Helpers/MinedDrops）。
+Server/Helpers/ScriptDrops）；刀拆南瓜、刀收稻穗从前把这一下的掉落物整单删掉，不该删的会跟着没，现在只换该换的（Server/Helpers/MinedDrops）。
 tests/test_mined_drops.py 在假引擎上都挖过，这里看真的引擎。玩家站在平地上，东边第 3 格（脚下那层和上面一格）空着，一次调用里做完，不用等：
     from arrisFarmersDelightScripts.Server.Debug import McdkMinedTest as T
     return T.mcdk_test_mined()
@@ -14,8 +14,9 @@ hand 空手、pickaxe 铁镐、silk 精准采集的铁镐、last 耐久只剩最
 - colony_*：两种蘑菇菌落的 8 个 arris:growth：精准采集照年龄掉蘑菇、不掉菌落自己（放下就是满龄，能一直刷）；满龄的拿两样剪刀都掉一个菌落；
 - pumpkin / panicle：铁刀拆南瓜、收成熟的稻穗，地上先没有 / 先躺着 3 个同样的：原有的 3 个一个不少，另有 4 片南瓜片 / 1 个稻米和 1 根稻草。
 返回：ok（wrong、not_restored、left 都空着）；mined 挖了几次，该是 104；wrong 是不对的 [{what, aux, tool, drops 掉的 [[物品, aux, 个数]], wanted, data 那一份带着的, wanted_data,
-rest 挖完那一格不是空气的话是什么}]；not_restored 没放回去的格子；left 玩家身上没放回去的。另外两项只记：merged 是先躺着的那一叠被并过几次（该是 2，是 0 说明没量到合堆），
-last 是那两次的 [换上去以后读回的耐久, 挖完手上空了没有]（该是 [0, true]，不是的话这次没量到镐坏掉的情形）。
+rest 挖完那一格不是空气的话是什么}]；not_restored 没放回去的格子；left 玩家身上没放回去的。另外两项只记：merged 是先躺着的那一叠被并过几次
+（该是 0：引擎挖方块掉的当场不并，第二十轮实机；不是 0 的话是引擎变了，别的照样该对），last 是那两次的 [换上去以后读回的耐久, 挖完手上空了没有]
+（该是 [0, true]，不是的话这次没量到镐坏掉的情形）。
 爬绳番茄藤另外两步（绳子下一刻才放回来）：精准采集挖没熟的、熟的各一节，当场数掉的；约 1 秒后看绳子放回来没有、还原。藤自己不该掉出来：放下再挖绳子能一直刷。
     return T.mcdk_test_mined_vine()             # ok：没熟的什么都不掉，熟的 1–2 个番茄、偶尔（5%）多一个烂番茄；rows 是 [藤, 掉的]
     return T.mcdk_test_mined_vine_collect()     # ok：两格都是绳子（ropes）；not_restored 该是空的

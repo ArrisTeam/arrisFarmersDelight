@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
-"""dropkit - 假引擎里的掉落物照引擎当场合堆；玩家挖掉一块方块那一串事件和掉落（不是测试本身，跑器只收 test_*.py；合堆照下界乐事的 tests/nddrops.py）
+"""dropkit - 假引擎里的掉落物一律当场合堆；玩家挖掉一块方块那一串事件和掉落（不是测试本身，跑器只收 test_*.py；合堆照下界乐事的 tests/nddrops.py）
 
-合堆：引擎造掉落物（方块、生物掉的，脚本 CreateEngineItemEntity 造的）之前，先找这一点各轴半格以内的掉落物：名字、aux、附带的数据一样、加起来不超过
-一叠的，就把个数加到它上面、不造新的，返回的是它的 ID（Strata 反编译 Spawner::spawnItem 188D75710；2026-12-19 第十九轮实机：先后造两块木板是同一个 ID、
+合堆：造掉落物（方块、生物掉的，脚本 CreateEngineItemEntity 造的）之前，先找这一点各轴半格以内的掉落物：名字、aux、附带的数据一样、加起来不超过
+一叠的，就把个数加到它上面、不造新的，返回的是它的 ID（Strata 反编译 Spawner::spawnItem 188D75710；2026-12-19 第十九轮实机，脚本造的：先后造两块木板是同一个 ID、
 数量 2，aux 1 和 aux 0 的楼梯并不到一起，一叠 1 个的厨锅并不到一起）。fakeengine 造掉落物都经 merge。
+引擎挖方块掉的实机当场不并（第二十轮：地上先躺着同样的 3 个，挖 60 次都是两堆分开），这里照样并：那样更难分清哪几个是刚掉的，换掉落的代码并了、没并都得对；
+没并的那一种由游戏内自检看。
 挖：extend(world, dispatch) 给 fakeengine 的假世界加上 world.mine(玩家, 坐标)，CreateBlockInfo(玩家).PlayerDestroyBlock 也走它。先后照引擎：
 ServerPlayerTryDestroyBlockEvent（取消了就不挖）-> 方块没了、BlockRemoveServerEvent（脚本这时掉的、方块格子里的东西也是这时掉）-> 引擎替这一格掉的：创造模式、
 spawnResources 置成 False 都不掉，精准采集掉方块自己一个、带着它的 aux、不查战利品表，不然照战利品表 -> DestroyBlockEvent，这一下里造过的掉落物全在 dropEntityIds 里

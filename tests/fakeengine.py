@@ -6,7 +6,7 @@ Helpers 里别的模块（Fx、Items、Player、Placement）也只依赖它。�
 就能在没有引擎的开发机上用事件参数字典驱动它们，检查：条件判断、取消标志、消耗物品、生成的掉落物、记下的音效。
 
 假引擎只记录调用、按测试预设返回，不模拟游戏规则；没有预设的接口一律报 AttributeError，免得悄悄放过拼错的 API 名。
-只有掉落物照引擎当场合堆（tests/dropkit.py）：造在同样的一叠旁边就并进去、返回那一叠的 ID；spawned 照旧每造一次记一条，itemEntities 是地上真有的那几叠。
+只有掉落物当场合堆（tests/dropkit.py）：造在同样的一叠旁边就并进去、返回那一叠的 ID（脚本造的引擎就是这样）；spawned 照旧每造一次记一条，itemEntities 是地上真有的那几叠。
 用法：
     world = fakeengine.install()
     Livestock = fdtest.load("Server.Livestock")      # 之后才能导入 Server 里的玩法模块

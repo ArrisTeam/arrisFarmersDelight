@@ -55,7 +55,7 @@ class ScriptDrops(object):
         if not made or not (silk or SilkTouch(playerId, args["dimensionId"])):
             return
         mine, count = made
-        merged = (_item(mine).get("count") or 0) > count        # 一叠能放几个的方块：引擎那一份并进了脚本那一叠，从它里面拿走一个
+        merged = (_item(mine).get("count") or 0) > count        # 引擎那一份并进了脚本那一叠（实机当场不并，并了也对）：从它里面拿走一个
         others = [entityId for entityId in args.get("dropEntityIds") or ()
                   if (merged or entityId != mine) and not _carries(entityId, args["fullName"], playerId)]
         ReplaceDrops(dict(args, dropEntityIds=others), [], self.what)

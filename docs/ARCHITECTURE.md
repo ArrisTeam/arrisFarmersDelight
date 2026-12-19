@@ -1280,18 +1280,18 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 - 刀杀死生物的额外掉落、玩家杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
   表在 `Shared/Data/MobLoot.py`，概率照 JE 的 `random_chance_with_looting`（基础 + 手持物抢夺等级 × 每级加成），着火读 `CreateAttr.IsEntityOnFire`。
   幼年的动物刀杀不多掉（JE 的 `LivingEntity.shouldDropLoot` 是 `!isBaby()`，`Monster` 一系才照掷：小僵尸还会掉洋葱）。同一张表经 `ext.knifeDrops` 给下游问（能力 `knife_drops`）。
-- 玩家挖掉一块以后地上有什么（`Helpers/MinedDrops`，规则 `Shared/Rules/MinedDrops`）。引擎的两件事（2026-12-19 第十九轮实机）：精准采集掉方块自己一个、带着它的 aux，
-  **不查战利品表**，写空表拦不住；造掉落物时当场并进身边半格以内同样的那一叠（同名、同 aux、数据一样、加起来不超过一叠），返回的是那一叠的 ID——
-  `DestroyBlockEvent` 的 `dropEntityIds` 里可能是地上原有的一叠，不能整单删。`ReplaceDrops(args, wanted, what, given)` 把引擎替这一格掉的（`given`，不写就是精准采集掉的方块自己）
-  换成该掉的：一样的留下，多的从那一叠里拿走正好那么多个（基岩版改不了掉落物的数量：整叠拿掉，剩下的连数据放回原处），差的补上；该补的造不出来、
-  地上找不到引擎掉的都照旧，不让东西凭空没了。刀拆南瓜（`KnifeSlicing.OnBrokePumpkin`）、刀收稻穗（`Straw.OnDestroyRipePanicle`）也经它：原来把 `dropEntityIds` 删光，
-  地上先掉的一叠南瓜 / 稻穗跟着没了。
+- 玩家挖掉一块以后地上有什么（`Helpers/MinedDrops`，规则 `Shared/Rules/MinedDrops`）。引擎的两件事（2026-12-19 第十九、二十轮实机）：精准采集掉方块自己一个、带着它的 aux，
+  **不查战利品表**，写空表拦不住；**脚本**造的掉落物当场并进身边半格以内同样的那一叠（同名、同 aux、数据一样、加起来不超过一叠），返回的是那一叠的 ID，
+  引擎挖方块掉的当场不并（地上先躺着同样的 3 个，挖 60 次都是两堆分开）。`DestroyBlockEvent` 的 `dropEntityIds` 里还有邻格跟着碎掉的，也可能有脚本刚并进去的、
+  地上原有的一叠，不能整单删。`ReplaceDrops(args, wanted, what, given)` 把引擎替这一格掉的（`given`，不写就是精准采集掉的方块自己）换成该掉的：一样的留下，多的从那一叠里
+  拿走正好那么多个（基岩版改不了掉落物的数量：整叠拿掉，剩下的连数据放回原处），差的补上；该补的造不出来、地上找不到引擎掉的都照旧，不让东西凭空没了。引擎掉的
+  并进了哪一叠、没并都算得对。刀拆南瓜（`KnifeSlicing.OnBrokePumpkin`）、刀收稻穗（`Straw.OnDestroyRipePanicle`）也经它，不再把 `dropEntityIds` 删光。
 - 战利品表是空的、东西由脚本在 `BlockRemoveServerEvent` 里掉的方块（厨锅、煎锅）：精准采集时引擎在脚本后面再掉一份，一口锅挖出两口，煎锅挖出一件煎锅加一个方块物品
   （2026-12-19 实机）。`Helpers/ScriptDrops` 管这件事，**新写这样的方块三处都要调**：`ServerPlayerTryDestroyBlockEvent` 里 `aim` 记下是不是拿着精准采集（最后一下把工具挖坏了的话，
   `DestroyBlockEvent` 时手上已经空了），脚本掉出来时 `made` 记下那一份的 ID，`DestroyBlockEvent` 里 `settle` 把引擎那一份拿走；带着菜的、改过名的同名物品
   （锅里放着的一口锅）不是它。脚本那一份没造出来就留着引擎的。`ServerPlayerTryDestroyBlockEvent` 的 `spawnResources` 没有用：置成 False 时精准采集掉不掉、
-  容器里的东西还掉不掉没量过。爆炸、活塞、水冲、命令拆的不来 `DestroyBlockEvent`，没有第二份。`tests/test_mined_drops.py` 在假引擎上（掉落物照引擎当场合堆，
-  `tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。游戏内自检 `Server/Debug/McdkMinedTest.mcdk_test_mined()` 一次调用挖 104 次：厨锅（空的、带着菜、改过名、
+  容器里的东西还掉不掉没量过。爆炸、活塞、水冲、命令拆的不来 `DestroyBlockEvent`，没有第二份。`tests/test_mined_drops.py` 在假引擎上（掉落物一律当场合堆，
+  引擎掉的也并，比实机难：`tests/dropkit.py`）四个朝向、空手 / 镐 / 精准采集各挖一遍。游戏内自检 `Server/Debug/McdkMinedTest.mcdk_test_mined()` 一次调用挖 104 次：厨锅（空的、带着菜、改过名、
   格子里有东西）、煎锅（新的、附魔磨损改过名的、煎着东西的）、派、每个年龄的蘑菇菌落，地上先躺着南瓜 / 稻穗时拿刀拆；同一个测试文件先离线把它跑一遍。
   搭场景、换工具、挖、数、还原在 `Server/Debug/MinedScene`，再有"挖掉以后掉什么"的方块往 `McdkMinedTest` 的用例里加。
 - 精准采集挖爬绳番茄藤（`Crops.OnVineMined`）：藤没了绳子会放回原地（JE `HangingTomatoBlock`，`OnVineRemoved`），引擎再掉一节藤自己的话，放下再挖，绳子能一直刷。
@@ -2579,9 +2579,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   另外 `SetBlockNew` 往本来就是空气的格子写空气返回 False，不是没写上：要知道放没放回，读回来看。
   每个收场放回方块的自检，返回里都有 `not_restored`（读回来对不上的格子 `[坐标, 要的方块名, 读到的方块名]`，不影响 ok；start 没摆全、当场收回的那次也有；
   定时器里收场的先记在自己的 run 里、collect 再交）；`tests/test_selftest_restore.py` 也扫这一条：放回方块的调用不许单独成一句、把结果扔掉。
-- 精准采集挖掉的方块掉它自己（带着 aux），不查战利品表：空表、按阶段掉别的东西的表都拦不住；引擎造掉落物时当场并进身边半格以内同样的那一叠、返回那一叠的 ID，
-  所以 `dropEntityIds` 里可能是玩家先前掉在那儿的一叠，整单删会把它一起删了。换掉落经 `Helpers/MinedDrops.ReplaceDrops`，空表加脚本掉的经 `Helpers/ScriptDrops`，
-  照自己战利品表掉的由 `Server/MinedBlocks` 照生成的表换（见「战利品、刀与喂养」，2026-12-19 实机）。
+- 精准采集挖掉的方块掉它自己（带着 aux），不查战利品表：空表、按阶段掉别的东西的表都拦不住；`DestroyBlockEvent` 的 `dropEntityIds` 里还有邻格跟着
+  碎掉的，也可能有玩家先前掉在那儿的一叠（脚本造的掉落物当场并进身边半格以内同样的那一叠、返回那一叠的 ID；引擎挖方块掉的当场不并），整单删会把它们一起删了。
+  换掉落经 `Helpers/MinedDrops.ReplaceDrops`，空表加脚本掉的经 `Helpers/ScriptDrops`，照自己战利品表掉的由 `Server/MinedBlocks` 照生成的表换（见「战利品、刀与喂养」，2026-12-19 实机）。
 - 随机刻：自定义方块（`netease:random_tick`）和原版方块一样，一格每刻轮到约 **2.35 / 4096** 次（规则值 `randomtickspeed` 1 时；JE 的缺省 3 是 3 / 4096）。
   实机（2026-12-07，3.10.0.467018）：256 株成熟洋葱数 `BlockRandomTickServerEvent`、64 株原版仙人掌读 age 数长了几次，两样一样多：白天 2.23、夜里 2.42、
   五层不同高度 2.19–2.37、规则值改成 3 时 7.47 ÷ 3 = 2.49；和高度无关，和规则值成正比。`GrowthRates.TICK_RATIO` = 3 / 2.35 照它换算（见「作物生长与耕地」）。
