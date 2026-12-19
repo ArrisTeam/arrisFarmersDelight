@@ -9,6 +9,9 @@
 - 侧面只朝透明的（或者图外的）邻居出，贴那一排像素自己的颜色，同一行、同一列连着的合成一条；
 - 每一片是一个没有厚度的立方体，只贴一面：alpha_test 不剔背面，两面都贴会叠在一起闪；
 - 厚 1 像素，原来那张面在正中。DISPLAY 的数是照那张面反解出来的（tests/test_held_icons.py），不用跟着改。
+背包图标引擎另有一步：gui 槽的 fit_to_frame（不写是开的）取这件图标全部顶点在屏幕上的外框，面积是零的侧面也算，等比缩放到放得进这一格、再居中。几何只盖不透明的像素，
+四边有空的图就被放大到撑满一格（2026-12-20 第二十一轮实机：椰子 40 × 40 变成 63 × 63），所以写 false，图里一个像素就是一格的 1/16。3.9、3.10 的引擎都反汇编读过
+（图标函数是 JSONUI_ITEM_RENDERER_ENGINE §6.2 的 18AA8DCB0）。几何文件的版本别升到 1.21.130：从那一版起 false 只管不放大，顶满 16 像素的图照样缩到 63/64。
 坐标和 UV 照 BLOCK_GEOMETRY_ENGINE §3.6：文件的 +x 朝西，图的第 c 列在 x = 7 - c 到 8 - c；朝上、朝下的面 u 从 x 小的一头算起，所以倒着写（uv_size 取负）。
 引擎把每一面的 UV 往里收 1/32 像素（§4.3），侧面只有一个像素宽，也采不到旁边的像素。
 
@@ -33,13 +36,13 @@ RP = os.path.join(ROOT, "rp")
 OUT = os.path.join(RP, "models", "blocks", "farmersdelight_flat_items.geo.json")
 BLOCKS = ("arris:brown_mushroom_colony", "arris:red_mushroom_colony")
 
-FORMAT = "1.21.0"                   # item_display_transforms 从 1.21.0 起才认
+FORMAT = "1.21.0"                   # item_display_transforms 从 1.21.0 起才认；别升到 1.21.130，见上面 fit_to_frame
 SIZE = 16                           # 图和几何都是 16 × 16；引擎的厚度 = 图宽 / 16，正好 1 像素
 SOLID_ABOVE = 1
 # 背包里正对着、占满一格，掉在地上一半大（JE item/generated 的 gui、ground）。手里、展示框的数是照引擎画普通平面物品（苹果）那条矩阵链反解出来的，和苹果重合；
 # 不写的槽引擎用给立体方块的缺省值，会拿歪；展示框要转 180°，不然露出来的是背面、左右反着
 DISPLAY = {
-    "gui": {"rotation": [0, 0, 0], "scale": [1, 1, 1]},
+    "gui": {"rotation": [0, 0, 0], "scale": [1, 1, 1], "fit_to_frame": False},
     "thirdperson_righthand": {"rotation": [15.5, -11.35, 14.96], "translation": [-2.19, 3.12, 2.56], "scale": [0.5625, 0.5625, 0.5625]},
     "thirdperson_lefthand": {"rotation": [15.5, 11.35, -14.96], "translation": [0.19, 3.12, 2.56], "scale": [0.5625, 0.5625, 0.5625]},
     "firstperson_righthand": {"rotation": [0, -85, 25], "translation": [-1.02, 3.94, 2.76], "scale": [0.6, 0.6, 0.6]},
