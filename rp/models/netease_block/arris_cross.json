@@ -6,13 +6,13 @@
                 "cubes": [
                     {
                         "origin": [
-                            -16,
-                            -1,
+                            -18.1823,
+                            0,
                             8
                         ],
                         "pivot": [
                             -8,
-                            7,
+                            8,
                             8
                         ],
                         "rotation": [
@@ -21,19 +21,19 @@
                             0
                         ],
                         "size": [
-                            16,
+                            20.3647,
                             16,
                             0
                         ],
                         "uv": {
-                            "north": {
+                            "south": {
                                 "texture": 0,
                                 "uv": [
-                                    16,
+                                    0,
                                     0
                                 ],
                                 "uv_size": [
-                                    -16,
+                                    16,
                                     16
                                 ]
                             }
@@ -42,12 +42,12 @@
                     {
                         "origin": [
                             -8,
-                            -1,
-                            0
+                            0,
+                            -2.1823
                         ],
                         "pivot": [
                             -8,
-                            7,
+                            8,
                             8
                         ],
                         "rotation": [
@@ -58,17 +58,17 @@
                         "size": [
                             0,
                             16,
-                            16
+                            20.3647
                         ],
                         "uv": {
                             "east": {
                                 "texture": 0,
                                 "uv": [
-                                    16,
+                                    0,
                                     0
                                 ],
                                 "uv_size": [
-                                    -16,
+                                    16,
                                     16
                                 ]
                             }
@@ -78,7 +78,7 @@
                 "name": "bone",
                 "pivot": [
                     -8,
-                    -1,
+                    0,
                     8
                 ],
                 "rotation": [
@@ -89,7 +89,7 @@
             }
         ],
         "description": {
-            "identifier": "arris:rice_crop",
+            "identifier": "arris:cross",
             "textures_descriptions": [
                 {
                     "length": 16,

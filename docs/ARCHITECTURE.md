@@ -2486,6 +2486,10 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `alpha_test` 也是：没有厚度的面片只贴一面，另一面不写，或者写 `"uv_size": [0, 0]`（引擎不出这个面）。照 JE 两面都贴，左右不对称的图就是重影；开着 `use_ao` 时
   朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物都只贴了一面；闪耀沙拉的菜叶、沃土上的瓜藤两面都贴，但两张图正好重合、两面一样亮
   （沙拉发光，引擎不走 `use_ao`；瓜藤关着），看不出来。
+- 十字形植物的两片面照 JE 写长：JE 的 14.4 像素带 `rescale`，转 45° 后实际是 20.3647 像素（-2.1823 到 18.1823），原版的花也是这么宽；写成 16 像素就窄两成。长在耕地上的
+  （`arris:web_preset` = JE 的 `template_crop_cross`，`arris:crop_with_rope` = `template_crop_with_rope`）从 -1 到 15，JE 用原版 `block/cross` 的（稻子、沃土上的火把花是
+  `arris:cross`，沙生灌木、野生作物各有一个模型）从 0 到 16。洋葱和沃土上的小麦、胡萝卜、马铃薯、甜菜根是井字形（JE 的 `block/crop`，这边 `arris:crop`），四片 16 像素，别改长。
+  `tests/test_cross_plants.py` 逐片和 JE 比四个角。
 - 旧写法 `minecraft:block_light_emission` 是 0~1 的小数，引擎 ×15 取整：写 0.8 / 0.6 / 0.4 / 0.2 这种乘 15 正好落在整数上的值，别靠取整的方向碰运气。
 - 方块的爆炸抗性在 JSON 里写 **JE 的数 × 5**：旧写法 `minecraft:explosion_resistance {"value": n}`、1.19.20 起的 `minecraft:destructible_by_explosion {"explosion_resistance": n}`
   都是这个刻度，引擎运行时存的是 n × 0.2（Strata 知识库的反编译读法）；硬度（`destroy_time` / `seconds_to_destroy`）照 JE 的数写，不乘（空手挖炉灶 10 秒，和 JE 一样）。
