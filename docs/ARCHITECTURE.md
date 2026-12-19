@@ -2645,6 +2645,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   要改就同一次调用里先把格子读出来、清空、改、原样放回（`Server/CabinetStates.apply`）；引擎照样给原版箱子的 `facing_direction`，但不按它转新格式的模型、
   permutation 的条件里也读不到它（`query.block_state is making use of non-registered block state`）；放置特性 `minecraft:placement_direction` 对它不起作用
   （放下来都是缺省值）。旧格式（1.10）的 block_chest 加的自定义状态引擎不注册（只有 `facing_direction` 的 6 个排列，`SetBlockStates` 返回 True、什么都不变）。
+  脚本 `SetBlockNew` 的 aux 只收自己的方块态那几位（橱柜 0～7），带着 `facing_direction` 的（8 往上；玩家手放的是 16 往上）摆不上，返回 False、那一格还是空气；
+  不带的摆得上，引擎日志里每摆一个有两行 `Invalid CardinalDirection 255`（2026-12-19 第二十轮实机，橡木、棕榈木橱柜）。
   详见「篮子、绳子、安全网、炉灶」的橱柜两条。
 - 方块被活塞推、被流水冲（官方文档 + 实机）：不写组件的自定义方块被活塞推着走、流水冲不掉也不进它的液体层（2026-12-07 实机）。`netease:redstone_property` 的 `value`
   只认 `break_on_push`（被推就碎、照战利品表掉东西，闪亮沙拉和短垫 2026-12-07 实机碎了并掉出自己）；`netease:water_destory`（官方的拼写）写 `true`："无法摆放在水源和流水方块中，

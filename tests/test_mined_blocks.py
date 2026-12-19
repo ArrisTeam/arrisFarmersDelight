@@ -200,15 +200,16 @@ def testTheInGameSelfTestRunsCleanHere():
 
 
 def testTheInGameSelfTestSeesTheOldWay():
-    """精准采集还掉方块自己：除了 aux 0 的两种捆、榻榻米（掉的就是它自己），全报出来。"""
+    """精准采集还掉方块自己：除了 aux 0 的橱柜、两种捆、榻榻米（掉的就是它自己），全报出来。"""
     real = MinedBlocks.ReplaceDrops, Straw.ReplaceDrops
     MinedBlocks.ReplaceDrops = Straw.ReplaceDrops = lambda *args: None
     try:
         report = _selfTest()
     finally:
         MinedBlocks.ReplaceDrops, Straw.ReplaceDrops = real
-    silk = sorted((row["block"], row["aux"] % 16) for row in report["wrong"] if row["tool"] == "silk")
-    right = ("arris:rice_bale", "arris:straw_bale", "arris:tatami")
+    silk = sorted((row["block"], row["aux"]) for row in report["wrong"] if row["tool"] == "silk")
+    right = [name for name, wanted in Cases.CASES.items() if wanted == {name: (1, 1)}]
+    assert len(right) == 14, right
     assert report["ok"] is False and silk == sorted([(name, 0) for name in Cases.CASES if name not in right] + [(name, 1) for name in Cases.TURNED]), silk
 
 
