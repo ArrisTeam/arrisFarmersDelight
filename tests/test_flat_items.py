@@ -3,7 +3,8 @@
 """画成平图的方块物品（minecraft:item_visual 指的平图几何，tools/gen_flat_items.py 写）：贴图挤成 1 像素厚，和引擎画普通平面物品的网格一样。
 
 - 几何文件是最新的，每件各用各的一份；背包里正对着，材质关掉按面变暗（引擎画图标时南北面只有 0.5 亮，2026-12-19 实机）；
-- 背包图标和 JE 一样大：图里一个像素是一格的 1/16，引擎那步"缩放到撑满一格"关掉了（_icon 照引擎的算法算，开着时的大小和实机截图逐格比过）；
+- 背包图标和 JE 一样大、在同一个地方：两个零尺寸的小方块把外框撑成引擎要缩放到的那一块，"缩放到撑满、居中"这一步就不动它。格子边长算 11、16、25 三档；
+  算法在 tests/iconbox.py，拿实机量过的数核对；
 - 正面、背面合起来正好盖住贴图里不透明的像素，图是正的，两面对得上；
 - 侧面：不透明的像素朝透明邻居（或者图外）的那一边都有，别处没有，贴的是它自己那一排的颜色；连着的合成一条，条数是另外拿 Pillow 数的（COUNTS）。
 每个面四个顶点配 UV 的哪个角照 Strata 引擎研究 BLOCK_GEOMETRY_ENGINE §3.6（CORNERS）。怎么摆在 tests/test_held_icons.py。
@@ -11,18 +12,22 @@
 from __future__ import print_function
 
 import importlib
+import io
 import os
 import sys
 
 import fdtest as kit
+import iconbox as IconBox
 
 sys.path.insert(0, os.path.join(kit.ROOT, "tools"))
 Gen = importlib.import_module("gen_flat_items")
 
 # 方块 -> (不透明的像素, 朝上、朝下、朝左、朝右的侧面各几条)
 COUNTS = {"arris:brown_mushroom_colony": (115, 17, 10, 12, 15), "arris:red_mushroom_colony": (138, 19, 11, 15, 15)}
-# 方块 -> 一格 64 像素的背包里，不关 fit_to_frame 时引擎把它画成多大（宽, 高）：2026-12-20 第二十一轮实机，七件都和截图对上
+# 实机量过的两种错，核对 iconbox 的算法。不撑外框：一格 64 像素里引擎把它画成多大（宽, 高），2026-12-20 第二十一轮，七件都和截图对上；
+# 写 fit_to_frame: false：格子边长 -> 横向偏几个单位，第二十四轮，竖向不偏
 FITTED = {"arris:brown_mushroom_colony": (59, 63), "arris:red_mushroom_colony": (63, 63)}
+SHIFTED = {11.3: 2.6, 16: 0, 25: -4.4}
 # 每个面四个顶点取哪一头（x, y, z；0 小 1 大；文件的 +x 朝西），次序配 UV 的 (u, v)、(u, v+h)、(u+w, v+h)、(u+w, v)
 CORNERS = {"down": ((0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)), "up": ((0, 1, 1), (0, 1, 0), (1, 1, 0), (1, 1, 1)),
            "north": ((0, 1, 0), (0, 0, 0), (1, 0, 0), (1, 1, 0)), "south": ((1, 1, 1), (1, 0, 1), (0, 0, 1), (0, 1, 1)),
@@ -58,19 +63,6 @@ def _pixels(face, corners):
     return [(column, y) for y in range(top, bottom)]
 
 
-def _icon(body, fit):
-    """背包图标占一格（64 像素）里的哪一块：(左, 上, 宽, 高)。引擎先照 gui 槽摆，正对着时一格正好 16 个单位；fit_to_frame 开着时再取全部顶点的外框
-    （面积是零的侧面也有顶点，也算），等比缩放到放得进 (1/4, 1/4) 到 (16, 16)、居中。"""
-    points = [corner[:2] for cube in body["bones"][0]["cubes"] for corner in _corners(cube)[1]]
-    (left, right), (top, bottom) = [(min(values), max(values)) for values in zip(*points)]
-    wide, high = right - left, bottom - top
-    if fit:
-        scale = min(15.75 / wide, 15.75 / high)
-        wide, high = wide * scale, high * scale
-        left, top = 8.125 - wide / 2, 8.125 - high / 2
-    return tuple(int(round(value * 4)) for value in (left, top, wide, high))
-
-
 def _bodies():
     """{几何名: 几何}：生成的那个文件里的。"""
     document = Gen.readJson(Gen.OUT)
@@ -89,7 +81,7 @@ def testTheFileIsCurrentAndEveryItemHasItsOwnGeometry():
             shape = shape["identifier"] if isinstance(shape, dict) else shape
             if shape in bodies:
                 used.append((shape, block["description"]["identifier"]))
-                assert bodies[shape]["item_display_transforms"]["gui"] == {"rotation": [0, 0, 0], "scale": [1, 1, 1], "fit_to_frame": False}, (shape, "正对着、原大小")
+                assert bodies[shape]["item_display_transforms"]["gui"] == {"rotation": [0, 0, 0], "scale": [1, 1, 1]}, (shape, "正对着、原大小")
                 looks = dict((key, value) for key, value in visual["material_instances"]["*"].items() if key != "texture")
                 assert looks == {"render_method": "alpha_test", "ambient_occlusion": False, "face_dimming": False}, (shape, looks)
     assert sorted(used) == sorted((shape, name) for name, (shape, _png) in Gen.visuals().items()), used
@@ -102,8 +94,7 @@ def testTheMeshIsThePictureExtruded():
         rows = Gen.solidPixels(png)
         solid = set((x, y) for y in range(16) for x in range(16) if rows[y][x])
         covered, pieces = dict((face, []) for face in CORNERS), dict((face, 0) for face in CORNERS)
-        (bone,) = bodies[shape]["bones"]
-        for cube in bone["cubes"]:
+        for cube in bodies[shape]["bones"][0]["cubes"]:
             face, corners = _corners(cube)
             covered[face] += _pixels(face, corners)
             pieces[face] += 1
@@ -121,15 +112,48 @@ def testTheMeshIsThePictureExtruded():
         assert tuple(counted) == COUNTS[name], (name, counted)
 
 
-def testTheInventoryIconIsAsBigAsJavas():
+def _java(png, side):
+    """JE 的图标就是这张图原样贴在格子里：不透明的像素占哪一块。"""
+    rows = Gen.solidPixels(png)
+    xs, ys = zip(*[(x, y) for y in range(16) for x in range(16) if rows[y][x]])
+    return [value * side / 16 for value in (min(xs), min(ys), max(xs) + 1, max(ys) + 1)]
+
+
+def testTheInventoryIconIsWhereJavaDrawsIt():
     bodies = _bodies()
     for name, (shape, png) in sorted(Gen.visuals().items()):
-        rows = Gen.solidPixels(png)
-        xs, ys = [x for y in range(16) for x in range(16) if rows[y][x]], [y for y in range(16) for x in range(16) if rows[y][x]]
-        java = (min(xs) * 4, min(ys) * 4, (max(xs) + 1 - min(xs)) * 4, (max(ys) + 1 - min(ys)) * 4)
-        fit = bodies[shape]["item_display_transforms"]["gui"].get("fit_to_frame", True)
-        assert _icon(bodies[shape], fit) == java, (name, _icon(bodies[shape], fit), java, "JE 的图标就是这张图原样贴在格子里")
-        assert _icon(bodies[shape], True)[2:] == FITTED[name], (name, _icon(bodies[shape], True), "不关的话引擎放大成这么大，算法和实机对不上了")
+        for side in IconBox.SIDES:
+            icon, java = IconBox.icon(bodies[shape], side), _java(png, side)
+            assert IconBox.apart(icon, java) < IconBox.MARGIN + 1e-9, (name, side, icon, java)
+            if side == 16 and min(java) > IconBox.MARGIN:
+                assert IconBox.apart(icon, java) < 1e-9, (name, icon, java, "没碰到最左一列、最上一行的，原版背包里一个像素不差")
+
+
+def testTheFrameIsTwoPointsThatDrawNothing():
+    """撑外框的两个小方块没有大小，从哪边看都没有东西；写着一面 uv，不写引擎就不出顶点，白放。"""
+    for body in _bodies().values():
+        _icon, frame = body["bones"]
+        assert [(cube["size"], len(cube["uv"])) for cube in frame["cubes"]] == [([0, 0, 0], 1)] * 2, frame
+        assert IconBox.vertices(dict(body, bones=[frame]))[0] == []
+
+
+def testTheArithmeticIsTheEngines():
+    bodies = _bodies()
+    for name, (shape, png) in sorted(Gen.visuals().items()):
+        bare = dict(bodies[shape], bones=bodies[shape]["bones"][:1])
+        left, top, right, bottom = IconBox.icon(bare, 16)
+        assert (round((right - left) * 4), round((bottom - top) * 4)) == FITTED[name], (name, left, top, right, bottom)
+        bare["item_display_transforms"] = {"gui": {"rotation": [0, 0, 0], "scale": [1, 1, 1], "fit_to_frame": False}}
+        for side, shift in SHIFTED.items():
+            off = [ours - java for ours, java in zip(IconBox.icon(bare, side), _java(png, side))]
+            assert abs(off[0] - shift) < 0.3 and abs(off[0] - off[2]) < 1e-6 and max(abs(off[1]), abs(off[3])) < 1e-6, (name, side, off)
+
+
+def testNobodyTurnsTheFittingOff():
+    for folder, _folders, files in os.walk(os.path.join(Gen.RP, "models")):
+        for name in files:
+            with io.open(os.path.join(folder, name), encoding="utf-8") as handle:
+                assert "fit_to_frame" not in handle.read(), (name, "写成 false 图标会横向偏，见 tools/gen_flat_items.py")
 
 
 def testTheReaderSeesWhatPillowSees():

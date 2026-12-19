@@ -52,11 +52,11 @@ def _geometry(identifier):
 
 
 def _cubes(identifier):
-    """图标几何里的立方体，每个是 {面: [(JE 方块坐标里的位置, UV)]}。"""
+    """图标几何里的立方体，每个是 {面: [(JE 方块坐标里的位置, UV)]}。撑图标外框的零尺寸小方块画不出东西，不算（tests/test_flat_items.py）。"""
     _version, body = _geometry(identifier)
-    (bone,) = body["bones"]
-    assert "rotation" not in bone and not any("rotation" in cube for cube in bone["cubes"])
-    return [_faces(cube) for cube in bone["cubes"]]
+    cubes = [cube for bone in body["bones"] for cube in bone["cubes"] if any(cube["size"])]
+    assert not any("rotation" in part for part in body["bones"] + cubes)
+    return [_faces(cube) for cube in cubes]
 
 
 def _faces(cube):
