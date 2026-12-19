@@ -612,7 +612,7 @@ JE 里"用掉以后剩下什么"是物品自己的属性（`Item.getCraftingRema
   想让你的东西在站点上也还容器，用 `registerRemainder` 登记就行；**别再往前置包的 `addRemainder` 上挂你自己的补还**，会和农夫乐事的重复。
   原版的、农夫乐事的带容器原料（奶桶、蜂蜜瓶、奶瓶、熟米饭、番茄酱……）本来就在表里，不用登。有序配方照旧交给 `result` 数组：站点照它给，
   农夫乐事不另还（没写 `result` 数组的有序配方站点上和原版工作台上一样不还）。做完原样留下原料的（JE 面团配方留水桶）只有农夫乐事自己的配方认，
-  你的无序配方里的水桶在站点上按表还空桶。1.0.5 以后的版本才这样（[API-CHANGELOG.md](API-CHANGELOG.md) 未发版那一条）；没有能力名，
+  你的无序配方里的水桶在站点上按表还空桶。1.0.6 起才这样（[API-CHANGELOG.md](API-CHANGELOG.md) 的 hostVersion 1.0.6 那一条）；没有能力名，
   要依赖它就比 `hostVersion`（比 `(1, 0, 5)` 新）。
 - **厨锅配方的缺省容器**：登记厨锅配方没写 `container` 时，成品在这张表里就要那件当容器（JE 的 `CookingPotBlockEntity.getContainer`）。
   这一条是登记配方那一刻算的：**先登记剩余物，再登记配方**（或者在配方里写明 `container`）。
