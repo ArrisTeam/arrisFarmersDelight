@@ -17,6 +17,7 @@ Dashes = fdtest.load("Shared.Rules.HandsOn.BoardDashes")
 Scene = fdtest.load("Shared.Rules.HandsOn.BoardScene")
 Cutting = fdtest.load("Shared.Rules.HandsOn.Cutting")
 ItemPose = fdtest.load("Shared.Rules.ItemPose")
+Station = fdtest.load("Shared.Rules.BoardStation")
 
 KNIFE = "arris:iron_knife"
 
@@ -319,6 +320,42 @@ def testTheStationAndTheBlockItemsPutEverythingAtTheSamePlaceAndSize():
         assert len(station) == len(outside) and station, (items, station, outside)
         for here, there in zip(station, outside):
             assert all(abs(a - b) < 0.004 for a, b in zip(here, there)), (items, here, there)
+
+
+def _worldPose(view, prop):
+    """站点里一个平躺的道具，换成世界里的：(中心，离方块西北下角几格), 姿态矩阵的三列（贴图的右、上、法线在世界里朝哪）。"""
+    x, y, z = prop.center
+    here = view.toWorld(x, y, z)
+    center = tuple(a - b for a, b in zip(here, C.STATION_POS))
+    columns = []
+    for column in range(3):
+        there = view.toWorld(x + 16.0 * prop.matrix[0][column], y + 16.0 * prop.matrix[1][column], z + 16.0 * prop.matrix[2][column])
+        columns.append(tuple(a - b for a, b in zip(there, here)))
+    return center, columns
+
+
+def testClosingTheStationLeavesWhatLiesOnTheBoardJustAsItWas():
+    """关站以后本端自己画的那一份和站点里一模一样（位置、朝向、大小），板朝哪、从哪一侧开的站都一样：HoD 关了站场景还在画，停在开站的人那一侧。
+    从板的正面开站的，没人告诉过它哪一侧时（别的客户端、刚进服）也一样。"""
+    cases = [({"0": C.item("minecraft:poppy", 5)}, C.item("minecraft:poppy", 5), []), ({"0": C.item("arris:cabbage", 5)}, C.item("arris:cabbage", 5), []),
+             ({"0": C.item("arris:roast_chicken_block_stage0")}, C.item("arris:roast_chicken_block_stage0"), []),
+             ({"L0": C.item("minecraft:bowl"), "L1": C.item("minecraft:crimson_fungus"), "L2": C.item("arris:tomato")}, None,
+              [C.item("minecraft:bowl"), C.item("minecraft:crimson_fungus"), C.item("arris:tomato")])]
+    for aux, front in ((2, 0), (3, 90), (0, 180), (1, 270)):
+        for yaw in (0, 90, 180, 270):
+            for items, board, layers in cases:
+                behavior, view = _open(board, layers=layers, aux=aux, yaw=yaw)
+                _frames(behavior, 3)
+                station = sorted((_worldPose(view, prop) + (prop.scale,) for prop in view.props.live()), key=lambda row: row[0][1])
+                sides = [dict(items, **{Station.SIDE: yaw})] + ([items] if yaw == front else [])
+                for shown in sides:
+                    outside = sorted(C.BlockItems._layoutOf("board", shown, C.STATION_POS), key=lambda placement: placement.center[1])
+                    assert len(station) == len(outside) and station, (aux, yaw, items)
+                    for (center, columns, scale), there in zip(station, outside):
+                        matrix = ItemPose.flatMatrix(there.direction[0], there.direction[1])
+                        assert there.flat and abs(scale - there.scale) < 1e-9 and all(abs(a - b) < 0.004 for a, b in zip(center, there.center)), (aux, yaw, items, center, there)
+                        assert all(abs(columns[c][r] - matrix[r][c]) < 1e-6 for r in range(3) for c in range(3)), (aux, yaw, items, columns, matrix)
+                behavior.onClose()
 
 
 STUCK = ("arris:iron_knife", "minecraft:iron_pickaxe", "minecraft:iron_hoe", "minecraft:iron_axe", "minecraft:iron_shovel", "minecraft:shears", "minecraft:trident")

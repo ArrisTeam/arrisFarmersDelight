@@ -651,6 +651,9 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
   不看 `cooking_pot_time`，手放的厨锅料（存档里留着的）不等勺子，存档里留着手放的煎锅 / 炉灶（以前装过前置包）交还给农夫乐事原样煎 / 烤；`HandCooking.addMade` 没联动时不往玩家数据里写
   "做过几份"。四个世界外观广播（`PotLook` 等）本来就默认关着、由步骤打开。砧板 / 煎锅 / 炉灶上东西的世界展示（`Shared/Rules/BlockDisplay` + `Client/BlockItems`）没联动时是 FD 自己的渲染器（`CuttingBoardRenderer` / `SkilletRenderer` / `DefaultStoveRenderer`：位置、高度、大小、错开、朝向、一叠几张逐项对过 Java，
   `tests/test_classic_block_display.py`），联动着但配置里关了砧板站点时一样；只有砧板站点在场（`HandsOnOptions.cuttingBoard()`）时板上的东西才摆成站点里的样子（HoD 的 `BoardScene`），开站、关站不跳。
+  朝哪一侧也照 HoD：它关了站还是自己的场景在画（`cutting_board.json` 的 `idle_visible`；FD 的 `CuttingBoardRenderer` 只剩插着的工具，`StationRenderersMixin`），停在最后一次开站的人
+  那一侧（`ClientStations` 关站只清 `inSession`，`facing` 留着）。这里服务端在开站后的头一刻把这一侧随 `OnBlockItems` 广播（`side`，`BoardLogic.tick`），各客户端记到方块没了为止
+  （`Client/BlockItems.show`）。没人开过的板，HoD 一律朝北（`Orientation.PLAYER` 拿不到人时的缺省），这里照 FD 跟板的朝向。2026-12-20 以前写死朝北：从南边用完一关站，板上的东西倒过来。
   煎锅、炉灶不分模式：站点在场时场景接管、这份展示收起来。
 - **前置包太旧的提醒**（`ClientBoot`）：客户端的模式是 `outdated` 时，本地玩家进了世界（`OnLocalPlayerStopLoading`）在左上角（`CreateTextNotifyClient(levelId).SetLeftCornerNotify`，文字是 `str`）
   提醒"前置模组沉浸式交互前置版本过旧，亲手做菜的站点不会启用，请更新"，隔 8 秒再提醒，共三次。没装前置包（`standalone`）不提醒、不打扰玩家；服务端没有这个提醒（日志里有一行）。

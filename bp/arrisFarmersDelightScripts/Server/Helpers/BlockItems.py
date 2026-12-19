@@ -19,27 +19,30 @@ def _wire(item):
     return {"newItemName": item["newItemName"], "newAuxValue": item.get("newAuxValue", 0) or 0, "count": item["count"]}
 
 
-def Publish(dimensionId, blockPos, kind, items, carved=None):
-    """items：{"槽": 物品或 None}。carved（只有砧板用）：板上那件是不是插着的（True / False；None 不带：客户端照老办法推断）。"""
+def Publish(dimensionId, blockPos, kind, items, carved=None, side=None):
+    """items：{"槽": 物品或 None}。carved、side 只有砧板用：板上那件是不是插着的（True / False；None 不带：客户端照老办法推断）、
+    有人从哪一侧开了站（度；None 不带：客户端沿用上一次的，没有过就跟板的朝向）。"""
     payload = {"dimensionId": dimensionId, "pos": [int(blockPos[0]), int(blockPos[1]), int(blockPos[2])], "kind": kind,
                "items": dict((str(slot), _wire(item)) for slot, item in items.items())}
     if carved is not None:
         payload["carved"] = bool(carved)
+    if side is not None:
+        payload["side"] = int(side)
     if _record["payloads"] is not None:
         _record["payloads"].append(payload)
     Call("*", ENDPOINT, payload)
 
 
-def PublishBoard(dimensionId, blockPos, item, carved=None):
-    Publish(dimensionId, blockPos, KIND_BOARD, {"0": item}, carved if item else None)
+def PublishBoard(dimensionId, blockPos, item, carved=None, side=None):
+    Publish(dimensionId, blockPos, KIND_BOARD, {"0": item}, carved if item else None, side)
 
 
-def PublishBoardDish(dimensionId, blockPos, layers, dish):
+def PublishBoardDish(dimensionId, blockPos, layers, dish, side=None):
     """砧板摆盘：层（底座在前）和做好的那叠；都没有就是清空。"""
     items = {"0": None, DISH_KEY: dish}
     for index, layer in enumerate(layers or []):
         items[layerKey(index)] = layer
-    Publish(dimensionId, blockPos, KIND_BOARD, items)
+    Publish(dimensionId, blockPos, KIND_BOARD, items, None, side)
 
 
 def PublishSkillet(dimensionId, blockPos, item):

@@ -78,6 +78,31 @@ def testAWholeStackIsCarriedToTheBoardAndLiesThereToBeCut():
     assert broadcast["items"]["0"]["count"] == 20, "旁观的人靠这条广播画"
 
 
+def testEveryClientIsToldOnceWhichSideTheCookStandsOn():
+    """HoD 的场景谁都看得见：转向开站的人那一侧，关了站停在那一侧。没在站点里的人靠这条广播（side），开站后的头一刻发一次；后来内容变了的广播不带它。"""
+    def sent():
+        payloads = [c[2][0] for c in fake.calls if c[1] == "OnBlockItems"]
+        del fake.calls[:]
+        return [(payload.get("side"), payload["items"]["0"].get("count")) for payload in payloads]
+    manager, data = K.setup()
+    data["cuttingDict"] = {"newItemName": CABBAGE, "newAuxValue": 0, "count": 3}
+    K.opened(manager)                                      # a 在板的北边
+    sent()
+    manager.tick(0.05)
+    assert sent() == [(0, 3)]
+    manager.tick(0.05)
+    K.opened(manager, "b")                                 # b 在东边：一个站点一个朝向，跟着头一个人
+    manager.tick(0.05)
+    assert sent() == []
+    assert _place(manager, CABBAGE, 2) and sent() == [(None, 5)]
+    for player in ("a", "b"):
+        manager.close(player)
+    sent()
+    K.opened(manager, "b")
+    manager.tick(0.05)
+    assert sent() == [(90, 5)], "换个人从东边开：朝东"
+
+
 def testRightClickPutsOneAndShiftClickFromTheTrayPutsTheWholeSlot():
     manager, data = K.setup()
     K.opened(manager)

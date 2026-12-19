@@ -7,7 +7,7 @@
 （tests/test_classic_block_display.py 把它们的 PoseStack 照抄成 Java 公式逐项对）；砧板站点在场时板上的东西摆成站点里的样子，开站、关站不跳。
 - 砧板：FD：食物平躺在方块正中心，一叠画 1 + ceil(个数 / 最大叠数 * 4) 张、每张抬高 0.03、错开一点、朝向跟着板；方块类立着（缩放 0.8）；插着的工具画在方块正中心、
   贴图平行于板的正面、按类型转角度（镐 / 锄 225 度、三叉戟 135、别的 180，FD 的 renderItemCarved，两种模式同一个）。砧板站点在场（HandsOnOptions.cuttingBoard）时是站点里的
-  摆法（HandsOn/BoardScene）：食物在板底座中间（FD 的板底座 x 1..12，柄在旁边，offset 是从方块中心挪过去的量，随方块朝向由调用方算）、一叠不止一个时底下再垫一张。
+  摆法（HandsOn/BoardScene）：食物在板底座中间（FD 的板底座 x 1..12，柄在旁边，offset 是从方块中心挪过去的量，随方块朝向由调用方算）、一叠不止一个时底下再垫一张；朝最后一次开站的人那一侧（side），没人开过的跟板的朝向。
 - 煎锅：FD：一叠画 1 + ceil(个数 / 最大叠数 * 4) 张，每张抬高 0.03、错开一点（一张也错开）、朝向跟着锅。装了前置包又开着煎锅站点时场景接管锅里的东西
   （Client/BlockItems.hide），这一份只有没装、站点关了、场景还没画出来时看得到（和炉灶同一个做法）。
 - 炉灶：FD：六个烤位（3 x 2，位置就是 FD 的 getStoveItemOffset，也是 HoD 炉灶场景里的位置），每格一件 6 像素宽的平躺食物，每件朝向一样；位置和朝向跟着炉灶朝向转
@@ -20,7 +20,6 @@ import math
 from . import HandsOnOptions as Options
 from . import ItemPose, StoveFacing
 from .HandsOn import BoardHands, BoardScene, StoveLayout
-from .Ticks import posHash
 
 KIND_BOARD = "board"
 KIND_SKILLET = "skillet"
@@ -153,22 +152,22 @@ def fdBoardLayout(item, itemType, carving, isBlock, yaw=0, maxStack=64):
     return placements
 
 
-def boardLayout(item, itemType, carving, isBlock, offset=(0.0, 0.0), yaw=0):
+def boardLayout(item, itemType, carving, isBlock, offset=(0.0, 0.0), yaw=0, side=None):
     """砧板站点在场时板上等着切的东西 / 插着的工具：站点里摆的（HoD 的 BoardScene），关站、开站不跳。carving / isBlock 同 layout 的（站点里问的是同一个）；
-    offset 是从方块中心挪到板底座中间的量（方块分数，x 往东 z 往南）；yaw 是板的朝向（度），插着的工具跟着它转。"""
+    offset 是从方块中心挪到板底座中间的量（方块分数，x 往东 z 往南）；yaw 是板的朝向（度），插着的工具只跟它；别的朝 side（layout 的说明）。"""
     if not isItem(item):
         return []
     shown = _single(item)
     if carving(item):
         return [_carved(shown, itemType, yaw)]
-    cx, cz = 0.5 + offset[0], 0.5 + offset[1]
+    cx, cz, side = 0.5 + offset[0], 0.5 + offset[1], yaw if side is None else side
     if isBlock(item):
-        return [Placement(shown, (cx, BOARD_TOP + BoardScene.blockLift(BLOCK_SCALE) / 16.0, cz), False, (0.0, -1.0), 0.0, BLOCK_SCALE)]
-    raised = itemType == "block"          # 走到这里的方块类是平躺着画的那几样（花、野生作物）：引擎照方块物品的规矩抬高着画
-    flat = [_lying(shown, (cx, BOARD_TOP + 0.02 + BoardScene.pileLift(item.get("count", 1) or 1) / 16.0, cz), (1.0, 0.0), raised, BOARD_FOOD_SCALE)]
-    if (item.get("count", 1) or 1) > 1:
+        return [Placement(shown, (cx, BOARD_TOP + BoardScene.blockLift(BLOCK_SCALE) / 16.0, cz), False, StoveFacing.turnOffset(side, 0.0, -1.0), 0.0, BLOCK_SCALE)]
+    raised, count = itemType == "block", item.get("count", 1) or 1           # 走到这里的方块类是平躺着画的那几样（花、野生作物）：引擎照方块物品的规矩抬高着画
+    flat = [_lying(shown, (cx, BOARD_TOP + 0.02 + BoardScene.pileLift(count) / 16.0, cz), StoveFacing.turnOffset(side, 1.0, 0.0), raised, BOARD_FOOD_SCALE)]
+    if count > 1:
         angle = math.radians(PILE_TURN)
-        flat.insert(0, _lying(shown, (cx, BOARD_TOP + 0.02, cz), (math.cos(angle), math.sin(angle)), raised, BOARD_FOOD_SCALE))
+        flat.insert(0, _lying(shown, (cx, BOARD_TOP + 0.02, cz), StoveFacing.turnOffset(side, math.cos(angle), math.sin(angle)), raised, BOARD_FOOD_SCALE))
     return flat
 
 
@@ -180,12 +179,12 @@ def layerKey(index):
     return "L%d" % index
 
 
-def boardDishLayout(layers, dish, seed, offset=(0.0, 0.0), raised=lambda item: False):
-    """砧板摆盘：做好的菜平躺在中间；还在摆时一层层叠起来，每层的偏转偏移照 HoD（layer 号的固定函数，和站点里一样）。
+def boardDishLayout(layers, dish, side, offset=(0.0, 0.0), raised=lambda item: False):
+    """砧板摆盘：做好的菜平躺在中间；还在摆时一层层叠起来，每层的偏转偏移照 HoD（layer 号的固定函数，和站点里一样），整叠朝 side（度）。
     raised(物品) 说引擎是不是抬高着画它（下界沙拉的两种菌、整盘的大菜），扣掉的办法和等着切的东西一样（_lying）。"""
     cx, cz = 0.5 + offset[0], 0.5 + offset[1]
     if isItem(dish):
-        return [_lying(_single(dish), (cx, BOARD_TOP + 0.02, cz), (1.0, 0.0), raised(dish), FOOD_SCALE)]
+        return [_lying(_single(dish), (cx, BOARD_TOP + 0.02, cz), StoveFacing.turnOffset(side, 1.0, 0.0), raised(dish), FOOD_SCALE)]
     placements = []
     for index, layer in enumerate(item for item in layers if isItem(item)):
         look = BoardHands.lookOf(index, layer)
@@ -193,8 +192,9 @@ def boardDishLayout(layers, dish, seed, offset=(0.0, 0.0), raised=lambda item: F
             continue                                  # 倒进去的液体：容器倒完就走了，这一层什么也不画（层的高度照留）
         pose = BoardScene.layerPose(index)
         angle = math.radians(pose["turn"])
-        center = (cx + pose["x"] / 16.0, BOARD_TOP + 0.02 + pose["y"] / 16.0, cz + pose["z"] / 16.0)
-        placements.append(_lying(_single(look), center, (math.cos(angle), math.sin(angle)), raised(look), BoardScene.scaleOf(BoardScene.layerSize(index))))
+        (dx, dz), along = StoveFacing.turnOffset(side, pose["x"] / 16.0, pose["z"] / 16.0), StoveFacing.turnOffset(side, math.cos(angle), math.sin(angle))
+        center = (cx + dx, BOARD_TOP + 0.02 + pose["y"] / 16.0, cz + dz)
+        placements.append(_lying(_single(look), center, along, raised(look), BoardScene.scaleOf(BoardScene.layerSize(index))))
     return placements
 
 
@@ -226,20 +226,20 @@ def stoveLayout(slots, yaw=0):
     return placements
 
 
-def layout(kind, items, itemTypeOf, pos, offset=(0.0, 0.0), yaw=0, carving=None, isBlock=None, maxStackOf=None):
+def layout(kind, items, itemTypeOf, pos, offset=(0.0, 0.0), yaw=0, carving=None, isBlock=None, maxStackOf=None, side=None):
     """kind 方块种类、items {"槽": 物品}、itemTypeOf(物品) -> 物品类型（客户端查 GetItemBasicInfo）、pos 方块坐标、maxStackOf(物品) -> 一叠最多几个（不给按 64）；
-    yaw 是方块的朝向（度，StoveFacing.yawOfAux）：炉灶转烤位、煎锅和砧板转食物（砧板还转插着的工具）；offset 只有砧板站点在场时用：板底座中间离方块中心的量（方块分数）；
-    carving、isBlock 只有砧板用：carving(物品) 说是不是插着的工具、isBlock(物品) 说画成立着的方块还是平躺的图标（BoardStation.Env.isCarving / isBlock）。"""
+    yaw 是方块的朝向（度，StoveFacing.yawOfAux）：炉灶转烤位、煎锅和砧板转食物（砧板还转插着的工具）；offset、side 只有砧板站点在场时用：板底座中间离方块中心的量
+    （方块分数）、最后一次开站的人站在哪一侧（度；None 是没人开过，跟 yaw）；carving、isBlock 只有砧板用：carving(物品) 说是不是插着的工具、isBlock(物品) 说画成立着的方块还是平躺的图标（BoardStation.Env.isCarving / isBlock）。"""
     maxStack = maxStackOf or (lambda item: 64)
     if kind == KIND_BOARD:
         layers = [items.get(layerKey(index)) for index in range(DISH_LAYERS)]
         if isItem(items.get(DISH_KEY)) or any(isItem(layer) for layer in layers):
-            return boardDishLayout(layers, items.get(DISH_KEY), posHash(pos), offset, lambda one: itemTypeOf(one) == "block" and not isBlock(one))
+            return boardDishLayout(layers, items.get(DISH_KEY), yaw if side is None else side, offset, lambda one: itemTypeOf(one) == "block" and not isBlock(one))
         item = items.get("0")
         if not isItem(item):
             return []
         if Options.cuttingBoard():                    # 站点在场：开站的人看到的是站点里的摆法，关着站点时也摆成那样
-            return boardLayout(item, itemTypeOf(item), carving, isBlock, offset, yaw)
+            return boardLayout(item, itemTypeOf(item), carving, isBlock, offset, yaw, side)
         return fdBoardLayout(item, itemTypeOf(item), carving, isBlock, yaw, maxStack(item))
     if kind == KIND_SKILLET:
         item = items.get("0")

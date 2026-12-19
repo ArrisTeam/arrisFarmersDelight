@@ -28,6 +28,7 @@ STICKABLE_TYPES = frozenset(("sword", "axe", "hoe", "shovel", "pickaxe", "triden
 # 没有这个键 = 不知道（板空着，或是加这个标记之前的老存档）：读的人照老办法推断（Env.isCarving）
 CARVED_DATA = "isItemCarved"
 CARVED = "carved"           # 同一个标记在站点数据（view.data）和世界展示的物品表（Client/BlockItems 的 items）里的键：True / False，没有 = 不知道
+SIDE = "side"               # 世界展示的物品表、服务端的广播里：最后一次开站的人站在哪一侧（度，北 0 / 东 90 / 南 180 / 西 270）；没有 = 没人开过，跟板的朝向
 
 _cache = {"stamp": None, "tools": frozenset(), "types": frozenset()}
 

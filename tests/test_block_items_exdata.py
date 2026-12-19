@@ -18,6 +18,7 @@ world = C.install()
 Items = C.load("Client.BlockItems")
 BD = C.load("Shared.Rules.BlockDisplay")
 Station = C.load("Shared.Rules.BoardStation")
+Facing = C.load("Shared.Rules.StoveFacing")
 POS = (3, 64, 3)
 CLEARED = {"__type__": 1, "__value__": 2}          # 服务端清成 None 的键在客户端的样子
 
@@ -58,6 +59,29 @@ def testAColonyIsLaidOutAsItsFlatLookItem():
     items, placements = _board({"cuttingDict": _stack("arris:red_mushroom_colony", 3)})
     assert [placement.item["newItemName"] for placement in placements] == ["arris:red_mushroom_colony_look"] * 2 and all(placement.flat for placement in placements)
     assert items["0"]["newItemName"] == "arris:red_mushroom_colony", "记着的还是真物品，只是画的时候换"
+
+
+def testTheSideTheBoardWasLastUsedFromIsKeptUntilTheBlockIsGone():
+    """有人从东边开过站（服务端的广播带 side 90）：板上的东西从此朝东画，后来只说内容变了的广播、方块实体重复来的加载事件都不动它；方块没了就忘，
+    再放一块板跟板的朝向。"""
+    world.blocks[POS] = ("arris:cutting_board", 0)                 # 板朝南
+    event = {"blockName": "arris:cutting_board", "dimensionId": 0, "posX": POS[0], "posY": POS[1], "posZ": POS[2]}
+
+    def along(**extra):
+        Items.OnBlockItems(dict({"dimensionId": 0, "pos": list(POS), "kind": BD.KIND_BOARD,
+                                 "items": {"0": {"newItemName": "minecraft:beef", "newAuxValue": 0, "count": 1}}}, **extra))
+        placement, = Items._layoutOf(BD.KIND_BOARD, Items.itemsAt(0, POS), POS)
+        return tuple(round(value, 6) for value in placement.direction)
+    south, east = [tuple(round(value, 6) for value in Facing.turnOffset(yaw, 1.0, 0.0)) for yaw in (180, 90)]
+    try:
+        assert along() == south, "没人开过：跟板的朝向"
+        assert along(side=90) == east and along() == east and along(side="90") == east and along(side=45) == east, "写法不对的不认，照旧"
+        Items.OnBlockEntityLoaded(event)
+        assert Items.itemsAt(0, POS)[Station.SIDE] == 90
+        Items.OnBlockEntityRemoved(event)
+        assert along() == south
+    finally:
+        Items.OnBlockEntityRemoved(event)
 
 
 def testABoardDrawnBeforeTheFlatTableArrivesIsDrawnAgain():

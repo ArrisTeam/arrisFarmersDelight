@@ -120,13 +120,16 @@ def _layoutOf(kind, items, pos):
     if kind == BlockDisplay.KIND_BOARD and BlockDisplay.isItem(items.get("0")):       # 读方块实体数据得来的空值可能是整数之类的占位，不是 None
         items = dict(items, **{"0": BoardStation.shownItem(items["0"])})       # 蘑菇丛（和下游登记的）画成它的平面物品（JE 里它是一张贴图）
     return BlockDisplay.layout(kind, items, _itemType, pos, offset, _facingYaw(pos), lambda item: _boardEnv.isCarving(item, flag), _boardEnv.isBlock,
-                               _maxStack)
+                               _maxStack, items.get(BoardStation.SIDE))
 
 
 def show(dimensionId, pos, kind, items):
-    """按摆法画出这个方块上的物品（先清掉旧的）。"""
+    """按摆法画出这个方块上的物品（先清掉旧的）。最后一次从哪一侧开的站（BoardStation.SIDE）这一份没说就沿用上一份的，方块没了才忘（HoD 的场景关了站也停在那一侧）。"""
     pos = (int(pos[0]), int(pos[1]), int(pos[2]))
     clear(dimensionId, pos)
+    side = _last.get((dimensionId, pos), (None, {}))[1].get(BoardStation.SIDE)
+    if side is not None and items.get(BoardStation.SIDE) is None:
+        items = dict(items, **{BoardStation.SIDE: side})
     _last[(dimensionId, pos)] = (kind, items)
     if dimensionId != _currentDimension() or (dimensionId, pos) in _hidden:
         return
@@ -205,4 +208,6 @@ def OnBlockItems(payload):
         items = payload["items"]
         if payload.get("carved") is not None:
             items[BoardStation.CARVED] = bool(payload["carved"])       # 砧板：板上那件是不是插着的（服务端的 IsItemCarved 标记）
+        if payload.get(BoardStation.SIDE) in StoveFacing.FACINGS:
+            items[BoardStation.SIDE] = payload[BoardStation.SIDE]      # 砧板：有人从这一侧开了站
         show(payload["dimensionId"], payload["pos"], payload["kind"], items)

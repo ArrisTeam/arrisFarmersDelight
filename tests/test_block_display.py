@@ -14,6 +14,7 @@ linkkit.link()        # 砧板站点在场（HandsOnOptions.cuttingBoard）：�
 
 BD = fdtest.load("Shared.Rules.BlockDisplay")
 Pose = fdtest.load("Shared.Rules.ItemPose")
+Facing = fdtest.load("Shared.Rules.StoveFacing")
 Station = fdtest.load("Shared.Rules.BoardStation")
 Scene = fdtest.load("Shared.Rules.HandsOn.BoardScene")
 
@@ -102,6 +103,45 @@ def testAFlatFlowerIsReportedWhereTheEngineWillDrawItOnTheBoardNotFloatingAboveI
             drawn = _engineDraws(flower)
             assert all(abs(a - b) < 1e-9 for a, b in zip(drawn, food.center)), (name, count, drawn, food.center)
             assert abs(food.center[1] - flower.center[1] - 0.2) < 1e-9, "平躺：报的中心比食物低 0.2 格"
+
+
+def _turned(placement, yaw, base):
+    """朝北那一份绕板底座的中间转 yaw 度以后该在哪、朝哪：(中心, 方向)。"""
+    dx, dz = Facing.turnOffset(yaw, placement.center[0] - base[0], placement.center[2] - base[1])
+    return (base[0] + dx, placement.center[1], base[1] + dz), Facing.turnOffset(yaw, *placement.direction)
+
+
+def testWhatLiesOnTheBoardFollowsTheBoardAndAfterwardsTheSideItWasLastUsedFrom():
+    """没开站时：食物（一叠底下垫的那张也是）、方块、摆盘的层、做好的菜都朝板的正面，板朝哪就朝哪——2026-12-20 以前写死朝北，从南边用完一关站就倒过来。
+    HoD 关了站还是它的场景在画，停在最后一次开站的人那一侧（ClientStations：关站只清 inSession，facing 留着）：side 给了就朝那一侧，和板的朝向无关。"""
+    offset = (-1.5 / 16.0, 0.0)
+    base = (0.5 + offset[0], 0.5 + offset[1])
+    contents = [{"0": _item("minecraft:beef", 1)}, {"0": _item("minecraft:beef", 5)}, {"0": _item("minecraft:poppy", 5)}, {"0": _item("minecraft:oak_log")},
+                {BD.layerKey(0): _item("minecraft:bowl"), BD.layerKey(1): _item("minecraft:crimson_fungus"), BD.layerKey(2): _item("arris:tomato")},
+                {BD.DISH_KEY: _item("arris:honey_glazed_ham_block_stage0")}]
+    for items in contents:
+        north = _board(items, offset=offset)
+        for yaw in (0, 90, 180, 270):
+            for found in (_board(items, offset=offset, yaw=yaw), _board(items, offset=offset, yaw=270 - yaw, side=yaw)):
+                assert len(found) == len(north), (items, yaw)
+                for placement, plain in zip(found, north):
+                    if plain.item["newItemName"] in ("minecraft:poppy", "minecraft:crimson_fungus") or items.get(BD.DISH_KEY):       # 引擎抬高着画的：比画出来的中心
+                        center, direction = _turned(_Drawn(plain), yaw, base)
+                        got = _engineDraws(placement)
+                    else:
+                        (center, direction), got = _turned(plain, yaw, base), placement.center
+                    assert all(abs(a - b) < 1e-9 for a, b in zip(got, center)), (items, yaw, got, center)
+                    assert all(abs(a - b) < 1e-9 for a, b in zip(placement.direction, direction)) and placement.scale == plain.scale and placement.flat == plain.flat
+    for yaw in (0, 90, 180, 270):
+        tool, = _board({"0": _item("arris:iron_knife")}, yaw=yaw, side=90)
+        assert tool.direction == BD.carvedFront(yaw), "插着的工具归 FD 的渲染器画（HoD 的场景不管它）：只跟板"
+
+
+class _Drawn(object):
+    """引擎画出来的那一份：中心换成 _engineDraws 的，方向照旧。"""
+
+    def __init__(self, placement):
+        self.center, self.direction = _engineDraws(placement), placement.direction
 
 
 def _stuck(name, yaw=0, offset=(0.0, 0.0)):

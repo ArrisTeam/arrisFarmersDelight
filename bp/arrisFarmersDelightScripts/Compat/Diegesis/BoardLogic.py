@@ -49,6 +49,7 @@ class BoardLogicMixin(object):
         self.recipe = None
         self.itemKey = None
         self.picked = None            # 书里最后点的那道菜（成品名）：层凑成它就立刻做成，不等厨师点
+        self.side = None              # 告诉过各客户端的朝向（tick）
         self._sinceCheck = 0.0
         station.state.bindSlots(GROUP_BOARD, BoardSlots.BoardSlot(station.dimensionId, station.pos))
         station.state.bindSlots(GROUP_LAYERS, BoardSlots.LayerSlots(station.dimensionId, station.pos))
@@ -72,7 +73,12 @@ class BoardLogicMixin(object):
         return True
 
     def tick(self, dt):
-        """板上换了东西（经典玩法、别的途径）：重布刀口。数量变了不算（往一叠上接着放不重布）。"""
+        """板上换了东西（经典玩法、别的途径）：重布刀口。数量变了不算（往一叠上接着放不重布）。
+        开站后的头一刻把站点朝哪一侧告诉各客户端（onOpen 时内核还没定下来）：HoD 的场景谁都看得见，跟着开站的人转，关了站停在那一侧。"""
+        side = getattr(self.station, "yaw", None)
+        if side is not None and side != self.side and self._data() is not None:
+            self.side = side
+            BoardSlots.publish(self.station.dimensionId, self.station.pos, self._data(), side)
         self._sinceCheck += dt
         if self._sinceCheck < RECHECK_SECONDS:
             return

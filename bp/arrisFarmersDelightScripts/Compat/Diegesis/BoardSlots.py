@@ -32,13 +32,13 @@ def layersOf(data):
     return Store.layersOf(data) if data else []
 
 
-def publish(dimensionId, pos, data):
-    """按现在的样子广播：有层画层，没有层画板上的东西。"""
+def publish(dimensionId, pos, data, side=None):
+    """按现在的样子广播：有层画层，没有层画板上的东西。side 给了：有人从这一侧（度）开了站，各客户端从此朝那一侧画。"""
     layers = layersOf(data)
     if layers:
-        PublishBoardDish(dimensionId, pos, layers, None)
+        PublishBoardDish(dimensionId, pos, layers, None, side)
     else:
-        PublishBoard(dimensionId, pos, boardOf(data), Store.carvedOf(data))
+        PublishBoard(dimensionId, pos, boardOf(data), Store.carvedOf(data), side)
 
 
 def writeBoard(dimensionId, pos, item, carved=None):
