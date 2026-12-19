@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """CrumbColors - 方块碎屑是什么颜色：JE 方块模型的粒子贴图 -> 0xRRGGBB（双端，纯数据，由 tools/gen_crumb_colors.py 按 JE 的贴图生成，别手改）
 
-算法和 FoodColors 一样（HoD 的 FoodColors.sample）；哪块方块用哪张贴图在 Shared/Data/CrumbTextures.py，怎么用在 Shared/Rules/BlockCrumbs.py。
+算法和 FoodColors 一样（HoD 的 FoodColors.sample）；哪块方块用哪张贴图在 Shared/Data/CrumbArt.py，怎么用在 Shared/Rules/BlockCrumbs.py。
 """
 CrumbColors = {
     'apple_pie_top': 0xD18D53,

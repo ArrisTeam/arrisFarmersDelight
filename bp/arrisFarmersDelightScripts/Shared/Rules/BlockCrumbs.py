@@ -13,7 +13,7 @@ state 是变之前的那个方块状态（盛之前的那一级、咬之前的�
 往后：重力 0.04 格/刻²（gravity 1）、每刻 × 0.98、寿命 4 / (r × 0.9 + 0.1) 刻、半边长 0.05 ~ 0.1 格、颜色是方块"粒子贴图"的一小块 × 0.6（TerrainParticle.java:24-42）。
 
 基岩版没有能带任意方块贴图的碎屑粒子（同 B-171 砧板的碎屑），用本包的 arris:block_crumbs（rp/particles/arris_block_crumbs.json）：
-一个白像素（原版 textures/particle/pixel）染成这块方块"粒子贴图"的颜色 × SHADE。贴图是哪张照 JE 的方块模型（"particle"，Shared/Data/CrumbTextures），
+一个白像素（原版 textures/particle/pixel）染成这块方块"粒子贴图"的颜色 × SHADE。贴图是哪张照 JE 的方块模型（"particle"，Shared/Data/CrumbArt），
 颜色由 tools/gen_crumb_colors.py 从 JE 的贴图按 HoD 的 FoodColors.sample 算好放在 Shared/Data/CrumbColors.py。散布、个数、颜色是发射器变量，
 起点的高斯换成同样标准差的均匀分布（半宽 √3 σ，粒子文件里乘）；速度、重力、阻力、寿命、大小在粒子文件里照上面的数写（格/秒）。
 服务端广播给全体，客户端按维度和距离收：JE 只发给所在那一格的中心离起点不到 RANGE 格的玩家（ServerLevel.sendParticles:1108-1119，inReach）。
@@ -21,7 +21,7 @@ state 是变之前的那个方块状态（盛之前的那一级、咬之前的�
 """
 import math
 
-from ..Data.CrumbTextures import COLONIES, PARTICLE_TEXTURES
+from ..Data.CrumbArt import COLONIES, PARTICLE_TEXTURES
 from .ColonyRules import ageOfGrowth
 
 PARTICLE = "arris:block_crumbs"

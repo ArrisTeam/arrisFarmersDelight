@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""CrumbTextures - 盛菜、吃 / 切派、收菌落飞的方块碎屑用 JE 的哪张贴图（双端，纯数据）
+"""CrumbArt - 盛菜、吃 / 切派、收菌落飞的方块碎屑用 JE 的哪张贴图（双端，纯数据）
 
 JE 的方块碎屑（BlockParticleOption + TerrainParticle）是这块方块模型 "particle" 那张贴图的一小块；名字是 farmersdelight:block/ 下的。
 tools/gen_crumb_colors.py 按这里的贴图名读 JE 的原图算颜色（Shared/Data/CrumbColors.py）；怎么用在 Shared/Rules/BlockCrumbs.py。

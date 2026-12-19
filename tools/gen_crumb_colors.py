@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """gen_crumb_colors - 盛菜、吃派、切派、收菌落时飞的方块碎屑是什么颜色，生成 Shared/Data/CrumbColors.py（开发工具，py -3 运行，要 Pillow）
 
-JE 的方块碎屑（TerrainParticle）是这块方块模型"粒子贴图"的一小块。哪张贴图照 Shared/Data/CrumbTextures.py（allTextures：方块表里的、菌落四个年龄），
+JE 的方块碎屑（TerrainParticle）是这块方块模型"粒子贴图"的一小块。哪张贴图照 Shared/Data/CrumbArt.py（allTextures：方块表里的、菌落四个年龄），
 读 JE 的原图（.refs/FarmersDelight 的 assets/farmersdelight/textures/block/），颜色和 gen_food_colors 同一个算法（HoD 的 FoodColors.sample：
 不透明像素按鲜艳度加权平均）。本机没有 .refs 就不生成。
 用法：py -3 tools/gen_crumb_colors.py [--check]
@@ -22,8 +22,8 @@ JE_TEXTURES = os.path.join(ROOT, ".refs", "FarmersDelight", "src", "main", "reso
 
 
 def textures():
-    """要算颜色的 JE 贴图名（Shared/Data/CrumbTextures.allTextures；那个文件不导入别的，按文件读）。"""
-    spec = importlib.util.spec_from_file_location("CrumbTextures", os.path.join(DATA, "CrumbTextures.py"))
+    """要算颜色的 JE 贴图名（Shared/Data/CrumbArt.allTextures；那个文件不导入别的，按文件读）。"""
+    spec = importlib.util.spec_from_file_location("CrumbArt", os.path.join(DATA, "CrumbArt.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.allTextures()
@@ -44,7 +44,7 @@ def render(table):
         "# -*- coding: utf-8 -*-",
         '"""CrumbColors - 方块碎屑是什么颜色：JE 方块模型的粒子贴图 -> 0xRRGGBB（双端，纯数据，由 tools/gen_crumb_colors.py 按 JE 的贴图生成，别手改）',
         "",
-        "算法和 FoodColors 一样（HoD 的 FoodColors.sample）；哪块方块用哪张贴图在 Shared/Data/CrumbTextures.py，怎么用在 Shared/Rules/BlockCrumbs.py。",
+        "算法和 FoodColors 一样（HoD 的 FoodColors.sample）；哪块方块用哪张贴图在 Shared/Data/CrumbArt.py，怎么用在 Shared/Rules/BlockCrumbs.py。",
         '"""',
         "CrumbColors = {",
     ]

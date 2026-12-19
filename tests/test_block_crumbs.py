@@ -68,7 +68,7 @@ def testTheColourTableHoldsExactlyTheTexturesInUse():
     used = set(Crumbs.PARTICLE_TEXTURES.values())
     for pattern in Crumbs.COLONIES.values():
         used.update(pattern % age for age in range(4))
-    assert set(Colors) == used == set(fdtest.load("Shared.Data.CrumbTextures").allTextures())
+    assert set(Colors) == used == set(fdtest.load("Shared.Data.CrumbArt").allTextures())
     assert all(isinstance(value, int) and 0 <= value <= 0xFFFFFF for value in Colors.values())
 
 

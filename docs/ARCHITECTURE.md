@@ -12,7 +12,7 @@ Shared/                 双端共用；不导入引擎、QuModLibs、Server、Cl
                         Dishes（砧板摆盘的菜谱，tools/gen_dishes.py 从合成配方生成）
                         Remainders（原料用掉后剩下的容器：JE 的合成剩余物 + 厨锅的特例表）
                         CraftReturns（无序合成配方补还的剩余物，tools/gen_crafts.py 从合成配方生成）
-                        CrumbTextures  CrumbColors（盛菜、吃 / 切派、收菌落飞的方块碎屑：每块方块用 JE 哪张粒子贴图；那张贴图的颜色，FoodColors 同一个算法，tools/gen_crumb_colors.py 从 JE 的贴图生成）
+                        CrumbArt  CrumbColors（盛菜、吃 / 切派、收菌落飞的方块碎屑：每块方块用 JE 哪张粒子贴图；那张贴图的颜色，FoodColors 同一个算法，tools/gen_crumb_colors.py 从 JE 的贴图生成）
                         FoodColors  BrothColors（按贴图算的颜色：FoodColors 是厨锅汤色用的图标加权平均；BrothColors 里有汤色、碎料色、倒进锅里的液体色，和砧板碎屑、煎锅 / 炉灶上东西朝上那面的熟色用的主色 MainColors，tools/gen_food_colors.py / gen_broth_colors.py 生成）
                         Fishes（JE 的物品标签 minecraft:fishes：煎着的东西朝上那面"肉和鱼"多带一点焦色的鱼那一半）
                         BiomeWater（各群系的水色，tools/gen_biome_water.py 按原版资源包每个群系的 water_appearance 生成；厨锅里的清水取它）
@@ -1617,7 +1617,7 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   每刻 × 0.98，活 0.2 ~ 2 秒，半边长 0.05 ~ 0.1 格（`sendParticles` 的 speed 只把方向歪一点，大小照样归一，这边不传）。
 - 基岩版没有能带任意方块贴图的碎屑粒子（同砧板碎屑的 B-171）：本包的 `arris:block_crumbs`（`rp/particles/arris_block_crumbs.json`）是原版的白像素
   `textures/particle/pixel` 染成那块方块粒子贴图的颜色 × 0.6，速度、重力、阻力、寿命、大小照上面写（起点的高斯换成同样标准差的均匀分布，半宽 √3 σ），
-  碰到方块停住用原版 `block_destruct` 的那组碰撞数，跟着所在那一格的光。每块方块用 JE 哪张粒子贴图在 `Shared/Data/CrumbTextures`
+  碰到方块停住用原版 `block_destruct` 的那组碰撞数，跟着所在那一格的光。每块方块用 JE 哪张粒子贴图在 `Shared/Data/CrumbArt`
   （盛宴各级、四种派；菌落按收之前的年龄取 `*_mushroom_colony_stage0..3`），颜色由 `tools/gen_crumb_colors.py` 读 JE 的原图、按 `FoodColors` 同一个算法
   （HoD 的 `FoodColors.sample`）生成在 `Shared/Data/CrumbColors.py`。下游往盛宴、派的表里追加的方块没有贴图记录，不飞（同煎锅上的熟色）。
 - 服务端 `FoodBlocks` / `MushroomColony` 算好一阵（起点、个数、散布、颜色）经 `Fx.ToAllPlayerBlockCrumbs` 广播，客户端 `Endpoints.PlayBlockCrumbs`

@@ -10,6 +10,8 @@
   前置资源包也不写，前置行为包只有对外部作品的那一条 3ca4eaf4-…（原样留着）：前置和本体之间的关系在开发者平台上设，不写进 manifest；
 - release.json 列着这四个 manifest（前置行为包的在第一个：版本号的权威来源），两个作品的包文件夹正好是这四个、不重不漏，
   仓库根下一层入了库的包文件夹也正好是这四个。
+- 包里的路径不带网易认包用的词：机审按路径里的子串认包（错误码 38；团队的旅行背包在 btn_alch_entities.png 上被驳过），路径里一出现
+  entities 就把它前面那段当成另一个行为包的根，资源包按 textures、shader 认；这几个词只能是自己那种包顶层的那个文件夹。
 """
 from __future__ import print_function
 
@@ -131,6 +133,18 @@ def testReleaseJsonShipsTheseFourPacksAsTwoWorks():
     packs = [pack for work in cfg["packages"] for pack in work["packs"]]
     assert sorted(packs) == sorted(MODULE_TYPES) and len(packs) == len(set(packs)), "两个作品的包文件夹正好是这四个、不重不漏：%r" % packs
     assert _packFolders() == sorted(MODULE_TYPES), "仓库根下一层的包文件夹正好是这四个：%r" % _packFolders()
+
+
+PACK_WORDS = (("entities", "data", "entities"), ("textures", "resources", "textures"), ("shader", "resources", "shaders"))    # (词, 哪种包, 顶层的文件夹)
+
+
+def testNoPathInsideAPackCarriesAWordNeteaseRecognisesPacksBy():
+    for pack, kind in sorted(MODULE_TYPES.items()):
+        paths = _filesIn(pack)
+        assert paths, pack
+        for word, owner, folder in PACK_WORDS:
+            bad = [path for path in paths if word in path.lower() and not (kind == owner and path.lower().startswith(folder + "/"))]
+            assert not bad, "%s 里的路径带着 %r（机审会把前面那段当成另一个包的根，整包驳回），改个名字: %r" % (pack, word, bad[:5])
 
 
 if __name__ == "__main__":
