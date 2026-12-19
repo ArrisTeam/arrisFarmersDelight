@@ -269,6 +269,27 @@ def testTheInGameSelfTestRunsCleanHere():
         assert (report["mined"], report["merged"], report["last"]) == (84, 2, [[0, True], [0, True]]), report
 
 
+def testTheVineSelfTestRunsCleanHere():
+    """爬绳番茄藤那两步：挖、放回绳子、还原；改回老样子（精准采集掉藤自己）报得出来。"""
+    Crops = fdtest.load("Server.Crops")
+    for old in (False, True):
+        world.reset()
+        dropkit.selftest(world, skilletkit.EngineData)
+        world.addPlayer("p1", creative=True, pos=(0.5, 64.0, 5.5))
+        watch, T = undokit.Watch(fdtest.load("Server.Debug.SceneUndo"), undokit.fakeWorld(world)), fdtest.load("Server.Debug.McdkMinedTest")
+        real, Crops.ReplaceDrops = Crops.ReplaceDrops, (lambda *args: None) if old else Crops.ReplaceDrops
+        try:
+            started = T.mcdk_test_mined_vine()
+            assert world.players["p1"]["creative"] is True and world.players["p1"]["hand"] is None
+            world.runTimers()
+            report = T.mcdk_test_mined_vine_collect()
+        finally:
+            watch.close()
+            Crops.ReplaceDrops = real
+        assert started["ok"] is (not old) and started["left"] == [], started
+        assert report["ok"] is True and len(watch.cells) == 6 and not watch.wrong() and dropkit.ground(world) == [], (report, watch.wrong())
+
+
 def testTheInGameSelfTestSeesTheOldWays():
     """挖掉以后什么都不做（改之前的厨锅、煎锅、派）、把名单上的全删掉（改之前的南瓜、稻穗）：自检报得出来。"""
     ScriptDrops, KnifeSlicing, Straw = (fdtest.load(name) for name in ("Server.Helpers.ScriptDrops", "Server.KnifeSlicing", "Server.Straw"))

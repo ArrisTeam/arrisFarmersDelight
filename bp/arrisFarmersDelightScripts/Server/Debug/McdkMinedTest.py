@@ -15,6 +15,9 @@ tests/test_mined_drops.py 在假引擎上都挖过，这里看真的引擎。玩
 返回：ok（wrong、not_restored、left 都空着）；mined 挖了几次，该是 84；wrong 是不对的 [{what, aux, tool, drops 掉的 [[物品, aux, 个数]], wanted, data 那一份带着的, wanted_data,
 rest 挖完那一格不是空气的话是什么}]；not_restored 没放回去的格子；left 玩家身上没放回去的。另外两项只记：merged 是先躺着的那一叠被并过几次（该是 2，是 0 说明没量到合堆），
 last 是那两次的 [换上去以后读回的耐久, 挖完手上空了没有]（该是 [0, true]，不是的话这次没量到镐坏掉的情形）。
+爬绳番茄藤另外两步（绳子下一刻才放回来）：精准采集挖没熟的、熟的各一节，当场数掉的；约 1 秒后看绳子放回来没有、还原。藤自己不该掉出来：放下再挖绳子能一直刷。
+    return T.mcdk_test_mined_vine()             # ok：没熟的什么都不掉，熟的 1–2 个番茄、偶尔（5%）多一个烂番茄；rows 是 [藤, 掉的]
+    return T.mcdk_test_mined_vine_collect()     # ok：两格都是绳子（ropes）；not_restored 该是空的
 """
 import math
 
@@ -24,7 +27,7 @@ from ..Helpers.Engine import compFactory, levelId, serverApi, System, DestroyEnt
     GetEngineTypeStr, SetCarriedItem
 from ..SkilletItem import STORED_KEY
 from ...Shared.Data import Slicing
-from ...Shared.Rules import PotItem, SkilletRules
+from ...Shared.Rules import PotItem, SkilletRules, TomatoVine
 
 AIR, STONE, ITEM_ENTITY, SURVIVAL = "minecraft:air", "minecraft:stone", "minecraft:item", 0
 POT, PAN, PAN_ITEM = PotItem.POT, SkilletRules.SKILLET_BLOCK, SkilletRules.SKILLET_ITEM
@@ -41,6 +44,7 @@ _PICKAXE, _SILK = "minecraft:iron_pickaxe", [(16, 1)]
 TOOLS = {"hand": None, "pickaxe": _stack(_PICKAXE), "silk": _stack(_PICKAXE, enchantData=_SILK), "last": _stack(_PICKAXE, enchantData=_SILK, durability=0),
          "knife": _stack("arris:iron_knife")}
 THREE = ("hand", "pickaxe", "silk")
+_vine = {}                      # 挖过番茄藤、还没收场的那一次
 
 
 def _case(what, block, aux, tool, wanted, data=None, inside=(), lying=0, carries=None):
@@ -68,8 +72,7 @@ def _pans(playerId):
     kinds = (("pan_new", {}, {"enchants": [], "name": None}), ("pan_worn", stored, kept))
     found = [_case(what, PAN, aux, tool, {PAN_ITEM: 1}, data, carries=carries) for what, data, carries in kinds for aux in range(4) for tool in THREE]
     found.append(_case("pan_last", PAN, 0, "last", {PAN_ITEM: 1}, stored, carries=kept))
-    cooking = {"cookingDict": _stack("minecraft:beef", 3)}
-    return found + [_case("pan_cooking", PAN, 0, tool, {PAN_ITEM: 1, "minecraft:beef": 3}, cooking) for tool in THREE]
+    return found + [_case("pan_cooking", PAN, 0, tool, {PAN_ITEM: 1, "minecraft:beef": 3}, {"cookingDict": _stack("minecraft:beef", 3)}) for tool in THREE]
 
 
 def _others():
@@ -85,8 +88,7 @@ def _others():
     return found
 
 
-def _text(value):
-    """名字换成 utf-8 的字节串再比（py2：引擎可能给 unicode）。"""
+def _text(value):                   # 名字换成 utf-8 的字节串再比（py2：引擎可能给 unicode）
     return value.encode("utf-8") if not isinstance(value, (bytes, str)) and value is not None else value
 
 
@@ -131,6 +133,14 @@ def _prepare(run, case):
     return System.CreateEngineItemEntity(item, run["dim"], tuple(value + 0.5 for value in run["pos"]))
 
 
+def _counted(fallen):               # 掉的东西按物品合起来：[[物品, aux, 个数]]，排好序
+    total = {}
+    for _entityId, item in fallen:
+        key = (item.get("newItemName"), item.get("newAuxValue") or 0)
+        total[key] = total.get(key, 0) + (item.get("count") or 0)
+    return sorted([name, aux, count] for (name, aux), count in total.items())
+
+
 def _mine(run, case):
     """挖一次；返回和该有的不一样的那一行，都对是 None。"""
     playerId, tool = run["player"], TOOLS[case["tool"]]
@@ -140,12 +150,9 @@ def _mine(run, case):
     compFactory.CreateBlockInfo(playerId).PlayerDestoryBlock(run["pos"], 0, False)
     if case["tool"] == "last":
         run["last"].append([durability, GetCarriedItem(playerId, True) is None])
-    rest, fallen, total = GetBlockName(run["pos"], run["dim"]), _sweep(run), {}
+    rest, fallen = GetBlockName(run["pos"], run["dim"]), _sweep(run)
     run["merged"] += bool(lying) and lying not in [entityId for entityId, _item in fallen]
-    for _entityId, item in fallen:
-        key = (item.get("newItemName"), item.get("newAuxValue") or 0)
-        total[key] = total.get(key, 0) + (item.get("count") or 0)
-    drops = sorted([name, aux, count] for (name, aux), count in total.items())
+    drops = _counted(fallen)
     wanted = sorted([name, 0, count] for name, count in case["wanted"].items())
     data = [_carried(item, playerId) for _entityId, item in fallen if item.get("newItemName") in (POT, PAN_ITEM)] if case["carries"] else []
     carries = [dict((key, row[key]) for key in case["carries"]) for row in data]
@@ -157,24 +164,43 @@ def _mine(run, case):
     return {"what": case["what"], "aux": case["aux"], "tool": case["tool"], "drops": drops, "wanted": wanted, "data": data, "wanted_data": case["carries"], "rest": rest}
 
 
-def _restore(run):
-    """收尾：方块、掉落物、玩家手里的 / 游戏模式 / 飞着都放回；返回 (没放回去的格子, 玩家身上没放回去的)。"""
-    playerId, player, left = run["player"], compFactory.CreatePlayer(run["player"]), []
+def _restoreScene(run):
+    """收掉掉落物、方块放回；返回没放回去的格子。"""
     _sweep(run)
     failed = SceneUndo.restore(run["saved"], run["dim"])
     _sweep(run)
+    return failed
+
+
+def _restorePlayer(run):
+    """玩家手里的 / 游戏模式 / 飞着放回；返回没放回去的。"""
+    playerId, fly = run["player"], compFactory.CreateFly(run["player"])
     SetCarriedItem(playerId, run["hand"])
-    player.SetPlayerGameType(run["mode"])
+    compFactory.CreatePlayer(playerId).SetPlayerGameType(run["mode"])
     if run["flying"]:
-        compFactory.CreateFly(playerId).ChangePlayerFlyState(True)
+        fly.ChangePlayerFlyState(True)
     now, hand = GetCarriedItem(playerId, True) or {}, run["hand"] or {}
-    if (now.get("newItemName"), now.get("count")) != (hand.get("newItemName"), hand.get("count")):
-        left.append("主手")
-    if compFactory.CreateGame(levelId).GetPlayerGameType(playerId) != run["mode"]:
-        left.append("游戏模式")
-    if run["flying"] and compFactory.CreateFly(playerId).IsPlayerFlying() is not True:
-        left.append("本来飞着")
-    return failed, left
+    back = (("主手", (now.get("newItemName"), now.get("count")) == (hand.get("newItemName"), hand.get("count"))),
+            ("游戏模式", compFactory.CreateGame(levelId).GetPlayerGameType(playerId) == run["mode"]),
+            ("本来飞着", not run["flying"] or fly.IsPlayerFlying() is True))
+    return [what for what, same in back if not same]
+
+
+def _begin(playerId, rows=(0,)):
+    """场地：玩家东边 3 格、脚下那一层，rows 是往南第几格各挖一处（下面垫石头、上面空一格）。记下原样，玩家切到生存。"""
+    foot, dim = compFactory.CreatePos(playerId).GetFootPos(), compFactory.CreateDimension(playerId).GetEntityDimensionId()
+    pos = (int(math.floor(foot[0])) + 3, int(math.floor(foot[1] + 0.1)), int(math.floor(foot[2])))
+    run = {"player": playerId, "dim": dim, "pos": pos, "known": set(), "merged": 0, "last": [], "hand": GetCarriedItem(playerId, True),
+           "mode": compFactory.CreateGame(levelId).GetPlayerGameType(playerId), "flying": compFactory.CreateFly(playerId).IsPlayerFlying() is True}
+    run["spots"] = [(pos[0], pos[1], pos[2] + south) for south in rows]
+    run["saved"] = [(cell, SceneUndo.snapshot(cell, dim)) for x, y, z in run["spots"] for cell in ((x, y - 1, z), (x, y, z), (x, y + 1, z))]
+    for spot in run["spots"]:
+        run["pos"] = spot
+        run["known"].update(entityId for entityId, _item in _fallen(run))
+        for up, name in ((1, AIR), (0, AIR), (-1, STONE)):
+            _put(run, name, up=up)
+    compFactory.CreatePlayer(playerId).SetPlayerGameType(SURVIVAL)
+    return run
 
 
 def mcdk_test_mined():
@@ -182,20 +208,41 @@ def mcdk_test_mined():
     players = serverApi.GetPlayerList()
     if not players:
         return {"case": "mined", "ok": False, "error": "no player"}
-    playerId = players[0]
-    foot, dim = compFactory.CreatePos(playerId).GetFootPos(), compFactory.CreateDimension(playerId).GetEntityDimensionId()
-    pos = (int(math.floor(foot[0])) + 3, int(math.floor(foot[1] + 0.1)), int(math.floor(foot[2])))
-    run = {"player": playerId, "dim": dim, "pos": pos, "known": set(), "merged": 0, "last": [], "hand": GetCarriedItem(playerId, True),
-           "mode": compFactory.CreateGame(levelId).GetPlayerGameType(playerId), "flying": compFactory.CreateFly(playerId).IsPlayerFlying() is True}
-    run["known"].update(entityId for entityId, _item in _fallen(run))
-    run["saved"] = [(cell, SceneUndo.snapshot(cell, dim)) for cell in ((pos[0], pos[1] + up, pos[2]) for up in (-1, 0, 1))]
-    wrong, cases = [], _pots() + _pans(playerId) + _others()
+    cases, run = _pots() + _pans(players[0]) + _others(), _begin(players[0])
     try:
-        for up, name in ((1, AIR), (0, AIR), (-1, STONE)):
-            _put(run, name, up=up)
-        compFactory.CreatePlayer(playerId).SetPlayerGameType(SURVIVAL)
         wrong = [row for row in (_mine(run, case) for case in cases) if row]
     finally:
-        failed, left = _restore(run)
+        failed, left = _restoreScene(run), _restorePlayer(run)
     return {"case": "mined", "ok": not wrong and not failed and not left, "mined": len(cases), "wrong": wrong, "not_restored": failed, "left": left,
             "merged": run["merged"], "last": run["last"]}
+
+
+def mcdk_test_mined_vine():
+    """测试函数：精准采集挖没熟的、熟的爬绳番茄藤各一节，当场数掉的；约 1 秒后调 mcdk_test_mined_vine_collect。"""
+    players = serverApi.GetPlayerList()
+    if not players or _vine:
+        return {"case": "mined_vine", "ok": False, "error": "no player" if not players else "上一次还没 collect"}
+    run, rows = _begin(players[0], (0, 2)), []
+    _vine["run"] = run
+    try:
+        for spot, vine in zip(run["spots"], (TomatoVine.VINES[0], TomatoVine.VINES[-1])):
+            run["pos"] = spot
+            _put(run, vine)
+            SetCarriedItem(run["player"], dict(TOOLS["silk"]))
+            compFactory.CreateBlockInfo(run["player"]).PlayerDestoryBlock(spot, 0, False)
+            rows.append([vine, _counted(_sweep(run))])
+    finally:
+        left = _restorePlayer(run)
+    ripe = dict((name, count) for name, _aux, count in rows[1][1])
+    ok = rows[0][1] == [] and 1 <= ripe.pop("arris:tomato", 0) <= 2 and ripe in ({}, {"arris:rotten_tomato": 1})
+    return {"case": "mined_vine", "ok": ok and not left, "rows": rows, "left": left}
+
+
+def mcdk_test_mined_vine_collect():
+    """测试函数：两格都放回绳子没有；场地还原。"""
+    run = _vine.pop("run", None)
+    if run is None:
+        return {"case": "mined_vine_collect", "ok": False, "error": "先调 mcdk_test_mined_vine()"}
+    ropes = [GetBlockName(spot, run["dim"]) for spot in run["spots"]]
+    failed = _restoreScene(run)
+    return {"case": "mined_vine_collect", "ok": ropes == [TomatoVine.ROPE] * 2 and not failed, "ropes": ropes, "not_restored": failed}
