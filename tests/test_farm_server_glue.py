@@ -516,11 +516,17 @@ def testKnifeHarvestOfRipePanicleGivesRice():
     level = _fresh()
     _strawChances()
     _hold(level, "p1", "arris:iron_knife")
+    level.drops = {"e1": {"newItemName": "arris:rice_panicle", "newAuxValue": 0, "count": 1},
+                   "e2": {"newItemName": "minecraft:stick", "newAuxValue": 0, "count": 1},
+                   "e3": {"newItemName": "arris:rice_panicle", "newAuxValue": 0, "count": 1}}
     _destroy("arris:rice_upper_crop_stage3", drops=["e1", "e2"])
-    assert level.destroyed == ["e1", "e2"]                      # 战利品表掉的稻穗拦下
-    names = sorted(item[0]["itemName"] for item in level.entities)
+    assert level.destroyed == ["e1"]                            # 战利品表掉的稻穗拦下，这一下里掉的别的不动（地上原有的一叠见 test_mined_drops）
+    names = sorted(item[0].get("newItemName") or item[0]["itemName"] for item in level.entities)
     assert names == ["arris:rice", "arris:straw"]
     level.destroyed[:] = []
+    level.entities[:] = []
+    _destroy("arris:rice_upper_crop_stage3", drops=[])
+    assert level.destroyed == [] and [item[0]["itemName"] for item in level.entities] == ["arris:straw"]     # 关了方块掉落：没掉稻穗就不补稻米
     level.entities[:] = []
     _hold(level, "p1", "minecraft:iron_axe")
     _destroy("arris:rice_upper_crop_stage3", drops=["e3"])

@@ -7,15 +7,16 @@ STRAW_SOURCES，判定在 Shared/Rules/StrawRules.py。是不是刀沿用 Helper
 稻草捆、稻米捆（对照表 A-161）：放下以后照点的那一面写方块态（稻草捆竖着 / 横着，稻米捆六个朝向；规则 Shared/Rules/BaleFacing）。
 """
 from .EventRegistry import registerHandler
-from .Helpers.Engine import compFactory, levelId, System, DestroyEntity, GetCarriedItem
+from .Helpers.Engine import compFactory, levelId, System, GetCarriedItem
 from .Helpers.Items import IsKnife
+from .Helpers.MinedDrops import ReplaceDrops
 from .Helpers.Player import IsCreative
 from ..Shared.Data.Farming import STRAW_SOURCES
 from ..Shared.Rules import BaleFacing
 from ..Shared.Rules.StrawRules import strawChance
 from ..Shared.Rules.Ticks import probability
 
-RIPE_PANICLE = "arris:rice_upper_crop_stage3"
+RIPE_PANICLE, PANICLE, RICE = "arris:rice_upper_crop_stage3", "arris:rice_panicle", "arris:rice"
 
 
 def _heldKnife(playerId):
@@ -41,12 +42,9 @@ def OnDestroyStrawSource(args):
 
 @registerHandler("DestroyBlockEvent", match=RIPE_PANICLE)
 def OnDestroyRipePanicle(args):
-    # 刀收成熟的稻穗：掉的是稻米，不是稻穗（战利品表已经掉了稻穗，拦下换掉）
-    if not _heldKnife(args["playerId"]):
-        return
-    for entityId in args.get("dropEntityIds") or []:
-        DestroyEntity(entityId)
-    _dropAt(args, "arris:rice")
+    # 刀收成熟的稻穗：掉的是稻米，不是稻穗（战利品表掉的那一个稻穗换掉；旁边地上原有的不动：引擎会把掉的并进去）
+    if _heldKnife(args["playerId"]):
+        ReplaceDrops(args, [(RICE, 1)], "刀收的稻穗", [(PANICLE, 1)])
 
 
 @registerHandler("EntityPlaceBlockAfterServerEvent", match=BaleFacing.BALES)

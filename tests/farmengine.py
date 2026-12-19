@@ -36,6 +36,7 @@ class Level(object):
         self.light = {}             # (维度, x, y, z) → GetBlockLightLevel 读到的数；没写的按 15
         self.placed = []            # SetBlockNew 收到的 (坐标, 方块字典, 维度)：看 aux
         self.entities = []          # CreateEngineItemEntity 掉出来的 (itemDict, dim, pos)
+        self.drops = {}             # 掉落物实体 id → GetDroppedItem 读到的物品字典：引擎掉的、地上原有的（测试放进来）
         self.sounds = []
         self.particles = []
         self.crumbs = []            # Fx.ToAllPlayerBlockCrumbs 收到的 (维度, 一阵碎屑)
@@ -139,6 +140,10 @@ class _Item(object):
     def GetEntityItem(self, posType, slotPos=0, getUserData=False):
         """实体（玩家、生物）身上的东西：只做主手（ItemPosType.CARRIED），读 level.hands（和 GetCarriedItem 同一份）。"""
         item = self.level.hands.get(self.entityId) if posType == ItemPosType.CARRIED else None
+        return dict(item) if item else None
+
+    def GetDroppedItem(self, itemEntityId, getUserData=False):
+        item = self.level.drops.get(itemEntityId)
         return dict(item) if item else None
 
 

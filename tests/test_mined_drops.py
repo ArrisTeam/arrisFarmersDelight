@@ -2,11 +2,12 @@
 # runner: both
 """玩家挖掉一块方块以后地上有什么：真的处理函数、真的注册表在假引擎上走，掉落物照引擎当场合堆、精准采集不查战利品表（tests/dropkit.py）
 
-2026-12-19 第十九轮实机：精准采集一口厨锅挖出两口、一个煎锅挖出两样（空战利品表拦不住精准采集，引擎照样掉方块自己，脚本又掉一份）
-（原因见 Shared/Rules/MinedDrops 的头）。
+2026-12-19 第十九轮实机：精准采集一口厨锅挖出两口、一个煎锅挖出两样（空战利品表拦不住精准采集，引擎照样掉方块自己，脚本又掉一份）；拿刀拆南瓜、收稻穗时把
+dropEntityIds 整单删掉，刚并进去的、地上原有的那一叠一起没了（原因见 Shared/Rules/MinedDrops 的头）。
 - 厨锅（空的、带着菜、改过名）、煎锅（附魔、磨损、改过名的）：四个朝向，空手、镐、精准采集各挖一次，正好掉一份、数据都在；最后一下把精准采集的镐挖坏了也一样；
   锅里的食材、经验照掉；锅里放着一口带菜的锅不会被当成引擎掉的；创造模式不掉；脚本那一份造不出来时留着引擎的；
 - 四种派：精准采集不再把吃过几口的挖回一整个；拿刀拆照掉剩下的切片；
+- 刀拆南瓜、刀收稻穗：地上原有的同样的一叠一个不少，多的正好是该多的。
 """
 from __future__ import print_function
 
@@ -31,6 +32,7 @@ CookingPot = fdtest.load("Server.CookingPot")
 CookingPotItem = fdtest.load("Server.CookingPotItem")
 Skillet = fdtest.load("Server.Skillet")
 fdtest.load("Server.KnifeSlicing")
+fdtest.load("Server.Straw")
 PotContainer = fdtest.load("Server.Helpers.PotContainer")
 PotItem = fdtest.load("Shared.Rules.PotItem")
 Slicing = fdtest.load("Shared.Data.Slicing")
@@ -185,6 +187,30 @@ def testAPieIsNotMadeWholeAgain():
             assert _mine() == [], (pie, aux, bites, tool, dropkit.ground(world))
         _scene(pie, aux, skilletkit.EngineData(blockStatus=bites), KNIFE)
         assert _mine() == [(Slicing.pieSliceItems[pie], 0, 4 - int(bites or 0))], (pie, bites)
+
+
+def testAKnifeOnAPumpkinTakesOnlyThatPumpkin():
+    pumpkin, slices = Slicing.PUMPKIN, (Slicing.PUMPKIN_SLICE, 0, Slicing.PUMPKIN_SLICES)
+    for lying in (0, 1, 6, 63):
+        before = [(pumpkin, 0, lying)] if lying else []
+        _scene(pumpkin, 2, None, KNIFE, lying=before)
+        assert _mine() == sorted(before + [slices]), ("地上原有的南瓜一个不少", lying, dropkit.ground(world))
+        for tool in TOOLS:
+            _scene(pumpkin, 0, None, tool, lying=before)
+            assert _mine() == [(pumpkin, 0, lying + 1)], (lying, tool)
+    _scene(pumpkin, 0, None, KNIFE, creative=True)
+    assert _mine() == []
+
+
+def testAKnifeOnARipePanicleTakesOnlyThatPanicle():
+    block, panicle, rice = "arris:rice_upper_crop_stage3", "arris:rice_panicle", "arris:rice"
+    for lying in (0, 1, 9):
+        before = [(panicle, 0, lying)] if lying else []
+        _scene(block, 0, None, KNIFE, lying=before)
+        found = [row for row in _mine() if row[0] != "arris:straw"]                # 稻草是另一个处理函数掷的
+        assert found == sorted(before + [(rice, 0, 1)]), ("地上原有的稻穗一个不少", lying, found)
+        _scene(block, 0, None, BARE, lying=before)
+        assert _mine() == [(panicle, 0, lying + 1)], lying
 
 
 if __name__ == "__main__":

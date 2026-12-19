@@ -1275,7 +1275,8 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
   **不查战利品表**，写空表拦不住；造掉落物时当场并进身边半格以内同样的那一叠（同名、同 aux、数据一样、加起来不超过一叠），返回的是那一叠的 ID——
   `DestroyBlockEvent` 的 `dropEntityIds` 里可能是地上原有的一叠，不能整单删。`ReplaceDrops(args, wanted, what, given)` 把引擎替这一格掉的（`given`，不写就是精准采集掉的方块自己）
   换成该掉的：一样的留下，多的从那一叠里拿走正好那么多个（基岩版改不了掉落物的数量：整叠拿掉，剩下的连数据放回原处），差的补上；该补的造不出来、
-  地上找不到引擎掉的都照旧，不让东西凭空没了。
+  地上找不到引擎掉的都照旧，不让东西凭空没了。刀拆南瓜（`KnifeSlicing.OnBrokePumpkin`）、刀收稻穗（`Straw.OnDestroyRipePanicle`）也经它：原来把 `dropEntityIds` 删光，
+  地上先掉的一叠南瓜 / 稻穗跟着没了。
 - 战利品表是空的、东西由脚本在 `BlockRemoveServerEvent` 里掉的方块（厨锅、煎锅）：精准采集时引擎在脚本后面再掉一份，一口锅挖出两口，煎锅挖出一件煎锅加一个方块物品
   （2026-12-19 实机）。`Helpers/ScriptDrops` 管这件事，**新写这样的方块三处都要调**：`ServerPlayerTryDestroyBlockEvent` 里 `aim` 记下是不是拿着精准采集（最后一下把工具挖坏了的话，
   `DestroyBlockEvent` 时手上已经空了），脚本掉出来时 `made` 记下那一份的 ID，`DestroyBlockEvent` 里 `settle` 把引擎那一份拿走；带着菜的、改过名的同名物品

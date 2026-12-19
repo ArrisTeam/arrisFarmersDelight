@@ -13,7 +13,7 @@ import time
 
 from .EventRegistry import registerHandler
 from .Helpers.Drops import PopItem
-from .Helpers.Engine import compFactory, levelId, System, DestroyEntity, GetBlockEntityData, GetCarriedItem
+from .Helpers.Engine import compFactory, levelId, System, GetBlockEntityData, GetCarriedItem
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import IsKnife
 from .Helpers.MinedDrops import ReplaceDrops, SilkTouch
@@ -142,17 +142,9 @@ def OnBrokeSliceable(args):
 
 @registerHandler("DestroyBlockEvent", match=Data.PUMPKIN)
 def OnBrokePumpkin(args):
-    # 用刀破坏南瓜（没有精准采集）：南瓜换成 4 片南瓜片。只在真的拿掉了掉出来的南瓜时才补片，免得两样都有
+    # 用刀破坏南瓜（没有精准采集）：掉的那一个南瓜换成 4 片南瓜片；旁边地上原有的南瓜不动（引擎会把掉的并进去）。没掉出南瓜就不补片
     playerId = args["playerId"]
     handItemDict = None if IsCreative(playerId) else _knifeInHand(playerId)
     if handItemDict is None or enchantLevel(handItemDict, SILK_TOUCH) > 0:
         return
-    itemComp = compFactory.CreateItem(levelId)
-    removed = False
-    for entityId in args["dropEntityIds"] or []:
-        dropped = itemComp.GetDroppedItem(entityId)
-        if dropped and dropped["newItemName"] == Data.PUMPKIN:
-            DestroyEntity(entityId)
-            removed = True
-    if removed:
-        _spawn(args["dimensionId"], (args["x"], args["y"], args["z"]), Data.PUMPKIN_SLICE, Data.PUMPKIN_SLICES)
+    ReplaceDrops(args, [(Data.PUMPKIN_SLICE, Data.PUMPKIN_SLICES)], "刀拆的南瓜", [(Data.PUMPKIN, 1)])
