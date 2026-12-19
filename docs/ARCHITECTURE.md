@@ -363,7 +363,7 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 | `CanCookedFoodDict` | 追加键 | 都经 `Shared/Rules/Grilling`（先查这张表，查不到问引擎的营火配方）：煎锅 `PanStation.usable / canFry / friedOf / acceptsFryable`（`PanView.py:112,123`）、炉灶 `GrillStation.usable / canGrill / mayPlace / opens`（`GrillView.py:46,49,69`）、手持煎锅"煎还是吃"（`Client/Input.py:42`）；`StationBooks.panPages / grillPages`（`cookGroups`：三种蛋一页）和 JEI 的煎锅 / 炉灶页只列这张表 |
 | `StoveList`、`CanProvideHeatBlockList` | 追加名字 | `GrillStation.STOVE_BLOCKS`（`GrillBlocks.GRILL_BLOCKS`：每次按 `StoveList`（还是那个列表对象）加上熄着的孪生方块现判，`GrillView.py` 交给前置包按"方块名 in 它"认站点方块：客户端先判再请求开站）、`StoveScenes`（哪些方块有场景）、`Client/BlockItems.kindOf`（灶上的东西怎么摆）、`Client/Input._nearHeat`（手持煎锅身边有没有热源，`HeatSources.heatsByAux` 读 `CanProvideHeatBlockList`）。熄着的方块不进这两张表（不烤、不烫脚、不给锅热） |
 | `CookingPotRecipeList`（按下标对应） | `interface` 追加配方；`AddCookingPotRecipe` 给已有配方的 `Recipe` 列表就地加一种写法 | 厨锅索引 `CookingPot.rebuildIndex`（`PotStation.usable / mayPlace / isIngredient / isVessel`，`PotView.py:62,65`；`PotLayout`、`vesselOf`、`cookSecondsOf`）、`PotScenes.opensStation`（`:49`，读 `Vessel`）、`StationBooks.potPages / potRecipe / potCurrent`（书页的键就是下标）、dolor 经典界面的食谱格（选中的是行号；`PotSearch` 按搜索词记着过滤结果，表的长度或 `CookingPot.revision`（重建索引的次数）变了就重算：并表之后的 `rebuildIndex` 让它跟上） |
-| `platePackagedFoodDict` | 追加键 | `BoardInv.typeOf`（盘装的盛宴当食物，和服务端 `GetItemType` 一致） |
+| `platePackagedFoodDict` | 追加键 | `BoardInv.typeOf`（盘装的盛宴当食物，和服务端 `GetItemType` 一致）、`BoardStation.Env.isRaised`（登记成平面图的照样扣抬高：引擎那儿是方块物品） |
 | `DishList`（按下标对应） | `interface` 追加一行或几行（写法同 `Shared/Data/Dishes.py`：`result` (物品名, aux)、`count`、`ingredients` 1 到 9 个 (物品名, aux)、`extras`、`keeps`；写坏的行整批拒绝，返回 False） | 摆盘菜的索引 `DishStation.rebuildIndex`（契约追加后服务端当场重建，客户端并表后重建）：托盘里哪些亮、层接不接得上、做成哪道、食谱书的页、工作台拦哪些菜 |
 | `OneSidedList` | 追加名字 | 客户端眼下没有地方读，照旧同步（下游在用这张契约表，两端一样）。服务端的煎法 `PanStation.isOneSided`（`ONE_SIDED` 就是这个列表）：煎锅 / 炉灶站点上只煎一面、不用翻。不管样子：蛋看 `PanStation.isCracked`（`PotSunk.CRACKED`，HoD 的 `cracked`），追加进来的照样画它自己、照染；也不管书上的秒数（`SkilletBook` / `StoveBook` 都写两面的时间，`StationBooks._cookPages`） |
 | `NotOnGrillList` | 追加名字 | `GrillStation.canGrill`（`NOT_ON_GRILL` 就是这个列表）：炉灶站点的烤架不收，托盘里不亮 |
@@ -2118,12 +2118,15 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   2026-12-10 之前借的是站点的细屑 `arris:board_dust`（半边长 0.0047 ~ 0.0094 格，JE 的十分之一；写死向上 1.2 格/秒、散布也小一半）；站点自己的碎屑照旧用它。
   `tests/test_board_crumbs.py`（JE 的数从 `.refs` 的源码读回来对、粒子文件对 JE、和方块碎屑同一套物理、客户端端点）；游戏内自检 `Server/Debug/McdkBoardCrumbsTest`
   （摆砧板、放 2 个卷心菜、拿铁刀真点一下，记下发出去的那一阵，`puff` 再发一遍好截图；`tests/test_board_crumbs_selftest.py` 离线跑一遍）。没进过游戏，新粒子要完整重启。
-- **花、野生作物、蘑菇和菌这些方块物品在砧板上、手上照 JE 画成平着的图**（`Shared/Data/FlatBlockItems.FlatBlockItems`，33 件）：JE 看物品模型立不立体，它们是一张图（`item/generated`）；
+- **花、野生作物、蘑菇和菌、整盘的大菜这些方块物品在砧板上、手上照 JE 画成平着的图**（`Shared/Data/FlatBlockItems.FlatBlockItems`，39 件）：JE 看物品模型立不立体，它们是一张图（`item/generated`）；
   基岩版的物品类型却都是 `block`，没列的一律当方块立着。该列哪些从四个站点的配方推：砧板切的和切出来的、厨锅的料、煎锅 / 炉灶烤的、砧板摆盘的料和做出来的，逐件查 JE 的物品模型
   （`tests/test_board_flat_blocks.py`，多了、漏了都会红）。2026-12-19 以前只推砧板的，厨锅的两种蘑菇、骨头汤的发光地衣和垂根、下界沙拉的两种菌漏了，拿在手上直直立着
   （第二十轮实机，影子是图标的形状：引擎画的本来就是平面图）；切竹篮切出来的竹子、附属包的厨锅配方用到的 5 种原版东西（两种菌索、缠怨藤、海泡菜、海草）一起补上。
-  **推得出来、还没收的**：六种整盘的大菜（`arris:*_block_stage0`，五种砧板上摆出来的、厨锅的填馅南瓜）和漏斗，没在游戏里看过引擎怎么画，照旧。
-  引擎照方块物品的规矩把它们抬高 0.2 格画，摆的时候扣掉（`ItemPose.raisedShift`）。这 12 种躺在板上什么样还没进游戏看过（`Server/Debug/McdkFlatDisplayTest` 会摆出来）。
+  2026-12-20 再收六种整盘的大菜（`arris:*_block_stage0`，五种砧板上摆出来的、厨锅的填馅南瓜）：网易方块模型写了 `item_texture`，引擎就画成那一张图（附属包同样写法的面包、蛋糕、派、
+  头颅挂饰第二十轮实机看过）；以前关着站点立在板上，拿在手上也直直立着。**推得出来而不收的**只剩漏斗（拆漏斗矿车切出来的），引擎把它画成什么没看过，照旧。
+  引擎照方块物品的规矩把它们抬高 0.2 格画，摆的时候扣掉（`ItemPose.raisedShift`，`BoardStation.Env.isRaised` 说是不是这一类）。大菜是盘装的，物品类型两端都按食物算
+  （`GetItemType` / `BoardInv.typeOf`），引擎那儿照样是方块物品，`isRaised` 按名字认——以前没认，做好的大菜在开着的站点里浮在板上 0.2 格。没开站时还在摆的层（下界沙拉的两种菌）也扣
+  （`BlockDisplay.boardDishLayout`）。砧板不切的这 18 种躺在板上什么样还没进游戏看过（`Server/Debug/McdkFlatDisplayTest` 会摆出来；开着站点的样子要自己开站看）。
 - **蘑菇丛在砧板上、手上照 JE 平躺**：JE 里蘑菇丛的物品是一张平面图（`item/generated`，贴图是 stage3 那张方块贴图），这里它是自定义几何的方块，掉落物以前是缩小的立体小模型、
   2026-12-19 起是一张立着的薄片（`item_visual`，见「蘑菇菌落」），直接拿来画都躺不平。另做了两件只用来显示的平面物品
   `arris:brown_mushroom_colony_look` / `arris:red_mushroom_colony_look`（图标就是 `textures/blocks/<颜色>_mushroom_colony_stage3`，不进创造栏；`Shared/Data/FlatBlockItems.ShownAs` 是对照表），

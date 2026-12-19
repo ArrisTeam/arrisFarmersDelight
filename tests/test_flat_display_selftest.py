@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""砧板上照 JE 平躺的方块物品那份游戏内自检（Server/Debug/McdkFlatDisplayTest）离线跑一遍：登记的每一件、名单里砧板不切的 12 种和三块对照排成一排、每块板上放好并广播给客户端，
+"""砧板上照 JE 平躺的方块物品那份游戏内自检（Server/Debug/McdkFlatDisplayTest）离线跑一遍：登记的每一件、名单里砧板不切的 18 种和三块对照排成一排、每块板上放好并广播给客户端，
 登记写错的（物品没有定义、不是方块物品、显示用的不对）在 wrong 里报得出来，collect 把板上的清掉、方块放回原来的。画成什么样在 test_extension_flat_display.py。
 """
 from __future__ import print_function
@@ -16,8 +16,9 @@ Data = fdtest.load("Shared.Data.FlatBlockItems")
 ext = fdtest.load("Api.ExtensionApi.Facade").getExtensionApi("server")
 UNCUT = tuple("minecraft:" + name for name in ("bamboo", "brown_mushroom", "crimson_fungus", "crimson_roots", "glow_lichen", "hanging_roots", "red_mushroom", "sea_pickle",
                                                "seagrass", "twisting_vines", "warped_fungus", "warped_roots"))
+FEASTS = tuple("arris:%s_block_stage0" % name for name in ("gleaming_salad", "honey_glazed_ham", "rice_roll_medley", "roast_chicken", "shepherds_pie", "stuffed_pumpkin"))
 COLONIES = ("arris:brown_mushroom_colony", "arris:red_mushroom_colony")
-BLOCKS = ("minecraft:poppy", "minecraft:oak_log", "x:coconut", "x:wild_corn", "x:block_look") + COLONIES + UNCUT
+BLOCKS = ("minecraft:poppy", "minecraft:oak_log", "x:coconut", "x:wild_corn", "x:block_look") + COLONIES + UNCUT + FEASTS
 ITEMS = ("minecraft:beef", "arris:brown_mushroom_colony_look", "arris:red_mushroom_colony_look", "x:coconut_look", "x:apple")
 
 
@@ -72,8 +73,8 @@ def testEveryRegisteredThingLiesOnItsOwnBoardNextToTheControls():
     kept = dict(Data.ShownAs)
     try:
         started = _start(("x:coconut", "x:coconut_look"), ("x:wild_corn", None))
-        names = list(COLONIES + UNCUT) + ["x:coconut", "x:wild_corn"] + list(T.CONTROLS)
-        spots = _spots(len(names))
+        names = sorted(COLONIES + UNCUT + FEASTS) + ["x:coconut", "x:wild_corn"] + list(T.CONTROLS)
+        spots = _spots(2 + 12 + 6 + 2 + 3)
         assert started["ok"] and started["wrong"] == [] and started["missing"] == [], started
         assert [row["item"] for row in started["boards"]] == names and [tuple(row["pos"]) for row in started["boards"]] == spots
         assert dict((row["item"], row["shown"]) for row in started["boards"] if row["shown"] != row["item"]) == dict(
@@ -95,7 +96,7 @@ def testALongListGoesOnInRowsFurtherNorth():
     try:
         started = _start(*[("x:wild_corn%d" % index, None) for index in range(12)])
         spots = [tuple(row["pos"]) for row in started["boards"]]
-        assert len(set(spots)) == 2 + 12 + 12 + 3 and spots == _spots(29) and spots[24:] == [(x, 64, -8) for x in range(-6, -1)], spots
+        assert len(set(spots)) == 2 + 12 + 6 + 12 + 3 and spots == _spots(35) and spots[24:] == [(x, 64, -8) for x in range(-6, 5)], spots
         assert started["missing"] == [] and T.mcdk_test_flat_display_collect()["ok"]
     finally:
         Data.ShownAs.clear()

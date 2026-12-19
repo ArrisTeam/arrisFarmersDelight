@@ -121,7 +121,7 @@ def _carved(shown, itemType, yaw):
 
 
 def _lying(shown, center, along, raised, scale):
-    """板上平躺的一件：center 是它该在的中心。raised（花、野生作物）：引擎把它整体抬高、轴心也不在底边，报出去的中心先反着挪（ItemPose.raisedShift），
+    """板上平躺的一件：center 是它该在的中心。raised（花、野生作物、菌、整盘的大菜）：引擎把它整体抬高、轴心也不在底边，报出去的中心先反着挪（ItemPose.raisedShift），
     和方块那一支把立方体的抬高算进中心是同一个做法——摆的人（Client/BlockItems）只管照贴图物品的规矩摆。"""
     if raised:
         shift = ItemPose.raisedShift(ItemPose.flatMatrix(along[0], along[1]), scale)
@@ -180,11 +180,12 @@ def layerKey(index):
     return "L%d" % index
 
 
-def boardDishLayout(layers, dish, seed, offset=(0.0, 0.0)):
-    """砧板摆盘：做好的菜平躺在中间；还在摆时一层层叠起来，每层的偏转偏移照 HoD（layer 号的固定函数，和站点里一样）。"""
+def boardDishLayout(layers, dish, seed, offset=(0.0, 0.0), raised=lambda item: False):
+    """砧板摆盘：做好的菜平躺在中间；还在摆时一层层叠起来，每层的偏转偏移照 HoD（layer 号的固定函数，和站点里一样）。
+    raised(物品) 说引擎是不是抬高着画它（下界沙拉的两种菌、整盘的大菜），扣掉的办法和等着切的东西一样（_lying）。"""
     cx, cz = 0.5 + offset[0], 0.5 + offset[1]
     if isItem(dish):
-        return [Placement(_single(dish), (cx, BOARD_TOP + 0.02, cz), True, (1.0, 0.0), 0.0, FOOD_SCALE)]
+        return [_lying(_single(dish), (cx, BOARD_TOP + 0.02, cz), (1.0, 0.0), raised(dish), FOOD_SCALE)]
     placements = []
     for index, layer in enumerate(item for item in layers if isItem(item)):
         look = BoardHands.lookOf(index, layer)
@@ -193,8 +194,7 @@ def boardDishLayout(layers, dish, seed, offset=(0.0, 0.0)):
         pose = BoardScene.layerPose(index)
         angle = math.radians(pose["turn"])
         center = (cx + pose["x"] / 16.0, BOARD_TOP + 0.02 + pose["y"] / 16.0, cz + pose["z"] / 16.0)
-        placements.append(Placement(_single(look), center, True, (math.cos(angle), math.sin(angle)), 0.0,
-                                    BoardScene.scaleOf(BoardScene.layerSize(index))))
+        placements.append(_lying(_single(look), center, (math.cos(angle), math.sin(angle)), raised(look), BoardScene.scaleOf(BoardScene.layerSize(index))))
     return placements
 
 
@@ -234,7 +234,7 @@ def layout(kind, items, itemTypeOf, pos, offset=(0.0, 0.0), yaw=0, carving=None,
     if kind == KIND_BOARD:
         layers = [items.get(layerKey(index)) for index in range(DISH_LAYERS)]
         if isItem(items.get(DISH_KEY)) or any(isItem(layer) for layer in layers):
-            return boardDishLayout(layers, items.get(DISH_KEY), posHash(pos), offset)
+            return boardDishLayout(layers, items.get(DISH_KEY), posHash(pos), offset, lambda one: itemTypeOf(one) == "block" and not isBlock(one))
         item = items.get("0")
         if not isItem(item):
             return []

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # runner: both
 """四个站点（厨锅、砧板、煎锅、炉灶）回答前置包的 flatSprite 钩子（Compat/Diegesis/FlatSprites.py）：手上拿着的方块物品里，引擎画成一张平面图的
-（花、野生作物、厨锅和摆盘用的蘑菇、菌……——Shared/Data/FlatBlockItems，砧板画板上的东西用的同一张表）说是，别的方块物品（原木、石头、蘑菇丛）、不是方块的东西说不是；
+（花、野生作物、厨锅和摆盘用的蘑菇、菌、整盘的大菜……——Shared/Data/FlatBlockItems，砧板画板上的东西用的同一张表）说是，别的方块物品（原木、石头、蘑菇丛）、不是方块的东西说不是；
 老版本的前置包没有 FLAT_SPRITES：表现类不挂这个钩子，和从前一样。前置包内核和这里各带一份 raisedShift（两个包互不依赖），公式一致。
 """
 from __future__ import print_function
@@ -60,7 +60,8 @@ def item(name):
 def testTheAnswerIsTheBoardsTableOfFlatBlockItems():
     for name in sorted(FlatBlockItems):
         assert FlatSprites.flatSprite(None, item(name)) is True, name
-    for name in (POPPY, WILD, "minecraft:dandelion", "arris:wild_rice", "minecraft:brown_mushroom", "minecraft:warped_fungus", "minecraft:bamboo"):
+    for name in (POPPY, WILD, "minecraft:dandelion", "arris:wild_rice", "minecraft:brown_mushroom", "minecraft:warped_fungus", "minecraft:bamboo",
+                 "arris:roast_chicken_block_stage0"):
         assert name in FlatBlockItems and FlatSprites.flatSprite(None, item(name)) is True
     for name in (CARROT, LOG, COLONY, "minecraft:stone", "minecraft:bowl"):
         assert FlatSprites.flatSprite(None, item(name)) is False, "%s 不是平面图的方块物品：蘑菇丛的掉落物是缩小的立体小蘑菇" % name

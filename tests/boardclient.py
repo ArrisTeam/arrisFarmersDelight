@@ -22,7 +22,10 @@ STATION_POS = (10, 64, 10)
 TYPES = {"arris:iron_knife": "sword", "arris:flint_knife": "sword", "minecraft:iron_axe": "axe", "minecraft:cobblestone": "block",
          "minecraft:oak_log": "block", "minecraft:stripped_oak_log": "block", "minecraft:gravel": "block", "minecraft:stone": "block",
          "minecraft:iron_shovel": "shovel", "minecraft:iron_pickaxe": "pickaxe", "minecraft:shears": "shears",
-         "minecraft:poppy": "block", "arris:wild_cabbages": "block", "arris:red_mushroom_colony": "block"}        # 花、野生作物、蘑菇丛：3.10 实机的 itemType 也是 block，引擎画的却是一张平面图
+         "minecraft:poppy": "block", "arris:wild_cabbages": "block", "arris:red_mushroom_colony": "block",        # 花、野生作物、蘑菇丛：3.10 实机的 itemType 也是 block，引擎画的却是一张平面图
+         "minecraft:crimson_fungus": "block", "minecraft:warped_fungus": "block"}
+FEASTS = tuple("arris:%s_block_stage0" % name for name in ("gleaming_salad", "honey_glazed_ham", "rice_roll_medley", "roast_chicken", "shepherds_pie", "stuffed_pumpkin"))
+TYPES.update((name, "block") for name in FEASTS)          # 整盘的大菜：引擎那儿是方块物品，我们两端的 typeOf 按食物算
 
 
 class FakeClientEngine(object):

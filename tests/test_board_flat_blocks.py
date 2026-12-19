@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 # runner: both
-"""砧板上、手上花、野生作物、蘑菇和菌这些是平着的图标，不是立着的方块（Shared/Data/FlatBlockItems、BoardStation.Env.isBlock / isRaised、图标掩码）。
+"""砧板上、手上花、野生作物、蘑菇和菌、整盘的大菜这些是平着的图标，不是立着的方块（Shared/Data/FlatBlockItems、BoardStation.Env.isBlock / isRaised、图标掩码）。
 
 JE：HoD 的 ItemVoxels.icon / FD 的 CuttingBoardRenderer 都看物品模型立不立体（isGui3d）：这些的物品模型是 item/generated（一张贴图），像别的食物一样平躺；
 基岩版的 itemType 对它们也是 block（3.10 实机问过），引擎画的也是一张平面的图，所以按名字认。
 - 表里该有哪些照 JE 1.20.1 的物品模型（原版 assets/minecraft/models/item、农夫乐事 data 生成的 assets/farmersdelight/models/item）反推：四个站点的配方用到的、做出来的
   每一件（砧板切的、厨锅的料和容器、煎锅 / 炉灶烤的、砧板摆盘的料），是方块物品、模型又是一张图的，都得在表里，或者说得出为什么不在；
   2026-12-19 以前只从砧板配方推，厨锅的蘑菇、骨头汤里的发光地衣和垂根、下界沙拉的两种菌漏了，拿在手上直直立着；
+- 六种整盘的大菜（FEASTS：五种砧板上摆出来的、厨锅的填馅南瓜）是本包的方块，网易方块模型写了 item_texture，引擎就画成一张平面图（第二十轮实机看过附属包同样写法的
+  面包、蛋糕、派、头颅挂饰）。我们两端按食物算它们的类型，引擎那儿照样是方块物品，抬高照样要扣；
 - 附属包的配方用到的 5 种原版东西也在表里（DOWNSTREAM）：它们自己也能登，表里有就不靠它们是哪一版；
 - 两种蘑菇丛不在表里：引擎把它们画成立着的薄片（2026-12-19 以前是立体小蘑菇），不是一张图，另换一件平面物品来画（ShownAs）；
 - 表里的引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉（tests/test_item_pose_raised.py）；砧板能切的 21 件有图标掩码，刀口线照它的轮廓走。
@@ -39,14 +41,13 @@ CROPS = ("wild_beetroots", "wild_cabbages", "wild_carrots", "wild_onions", "wild
 STEW = ("brown_mushroom", "red_mushroom", "glow_lichen", "hanging_roots")            # 厨锅：蘑菇（好几道菜），骨头汤里的发光地衣、垂根
 SALAD = ("crimson_fungus", "warped_fungus")                                          # 砧板摆盘：下界沙拉
 YIELD = ("bamboo",)                                                                  # 斧子切竹篮切出来的
+FEASTS = tuple("arris:%s_block_stage0" % name for name in ("gleaming_salad", "honey_glazed_ham", "rice_roll_medley", "roast_chicken", "shepherds_pie", "stuffed_pumpkin"))
 DOWNSTREAM = ("crimson_roots", "sea_pickle", "seagrass", "twisting_vines", "warped_roots")      # 只有附属包的厨锅配方用到（下界乐事、蟹农乐事）
 COLONIES = ("brown_mushroom_colony", "red_mushroom_colony")
 MUSHROOMS = tuple("arris:" + name for name in COLONIES)
 CUT = frozenset(["minecraft:" + name for name in FLOWERS] + ["arris:" + name for name in CROPS])
-# 反推得出来、还没在游戏里看过引擎怎么画的：先不收。六种整盘的大菜（五种砧板上摆出来的、厨锅的填馅南瓜）：物品是方块，JE 里是一张图，网易方块模型也写了 item_texture；
-# 漏斗（拆漏斗矿车切出来的）：引擎说它是不是 block 也没问过
-NOT_SEEN = frozenset(["arris:%s_block_stage0" % name for name in ("gleaming_salad", "honey_glazed_ham", "rice_roll_medley", "roast_chicken", "shepherds_pie",
-                                                                   "stuffed_pumpkin")] + ["minecraft:hopper"])
+# 反推得出来而不收的：漏斗（拆漏斗矿车切出来的），引擎把它画成什么、说它是不是 block 都没看过
+NOT_SEEN = frozenset(["minecraft:hopper"])
 # 这边的名字和 JE 的不一样的方块（农夫乐事的整盘大菜去掉 _stage0）
 JAVA = {"arris:basket": "bamboo_basket", "minecraft:brick_block": "bricks", "minecraft:nether_brick": "nether_bricks", "minecraft:fence_gate": "oak_fence_gate",
         "minecraft:melon_block": "melon", "minecraft:trapdoor": "oak_trapdoor", "minecraft:wooden_button": "oak_button",
@@ -78,8 +79,8 @@ def _item(name, count=1):
 
 
 def testTheFlatListIsWhatTheFourStationsAndTheAddonsUse():
-    expected = set(CUT) | set("minecraft:" + name for name in STEW + SALAD + YIELD + DOWNSTREAM)
-    assert set(Flat) == expected and len(Flat) == 33, sorted(set(Flat) ^ expected)
+    expected = set(CUT) | set("minecraft:" + name for name in STEW + SALAD + YIELD + DOWNSTREAM) | set(FEASTS)
+    assert set(Flat) == expected and len(Flat) == 39, sorted(set(Flat) ^ expected)
     for name in Flat:
         assert ((name, 0) in Table.CuttingBoardDict) == (name in CUT), name
     for name in CUT:
@@ -165,6 +166,15 @@ def testEveryFlatPictureTheStationsUseIsInTheListOrAccountedFor():
         sorted((name, sorted(used.get(name, ()))) for name in pictures ^ set(Flat))
 
 
+def testOurOwnBlocksInTheListHaveAModelTheEngineDrawsAsAPicture():
+    """网易方块模型写了 item_texture 的，引擎把物品画成那一张图；没写的画成立体模型，列进来反而躺不平。名单里本包自己的方块（野生作物、整盘的大菜）都写了，那张图也在。"""
+    looks, textures, own = blockkit.resourceBlocks(), blockkit.terrainTextures(), [name for name in Flat if name.startswith("arris:")]
+    assert len(own) == len(CROPS) + len(FEASTS)
+    for name in own:
+        picture = blockkit.model(looks[name]["netease_model"])["description"].get("item_texture")
+        assert picture and blockkit.textureFileExists(textures[picture]), name
+
+
 def testOnlyBlocksTheEngineCallsBlocksAndJavaDrawsAsBlocksStandUp():
     for name in Flat:
         assert not ENV.isBlock(_item(name)), "平躺：%s" % name
@@ -182,15 +192,17 @@ def testOnlyBlocksTheEngineCallsBlocksAndJavaDrawsAsBlocksStandUp():
 
 
 def testOnlyTheFlatOnesTheEngineCallsBlocksAreDrawnRaised():
-    """表里的（花、野生作物、蘑菇……）：物品类型是 block、掉落物却是一张贴图，引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉。
-    真的方块（立方体，另有它的算法）、蘑菇丛、食物都不是；引擎不说它是 block 的也不是（没有那段抬高）。"""
+    """表里的（花、野生作物、蘑菇、整盘的大菜……）：物品类型是 block、掉落物却是一张贴图，引擎照方块物品的规矩抬高着画（Env.isRaised），摆的时候要扣掉。
+    真的方块（立方体，另有它的算法）、蘑菇丛、食物都不是；引擎不说它是 block 的也不是（没有那段抬高）。
+    整盘的大菜是盘装的，两端的 typeOf 都替它报成食物（BoardInv.typeOf、服务端的 GetItemType），引擎那儿照样是方块物品：报成食物也照样要扣。"""
     for name in Flat:
         assert ENV.isRaised(_item(name)) and ENV.isRaised(dict(_item(name, 7), newAuxValue=3)), name
     for name in BLOCKS + MUSHROOMS + ("x:downstream_flower", "arris:cabbage", "minecraft:beef"):
         assert not ENV.isRaised(_item(name)), name
     assert not ENV.isRaised(None) and not ENV.isRaised({}) and not ENV.isRaised({"newItemName": "", "count": 1})
     food = Station.Env(lambda name: False, lambda item: "food")
-    assert not any(food.isRaised(_item(name)) for name in Flat), "引擎不把它当方块画，就没有那段抬高"
+    assert set(name for name in Flat if food.isRaised(_item(name))) == set(FEASTS), "引擎不把它当方块画，就没有那段抬高；大菜的 food 是我们自己报的"
+    assert not food.isRaised(_item("arris:roast_chicken_block_stage1")), "吃过几口的不在表里（拿不到手上）"
 
 
 def testTheTypeTheEngineGivesIsStillWhatDecidesWhetherSomethingCanBeABlockAtAll():

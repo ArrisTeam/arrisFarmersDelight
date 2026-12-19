@@ -192,10 +192,17 @@ def testAFlowerAndAWildCropLieFlatOnTheBoardThoughTheEngineCallsThemBlocks():
     assert len(looks) == 1 and looks[0].flat and abs(looks[0].scale - Scene.scaleOf(10.0)) < 1e-6, "画成它那件平面物品，和食物一样平躺（JE 里它是一张贴图）"
 
 
+def _engineDraws(prop):
+    """画成一张平面图的方块物品，交出去这个中心和姿态，引擎画出来的中心在哪（站点像素）：照方块物品的规矩整体抬高 0.2 格、轴心在离贴图底边 5/16 处。"""
+    up = [row[1] for row in prop.matrix]                                 # 贴图自己的上方向（站点空间）
+    reach = (ItemPose.ITEM_SPAN / 2.0 - ItemPose.RAISED_PIVOT) * prop.scale
+    pivot = [c - u * ItemPose.ITEM_SPAN / 2.0 * prop.scale for c, u in zip(prop.center, up)]              # 前置包照贴图物品的规矩算的轴心
+    return (pivot[0] + up[0] * reach, pivot[1] + ItemPose.BLOCK_LIFT + up[1] * reach, pivot[2] + up[2] * reach)
+
+
 def testAFlatFlowerSitsOnTheBoardLikeFoodAndDoesNotFloatAboveIt():
     """实机（3.10）：花、野生作物的掉落物引擎照方块物品的规矩整体抬高 0.2 格（3.2 像素）、轴心在离贴图底边 5/16 处；照贴图物品的规矩摆会浮在板上
     （用户报的"浮空了"）。交给前置包的中心先反着挪：按引擎的画法算回去，画出来的中心和同样摆着的食物是同一个点。食物自己不挪。"""
-    Pose = ItemPose
     for count in (1, 5):
         behavior, view = _open(C.item("arris:cabbage", count))
         _frames(behavior, 2)
@@ -205,12 +212,24 @@ def testAFlatFlowerSitsOnTheBoardLikeFoodAndDoesNotFloatAboveIt():
         flowers = sorted(_live(view, "minecraft:poppy"), key=lambda prop: prop.center[1])
         assert len(flowers) == len(foods)
         for flower, food in zip(flowers, foods):
-            assert abs(food.center[1] - flower.center[1] - Pose.BLOCK_LIFT) < 1e-6, "平躺：交出去的中心比食物低 3.2 像素"
-            up = [row[1] for row in flower.matrix]                       # 贴图自己的上方向（站点空间）
-            reach = (Pose.ITEM_SPAN / 2.0 - Pose.RAISED_PIVOT) * flower.scale
-            pivot = [c - u * Pose.ITEM_SPAN / 2.0 * flower.scale for c, u in zip(flower.center, up)]      # 前置包照贴图物品的规矩算的轴心
-            drawn = (pivot[0] + up[0] * reach, pivot[1] + Pose.BLOCK_LIFT + up[1] * reach, pivot[2] + up[2] * reach)   # 引擎画出来的中心
+            assert abs(food.center[1] - flower.center[1] - ItemPose.BLOCK_LIFT) < 1e-6, "平躺：交出去的中心比食物低 3.2 像素"
+            drawn = _engineDraws(flower)
             assert all(abs(a - b) < 1e-6 for a, b in zip(drawn, food.center)), (count, drawn, food.center)
+
+
+def testAWholeFeastLiesOnTheBoardLikeFoodAndDoesNotFloatEither():
+    """六种整盘的大菜（摆盘做出来的躺在板上，也能自己放上去）：两端的 typeOf 都按食物报（BoardInv.typeOf、服务端的 GetItemType），本来就平躺；
+    引擎却照方块物品抬高着画（网易方块模型写了 item_texture 的一张图），这一段以前没扣，开着站点时浮在板上 0.2 格。"""
+    behavior, view = _open(C.item("arris:cabbage"))
+    _frames(behavior, 2)
+    food, = _live(view, "arris:cabbage")
+    for name in C.FEASTS:
+        assert C.engine.GetItemBasicInfo(name)["itemType"] == "block"
+        behavior, view = _open(C.item(name))
+        _frames(behavior, 2)
+        feast, = _live(view, name)
+        assert behavior.draw.kindOf(C.item(name)) == "flat" and feast.flat and feast.scale == food.scale, name
+        assert all(abs(a - b) < 1e-6 for a, b in zip(_engineDraws(feast), food.center)), (name, _engineDraws(feast), food.center)
 
 
 def testTheKnifeLinesOnAFlowerFollowItsOutlineNotTheSquareOfABlock():
@@ -280,15 +299,19 @@ def _blockPlaces(items):
 
 
 def testTheStationAndTheBlockItemsPutEverythingAtTheSamePlaceAndSize():
-    """开站、关站板上的东西不跳：食物、一叠、方块、插着的工具、摆盘的层，站点里画的和 Client/BlockItems 画的是同一个位置同一个大小。"""
+    """开站、关站板上的东西不跳：食物、一叠、方块、花、整盘的大菜、插着的工具、摆盘的层（下界沙拉的两种菌引擎抬高着画），
+    站点里画的和 Client/BlockItems 画的是同一个位置同一个大小。"""
     cases = [({"0": C.item("arris:cabbage", 1)}, C.item("arris:cabbage", 1), []),
              ({"0": C.item("arris:cabbage", 5)}, C.item("arris:cabbage", 5), []),
              ({"0": C.item("minecraft:oak_log", 2)}, C.item("minecraft:oak_log", 2), []),
              ({"0": C.item("minecraft:poppy", 1)}, C.item("minecraft:poppy", 1), []),
              ({"0": C.item("arris:wild_cabbages", 5)}, C.item("arris:wild_cabbages", 5), []),
+             ({"0": C.item("arris:roast_chicken_block_stage0")}, C.item("arris:roast_chicken_block_stage0"), []),
              ({"0": C.item("arris:iron_knife")}, C.item("arris:iron_knife"), []),
              ({"L0": C.item("minecraft:bread", 2), "L1": C.item("arris:beef_patty", 2), "L2": C.item("arris:tomato", 2)}, None,
-              [C.item("minecraft:bread", 2), C.item("arris:beef_patty", 2), C.item("arris:tomato", 2)])]
+              [C.item("minecraft:bread", 2), C.item("arris:beef_patty", 2), C.item("arris:tomato", 2)]),
+             ({"L0": C.item("minecraft:bowl"), "L1": C.item("minecraft:crimson_fungus"), "L2": C.item("minecraft:warped_fungus")}, None,
+              [C.item("minecraft:bowl"), C.item("minecraft:crimson_fungus"), C.item("minecraft:warped_fungus")])]
     for items, board, layers in cases:
         behavior, view = _open(board, layers=layers)
         _frames(behavior, 3)

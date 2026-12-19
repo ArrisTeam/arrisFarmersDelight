@@ -12,9 +12,11 @@ item/generated、基岩版的 itemType 又是 block 的。2026-12-19 以前只�
 tests/test_board_flat_blocks.py 照同样的办法反推，多了、漏了都会红。推出来而不在表里的：
 - 两种蘑菇丛（ShownAs）：引擎把它们画成一张立着的薄片（2026-12-19 以前是缩小的立体小蘑菇），轴心、大小和表里的不一样。另做了两件只用来显示的平面物品，图标就是 JE 物品模型
   用的那张 block/<名>_stage3（bp/netease_items_beh/arris_*_mushroom_colony_look.json，创造栏里没有）：板上、世界里的展示、手上画的都是那一件，照普通贴图物品平躺；
-- 六种整盘的大菜（烤鸡、蜜汁火腿、牧羊人派、寿司拼盘、闪亮沙拉、填馅南瓜的 _block_stage0）和漏斗：JE 里也是一张图，还没在游戏里看过引擎怎么画，先没收，照旧；
+- 漏斗（拆漏斗矿车切出来的）：JE 里也是一张图，引擎把它画成什么没看过，不收，照旧；
 - 门、告示牌、蛋糕、海带这些基岩版本来就不说是 block，用不着列。
 表里另有 5 种只有附属包的厨锅配方用到的原版东西（下界乐事、蟹农乐事），和厨锅那几种一起实机看过。
+六种整盘的大菜是我们自己的方块：网易方块模型写了 item_texture，引擎就画成那一张图（第二十轮实机看过附属包同样写法的面包、蛋糕、派、头颅挂饰）。它们是盘装的，
+物品类型我们两端都按食物算（服务端的 GetItemType、客户端的 BoardInv.typeOf），引擎那儿照样是方块物品，抬高照样要扣（BoardStation.Env.isRaised）。
 引擎画表里这些和画贴图物品还有一处不同：照方块物品的规矩整体抬高 0.2 格、轴心在离贴图底边 5/16 处，摆的时候要扣掉（Shared/Rules/ItemPose.raisedShift，
 BoardStation.Env.isRaised 说是不是这一类）——不扣的话平躺在板上会浮起 0.2 格。
 砧板能切的 21 件有图标掩码（刀口怎么穿过它：Shared/Data/ItemMasks，tools/gen_item_masks.py 生成）；别的不切，没有。
@@ -62,6 +64,13 @@ FlatBlockItems = frozenset((
     # 砧板摆盘的料：下界沙拉的两种菌
     "minecraft:crimson_fungus",
     "minecraft:warped_fungus",
+    # 整盘的大菜（farmersdelight:item/<菜>_block）：五种砧板上摆出来的、厨锅的填馅南瓜
+    "arris:gleaming_salad_block_stage0",
+    "arris:honey_glazed_ham_block_stage0",
+    "arris:rice_roll_medley_block_stage0",
+    "arris:roast_chicken_block_stage0",
+    "arris:shepherds_pie_block_stage0",
+    "arris:stuffed_pumpkin_block_stage0",
     # 只有附属包的厨锅配方用到的原版东西：两种菌索、缠怨藤（下界乐事），海泡菜、海草（蟹农乐事）
     "minecraft:crimson_roots",
     "minecraft:sea_pickle",

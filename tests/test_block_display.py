@@ -27,7 +27,7 @@ TOOLS = {"pickaxe": "pickaxe", "hoe": "hoe", "axe": "axe", "shovel": "shovel", "
 
 def _typeOf(item):
     name = item["newItemName"]
-    if name.endswith("_log") or name.endswith("_mushroom_colony") or name in ("minecraft:poppy", "arris:wild_cabbages"):      # 花、野生作物、蘑菇丛：引擎也说是 block
+    if name.endswith(("_log", "_mushroom_colony", "_fungus", "_block_stage0")) or name in ("minecraft:poppy", "arris:wild_cabbages"):      # 花、野生作物、菌、蘑菇丛、整盘的大菜：引擎也说是 block
         return "block"
     if name.endswith("_knife") or name.endswith("_sword"):
         return "sword"
@@ -83,19 +83,24 @@ def testAFlowerAndAWildCropLieFlatLikeAnyFoodThoughTheEngineCallsThemBlocks():
     assert Station.shownItem(_item("minecraft:poppy")) == _item("minecraft:poppy") and Station.shownItem(None) is None, "别的东西不换"
 
 
+def _engineDraws(placement):
+    """平躺着的、画成一张平面图的方块物品，报出去这个中心，引擎画出来的中心在哪（格）：照方块物品的规矩整体抬高 0.2 格、轴心在离贴图底边 5/16 处。"""
+    matrix = Pose.flatMatrix(placement.direction[0], placement.direction[1])
+    pivot = Pose.pivotFor(placement.center, matrix, placement.scale)
+    reach = (Pose.ITEM_SPAN / 2.0 - Pose.RAISED_PIVOT) * placement.scale / 16.0            # 引擎：轴心到贴图中心，沿贴图自己的上方向
+    return (pivot[0] + matrix[0][1] * reach, pivot[1] + Pose.BLOCK_LIFT / 16.0 + matrix[1][1] * reach, pivot[2] + matrix[2][1] * reach)
+
+
 def testAFlatFlowerIsReportedWhereTheEngineWillDrawItOnTheBoardNotFloatingAboveIt():
     """实机（3.10）：花、野生作物的掉落物引擎照方块物品的规矩整体抬高 0.2 格、轴心在离贴图底边 5/16 处。照贴图物品的规矩报中心，它会浮在板上 0.2 格
-    （用户报的"浮空了"）。报出去的中心先反着挪：按引擎的画法算回去，画出来的中心和同样摆着的食物是同一个点。"""
-    for count in (1, 5):
-        flowers = _board({"0": _item("minecraft:poppy", count)})
+    （用户报的"浮空了"）。报出去的中心先反着挪：按引擎的画法算回去，画出来的中心和同样摆着的食物是同一个点。整盘的大菜也是（网易方块模型写了 item_texture）。"""
+    for name, count in (("minecraft:poppy", 1), ("minecraft:poppy", 5), ("arris:roast_chicken_block_stage0", 1)):
+        flowers = _board({"0": _item(name, count)})
         foods = _board({"0": _item("minecraft:beef", count)})
-        assert len(flowers) == len(foods)
+        assert len(flowers) == len(foods) and all(p.flat for p in flowers), name
         for flower, food in zip(flowers, foods):
-            matrix = Pose.flatMatrix(flower.direction[0], flower.direction[1])
-            pivot = Pose.pivotFor(flower.center, matrix, flower.scale)
-            reach = (Pose.ITEM_SPAN / 2.0 - Pose.RAISED_PIVOT) * flower.scale / 16.0       # 引擎：轴心到贴图中心，沿贴图自己的上方向
-            drawn = (pivot[0] + matrix[0][1] * reach, pivot[1] + Pose.BLOCK_LIFT / 16.0 + matrix[1][1] * reach, pivot[2] + matrix[2][1] * reach)
-            assert all(abs(a - b) < 1e-9 for a, b in zip(drawn, food.center)), (count, drawn, food.center)
+            drawn = _engineDraws(flower)
+            assert all(abs(a - b) < 1e-9 for a, b in zip(drawn, food.center)), (name, count, drawn, food.center)
             assert abs(food.center[1] - flower.center[1] - 0.2) < 1e-9, "平躺：报的中心比食物低 0.2 格"
 
 
@@ -225,6 +230,20 @@ def testDishLayersStackOnTheBoardAndTheDishLiesAlone():
     dish = {"newItemName": "arris:egg_sandwich", "newAuxValue": 0, "count": 3}
     done = BD.layout(BD.KIND_BOARD, dict(items, D=dish), lambda item: "", (3, 64, 3))
     assert len(done) == 1 and done[0].item["newItemName"] == "arris:egg_sandwich"
+
+def testAFungusLayerAndAFinishedFeastLieOnTheBoardToo():
+    """下界沙拉还在摆时的两种菌、旧存档里单独存着的整盘大菜：也是引擎抬高着画的平面图，一样先扣掉，不然浮在下面那层上方 0.2 格。"""
+    def layers(first, second):
+        return _board({"0": None, BD.layerKey(0): _item("minecraft:bowl"), BD.layerKey(1): _item(first), BD.layerKey(2): _item(second)})
+    fungi, foods = layers("minecraft:crimson_fungus", "minecraft:warped_fungus"), layers("arris:cabbage", "arris:tomato")
+    assert [p.item["newItemName"] for p in fungi] == ["minecraft:bowl", "minecraft:crimson_fungus", "minecraft:warped_fungus"] and fungi[0].center == foods[0].center
+    for fungus, food in zip(fungi[1:], foods[1:]):
+        assert fungus.flat and fungus.direction == food.direction and fungus.scale == food.scale
+        assert all(abs(a - b) < 1e-9 for a, b in zip(_engineDraws(fungus), food.center)), (_engineDraws(fungus), food.center)
+    feast, = _board({"0": None, BD.DISH_KEY: _item("arris:honey_glazed_ham_block_stage0")})
+    plain, = _board({"0": None, BD.DISH_KEY: _item("arris:hamburger")})
+    assert feast.flat and feast.scale == plain.scale and all(abs(a - b) < 1e-9 for a, b in zip(_engineDraws(feast), plain.center)), (_engineDraws(feast), plain.center)
+
 
 def testLiquidLayersAreNotDrawnAndEggLayersAreDrawnOpenedLikeAtTheStation():
     """站点里手倒完、磕完以后：液体层什么也不画（容器走了）、蛋层是打开的蛋；没开站点时板上的展示也是这样，开关站那几层不跳（BoardHands.lookOf）。"""
