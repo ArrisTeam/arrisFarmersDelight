@@ -80,6 +80,18 @@ def testEveryRegisteredThingLiesOnItsOwnBoardNextToTheControls():
         Data.ShownAs.update(kept)
 
 
+def testALongListGoesOnInRowsFurtherNorth():
+    kept = dict(Data.ShownAs)
+    try:
+        started = _start(*[("x:wild_corn%d" % index, None) for index in range(12)])
+        spots = [tuple(row["pos"]) for row in started["boards"]]
+        assert len(spots) == len(set(spots)) == 17 and spots[:12] == [(x, 64, -4) for x in range(-6, 6)] and spots[12:] == [(x, 64, -6) for x in range(-6, -1)], spots
+        assert started["missing"] == [] and T.mcdk_test_flat_display_collect()["ok"]
+    finally:
+        Data.ShownAs.clear()
+        Data.ShownAs.update(kept)
+
+
 def testWrongRegistrationsAreReported():
     kept = dict(Data.ShownAs)
     try:
