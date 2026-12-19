@@ -1958,7 +1958,8 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     `GetComponents` 读得到炽足兽的 `minecraft:fire_immune`，`Hurt` 认 `"campfire"`。没量的：盔甲减不减它（那次没穿盔甲）、`campfire` 致死时引擎给哪句死亡信息（照引擎的）。
 - 炉灶顶面的图转了半圈（`rp/textures/blocks/stove_top_cw180.png`、`stove_top_on_cw180.png`，`tools/gen_stove_tops.py` 照 JE 的图转的，会动的每帧各转各的；
   没转的原图不进包）：JE 的炉灶顶面那张图的上沿朝炉口，引擎给带朝向的旧格式整格方块贴顶面时朝背面，四个朝向都差半圈，见「引擎坑」。底面、侧面两边一样。
-  `tests/test_stove_tops.py` 把四个朝向六个面每一帧逐像素和 JE 比。
+  `tests/test_stove_tops.py` 把四个朝向六个面每一帧逐像素和 JE 比。会动的两张照 JE 的 `.mcmeta`（`rp/textures/flipbook_textures.json`）：灶面 8 刻一帧、往下一帧混，
+  火口 3 刻一帧、不混——`blend_frames` 引擎缺省是混的，不混要写 `false`（原版的 `flipbook_textures.json` 有 18 项这样写）。
 - 点着的炉灶自己的火（`Client/StoveFlame.py`，概率和位置在 `Shared/Rules/StoveFlame.py`），照 FD 的两段客户端代码：`StoveBlock.animateTick`（java:38-55）点着时每次在正面
   （FACING 那一侧 0.52 处）随机高度 0 ~ 6/16、另一个水平方向 ±0.3 放一颗烟一颗火，1/10 的概率响 `block.stove.crackle`（FD 的 `sounds.json` 指到原版 `block.campfire.crackle`，音量音调 1）；
   `StoveBlockEntity.addSmokeParticles`（java:24-46，客户端方块实体每刻）灶上每件东西每刻 20% 的概率在头上（y + 1，位置同 `DefaultStoveRenderer` 画它的）冒 3 颗烟，

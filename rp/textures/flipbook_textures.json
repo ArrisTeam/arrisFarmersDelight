@@ -2,11 +2,12 @@
   {
     "flipbook_texture": "textures/blocks/stove_top_on_cw180",
     "atlas_tile": "arris:stove_top_on_cw180",
-    "ticks_per_frame": 6
+    "ticks_per_frame": 8
   },
   {
     "flipbook_texture": "textures/blocks/stove_front_on",
     "atlas_tile": "arris:stove_front_on",
-    "ticks_per_frame": 6
+    "ticks_per_frame": 3,
+    "blend_frames": false
   }
 ]

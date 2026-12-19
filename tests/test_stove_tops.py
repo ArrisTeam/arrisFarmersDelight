@@ -94,6 +94,18 @@ def testTheBlockstateTurnsWithTheFacing():
                                          (("front", look["north"]), ("top", look["up"]), ("side", "stove_side"), ("bottom", "stove_bottom"))), key
 
 
+def testTheAnimationsKeepJavasPace():
+    """会动的两张（火口、灶面）照 JE 的 .png.mcmeta：frametime 写 ticks_per_frame；interpolate 写 blend_frames——引擎缺省是往下一帧混的，不混要写 false。"""
+    entries = dict((entry["atlas_tile"], entry) for entry in blockkit.readJson(os.path.join(blockkit.RP, "textures", "flipbook_textures.json")))
+    pace = dict((name, (entry["ticks_per_frame"], entry.get("blend_frames", True))) for name, entry in entries.items())
+    assert pace == {"arris:stove_top_on_cw180": (8, True), "arris:stove_front_on": (3, False)}, pace
+    for name, found in pace.items():
+        path = os.path.join(Java.JE_TEXTURES, name.split(":")[1].replace("_cw180", "") + ".png.mcmeta")
+        if os.path.isfile(path):
+            animation = Java._readJson(path)["animation"]
+            assert "frames" not in animation and found == (animation["frametime"], animation["interpolate"]), (name, animation)
+
+
 def testOnlyTheTurnedTopsShip():
     if os.path.isdir(Java.JE_TEXTURES):
         result = subprocess.run([sys.executable, TOOL, "--check"], capture_output=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
