@@ -1,7 +1,7 @@
 [
   {
-    "flipbook_texture": "textures/blocks/stove_top_on",
-    "atlas_tile": "arris:stove_top_on",
+    "flipbook_texture": "textures/blocks/stove_top_on_cw180",
+    "atlas_tile": "arris:stove_top_on_cw180",
     "ticks_per_frame": 6
   },
   {

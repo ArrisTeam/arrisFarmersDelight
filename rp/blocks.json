@@ -956,7 +956,7 @@
             "east": "arris:stove_side",
             "north": "arris:stove_front_on",
             "south": "arris:stove_side",
-            "up": "arris:stove_top_on",
+            "up": "arris:stove_top_on_cw180",
             "west": "arris:stove_side"
         }
     },
@@ -966,7 +966,7 @@
             "east": "arris:stove_side",
             "north": "arris:stove_front",
             "south": "arris:stove_side",
-            "up": "arris:stove_top",
+            "up": "arris:stove_top_cw180",
             "west": "arris:stove_side"
         }
     },

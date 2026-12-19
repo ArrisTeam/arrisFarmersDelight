@@ -1956,6 +1956,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     `minecraft:fire_immune`，按实体类型记一次（`StoveBurn.FireImmunity`）。2026-12-10 主会话实机（游戏内自检 `Server/Debug/McdkStoveBurnTest`，ok）：
     不带抗火站 2 秒玩家掉 4、猪掉 5、炽足兽 0，带着抗火再站 2 秒玩家 4、猪 4、炽足兽 0，伤害探针记到的 cause 全是 `campfire`、每次 1.0——抗火挡不住 `campfire`，
     `GetComponents` 读得到炽足兽的 `minecraft:fire_immune`，`Hurt` 认 `"campfire"`。没量的：盔甲减不减它（那次没穿盔甲）、`campfire` 致死时引擎给哪句死亡信息（照引擎的）。
+- 炉灶顶面的图转了半圈（`rp/textures/blocks/stove_top_cw180.png`、`stove_top_on_cw180.png`，`tools/gen_stove_tops.py` 照 JE 的图转的，会动的每帧各转各的；
+  没转的原图不进包）：JE 的炉灶顶面那张图的上沿朝炉口，引擎给带朝向的旧格式整格方块贴顶面时朝背面，四个朝向都差半圈，见「引擎坑」。底面、侧面两边一样。
+  `tests/test_stove_tops.py` 把四个朝向六个面每一帧逐像素和 JE 比。
 - 点着的炉灶自己的火（`Client/StoveFlame.py`，概率和位置在 `Shared/Rules/StoveFlame.py`），照 FD 的两段客户端代码：`StoveBlock.animateTick`（java:38-55）点着时每次在正面
   （FACING 那一侧 0.52 处）随机高度 0 ~ 6/16、另一个水平方向 ±0.3 放一颗烟一颗火，1/10 的概率响 `block.stove.crackle`（FD 的 `sounds.json` 指到原版 `block.campfire.crackle`，音量音调 1）；
   `StoveBlockEntity.addSmokeParticles`（java:24-46，客户端方块实体每刻）灶上每件东西每刻 20% 的概率在头上（y + 1，位置同 `DefaultStoveRenderer` 画它的）冒 3 颗烟，
@@ -2475,6 +2478,9 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - 方块实体数据（`GetBlockEntityData`）是引擎对象，不是 dict：没有 `.get()`，缺键读出来是 `None`，用 `data["k"] or 缺省值`。
 - `netease:face_directional` 的缺省状态 `direction = 0` 会把网易方块模型转 180°（Strata 的 `render --block` 不给状态就是这样），玩家放置时官方文档保证 north 贴图面向玩家；
   所以模型照 JE 的朝向原样转，和 JE 对照出图时要加 `--state direction=2`（不转）。
+- 带 `netease:face_directional` 的旧格式整格方块（贴图写在 `blocks.json`），顶面那张图的上沿朝背面，JE 的 `orientable` 一族朝正面：四个朝向都差半圈，底面两边一样
+  （Strata 引擎研究 BLOCK_LEGACY_ENGINE §3.3、§10.3；2026-12-19 在下界乐事的炉灶上实机量过）。JE 里跟着 `facing` 转、顶面图又分得出方向的，进包的图先转半圈（`*_cw180.png`），
+  会动的每帧各转各的；本包只有两个炉灶方块是这样。
 - 旧写法 `minecraft:block_light_emission` 是 0~1 的小数，引擎 ×15 取整：写 0.8 / 0.6 / 0.4 / 0.2 这种乘 15 正好落在整数上的值，别靠取整的方向碰运气。
 - 方块的爆炸抗性在 JSON 里写 **JE 的数 × 5**：旧写法 `minecraft:explosion_resistance {"value": n}`、1.19.20 起的 `minecraft:destructible_by_explosion {"explosion_resistance": n}`
   都是这个刻度，引擎运行时存的是 n × 0.2（Strata 知识库的反编译读法）；硬度（`destroy_time` / `seconds_to_destroy`）照 JE 的数写，不乘（空手挖炉灶 10 秒，和 JE 一样）。
