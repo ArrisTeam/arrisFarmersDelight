@@ -1180,6 +1180,8 @@ JE 的 `MushroomColonyBlock` 有 4 个年龄（0–3）；我们的方块状态 
 背包图标照 JE 的物品模型画 stage3 那张平图（满的一丛）：`minecraft:item_visual` 指一张朝南的薄片（`rp/models/blocks/farmersdelight_mushroom_colony_item.geo.json`，
 照下界乐事的菌落写的），不写时画的是缺省状态——一颗小蘑菇（2026-12-19 实机）。它要方块文件 1.21.50 以上，所以这两份从 1.20.10 升到 1.21.90：`properties` 改叫 `states`，
 方块态的名字、取值没变（引擎读旧文件时自己也这样改名），存档照样读。`item_visual` 连手里、掉落物一起管，那里现在也是这张薄片（JE 也是平图）。`tests/test_block_icons.py`。
+拿在手里、挂在展示框里的摆法写在几何的 `item_display_transforms` 里，数是照引擎画普通平面物品（苹果）那条矩阵链反解出来的，四个角重合；不写的槽引擎用给立体方块的缺省值，
+薄片会拿歪。展示框要转 180°，不然露出来的是背面、左右反着。`tests/test_held_icons.py` 两条链各算一遍再比。
 - 放得下、站得住（对照表 A-110，规则 `Shared/Rules/ColonyGround.py`）：JE 的 `MushroomColonyBlock.canSurvive`——脚下在 `#minecraft:mushroom_grow_block`
   （菌丝、灰化土、两种菌岩，FD 加了沃土和有机肥）什么光都行；否则这一格的原始亮度 < 13，并且脚下 canSustainPlant（菌落是 Forge 的 PLAINS 植物：
   实心渲染的整块、`#minecraft:dirt`、原版耕地、沃土耕地）。JE 放下时（BlockItem）和邻居一变（`updateShape`）都问它，这边 `Server/MushroomColony`
