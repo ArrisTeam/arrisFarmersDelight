@@ -24,8 +24,9 @@ mcdk_test_jei_pages()（进世界 10 秒以后调：表同步、标签的引擎�
 - eggs：按煎蛋查来源，煎锅那一类 1 页；炉灶那一类炉灶站点在时 0 页（烤架不收蛋），不在时 1 页（照 JE）；
 - info：新版（INGREDIENT_INFO）上 C-316 的 16 页说明，每件物品按来源查得到「信息」页（missing 列查不到的）；
 - compost：新版（COMPOSTING_RECIPES）上堆肥表的每一条，按用途查「堆肥」页概率对得上（wrong 列对不上的，最多 10 个）；
+- looks：只用来显示的 5 件物品（两种菌落的平面物品、蛋的三档小图标，Compat/Jei/Hidden）都强制藏了（notHidden 空）；
 - assemblyShown：砧板摆盘登记了没有，要和"联动上、砧板站点开着"一致；另报 linked、stoveStation、tagsReady、tagGeneration、itemListReady。
-ok：上面全对（旧版 arrisJei 上 campfire / hidden / info / compost 报 available False，不算进去）。没装 arrisJei 时 installed 是 False、ok 是 True。
+ok：上面全对（旧版 arrisJei 上 campfire / hidden / info / compost 报 available False，不算进去；更老的没有强制隐藏，looks 也是）。没装 arrisJei 时 installed 是 False、ok 是 True。
 mcdk_test_jei_open(name, recipeType=None)：照在 name 上按 U 那样打开它的用途界面（openJeiItemRecipeUI，下一帧才推界面），报开没开；
 截图看完按 Esc 关（后台游戏：mc_input 发 esc，直到 clientApi.GetTopUI() 是 hud_screen）。
     return T.mcdk_test_jei_pages()
@@ -186,6 +187,15 @@ def _compost(registry):
     return {"available": True, "entries": len(ComposterItemDict), "wrong": wrong[:10], "ok": not wrong}
 
 
+def _looks(registry):
+    """只用来显示的物品都强制藏了没有（更老的 arrisJei 没有强制隐藏）。"""
+    if not callable(getattr(registry, "isForceHidden", None)):
+        return {"available": False, "ok": True}
+    names = clientApi.ImportModule(JEI + "Hidden").ITEMS
+    notHidden = [name for name in names if not registry.isForceHidden((name, 0))]
+    return {"available": True, "items": len(names), "notHidden": notHidden, "ok": not notHidden}
+
+
 def mcdk_test_jei_pages():
     """测试函数：农夫乐事的几类在不在、每类几页、在催化剂上按 U 打不打得开那一类、营火、炉灶那一类的蛋、说明页、堆肥页；返回结构化结果。"""
     registry = clientApi.ImportModule(JEI + "Registry").GetJeiApiModule()
@@ -197,7 +207,8 @@ def mcdk_test_jei_pages():
     eggs = dict((name, len(registry.getRecipeByResult(name, (FRIED_EGG, 0)) or ())) for name in ("skillet", "stove"))
     eggsOk = eggs["skillet"] == 1 and eggs["stove"] == (0 if Options.stove() else 1)
     shown = registry.getRecipeType(ASSEMBLY) is not None
-    extras = {"campfire": _campfire(registry, catalysts["stove"]), "hidden": _hidden(registry), "info": _info(registry), "compost": _compost(registry)}
+    extras = {"campfire": _campfire(registry, catalysts["stove"]), "hidden": _hidden(registry), "info": _info(registry), "compost": _compost(registry),
+              "looks": _looks(registry)}
     ready = registry.isItemListReady() if getattr(registry, "ITEM_LIST_READY", False) else None
     result = {"case": "jei_pages", "installed": True, "linked": HandsOnMode.linked(), "stoveStation": Options.stove(),
               "tagsReady": ItemTags.ready(), "tagGeneration": ItemTags.generation(), "itemListReady": ready, "categories": found, "eggs": eggs,

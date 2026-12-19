@@ -2151,6 +2151,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
   字是 JE 的 11 个键 `jei.farmersdelight.info.*`，两份语言文件照 JE `zh_cn.json` / `en_us.json` 第 365–375 行的原文（JE 的 `\n` 照写：引擎读语言文件时把
   反斜杠加 n 换成换行，Strata 引擎研究 JSONUI_TEXT_ENGINE §5.1）。只在新的 arrisJei（`INGREDIENT_INFO`）上登，旧版没有说明页。`tests/test_jei_ingredient_info.py`
   （字对着 `.refs` 里 JE 的语言文件）。没进过游戏：「信息」页签画成什么样、两段之间的空行。
+- **只用来显示的物品在 JEI 里藏起来**（2026-12-19）：两种蘑菇菌落的平面物品、蛋煎到一半的三档小图标不进创造栏、玩家拿不到，arrisJei 读的是引擎加载的全部物品，
+  会把它们放进"显示隐藏物品"；`Compat/Jei/Hidden.py` 照各附属包的做法登成强制隐藏（`addForceHiddenItems`，更老的 arrisJei 没有这个口就不登）。名单正好是行为包里
+  不进创造栏的物品（`tests/test_jei_hidden.py` 照定义反推，再加一件没登会红）。下游登记的显示用物品由下游自己藏。还没进游戏看过。
 - **JEI 几类的游戏内自检**（2026-12-17）：`Client/Debug/McdkJeiTest.mcdk_test_jei_pages()` 只读注册表，报烹饪、砧板、煎锅、炉灶、分解（联动上、砧板站点开着时
   加砧板摆盘）各登记了没有、照农夫乐事现在的表数出来该有几页（从 Shared 的表直接数，不经 `Compat/Jei` 的查法）、在每个催化剂上按 U 有几页、
   按 U 打不开的催化剂、每页按成品查不查得到它自己，炉灶那一类的蛋（站点在时 0 页）。新的 arrisJei 上按正式的口查（`getRecipeCatalysts`、`getAllRecipes`），

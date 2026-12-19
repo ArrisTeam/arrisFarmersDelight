@@ -76,6 +76,7 @@ class Jei(object):
     def __init__(self, *flags):
         self.order, self.static, self.loaders, self.catalysts, self.ready, self.providers, self.info = [], {}, {}, {}, [], {}, []
         self.compost, self.opened = {}, []
+        self.hiddenNames = set()                        # 强制隐藏的物品名（addForceHiddenItems，1.0.15 就有，不看能力标志）
         for flag in flags:
             setattr(self, flag, True)
             if flag in BUILT_IN:
@@ -210,6 +211,12 @@ class Jei(object):
     def removeCompostable(self, item):
         self._need("COMPOSTING_RECIPES")
         return self.compost.pop(self._item(item), None) is not None
+
+    def addForceHiddenItems(self, items):
+        self.hiddenNames.update(items)
+
+    def isForceHidden(self, item):
+        return item[0] in self.hiddenNames
 
     def isItemListReady(self):
         self._need("ITEM_LIST_READY")

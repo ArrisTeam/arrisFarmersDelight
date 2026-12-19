@@ -85,6 +85,7 @@ def testTheSelfTestPassesOnAnOldAndOnANewArrisJei():
         assert all(row["formal"] is bool(flags) for row in result["categories"].values())
         for name in ("campfire", "hidden", "info", "compost"):
             assert result[name]["available"] is bool(flags) and result[name]["ok"], (name, result[name])
+        assert result["looks"] == {"available": True, "items": 5, "notHidden": [], "ok": True}, result["looks"]
     assert result["info"]["items"] == 25 and result["compost"]["entries"] == len(Farming.ComposterItemDict) and result["itemListReady"] is True
 
 
@@ -127,6 +128,10 @@ def testAWrongRegistrationIsReported():
     registry.compost[("arris:straw", 0)] = 99
     result = Test.mcdk_test_jei_pages()
     assert not result["ok"] and result["info"]["missing"] == ["arris:straw"] and result["compost"]["wrong"] == [repr(("arris:straw", 0))]
+    registry = _registered(*NEW)
+    registry.hiddenNames.discard("arris:egg_look_1")
+    result = Test.mcdk_test_jei_pages()
+    assert not result["ok"] and result["looks"]["notHidden"] == ["arris:egg_look_1"], "只用来显示的物品漏藏了一件"
     registry = _registered()
     registry.loaders[("stove", "result")] = registry.loaders[("skillet", "result")]
     with _Patched((Options, "stove", lambda: True)):
