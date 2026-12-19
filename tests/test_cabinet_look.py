@@ -108,7 +108,7 @@ def testTheGeneratedFilesAreCurrent():
 
 
 def testTheDefaultLookIsTheClosedNorthOne():
-    # 物品图标、没对上 permutation 时用 components 里那一份：关着门、柜门在北面（JE 的缺省状态，物品模型就是 <木头>_cabinet）
+    # 没对上 permutation 时用 components 里那一份：关着门、柜门在北面（JE 的缺省状态，物品模型就是 <木头>_cabinet）；物品的样子也是它（tests/test_block_icons）
     for wood in WOODS:
         block = blockkit.blocks()[_cabinet(wood)]
         assert block["components"]["minecraft:material_instances"] == block["permutations"][0]["components"]["minecraft:material_instances"]

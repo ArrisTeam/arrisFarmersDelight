@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """gen_cabinets - 11 种橱柜的方块 JSON（新格式 1.21.90 的 netease:block_chest：方块态 arris:facing / arris:open，每个状态一条 permutation 的
-material_instances）、顶面转好的贴图和 terrain_texture.json 里的登记（开发工具，py -3 运行，要 Pillow）
+material_instances）、顶面转好的贴图和 terrain_texture.json 里的登记、背包图标用的几何（开发工具，py -3 运行，要 Pillow）
 
 JE（FD 1.3.4）：blockstates/<木头>_cabinet.json 按 facing 转 y（north 0、east 90、south 180、west 270），open=true 用 <木头>_cabinet_open 模型；
 两个模型的父模型都是原版 1.20.1 的 block/orientable（经 orientable_with_bottom、cube：front 在北面，东 / 南 / 西是 side，上面 top，下面也是 top，
@@ -11,6 +11,9 @@ JE（FD 1.3.4）：blockstates/<木头>_cabinet.json 按 facing 转 y（north 0�
 方块 JSON 整份由这里写，components 是手写的：十一种木头只有名字、掉落表和燃料不同（绯红、诡异的不是燃料，JE 的 ModItems 同）。
 方块态的名字、取值的意思在 Shared/Rules/CabinetLook.py（两边由 tests/test_cabinet_look.py 对账）；rp/blocks.json 里这 11 个只留声音
 （新管线的方块不读 blocks.json 的贴图）。JE 的开门贴图（<木头>_cabinet_front_open.png）是原图，这里不生成、只登记。
+背包图标：方块物品画的是缺省状态（朝北），引擎缺省的图标转角是 (30, 45, 0)，露出南面和西面，看不到柜门；JE 的 block/block 是 (30, 225, 0)，柜门在右边。
+所以写 minecraft:item_visual 指一份整格的几何（ITEM_GEOMETRY，六面的 UV 和 full_block 一样，材质就是缺省状态的），只在它的 item_display_transforms 里把 gui
+写成 JE 的。item_visual 连手里、掉在地上、展示框的样子一起管（Strata 引擎研究 ITEM_RENDER_ENGINE §6.4）：那几个场合不写，引擎用缺省的摆法，和不写 item_visual 时一样。
 用法：py -3 tools/gen_cabinets.py [--check]
 """
 from __future__ import print_function
@@ -31,6 +34,10 @@ RP = os.path.join(ROOT, "rp")
 BLOCKS = os.path.join(ROOT, "bp", "netease_blocks")
 TERRAIN_JSON = os.path.join(RP, "textures", "terrain_texture.json")
 FORMAT = "1.21.90"
+ITEM_GEOMETRY, ITEM_GEOMETRY_FORMAT = "geometry.farmersdelight.cabinet_item", "1.21.0"          # item_display_transforms 从 1.21.0 起才认
+ITEM_GEOMETRY_FILE = os.path.join(RP, "models", "blocks", "farmersdelight_cabinet_item.geo.json")
+# 原版 1.20.1 的 block/block（orientable 的祖先）的 display.gui：tests/test_block_icons.py 对着客户端 jar 核
+JE_GUI = OrderedDict([("rotation", [30, 225, 0]), ("translation", [0, 0, 0]), ("scale", [0.625, 0.625, 0.625])])
 WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
 NOT_FUEL = ("crimson", "warped")
 FACING_STATE, OPEN_STATE = "arris:facing", "arris:open"
@@ -93,6 +100,7 @@ def components(wood):
         "minecraft:destructible_by_explosion": {"explosion_resistance": 12.5},
         "minecraft:light_dampening": 15,
         "minecraft:geometry": "minecraft:geometry.full_block",
+        "minecraft:item_visual": {"geometry": ITEM_GEOMETRY, "material_instances": instances(wood, FACINGS[0], OPENS[0])},
         "minecraft:material_instances": instances(wood, FACINGS[0], OPENS[0]),
         "minecraft:loot": "loot_tables/%s_cabinet.json" % wood,
         # 旧格式里引擎自己补的：1.21.30 以下、没写 material_instances 的方块按红石导体算（Strata 引擎研究 behavior_components §12）；
@@ -107,6 +115,17 @@ def components(wood):
     if wood not in NOT_FUEL:
         found["netease:fuel"] = {"duration": 15}
     return found
+
+
+def itemGeometry():
+    """图标用的整格几何。面不写 material_instance：引擎按面名找材质。顶面的 uv 从对角写起、uv_size 取负才和 full_block 一样（正着写差半圈），底面正着写就一样。"""
+    uv = OrderedDict((face, OrderedDict([("uv", [16, 16]), ("uv_size", [-16, -16])] if face == "up" else [("uv", [0, 0]), ("uv_size", [16, 16])])) for face in FACES)
+    cube = OrderedDict([("origin", [-8, 0, -8]), ("size", [16, 16, 16]), ("uv", uv)])
+    description = OrderedDict([("identifier", ITEM_GEOMETRY), ("texture_width", 16), ("texture_height", 16), ("visible_bounds_width", 2),
+                               ("visible_bounds_height", 2.5), ("visible_bounds_offset", [0, 0.75, 0])])
+    body = OrderedDict([("description", description), ("bones", [OrderedDict([("name", "cabinet"), ("pivot", [0, 0, 0]), ("cubes", [cube])])]),
+                        ("item_display_transforms", OrderedDict([("gui", JE_GUI)]))])
+    return OrderedDict([("format_version", ITEM_GEOMETRY_FORMAT), ("minecraft:geometry", [body])])
 
 
 def states():
@@ -187,6 +206,8 @@ def check():
             problems.append("%s 不是最新的" % os.path.basename(path))
         if not os.path.isfile(os.path.join(RP, texturePath(wood, "front_open") + ".png")):
             problems.append("缺 JE 的开门贴图 %s.png" % texturePath(wood, "front_open"))
+    if not os.path.isfile(ITEM_GEOMETRY_FILE) or _readText(ITEM_GEOMETRY_FILE) != _render(itemGeometry(), sortKeys=False):
+        problems.append("图标的几何 %s 不是最新的" % os.path.basename(ITEM_GEOMETRY_FILE))
     if _readText(TERRAIN_JSON) != _render(terrainDocument(), sortKeys=False):
         problems.append("terrain_texture.json 里橱柜开门贴图、转角顶面的登记不是最新的")
     wanted = images()
@@ -203,6 +224,7 @@ def check():
 def write():
     for wood in WOODS:
         _writeText(blockFile(wood), _render(blockDocument(wood), sortKeys=True))
+    _writeText(ITEM_GEOMETRY_FILE, _render(itemGeometry(), sortKeys=False))
     _writeText(TERRAIN_JSON, _render(terrainDocument(), sortKeys=False))
     wanted = images()
     for path, image in wanted.items():

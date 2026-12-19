@@ -9,6 +9,32 @@
                 "seconds_to_destroy": 2.5
             },
             "minecraft:geometry": "minecraft:geometry.full_block",
+            "minecraft:item_visual": {
+                "geometry": "geometry.farmersdelight.cabinet_item",
+                "material_instances": {
+                    "*": {
+                        "texture": "arris:mangrove_cabinet_side"
+                    },
+                    "down": {
+                        "texture": "arris:mangrove_cabinet_top_cw180"
+                    },
+                    "east": {
+                        "texture": "arris:mangrove_cabinet_side"
+                    },
+                    "north": {
+                        "texture": "arris:mangrove_cabinet_front"
+                    },
+                    "south": {
+                        "texture": "arris:mangrove_cabinet_side"
+                    },
+                    "up": {
+                        "texture": "arris:mangrove_cabinet_top"
+                    },
+                    "west": {
+                        "texture": "arris:mangrove_cabinet_side"
+                    }
+                }
+            },
             "minecraft:light_dampening": 15,
             "minecraft:loot": "loot_tables/mangrove_cabinet.json",
             "minecraft:material_instances": {

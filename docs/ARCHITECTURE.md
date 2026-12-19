@@ -1843,6 +1843,9 @@ JE 依据：FD 1.3.4 的 BasketBlock / BasketBlockEntity / Basket、RopeBlock、
     没用 `minecraft:transformation` 整块转（柜门写在 north、按朝向转 y）：2026-12-10 实机照 JE 的度数转（east 90、west 270）南北对、东西反了，
     改成 360 − y 是推断、没核过；而且基岩 full_block 的底面和 JE 差 180°，整块转也得给底面一张转好的图，省不下贴图。换面这条路实机四个朝向开 / 关都对，
     转顶面的换算榻榻米（2026-11-18）、两种捆（2026-12-10）都实机核过。
+  - 背包图标：方块物品画缺省状态（朝北），引擎缺省的图标转角 (30, 45, 0) 露的是南面和西面，看不到柜门（2026-12-19 实机）；JE 的 `block/block` 是 (30, 225, 0)，柜门在右边。
+    写 `minecraft:item_visual` 指一份整格的几何 `geometry.farmersdelight.cabinet_item`（UV 同 full_block，材质是缺省状态的），只把它 `item_display_transforms` 的 `gui`
+    写成 JE 的；`item_visual` 连手里、掉落物、展示框一起管，那几个场合不写就是引擎的缺省摆法，和以前一样。`tests/test_block_icons.py` 照两边的规则各算一遍屏幕上看得见的面再比。
   - 朝向：引擎给箱子式方块的 `facing_direction` 在新格式里照样有（玩家面朝南 / 北 / 东 / 西放下是 2 / 3 / 4 / 5，和旧格式一样），但不按它转新格式的模型
     （柜门写在 north 的探针四个方向放下柜门都在北面），permutation 的条件里也读不到它（引擎日志 `query.block_state is making use of non-registered block state`）；
     放置特性 `minecraft:placement_direction`（`minecraft:cardinal_direction`、`y_rotation_offset` 180）注册得上、条件里读得到，可对 block_chest 不起作用
