@@ -1583,12 +1583,13 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
   硬度 / 抗爆 0.5（抗爆在 JSON 里写 2.5：JE × 5，见「引擎坑」）、声音木头；发光 = 份数 × 3；轮廓和碰撞是 JE 写死的两个盒子（`Block.box(3,0,3,13,2,13)` 与 `(2,2,2,14,6,14)`，不随份数变）。
 - 配方是 JE 的 9 格无序配方（发光浆果 ×2、蜂蜜瓶、番茄、金胡萝卜、甜菜根、卷心菜 ×2、碗），蜂蜜瓶的玻璃瓶由 `Server/CraftReturns.py` 按生成的表补还（见“合成与合成剩余物”）；
   前置包在场时和别的盛宴一样改在砧板上摆（`tools/gen_dishes.py` 的 `DISH_RESULTS`，碗打底、9 层）。
-- 模型：JE 的 `models/block/gleaming_salad_block_stage0..3 / leftovers.json` 用 `tools/je_model_to_netease.py` 原样转成网易方块模型
-  （`py -3 tools/je_model_to_netease.py --je <JE 模型> --id arris:xxx [--icon arris:xxx_icon] --map JE贴图名=terrain_texture短名 … --out <输出>`，
-  只有 stage0 带 `--icon`，贴图的对照表在 `tests/test_gleaming_salad.py`）。换算依据是 Strata 知识库 `rp/16_netease_block_model`：文件里 x 取反，
+- 模型：JE 的 `models/block/gleaming_salad_block_stage0..3 / leftovers.json` 用 `tools/je_model_to_netease.py` 转成网易方块模型
+  （`py -3 tools/je_model_to_netease.py --je <JE 模型> --id arris:xxx [--icon arris:xxx_icon] --map JE贴图名=terrain_texture短名 … --out <输出>`）；
+  会发光的 stage0..3 由 `py -3 tools/gen_salad_shades.py` 写：转过来以后再把明暗乘进贴图（发光的方块引擎不按面变暗，见「引擎坑」）。换算依据是 Strata 知识库 `rp/16_netease_block_model`：文件里 x 取反，
   元素旋转 x / y 轴写 `-angle`、z 轴写 `+angle`，顶面的 UV 角另排（写负的 `uv_size`）；`tests/test_je_model_convert.py` 一边按 JE 的 FaceBakery、
   一边按引擎的面表逐顶点逐 UV 对照。找得到 JE 资源时（环境变量 `FD_JE_ASSETS` 指到 `…/assets/farmersdelight`，缺省 `.refs/FarmersDelight/src/main/resources/assets/farmersdelight`），
-  `test_gleaming_salad.py` 把五个模型重转一遍逐项比对。`forge_data` 的浆果自发光、`shade: false`、`cullface` 网易模型没有对应物，没搬。
+  `test_gleaming_salad.py` 把空盘的模型重转一遍逐项比对，`test_lit_shades.py` 把四个发光的逐面和 JE 比（位置、UV、多暗；`shade: false` 的发光浆果不变暗）。
+  `forge_data` 的浆果自发光、`cullface` 网易模型没有对应物，没搬。
 - 闪光粒子：JE 的 `animateTick` 在客户端按 `0.05 × 份数` 的概率放 `SparkleParticle`（4 张 8×8、满亮度、4 刻寿命、不动）。基岩版 stage0..3 写
   `netease:block_animate_random_tick`（`trigger_rate` = 0.2 / 0.15 / 0.1 / 0.05，引擎按概率给客户端发 `BlockAnimateRandomTickEvent`，不用服务端参与），
   `Client/BlockSparkle.py` 收到就在 `Shared/Rules/Sparkle.sparkleSpot`（JE 的位置公式）放 `arris:sparkle`（`rp/particles/sparkle.json`，4 张贴图竖着拼成
@@ -2517,13 +2518,17 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   会动的每帧各转各的；本包只有两个炉灶方块是这样。
 - 网易方块模型挂 alpha 层时两面都画（原版 `terrain.material` 里 `terrain_alpha` 关了剔背面，opaque、blend 没关；2026-12-19 在下界乐事里实机看到的），新格式几何的
   `alpha_test` 也是：没有厚度的面片只贴一面，另一面不写，或者写 `"uv_size": [0, 0]`（引擎不出这个面）。照 JE 两面都贴，左右不对称的图就是重影；开着 `use_ao` 时
-  朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物都只贴了一面；闪耀沙拉的菜叶、沃土上的瓜藤两面都贴，但两张图正好重合、两面一样亮
-  （沙拉发光，引擎不走 `use_ao`；瓜藤关着），看不出来。
+  朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物、闪亮沙拉的菜叶都只贴了一面（留哪一面见 `tools/facekit.py`）；沃土上的瓜藤两面都贴，
+  但两张图正好重合、两面一样亮（`use_ao` 关着），看不出来。
 - JE 按面变暗（朝上 1、南北 0.8、东西 0.6、朝下 0.5，元素写 `shade: false` 的不变）。网易方块模型开着 `use_ao` 时引擎也按面变暗（侧面都是 0.8），可是面照它朝着的那一格
   的光，没有厚度的面片、贴着别的方块的面会黑；关着就六面一样亮。关着、JE 又变暗的，把明暗乘进贴图：`<名>_shade.png` 是 2 × 2 拼的四份，模型的面取自己那一格。绳子和爬绳番茄藤
   中间那根是这样（`py -3 tools/gen_rope_shades.py` 写，`tests/test_rope_shades.py` 逐像素和 JE 比）。贴图名单写在 `blocks.json` 的 `model_textures` 里时，引擎会清掉模型的
   `textures_descriptions`、UV 一律按 16 × 16 算（Strata 引擎研究 NETEASE_BLOCK_MODEL_ENGINE §3.2），几个方块又共用同一个模型对象：番茄藤那张 32 × 32 的图在模型里按 16 × 16 写。
   安全网只有朝上一片，JE 朝上不变暗，一样；从下面看 JE 暗一半，这边一片两面一样亮，要分开就得叠两层，斜看有重影，没做。
+- **会发光的方块开着 `use_ao` 也不变暗**：引擎走按面变暗那一支的条件里有一条"方块不发光"（Strata 引擎研究 NETEASE_BLOCK_MODEL_ENGINE §8.1，2026-12-19 第十九轮实机
+  在末地乐事、下界乐事发光的盛宴上也是这样），`minecraft:block_light_emission` 大于 0 的一律六面一样亮；JE 给发光的方块只关柔和光照，按面变暗还在。
+  本包用网易方块模型又发光的只有还剩几份的闪亮沙拉：`use_ao` 关着，明暗乘进贴图（`py -3 tools/gen_salad_shades.py` 写模型和 `*_shade.png`；`tests/test_lit_shades.py`
+  把每个发光的网易方块模型逐面查一遍，新加的忘了做会红）。
 - 十字形植物的两片面照 JE 写长：JE 的 14.4 像素带 `rescale`，转 45° 后实际是 20.3647 像素（-2.1823 到 18.1823），原版的花也是这么宽；写成 16 像素就窄两成。长在耕地上的
   （`arris:web_preset` = JE 的 `template_crop_cross`，`arris:crop_with_rope` = `template_crop_with_rope`）从 -1 到 15，JE 用原版 `block/cross` 的（稻子、沃土上的火把花是
   `arris:cross`，沙生灌木、野生作物各有一个模型，两种蘑菇菌落是新格式的几何 `geometry.wild_crop`）从 0 到 16。洋葱和沃土上的小麦、胡萝卜、马铃薯、甜菜根是井字形
@@ -2721,7 +2726,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
   （营养、饱和度、容器、使用时长、效果、提示）、`test_knife_values.py`（耐久、附魔能力、防火）；`test_food_effects_rules.py` 测
   `Shared/Rules/FoodEffects.py`，`test_food_effects_server.py` 把假的 Engine 模块塞进 `sys.modules` 来驱动 `Server/FoodEffects.py` 的事件处理。
 - JE 方块模型转网易模型：`test_je_model_convert.py`（转换工具对 JE 烘焙规则逐顶点逐 UV）；闪亮沙拉：`test_gleaming_salad.py`（方块 / 战利品 / 盛菜 / 模型 / 砧板摆盘，
-  JE 资源在场时重转模型比对，`FD_JE_ASSETS` 指定位置）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）；
+  JE 资源在场时重转空盘的模型比对，`FD_JE_ASSETS` 指定位置）、`test_lit_shades.py`（四个发光的阶段按面变暗）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）；
   六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）；
   派和盛宴的"可放置"提示：`test_placeable_tips.py`。
 - 挖掉以后地上有什么：`test_mined_drops.py`（真的处理函数和注册表在 `fakeengine.py` 上走，`dropkit.py` 管掉落物当场合堆、挖一块的那一串事件）。

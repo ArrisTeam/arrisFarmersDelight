@@ -23,8 +23,7 @@ def _unfilter(kind, line, prior, bpp):
             value = line[i] + (left + up) // 2
         else:
             guess = left + up - upLeft
-            near = min((abs(guess - left), left), (abs(guess - up), up), (abs(guess - upLeft), upLeft))[1]
-            value = line[i] + near
+            value = line[i] + min((left, up, upLeft), key=lambda near: abs(guess - near))          # 一样近时照规范先左、再上、再左上
         out[i] = value & 0xFF
     return out
 

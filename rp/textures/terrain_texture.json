@@ -265,8 +265,14 @@
         "arris:gleaming_salad_bowl": {
             "textures": "textures/blocks/gleaming_salad_bowl"
         },
+        "arris:gleaming_salad_bowl_shade": {
+            "textures": "textures/blocks/gleaming_salad_bowl_shade"
+        },
         "arris:gleaming_salad_details": {
             "textures": "textures/blocks/gleaming_salad_details"
+        },
+        "arris:gleaming_salad_details_shade": {
+            "textures": "textures/blocks/gleaming_salad_details_shade"
         },
         "arris:gleaming_salad_leftovers": {
             "textures": "textures/blocks/gleaming_salad_leftovers"
@@ -741,6 +747,9 @@
         },
         "arris:tray_bottom": {
             "textures": "textures/blocks/tray_bottom"
+        },
+        "arris:tray_bottom_shade": {
+            "textures": "textures/blocks/tray_bottom_shade"
         },
         "arris:tray_pie_leftover": {
             "textures": "textures/blocks/tray_pie_leftover"

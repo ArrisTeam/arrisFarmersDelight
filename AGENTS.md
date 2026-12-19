@@ -29,6 +29,7 @@
   | 橱柜的方块 JSON、贴图（11 种，整份由工具写） | `py -3 tools/gen_cabinets.py` |
   | JE 的炉灶顶面贴图换了（包里的是转了半圈的） | `py -3 tools/gen_stove_tops.py` |
   | JE 的绳子、爬绳番茄藤贴图换了（绳子按面乘了明暗） | `py -3 tools/gen_rope_shades.py` |
+  | 闪亮沙拉的贴图（发光的方块引擎不按面变暗，明暗乘在贴图里；四个阶段的模型也由它写） | `py -3 tools/gen_salad_shades.py` |
   | 游戏更新后原版交易表变了 | `py -3 tools/gen_vanilla_overrides.py` |
 - 发版：改版本号用 `py -3 tools/version.py bump --new-uuid`（每次发版都换 UUID、升版本号；四个 manifest 一起改），提交后打 `vX.Y.Z` 的 tag，`.github/workflows/release.yml` 核对、跑测试、出包。打 tag 和推送由仓库所有者来做。
   - 一次出两个 zip（`release.json` 的 `packages`）：`arrisFarmersDelight_v<版本>.zip` 是本体，`arrisFarmersDelightContent_v<版本>.zip` 是前置。

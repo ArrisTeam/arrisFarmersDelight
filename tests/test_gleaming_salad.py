@@ -10,8 +10,9 @@ JE 的事实（FeastBlock、GleamingSaladBlock、ModBlocks、FDBlockLoot、Block
 - 硬度和抗爆都是 0.5、被活塞推时破坏（PushReaction.DESTROY）、方块物品堆叠 1（stacksTo(1)）、声音是木头；
 - 战利品：整份（servings = 4）掉自己，其余掉一个碗；
 - 方块模型是 JE 的 gleaming_salad_block_stage0..3 与 gleaming_salad_block_leftovers，元素 14 / 15 / 13 / 10 / 5 个。
-模型是 tools/je_model_to_netease.py 从 JE 模型转出来的：找得到 JE 的资源时（FD_JE_ASSETS 环境变量，缺省 .refs/FarmersDelight 下的
-src/main/resources/assets/farmersdelight）重新转一遍和提交的文件逐项比对，找不到就跳过这一条。
+空盘的模型是 tools/je_model_to_netease.py 从 JE 模型转出来的：找得到 JE 的资源时（FD_JE_ASSETS 环境变量，缺省 .refs/FarmersDelight 下的
+src/main/resources/assets/farmersdelight）重新转一遍和提交的文件逐项比对，找不到就跳过这一条。还剩几份的四个会发光，转过来以后另把明暗乘进贴图
+（tools/gen_salad_shades.py），由 tests/test_lit_shades.py 逐面和 JE 比。
 """
 from __future__ import print_function
 
@@ -34,17 +35,11 @@ import je_model_to_netease as Converter  # noqa: E402
 
 RP = os.path.join(fdtest.ROOT, "rp")
 BLOCKS_DIR = os.path.join(fdtest.BP, "netease_blocks", "gleaming_salad_block")
-# 阶段 -> (剩余份数, 模型元素个数, JE 的模型文件名)
-STAGES = {
-    "stage0": (4, 14, "gleaming_salad_block_stage0"),
-    "stage1": (3, 15, "gleaming_salad_block_stage1"),
-    "stage2": (2, 13, "gleaming_salad_block_stage2"),
-    "stage3": (1, 10, "gleaming_salad_block_stage3"),
-    "leftover": (0, 5, "gleaming_salad_block_leftovers"),
-}
-# JE 贴图名 -> 本包 terrain_texture.json 的短名（tray_bottom 用本包已有的）
+# 阶段 -> (剩余份数, 模型元素个数)
+STAGES = {"stage0": (4, 14), "stage1": (3, 15), "stage2": (2, 13), "stage3": (1, 10), "leftover": (0, 5)}
+# 空盘用的 JE 贴图名 -> 本包 terrain_texture.json 的短名（tray_bottom 用本包已有的）
 TEXTURES = {"bowl": "arris:gleaming_salad_bowl", "tray_bottom": "arris:tray_bottom", "salad": "arris:gleaming_salad",
-            "details": "arris:gleaming_salad_details", "leftovers": "arris:gleaming_salad_leftovers"}
+            "leftovers": "arris:gleaming_salad_leftovers"}
 ICON = "arris:gleaming_salad_block_icon"
 BOWL = {"newItemName": "minecraft:bowl", "newAuxValue": 0, "count": 4}
 POS = (1, 64, 1)
@@ -78,7 +73,7 @@ def _pngSize(path):
 
 def testEveryStageFollowsTheJavaBlock():
     shape = [_box((3, 0, 3), (13, 2, 13)), _box((2, 2, 2), (14, 6, 14))]
-    for stage, (servings, _elements, _model) in sorted(STAGES.items()):
+    for stage, (servings, _elements) in sorted(STAGES.items()):
         block = _block(stage)
         components = block["components"]
         assert block["description"]["identifier"] == _name(stage)
@@ -136,10 +131,10 @@ def testNamesAreTheJavaTranslations():
 
 def testModelsUseTheJavaElementsAndRealTextures():
     terrain = _read(os.path.join(RP, "textures", "terrain_texture.json"))["texture_data"]
-    for stage, (_servings, elements, _model) in sorted(STAGES.items()):
+    for stage, (_servings, elements) in sorted(STAGES.items()):
         model = _read(os.path.join(RP, "models", "netease_block", "gleaming_salad_block_%s.json" % stage))["netease:block_geometry"]
         description = model["description"]
-        assert description["identifier"] == _name(stage) and description["use_ao"] is True
+        assert description["identifier"] == _name(stage) and description["use_ao"] is (stage == "leftover"), "发光的明暗乘在贴图里"
         assert sum(len(bone["cubes"]) for bone in model["bones"]) == elements, "%s 的元素个数和 JE 的模型不一样" % stage
         assert description.get("item_texture") == (ICON if stage == "stage0" else None), stage
         assert len(description["textures"]) == len(set(description["textures"])) == len(description["textures_descriptions"])
@@ -157,16 +152,14 @@ def _jeAssets():
     return base if os.path.isdir(os.path.join(base, "models", "block")) else None
 
 
-def testModelsAreTheConvertedJavaModels():
+def testTheEmptyBowlIsTheConvertedJavaModel():
     base = _jeAssets()
     if base is None:
         print("跳过：没有 JE 的资源（FD_JE_ASSETS 或 .refs/FarmersDelight）")
         return
-    for stage, (_servings, _elements, javaModel) in sorted(STAGES.items()):
-        expected = Converter.convert(_read(os.path.join(base, "models", "block", javaModel + ".json")), _name(stage),
-                                     ICON if stage == "stage0" else "", TEXTURES)
-        actual = _read(os.path.join(RP, "models", "netease_block", "gleaming_salad_block_%s.json" % stage))
-        assert actual == expected, "%s 的模型和 JE 模型的转换结果不一样：py -3 tools/je_model_to_netease.py 重新转" % stage
+    expected = Converter.convert(_read(os.path.join(base, "models", "block", "gleaming_salad_block_leftovers.json")), _name("leftover"), "", TEXTURES)
+    actual = _read(os.path.join(RP, "models", "netease_block", "gleaming_salad_block_leftover.json"))
+    assert actual == expected, "空盘的模型和 JE 模型的转换结果不一样：py -3 tools/je_model_to_netease.py 重新转"
 
 
 # ---- 砧板摆盘（前置包在场时工作台不再出它，改在砧板上做；HoD 的规则：配料不止一种的盛宴改在砧板上摆） ----
