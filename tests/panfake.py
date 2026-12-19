@@ -49,12 +49,12 @@ def _setBlockNew(self, pos, blockDict, handling=0, dim=0, *rest):
 
 
 def _allItems(self, posType, getUserData=False):
-    return copy.deepcopy(fake.world.players[self.owner]["inv"])
+    return [fake.readItem(item, getUserData) for item in fake.world.players[self.owner]["inv"]]
 
 
 def _setAllItems(self, changes):
     for (posType, slot), item in changes.items():
-        fake.world.players[self.owner]["inv"][slot] = copy.deepcopy(item)
+        fake.world.players[self.owner]["inv"][slot] = fake.writtenItem(item)
     return True
 
 

@@ -120,11 +120,17 @@ def _normal(key, value):
 
 
 def _compared(item):
-    """比较用的数据：耐久 0 当没有（引擎把不会坏的东西的耐久也读作 0，它和不带耐久的同一种东西要叠得起来）。"""
+    """要紧的数据：耐久 0 当没有（引擎把不会坏的东西的耐久也读作 0，它和不带耐久的同一种东西要叠得起来）。"""
     found = dataOf(item)
     if found.get("durability") == 0:
         del found["durability"]
     return found
+
+
+def bare(item):
+    """这件东西没带要紧的数据（没附魔、没改名、不剩耐久……）：拿去当料、换成同名的一件什么也不丢。引擎给每件普通东西读出来都带着全套键、
+    耐久是 0（2026-12-20 实机），所以别拿 dataOf 是不是空的来问。"""
+    return not _compared(item)
 
 
 def same(a, b):

@@ -3,8 +3,6 @@
 真的前置包 Manager、真的砧板站点逻辑装在一起，再给几个驱动用的函数：开站、点击、自定义动作、放东西、拿工具。"""
 from __future__ import print_function
 
-import copy
-
 import prereq  # noqa: F401 - 前置包不在这个仓库里：旁边没有它就跳过（tests/prereq.py）
 import dgtest
 import potfake
@@ -34,12 +32,11 @@ class BoardComp(_Base):
 
     def GetPlayerItem(self, posType, slot, getUserData=False):
         player = self.fake.world.players[self.owner]
-        item = player.get("offhand") if posType == potfake.ItemPosType.OFFHAND else player["inv"][slot]
-        return copy.deepcopy(item) if item else None
+        return self.fake.readItem(player.get("offhand") if posType == potfake.ItemPosType.OFFHAND else player["inv"][slot], getUserData)
 
     def SetEntityItem(self, posType, item, slot):
         player = self.fake.world.players[self.owner]
-        player["offhand" if posType == potfake.ItemPosType.OFFHAND else "inv"] = copy.deepcopy(item) if item else None
+        player["offhand" if posType == potfake.ItemPosType.OFFHAND else "inv"] = self.fake.writtenItem(item)
         return True                                                  # 同引擎：换上了返回 True
 
 

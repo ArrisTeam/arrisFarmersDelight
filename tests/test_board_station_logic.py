@@ -707,16 +707,19 @@ def testTheBreadNotUsedGoesBackWithItsOwnData():
 
 
 def testTheBookDoesNotUseTheItemsThatCarryDataItWouldLose():
-    manager, data = K.setup()
-    K.opened(manager)
-    for slot, name in enumerate(("minecraft:bowl", "minecraft:crimson_fungus", "minecraft:warped_fungus")):
-        fake.give("a", 5 + slot, name, 4)
-    _inv(6)["customTips"] = "special"
-    assert not K.do(manager, "a", K.custom("bookFill", key="d:arris:nether_salad", sets=1)), "料不够（带数据的那格不算）：什么也没放"
-    assert K.board(data) is None and _inv(6)["count"] == 4 and _inv(6)["customTips"] == "special"
-    fake.give("a", 9, "minecraft:crimson_fungus", 4)
-    assert K.do(manager, "a", K.custom("bookFill", key="d:arris:nether_salad", sets=1)) and K.board(data) == ("arris:nether_salad", 1)
-    assert _inv(6)["count"] == 4 and _inv(9)["count"] == 3, "用的是不带数据的那格"
+    """改过名的、附了魔的、带说明的那一格不拿去当料。普通的料引擎读出来也带着全套空的键、耐久 0（假背包照它给，tests/engineitem.py），那样的照用——
+    2026-12-16 到 12-20 把耐久 0 当成带着数据，背包里什么都不算料，书里点哪道菜都放不上去。"""
+    for extra in ({"customTips": "special"}, {"userData": {"display": {"Name": "mine"}}}, {"enchantData": [(9, 1)]}):
+        manager, data = K.setup()
+        K.opened(manager)
+        for slot, name in enumerate(("minecraft:bowl", "minecraft:crimson_fungus", "minecraft:warped_fungus")):
+            fake.give("a", 5 + slot, name, 4)
+        _inv(6).update(extra)
+        assert not K.do(manager, "a", K.custom("bookFill", key="d:arris:nether_salad", sets=1)), "料不够（带数据的那格不算）：什么也没放"
+        assert K.board(data) is None and _inv(6) == dict({"newItemName": "minecraft:crimson_fungus", "newAuxValue": 0, "count": 4}, **extra)
+        fake.give("a", 9, "minecraft:crimson_fungus", 4)
+        assert K.do(manager, "a", K.custom("bookFill", key="d:arris:nether_salad", sets=1)) and K.board(data) == ("arris:nether_salad", 1), extra
+        assert _inv(6)["count"] == 4 and _inv(9)["count"] == 3, "用的是不带数据的那格"
 
 
 def testAKnifeIsNoLayerAndKnocksWithoutAnythingHappening():

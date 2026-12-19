@@ -5,6 +5,7 @@
 PotServe / PotLook / PotLogic / PotScoop / BookFill；前置包的 Manager、Registry、Station 也是真的（经 dgtest.FakeWorld）。
 假世界只做这些测试要的：方块容器格（9 格）、方块实体数据（读写都拷贝，所以"改了嵌套字典忘了整体赋值"这类 bug 在这里会现形）、
 玩家（背包 36 格、脚下位置、选中的快捷栏格、创造模式、ExtraData）、掉落物、经验球、Call / MultiClientsCall 的记录、计时器。
+物品读出来照引擎的样子带全套键、写进去只记设置了的（tests/engineitem.py）：背包、主手、副手、容器格、掉落物都是，内核的背包窗口读到的也是。
 用法：fake = potfake.install(); fake.reset(); pot = fake.placePot((10, 64, 10)); ...
 """
 from __future__ import print_function
@@ -16,6 +17,7 @@ import types
 
 import prereq  # noqa: F401 - 前置包不在这个仓库里：旁边没有它就跳过（tests/prereq.py）
 import dgtest
+import engineitem
 import fdtest
 import linkkit
 
@@ -46,6 +48,15 @@ class PotWorld(dgtest.FakeWorld):
     def maxStackOf(self, value):
         return self.fake.stackOf(value["newItemName"])
 
+    def readInventory(self, playerId):
+        return [self.fake.readItem(item) for item in self.players[playerId]["inv"]]
+
+    def writeInventory(self, playerId, changes):
+        super(PotWorld, self).writeInventory(playerId, dict((slot, self.fake.writtenItem(item)) for slot, item in changes.items()))
+
+    def dropItem(self, dimensionId, pos, value):
+        super(PotWorld, self).dropItem(dimensionId, pos, self.fake.writtenItem(value))
+
 
 class Comp(object):
     def __init__(self, fake, owner):
@@ -56,14 +67,11 @@ class Comp(object):
     def GetContainerItem(self, pos, slot, dim=-1, getUserData=False):
         """和引擎一样：不要 userData 就不给（getUserData 缺省 False），要了才带。"""
         slots = self.fake.containers.get((dim, tuple(pos)))
-        item = copy.deepcopy(slots[slot]) if slots and slots[slot] else None
-        if item is not None and not getUserData:
-            item.pop("userData", None)
-        return item
+        return self.fake.readItem(slots[slot], getUserData) if slots else None
 
     def SpawnItemToContainer(self, item, slot, pos, dim):
         slots = self.fake.containers.setdefault((dim, tuple(pos)), [None] * 9)
-        slots[slot] = copy.deepcopy(item) if item and item.get("count", 0) > 0 else None
+        slots[slot] = self.fake.writtenItem(item)
         return True
 
     def GetCustomName(self, item):
@@ -78,7 +86,7 @@ class Comp(object):
     def GetDroppedItem(self, itemEntityId, getUserData=False):
         """掉落物现在是什么：CreateEngineItemEntity 返回的 itemN 就是 spawned 的第 N 条（测试清过 spawned 的没有）。"""
         index = int(itemEntityId[len("item"):]) - 1
-        return copy.deepcopy(self.fake.spawned[index][0]) if index < len(self.fake.spawned) else None
+        return self.fake.readItem(self.fake.spawned[index][0], getUserData) if index < len(self.fake.spawned) else None
 
     def GetItemBasicInfo(self, name, aux=0):
         return {"maxStackSize": self.fake.stackOf(name), "itemName": "name:" + name, "itemType": "food"}
@@ -86,8 +94,7 @@ class Comp(object):
     def GetPlayerItem(self, posType, slot, getUserData=False):
         """CreateItem(玩家).GetPlayerItem：副手（ItemPosType.OFFHAND）读玩家的 offhand，主手读选中的快捷栏格；空的是 None。"""
         player = self.fake.world.players[self.owner]
-        item = player.get("offhand") if posType == ItemPosType.OFFHAND else player["inv"][player.get("selected", 0)]
-        return copy.deepcopy(item) if item else None
+        return self.fake.readItem(player.get("offhand") if posType == ItemPosType.OFFHAND else player["inv"][player.get("selected", 0)], getUserData)
 
     def isSneaking(self):
         """CreatePlayer(玩家).isSneaking：测试把玩家的 sneaking 设成真。"""
@@ -97,6 +104,7 @@ class Comp(object):
         return self.fake.world.players[self.owner].get("selected", 0)
 
     def SpawnItemToPlayerInv(self, item, playerId):
+        item = self.fake.writtenItem(item)
         inv, size = self.fake.world.players[playerId]["inv"], self.fake.stackOf(item["newItemName"])
         probe, left = [copy.deepcopy(slot) for slot in inv], item["count"]
         for slot in probe:
@@ -175,7 +183,7 @@ class System(object):
 
     @classmethod
     def CreateEngineItemEntity(cls, item, dim, pos):
-        cls.fake.spawned.append((copy.deepcopy(item), dim, tuple(pos)))
+        cls.fake.spawned.append((cls.fake.writtenItem(item), dim, tuple(pos)))
         return "item%d" % len(cls.fake.spawned)
 
     @classmethod
@@ -212,6 +220,17 @@ class Fake(object):
 
     def stackOf(self, name):
         return self.stacks.get(name, 64)
+
+    def fullOf(self, item):
+        """这样东西的满耐久（不会坏的 0，引擎不认识的也是）：问 GetItemBasicInfo（各站点的工具按名字补过的也算）。"""
+        name = item.get("newItemName") or item.get("itemName")
+        return (Comp(self, None).GetItemBasicInfo(name, item.get("newAuxValue") or 0) or {}).get("maxDurability") or 0
+
+    def readItem(self, item, getUserData=True):
+        return engineitem.read(item, getUserData, self.fullOf(item)) if item else None
+
+    def writtenItem(self, item):
+        return engineitem.written(item, self.fullOf(item)) if item and item.get("count", 0) > 0 else None
 
     def placePot(self, pos=POT_POS, heated=True, dim=0):
         pos = tuple(pos)
@@ -269,7 +288,7 @@ def install():
     engine.GetBlockEntityData = lambda dim, pos: fake.blockEntities.get((dim, tuple(pos)))
     engine.GetBlockName = lambda pos, dim: fake.world.blocks.get((dim, tuple(pos)), "minecraft:air")
     engine.GetBlockAux = lambda pos, dim: fake.blockAux.get((dim, tuple(pos)), 0)
-    engine.GetCarriedItem = lambda playerId, getUserData=False: _carried(fake, playerId)
+    engine.GetCarriedItem = lambda playerId, getUserData=False: _carried(fake, playerId, getUserData)
     engine.SetCarriedItem = lambda playerId, item: _setCarried(fake, playerId, item)
     sys.modules[helpers + ".Engine"] = engine
     qu = PACKAGE + ".QuModLibs"
@@ -282,15 +301,15 @@ def install():
     return fake
 
 
-def _carried(fake, playerId):
+def _carried(fake, playerId, getUserData=False):
     player = fake.world.players[playerId]
-    return copy.deepcopy(player["inv"][player.get("selected", 0)])
+    return fake.readItem(player["inv"][player.get("selected", 0)], getUserData)
 
 
 def _setCarried(fake, playerId, item):
     """换上了返回 True（同引擎的 SetEntityItem：设备放料、取回据此结算，Server/Helpers/Settle）。"""
     player = fake.world.players[playerId]
-    player["inv"][player.get("selected", 0)] = copy.deepcopy(item) if item and item.get("count", 0) > 0 else None
+    player["inv"][player.get("selected", 0)] = fake.writtenItem(item)
     return True
 
 

@@ -7,6 +7,7 @@ JE 里板上、层里的东西是整件的 ItemStack，附魔 / 名字 / NBT 原
 """
 from __future__ import print_function
 
+import engineitem
 import fdtest
 
 ItemData = fdtest.load("Shared.Rules.HandsOn.ItemData")
@@ -21,6 +22,16 @@ def testItemsWithoutDataHaveNoDataAndAreAlwaysStorable():
     plain = _item(customTips="", extraId="", userData={}, enchantData=[], modEnchantData=[], showInHand=True, durability=None)
     assert ItemData.dataOf(plain) == {}, "没设置的（None、空串、空列表）不算数据；showInHand 只管显示，不算"
     assert ItemData.dataOf(_item(durability=0)) == {"durability": 0}, "耐久 0 照样是数据：剩 0 耐久的刀还能再用一次"
+
+
+def testAPlainItemAsTheEngineReadsItCarriesNothingThatMatters():
+    """引擎给每件普通东西读出来都带着全套键、耐久 0（2026-12-20 实机）：dataOf 里因此有一条耐久 0，问"带没带要紧的数据"要用 bare。
+    真带着附魔、改名、说明、剩下的耐久这些的不是。"""
+    plain = engineitem.read(_item("minecraft:bread", 3))
+    assert plain["durability"] == 0 and ItemData.dataOf(plain) == {"durability": 0} and ItemData.bare(plain) and ItemData.bare(_item("minecraft:bread"))
+    for extra in ({"enchantData": [(9, 1)]}, {"modEnchantData": [("mod:x", 2)]}, {"userData": {"display": {"Name": "n"}}}, {"customTips": "t"}, {"extraId": "id"},
+                  {"durability": 40}):
+        assert not ItemData.bare(engineitem.read(_item(**extra))), extra
 
 
 def testTheDataOfAnItemIsPlainListsAndStrings():

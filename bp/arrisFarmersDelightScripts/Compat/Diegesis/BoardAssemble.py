@@ -72,7 +72,7 @@ def _removeFrom(window, kind, amount):
         item = window[index]
         if amount <= 0:
             return
-        if item is None or keyOf(item) != kind or ItemData.dataOf(item):
+        if item is None or keyOf(item) != kind or not ItemData.bare(item):
             continue
         used = min(item["count"], amount)
         window[index] = dict(item, count=item["count"] - used) if item["count"] > used else None
@@ -82,7 +82,7 @@ def _removeFrom(window, kind, amount):
 def _pool(window):
     pool = {}
     for item in window:
-        if item is not None and item.get("count", 0) > 0 and not ItemData.dataOf(item):
+        if item is not None and item.get("count", 0) > 0 and ItemData.bare(item):
             pool[keyOf(item)] = pool.get(keyOf(item), 0) + item["count"]
     return pool
 

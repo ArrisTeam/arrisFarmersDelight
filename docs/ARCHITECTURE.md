@@ -577,7 +577,9 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 锅都按 FD 原样煮，不等勺子；锅在等厨师搅的时候（`HandCooking.waitsForStir`，不建 PotHand）view 的 `cooking` 是 None。
 门面的第一道门把物品字典查全（`DeviceCalls.validItem`：耐久是整数、附魔是 [(编号, 等级), ...]、嵌套不过 32 层 / 4096 个值，不递归地数），
 查入参、拷贝也在异常边界里（嵌套很深的 userData 原来在门外 deepcopy 时递归出错、异常逃出接口）；`ext.recipes.toolFits` 的物品字典用同一个 `validItem`。
-剩 0 耐久的刀是"还能再用一次"：`ItemData` 不再把耐久 0 当成没有（比是不是同一种时 0 和没有算一样），放上板再取回耐久 0 还在、下一刀照样掉 1 点。`isHeated` 是 `Helpers/Heat.IsHeatedAt`（区块没加载是 False，别的就是锅自己的 `IsHeated`），
+剩 0 耐久的刀是"还能再用一次"：`ItemData` 不再把耐久 0 当成没有（比是不是同一种时 0 和没有算一样），放上板再取回耐久 0 还在、下一刀照样掉 1 点。
+引擎给每件普通东西读出来也是耐久 0，所以问"带没带要紧的数据"用 `ItemData.bare`，别看 `dataOf` 空不空：砧板食谱书里点菜挑料（`BoardAssemble`）2026-12-16 到 12-20 就错在这里，背包里什么都不算料。
+`isHeated` 是 `Helpers/Heat.IsHeatedAt`（区块没加载是 False，别的就是锅自己的 `IsHeated`），
 `view` 里厨锅 / 煎锅的 `heated` 也问它（现算，不读 heatEnable）。`toolFits` 是 `CuttingStation.fitsTool`，物品类型经 `ItemTags.typeOf`
 （两端的引擎口 `TagPort.EnginePort.itemType` = `GetItemBasicInfo` 的 itemType，答出来的记着）。
 
