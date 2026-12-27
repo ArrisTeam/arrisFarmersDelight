@@ -4,7 +4,7 @@
 JE 的煎锅、炉灶、手持煎锅读的是原版的营火烹饪配方（RecipeType.CAMPFIRE_COOKING：SkilletBlockEntity、AbstractStoveBlockEntity、SkilletItem），
 不是一张表。这边原来只有一张表（Shared/Data/Cooking.CanCookedFoodDict：JE 的 16 条营火配方，联动契约，下游追加、两端同步）。现在：
 - 表照旧是第一来源，契约不变（下游追加的马上生效）；
-- 表里没有的再问引擎的营火配方：CreateRecipe(levelId).GetRecipesByInput(名字, "campfire", aux, 1)（两端都有，3.10 实机两端都能用；
+- 表里没有的再问引擎的营火配方：CreateRecipe(levelId).GetRecipesByInput(名字, "campfire", aux, -1)（两端都有，3.10 实机两端都能用；
   官方备注"需要遍历较多数据，不建议频繁调用"：按 (名字, aux) 缓存，没有配方也记着）。别的模组给自己的生肉写了营火配方（配方 JSON 的
   tags 带 campfire），放到煎锅 / 炉灶上就能煎，煎成它配方里的东西。
 引擎口两端各装一个（setPort，和 ItemTags 一样；口就是 TagPort.EnginePort）：port.campfireRecipes(名字, aux) -> 配方列表或 None。
@@ -28,6 +28,7 @@ GetRecipesByInput("minecraft:beef", "campfire", 0, 1) → [{'input': 'minecraft:
 三种蛋 → arris:fried_egg。解析照旧写得宽容，留给别的版本（官方文档说熔炉配方输出数量大于 1 时 output 是 dict）：output / result；
 字符串 "名字" / "名字:aux"；dict 的 item / itemName / newItemName / fullItemName / name；列表取第一个。认不出来就当没有这条配方，不抛。
 产物只取名字（aux 照各处原来的写法）。
+药水不管按哪种炉子问，引擎都把它的酿造配方一起带回来（那几行多一个 reagent 键）：不算营火配方，跳过。所以要全部几条，不能只要第一条。
 食谱书、JEI 里"列出全部能煎烤的东西"的地方照旧只列表里的（StationBooks、Compat/Jei）。
 """
 import threading
@@ -137,10 +138,12 @@ def canCook(itemName, aux=0):
 
 
 def cookedOf(recipes, itemName=None):
-    """GetRecipesByInput 的返回 -> 第一条认得出来的配方的产物名（和原料一样的不算）；认不出 None。"""
+    """GetRecipesByInput 的返回 -> 第一条认得出来的配方的产物名（和原料一样的、酿造配方不算）；认不出 None。"""
     if not isinstance(recipes, (list, tuple)):
         return None
     for recipe in recipes:
+        if isinstance(recipe, dict) and "reagent" in recipe:
+            continue                      # 药水的酿造配方（见模块说明）
         found = _outputName(recipe)
         if found and found != itemName:
             return found

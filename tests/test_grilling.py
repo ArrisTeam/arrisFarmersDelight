@@ -4,7 +4,7 @@
 
 锁的事：
   1. 表照旧是第一来源，下游追加的马上生效；没有引擎口时只认表（和以前一样）
-  2. 口准备好了：表里没有的问营火配方（GetRecipesByInput(名字, "campfire", aux, 1)），按 (名字, aux) 缓存，没有配方的（[]）也记着；
+  2. 口准备好了：表里没有的问营火配方（GetRecipesByInput(名字, "campfire", aux, -1)），按 (名字, aux) 缓存，没有配方的（[]）也记着；
      口没准备好（客户端进世界之前）只认表、不问；两个口按 SIDES 的先后挨个问，第一个不是 None 的答案算数（单机时引擎只在自己那一端的
      线程里答得出，另一端的口给 None，2026-11-26 实机）；口出错当答不了；都答不了当没有配方、不记；
      哪一端在这个线程里答得出记着、下次先问它（客户端线程里问服务端的口，引擎每次往日志里记两行 ERROR，2026-11-28 实机）
@@ -226,6 +226,19 @@ def testTheShapeMeasuredInGame():
         assert Grilling.cookedOf([{'input': egg, 'output': 'arris:fried_egg'}], egg) == "arris:fried_egg", egg
 
 
+def testBrewingIsNotGrilling():
+    """药水按营火问，引擎把酿造配方也带回来（多一个 reagent）：不能煎；同一份里真有营火配方的照样认。"""
+    potion = "minecraft:potion"
+    brewing = [{"input": "minecraft:potion:0", "output": "minecraft:splash_potion:0", "reagent": "minecraft:gunpowder:0"},
+               {"input": "minecraft:potion:0", "output": "minecraft:potion:4", "reagent": "minecraft:nether_wart:0"}]
+    assert Grilling.cookedOf(brewing, potion) is None
+    assert Grilling.cookedOf(brewing + [{"input": potion, "output": STEAK}], potion) == STEAK
+    _reset()
+    Grilling.setPort("server", RecipePort({potion: brewing}))
+    assert Grilling.resultOf(potion, 0) is None and not Grilling.canCook(potion, 5)
+    _reset()
+
+
 def testTheShapesItReads():
     shapes = [
         [{"output": "mymod:steak"}],
@@ -260,7 +273,7 @@ def testTheEnginePortAsksForCampfireRecipes():
     comp = FakeRecipeComp()
     port = TagPort.EnginePort(lambda: object(), recipes=lambda: comp)
     assert port.campfireRecipes(RAW, 0) == [{"output": STEAK}] and port.campfireRecipes("minecraft:stick") == []
-    assert comp.asked == [(RAW, "campfire", 0, 1), ("minecraft:stick", "campfire", 0, 1)]
+    assert comp.asked == [(RAW, "campfire", 0, -1), ("minecraft:stick", "campfire", 0, -1)]
     assert TagPort.EnginePort(lambda: object()).campfireRecipes(RAW) is None, "没有配方组件"
 
     class Odd(object):
