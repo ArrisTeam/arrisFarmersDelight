@@ -62,6 +62,7 @@ class FakeWorld(object):
         self.listened = []      # AddBlockItemListenForUseEvent 的方块名
         self.components = {}    # 实体 id -> {组件名: JSON 串}
         self.tags = {"arris:iron_knife": ["arris:knife"]}
+        self.handReads = []     # GetEntityItem 读过谁的主手：[(实体 id, 要没要 userData)]
         self.uiSlots = {}       # 玩家 id -> {合成格槽位: itemDict}（GetPlayerUIItem / SetPlayerUIItem）
         self.uiOpen = True      # False 时 SetPlayerUIItem 返回 False（界面已经关了）
         self.maxStack = {"minecraft:bucket": 16}
@@ -140,6 +141,12 @@ class FakeWorld(object):
         def getPlayerItem(posType, slot, getUserData=False):
             return self.readItem(target, self.players[target]["hand"], getUserData)
 
+        def getEntityItem(posType, slot, getUserData=False):
+            """随便哪个实体的主手（官方文档：左右手及装备可以替代 GetPlayerItem）：玩家的，或者 addEntity(..., hand=物品字典) 给的；没有是 None。"""
+            assert posType == _ItemPosType.CARRIED, "假引擎只有主手"
+            self.handReads.append((target, getUserData))
+            return self.readItem(target, (self.players.get(target) or self.entities.get(target) or {}).get("hand"), getUserData)
+
         def setEntityItem(posType, itemDict, slot):
             self.players[target]["hand"] = self.writtenItem(target, itemDict)
             return True
@@ -172,7 +179,7 @@ class FakeWorld(object):
             itemDict["userData"] = dict(itemDict.get("userData") or {}, display={"Name": {"__type__": 8, "__value__": name}})
             return True
 
-        return {"GetPlayerItem": getPlayerItem, "SetEntityItem": setEntityItem, "SpawnItemToPlayerInv": spawnToInv,
+        return {"GetPlayerItem": getPlayerItem, "GetEntityItem": getEntityItem, "SetEntityItem": setEntityItem, "SpawnItemToPlayerInv": spawnToInv,
                 "GetPlayerUIItem": getUiItem, "SetPlayerUIItem": setUiItem,
                 "GetCustomName": getCustomName, "SetCustomName": setCustomName,
                 "GetItemTags": lambda name: self.tags.get(name, []),
@@ -333,6 +340,7 @@ def install():
     module.GetBlockAux = lambda pos, dim: world.blockAux(pos[0], pos[1], pos[2], dim)
     module.GetEngineTypeStr = lambda entityId: "minecraft:item" if entityId in world.itemEntities else (world.entities.get(entityId) or {}).get("type")
     module.GetCarriedItem = lambda playerId, getUserData=False: world.comp("Item", playerId).GetPlayerItem(0, 0, getUserData)
+    module.NOBODY = (None, "", "-1")
     module.SetCarriedItem = lambda playerId, itemDict: world.comp("Item", playerId).SetEntityItem(0, itemDict, 0)
     module.ShowTip = lambda playerId, tip, *values: world.calls.append((playerId, "ShowTip", fdtest.tipText(tip, values)))
     module.serverApi = _Comp({"GetPlayerList": lambda: sorted(world.players)})

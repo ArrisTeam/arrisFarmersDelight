@@ -154,7 +154,7 @@ Server/                 服务端
   PumpkinCarving        拿刀右键南瓜雕成雕刻南瓜、弹出 4 颗南瓜种子（ServerItemUseOnEvent 优先级 60，见「刀」）
   ChestLoot             战利品箱第一次打开时追加 FD 的物品（JE 的 add_loot_table），原版战利品表一个字不动
   CraftReturns          工作台合成后补还无序配方的剩余物（读合成格，照 JE 放回原格 / 进背包）
-  Backstabbing          背刺魔咒：玩家从背后打中目标时在 DamageEvent 里加伤害
+  Backstabbing          背刺魔咒：玩家、车万女仆的女仆从背后打中目标时在 DamageEvent 里加伤害
   TatamiMats            长榻榻米垫两格一起放、一起拆（只掉一个）、长短垫脚下没了方块就碎；RopeFences  绳栅栏门右键开关
   TatamiPairs           榻榻米方块两两配对：放下（EntityPlaceBlockAfterServerEvent）时写两块的方块态，另一半没了拆开；样子全在方块 JSON 的 permutations 里
   Pistons               活塞推 / 拉厨锅、煎锅、炉灶、砧板、橱柜、篮子时取消 PistonActionServerEvent（名单在 Shared/Rules/PistonPush，见「活塞推不动带方块实体的方块」）
@@ -2503,6 +2503,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
 - `farmersdelight:heat_sources` 不引 `#farmersdelight:tray_heat_sources`（2026-12-17）：JE 引着，熄着的火盆在托盘标签里、`LIT` 为假，画托盘不热；
   基岩版熄着的多半是另一个方块、没有点燃状态，引了就也成了热源。这边把托盘那几样逐个写进 `heat_sources`（成员和原来一样，农夫乐事自己的方块不变），
   只登记进 `tray_heat_sources` 的方块画托盘、不加热；JE 里只登记进托盘标签、又没有 `LIT` 的方块是热的，这边要热就两个标签都登记（见「厨锅 / 煎锅下面的热源」、TAGS.md「热源方块」）。
+- 背刺另认车万女仆的女仆 `ysm_maid:maid`（2026-12-26）：JE 只认玩家（`BackstabbingEvent` 的 `attacker instanceof Player`）；这边她拿着带背刺的武器从背后打
+  和玩家一样加伤害、响暴击声，别的生物照旧不加。`DamageEvent` 近战时 `projectileId` 给的是字符串 `"-1"`，不是空（`Helpers/Engine.NOBODY`）。
 
 用户定了的：
 - JE 没有解锁进度的工作台配方一直显示（2026-12-17 用户定；听说原版基岩把迷之炖菜藏起来以后又定了一次：照现在这样，不改 `context`；

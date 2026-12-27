@@ -18,7 +18,7 @@ Rules = fdtest.load("Shared.Rules.Backstabbing")
 Registry = fdtest.load("Server.EventRegistry")
 fdtest.load("Server.Backstabbing")
 
-ZOMBIE, PLAYER, ARROW = "zombie", "p1", "arrow"
+ZOMBIE, PLAYER, ARROW, MAID = "zombie", "p1", "arrow", "ysm_maid:maid"
 
 
 def _knife(level):
@@ -29,11 +29,13 @@ def _knife(level):
 def _hit(playerPos, level, yaw=0.0, damage=5.0, projectilePos=None, attacker=PLAYER):
     world.players.clear()
     world.entities.clear()
-    world.sounds[:] = []
+    world.sounds[:], world.soundArgs[:], world.handReads[:] = [], [], []
     world.addPlayer(PLAYER, hand=_knife(level), pos=playerPos)
     world.addEntity(ZOMBIE, "minecraft:zombie", pos=(0.5, 64.0, 0.5), rot=(0.0, yaw))
     world.addEntity("wolf", "minecraft:wolf", pos=playerPos)
-    args = {"srcId": attacker, "entityId": ZOMBIE, "damage": damage, "projectileId": "", "cause": "entity_attack",
+    for other in (MAID, "minecraft:piglin", "minecraft:zombie"):
+        world.addEntity(other, other, pos=playerPos, hand=_knife(level))
+    args = {"srcId": attacker, "entityId": ZOMBIE, "damage": damage, "projectileId": "-1", "cause": "entity_attack",     # 近战时引擎给的是字符串 "-1"
             "knock": True, "ignite": False}
     if projectilePos is not None:
         world.addEntity(ARROW, "minecraft:arrow", pos=projectilePos)
@@ -74,7 +76,6 @@ def testDamagePerLevel():
 
 
 def testAStabFromBehindHurtsMore():
-    world.soundArgs[:] = []
     assert abs(_hit((0.5, 64.0, -1.5), 2) - 8.0) < 1e-6
     call, = world.soundArgs
     assert (call["soundName"], call["pos"], call["volume"], call["pitch"]) == ("game.player.attack.critical", (0.5, 64.0, -1.5), 1.0, 1.0), \
@@ -86,6 +87,24 @@ def testNoBonusFromTheFrontOrWithoutTheEnchant():
     assert _hit((0.5, 64.0, 2.5), 3) == 5.0 and world.sounds == []
     assert _hit((0.5, 64.0, -1.5), 0) == 5.0
     assert _hit((0.5, 64.0, -1.5), 3, attacker="wolf") == 5.0, "JE 只认玩家造成的伤害"
+
+
+def testAMaidStabsLikeAPlayer():
+    """车万女仆的女仆照玩家算（JE 只认玩家，这一种是有意多放开的）：背后乘、正面不乘、没有魔咒不乘，暴击声在她那里，射出去的箭看箭在哪。"""
+    assert abs(_hit((0.5, 64.0, -1.5), 3, attacker=MAID) - 9.0) < 1e-6
+    call, = world.soundArgs
+    assert (call["soundName"], call["pos"]) == ("game.player.attack.critical", (0.5, 64.0, -1.5))
+    assert world.handReads == [(MAID, True)], "自定义魔咒在 modEnchantData 里，读主手要带第三个参数 True"
+    assert _hit((0.5, 64.0, 2.5), 3, attacker=MAID) == 5.0 and world.sounds == []
+    assert _hit((0.5, 64.0, -1.5), 0, attacker=MAID) == 5.0
+    assert abs(_hit((0.5, 64.0, 2.5), 1, projectilePos=(0.5, 65.0, -0.5), attacker=MAID) - 7.0) < 1e-6
+
+
+def testNobodyElseStabs():
+    """别的生物拿着同一把背刺的刀从背后打也不加，主手都不读；没有攻击者的伤害（摔的、烧的）不加、不出错。"""
+    for other in ("minecraft:piglin", "minecraft:zombie", "wolf", None, "", "-1"):
+        assert _hit((0.5, 64.0, -1.5), 3, attacker=other) == 5.0, other
+        assert world.handReads == [] and world.sounds == [], other
 
 
 def testAProjectileCountsFromWhereItIs():

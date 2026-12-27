@@ -16,6 +16,7 @@ from ...Shared.Rules import TipWire
 compFactory = serverApi.GetEngineCompFactory()
 ItemPosType = serverApi.GetMinecraftEnum().ItemPosType
 EntityType = serverApi.GetMinecraftEnum().EntityType
+NOBODY = (None, "", "-1")        # 事件参数、接口里"没有这个实体"的几种写法：摔死的 attacker、近战的 projectileId（引擎给的是字符串 "-1"）、没有主人的箭
 
 
 def GetBlockEntityData(dimensionId, blockPos):
