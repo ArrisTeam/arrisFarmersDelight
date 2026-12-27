@@ -2,6 +2,7 @@
 # runner: both
 """ext.knifeDrops(生物, burning=False, looting=0)（能力 knife_drops，服务端）：这种生物被刀打死多掉什么，和农夫乐事自己用的同一张表、同一套概率
 （Shared/Rules/MobLoot.knifeDrops），掷一次、只给答案。下界乐事的盗猎照"被拿着燧石刀的猪灵蛮兵打死"再掷一遍掉落，靠它不用抄表。
+能力 knife_drops_any_killer 没有方法：农夫乐事自己加的那一份不看击杀者是不是玩家。
 """
 from __future__ import print_function
 
@@ -17,6 +18,8 @@ def testOnlyTheServerHasIt():
     assert "knife_drops" in Events.SERVER_CAPABILITIES and "knife_drops" not in Events.CLIENT_CAPABILITIES
     assert SERVER.hasCapability("knife_drops") and not CLIENT.hasCapability("knife_drops")
     assert CLIENT.knifeDrops("minecraft:cow") == [], "客户端给空的，不抛"
+    assert SERVER.hasCapability("knife_drops_any_killer") and not CLIENT.hasCapability("knife_drops_any_killer"), \
+        "农夫乐事自己加的那一份不限玩家（Server/Tools.OnMobLoot，test_tools_loot.py）：下游看这一项决定还要不要替非玩家补"
 
 
 def testItIsFarmersDelightsOwnTable():

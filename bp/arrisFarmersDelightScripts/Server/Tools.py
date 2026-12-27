@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tools - 刀与洋葱的战利品、刀的磨损、煎锅打人的音效、扔烂番茄（服务端）
 
-刀的额外掉落和洋葱掉落照 JE 的战利品修饰器，概率与掉落表在 Shared/Data/MobLoot.py，结算在 Shared/Rules/MobLoot.py。
+刀的额外掉落（看击杀者的主手，不限玩家）和洋葱掉落（只给玩家、车万女仆的女仆）照 JE 的战利品修饰器，概率与掉落表在 Shared/Data/MobLoot.py，结算在 Shared/Rules/MobLoot.py。
 刀的磨损照 JE（打一下、挖掉硬度不是 0 的方块各 1 点）：引擎多扣的退回去（OnKnifeDurability），引擎不扣的自己扣（OnKnifeMinesBlock，规则 Shared/Rules/KnifeWear.py）。
 煎锅打人的音效照 JE 的 playSkilletAttackSound（重击 / 轻击，挑法在 Shared/Rules/SkilletRules.AttackClock，音量音调 attackSound）。
 烂番茄扔出去、砸中东西的声音照 JE 的 RottenTomatoItem / RottenTomatoEntity（Shared/Rules/RottenTomato.py），打中玩家不击退（OnRottenTomatoKnock）。
@@ -10,48 +10,45 @@ import random
 import time
 
 from .EventRegistry import registerHandler
-from .Helpers.Engine import compFactory, levelId, GetCarriedItem, GetEngineTypeStr
+from .Helpers.Engine import compFactory, levelId, ItemPosType, NOBODY, GetCarriedItem, GetEngineTypeStr
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.Items import IsKnife
 from .Helpers.Player import SetCarriedDurability, SetNotCreateItem
-from ..Shared.Data.MobLoot import KNIFE_HAM, PROJECTILES
+from ..Shared.Data.MobLoot import KNIFE_HAM, ONION_MOBS, PROJECTILES
 from ..Shared.Rules import KnifeWear, MobLoot, RottenTomato
 from ..Shared.Rules.SkilletRules import SKILLET_ITEM, AttackClock, attackSound, wearAfter
 
-PLAYER = "minecraft:player"
+# 洋葱给谁：JE 写着 killed_by_player，看的是 LivingEntity.hurt 记的 lastHurtByPlayer——玩家打的记玩家，驯服的动物打的记它的主人（原版只有狼，
+# Forge 1.20.1 的补丁改成所有 TamableAnimal，车万女仆的 EntityMaid 就是）。这边放开女仆这一种，别的非玩家没有
+ONION_KILLERS = ("minecraft:player", "ysm_maid:maid")
 _swings = AttackClock()
 
 
-def _killerPlayer(attackerId):
-    # 击杀者是玩家（含玩家射出的箭、三叉戟）时返回玩家 ID，否则 None
-    if not attackerId:
-        return None
-    attackerType = GetEngineTypeStr(attackerId)
-    if attackerType == PLAYER:
-        return attackerId
-    if attackerType in PROJECTILES:
-        ownerId = compFactory.CreateActorOwner(attackerId).GetEntityOwner()
-        if ownerId and GetEngineTypeStr(ownerId) == PLAYER:
-            return ownerId
-    return None
+def _killerOf(attackerId):
+    # 击杀者（JE 战利品上下文的 killer）：箭、三叉戟算射它的那个，别的就是打的那个；没有（摔死、发射器射的箭……）是 None
+    if attackerId not in NOBODY and GetEngineTypeStr(attackerId) in PROJECTILES:
+        attackerId = compFactory.CreateActorOwner(attackerId).GetEntityOwner()
+    return None if attackerId in NOBODY else attackerId
 
 
 @registerHandler("EntityDieLoottableServerEvent")
 def OnMobLoot(args):
-    # 手里拿着刀杀死生物额外掉落（皮革、羽毛、火腿……），幼年的不掉（JE 的幼年动物不掷战利品表：LivingEntity.shouldDropLoot）；
-    # 玩家杀死僵尸、灾厄村民有概率掉洋葱（用什么武器都行；怪物一类 JE 幼年的照掷，小僵尸也掉）
-    playerId = _killerPlayer(args.get("attacker"))
-    if playerId is None:
-        return
+    # 主手拿着刀杀死生物额外掉落（皮革、羽毛、火腿……）：JE 的 scavenging_* 只看击杀者的主手，玩家、女仆、捡了刀的僵尸都算；
+    # 幼年的不掉（JE 的幼年动物不掷战利品表：LivingEntity.shouldDropLoot）。洋葱只有玩家、女仆（ONION_KILLERS）杀死僵尸、灾厄村民
+    # 才有概率掉（用什么武器都行；怪物一类 JE 幼年的照掷，小僵尸也掉）。什么生物死了都来：不会多掉东西的到第一步为止
     dieEntityId = args["dieEntityId"]
     entityName = GetEngineTypeStr(dieEntityId)
-    handItemDict = GetCarriedItem(playerId, True)
+    killerId = _killerOf(args.get("attacker")) if MobLoot.hasExtras(entityName) else None
+    if killerId is None:
+        return
+    handItemDict = compFactory.CreateItem(killerId).GetEntityItem(ItemPosType.CARRIED, 0, True)      # 玩家、生物都读得到（GetPlayerItem 只认玩家）
     looting = MobLoot.enchantLevel(handItemDict, MobLoot.LOOTING)
     drops = []
     if handItemDict and IsKnife(handItemDict["newItemName"]) and not compFactory.CreateEntityDefinitions(dieEntityId).IsBaby():
         burning = entityName in KNIFE_HAM and bool(compFactory.CreateAttr(dieEntityId).IsEntityOnFire())
         drops.extend(MobLoot.knifeDrops(entityName, burning, looting))
-    drops.extend(MobLoot.onionDrops(entityName, looting))
+    if entityName in ONION_MOBS and GetEngineTypeStr(killerId) in ONION_KILLERS:
+        drops.extend(MobLoot.onionDrops(entityName, looting))
     if drops:
         itemList = args["itemList"]
         itemList.extend(MobLoot.lootEntries(drops))

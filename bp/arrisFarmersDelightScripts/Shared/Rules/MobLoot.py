@@ -20,6 +20,11 @@ def enchantLevel(itemDict, enchantType):
     return 0
 
 
+def hasExtras(entityName):
+    """这种生物死了会不会多掉东西（刀杀的、玩家杀的洋葱都算）：三张表里都没有的，服务端不用再往下问引擎。"""
+    return entityName in Data.KNIFE_EXTRA_DROPS or entityName in Data.KNIFE_HAM or entityName in Data.ONION_MOBS
+
+
 def chanceWithLooting(base, perLevel, looting):
     """百分比概率：基础 + 每级加成 × 抢夺等级，夹在 0 到 100 之间。"""
     return max(0, min(100, base + perLevel * max(0, looting)))

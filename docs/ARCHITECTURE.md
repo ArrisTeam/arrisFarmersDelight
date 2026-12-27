@@ -1288,9 +1288,14 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 ## 战利品、刀与喂养（对照 JE）
 
-- 刀杀死生物的额外掉落、玩家杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
+- 刀杀死生物的额外掉落、玩家（和车万女仆的女仆）杀僵尸 / 灾厄村民掉洋葱：`Server/Tools.py` 在 `EntityDieLoottableServerEvent` 里把物品接在列表后面并置 `dirty`；
   表在 `Shared/Data/MobLoot.py`，概率照 JE 的 `random_chance_with_looting`（基础 + 手持物抢夺等级 × 每级加成），着火读 `CreateAttr.IsEntityOnFire`。
   幼年的动物刀杀不多掉（JE 的 `LivingEntity.shouldDropLoot` 是 `!isBaby()`，`Monster` 一系才照掷：小僵尸还会掉洋葱）。同一张表经 `ext.knifeDrops` 给下游问（能力 `knife_drops`）。
+  刀的那几样 JE（`scavenging_*`）只看击杀者（`killer`）的主手，不要求是玩家：女仆、捡了刀的僵尸打死的也多掉，箭、三叉戟算射它的那个；主手用
+  `GetEntityItem(CARRIED, 0, True)` 读（玩家、生物都读得到，`GetPlayerItem` 对玩家以外的给 `None`）。
+  洋葱（`add_onion_to_*`）JE 写着 `killed_by_player`：玩家打死的，或者驯服的动物打死的（`LivingEntity.hurt` 把它的主人记成 `lastHurtByPlayer`；原版只有狼，
+  Forge 1.20.1 改成所有 `TamableAnimal`，车万女仆的 `EntityMaid` 就是）。这边给玩家和 `ysm_maid:maid`（`Tools.ONION_KILLERS`），别的非玩家没有（JE 里驯服的狼也算，这边没做）。
+  1.0.7 及以前刀的那几样也只给玩家，自己替非玩家补过的下游（下界乐事的盗猎）看能力 `knife_drops_any_killer` 决定还补不补（EXTENSION-API.md §6.8）。
 - 玩家挖掉一块以后地上有什么（`Helpers/MinedDrops`，规则 `Shared/Rules/MinedDrops`）。引擎的两件事（2026-12-19 第十九、二十轮实机）：精准采集掉方块自己一个、带着它的 aux，
   **不查战利品表**，写空表拦不住；**脚本**造的掉落物当场并进身边半格以内同样的那一叠（同名、同 aux、数据一样、加起来不超过一叠），返回的是那一叠的 ID，
   引擎挖方块掉的当场不并（地上先躺着同样的 3 个，挖 60 次都是两堆分开）。`DestroyBlockEvent` 的 `dropEntityIds` 里还有邻格跟着碎掉的，也可能有脚本刚并进去的、
@@ -1510,7 +1515,7 @@ JE 的 `RichSoilBlock` / `RichSoilFarmlandBlock`。湿度、催熟的概率和�
 
 - 背刺魔咒（JE 的 `BackstabbingEnchantment`）：`bp/netease_enchants/` 和 `rp/netease_enchants/` 各放一份 `arris_backstabbing.json`
   （最高 3 级、稀有度 uncommon、`cost` = JE 的 `getMinCost`：15 / 24 / 33），规则在 `Shared/Rules/Backstabbing.py`，`Server/Backstabbing.py` 在 `DamageEvent` 里
-  把伤害乘 级 × 0.2 + 1.2：伤害来源是玩家、主手物品的 `modEnchantData` 里有它、伤害来的位置（近战是玩家，弹射物是弹射物）在目标视线背后
+  把伤害乘 级 × 0.2 + 1.2：伤害来源是玩家（另认车万女仆的女仆，见「和 JE 的出入」）、主手物品的 `modEnchantData` 里有它、伤害来的位置（近战是攻击者，弹射物是弹射物）在目标视线背后
   （来袭方向归一化后去掉竖直分量，和视线的点积 < -0.5）。JE 的魔咒类别是"刀"；网易的自定义魔咒只能从固定槽位里选，刀的附魔槽位是 sword，
   所以原版的剑在附魔台上也可能出背刺（效果和 JE 一样只看主手物品上有没有它）。实机：`Server/Debug/McdkBackstabTest.py`（背后 5 → 9，正面 5 → 5）。
 

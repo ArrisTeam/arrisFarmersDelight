@@ -212,6 +212,7 @@ except Exception:
 | `knife_query` | 两端 | `ext.isKnife(物品)`：这件东西算不算刀，和农夫乐事自己问的同一条规则（§6.2） |
 | `heat_sources` | 服务端 | `ext.registerHeatSource`（§6） |
 | `knife_drops` | 服务端 | `ext.knifeDrops(生物, burning=False, looting=0)`：这种生物被刀打死多掉什么，照农夫乐事自己的表掷一次（§6.8） |
+| `knife_drops_any_killer` | 服务端 | 农夫乐事自己给刀的额外掉落不看击杀者是不是玩家（没有新方法）：女仆、拿着刀的僵尸打死的它也加过了；没有这项能力的（1.0.7 及以前）只给玩家加（§6.8） |
 | `heat_source_states` | 服务端 | `ext.registerHeatSource(方块名, states=...)`：带状态条件的热源（§6.1） |
 | `stoves` | 服务端 | `ext.registerStove`（§6） |
 | `stove_twins` | 服务端 | `ext.registerStove(方块名, unlit=None, coverCheck=False, flame=True, unlitTicks=True)`：农夫乐事替下游炉灶点火 / 灭火、换方块时带着烤位上的东西；盖住判定照 JE 只对要判的炉灶；火口的火、烟和噼啪声谁画；熄着时走不走一步（§6.3） |
@@ -683,7 +684,7 @@ JE 里蜜蜂认花靠标签：方块标签 `minecraft:flowers`（包括 `small_f
 - 兼容入口的 `cabinetList` 照旧算橱柜，规则一样（带不带那两个方块态）。
 - 同时登记同名的**物品标签**（JE 的 `farmersdelight:cabinets/wooden` 物品标签，给别的模组认），农夫乐事不读它。
 
-### 6.8 刀杀多掉什么：ext.knifeDrops（服务端，能力 `knife_drops`）
+### 6.8 刀杀多掉什么：ext.knifeDrops（服务端，能力 `knife_drops`、`knife_drops_any_killer`）
 
 ```python
 if ext.hasCapability("knife_drops"):
@@ -692,13 +693,16 @@ if ext.hasCapability("knife_drops"):
     ext.knifeDrops("minecraft:zombie")                             # []：刀杀没有额外掉落
 ```
 
-玩家拿刀打死牛、马、鸡、兔、蜘蛛、潜影贝、猪、疣猪兽时，农夫乐事在掉落后面多加皮革、羽毛、兔子皮、线、潜影壳、火腿（JE 的 `scavenging_*` 战利品修改器）。
+拿刀打死牛、马、鸡、兔、蜘蛛、潜影贝、猪、疣猪兽时，农夫乐事在掉落后面多加皮革、羽毛、兔子皮、线、潜影壳、火腿（JE 的 `scavenging_*` 战利品修改器：
+只看击杀者的主手，玩家、女仆、拿着刀的僵尸都算，射出来的箭、三叉戟算射它的那个）。
 这里把它自己用的那张表、那套概率露出来，**掷一次、只给答案**：你自己改掉落时用（下界乐事的盗猎照"被拿着燧石刀的猪灵蛮兵打死"再掷一遍），
 不用抄一份表，表改了也跟着变。
 
 - 回答 `[(物品名, 个数), ...]`，没有是 `[]`；火腿按概率（猪 50%，抢夺每级加 10%；疣猪兽必掉），`burning` 为真时是烟熏火腿。
 - 不看是谁、拿什么打的，也不看游戏规则、是不是幼年：JE 的幼年动物不掷战利品表，农夫乐事自己也不给幼年的加，你问之前一样要判。
-- 玩家真拿着刀打死的，农夫乐事自己已经加过了（`EntityDieLoottableServerEvent`），别再加一遍。
+- 真拿着刀打死的，农夫乐事自己已经加过了（`EntityDieLoottableServerEvent`），别再加一遍。**击杀者不是玩家时先看能力 `knife_drops_any_killer`**：
+  有就是加过了；没有的是 1.0.7 及以前，那时只给玩家加，要的话你自己补。写成一句：
+  `added = heldKnife and (killedByPlayer or ext.hasCapability("knife_drops_any_killer"))`，`added` 为假才问 `ext.knifeDrops`。
 - 不认识的生物、参数不对、客户端都是 `[]`，不抛。
 
 ### 6.9 砧板上、手上画成平面图：registerFlatDisplay（两端，能力 `flat_displays`）

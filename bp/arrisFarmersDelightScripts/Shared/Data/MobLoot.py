@@ -41,5 +41,5 @@ ONION_MOBS = (
     "minecraft:vindicator",
 )
 
-# 玩家射出的投射物杀死生物时，攻击者可能是投射物本身：认它的发射者
+# 射出来的投射物杀死生物时，攻击者可能是投射物本身：认它的发射者
 PROJECTILES = ("minecraft:arrow", "minecraft:thrown_trident")
