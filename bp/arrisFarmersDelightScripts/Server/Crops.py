@@ -10,7 +10,7 @@ import random
 from . import FarmlandKeep
 from .EventRegistry import registerHandler
 from .FarmWorld import FarmWorld
-from .Helpers import Deeds
+from .Helpers import Deeds, Moves
 from .Helpers.Engine import compFactory, levelId, System, GetBlockName, GetCarriedItem, ShowTip
 from .Helpers.Fx import ToAllPlayerPlaySound
 from .Helpers.MinedDrops import ReplaceDrops
@@ -90,7 +90,8 @@ def OnVineRemoved(args):
     # JE HangingTomatoBlock：藤没了在原地放回绳子。长一级、摘果子是换成另一节藤，挖掉、炸掉、下面没了是空气——
     # 下一刻看那一格是什么再定（这个事件和方块真正换掉谁先谁后不一定）
     pos = (args["x"], args["y"], args["z"])
-    compFactory.CreateGame(levelId).AddTimer(0.0, _ropeBack, pos, args["dimension"])
+    if not Moves.moved(args["dimension"], pos):      # 被机械动力的结构搬走的：绳子在藤里跟着走，原地不再放一根
+        compFactory.CreateGame(levelId).AddTimer(0.0, _ropeBack, pos, args["dimension"])
 
 
 @registerHandler("DestroyBlockEvent", match=TomatoVine.VINES)

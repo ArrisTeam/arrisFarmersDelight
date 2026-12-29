@@ -10,7 +10,7 @@ import time
 from ..QuModLibs.Server import AllowCall, InjectHttpPlayerId
 from . import CookingPotItem, HandCooking, PotLook, PotSupport
 from .EventRegistry import registerHandler
-from .Helpers import PotContainer
+from .Helpers import Moves, PotContainer
 from .Helpers.Engine import compFactory, levelId, ItemPosType, GetBlockEntityData, GetBlockName
 from .Helpers.Fx import ToAllPlayerBlockMolang
 from .Helpers.Heat import RefreshHeat
@@ -159,6 +159,8 @@ def OnCookingPotRemove(args):
     _pacer.forget((dimensionId, blockPos))
     HandCooking.forget(dimensionId, blockPos)
     PotLook.forget(dimensionId, blockPos)
+    if Moves.moved(dimensionId, blockPos):
+        return                                   # 被机械动力的结构搬走：锅、菜、记着的经验都跟着走
     blockEntityData = GetBlockEntityData(dimensionId, blockPos)
     if blockEntityData:
         PotContainer.awardExperience(blockEntityData, (blockPos[0] + 0.5, blockPos[1] + 0.5, blockPos[2] + 0.5), dimensionId)

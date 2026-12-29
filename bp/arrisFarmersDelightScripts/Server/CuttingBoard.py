@@ -18,7 +18,7 @@
 """
 from . import BoardStock
 from .EventRegistry import registerHandler
-from .Helpers import BoardDish, Deeds, Settle
+from .Helpers import BoardDish, Deeds, Moves, Settle
 from .Helpers.BlockItems import DropLegacyDisplays, PublishBoard
 from .Helpers.Drops import PopFromBoard, ScatterItem
 from .Helpers.Engine import compFactory, levelId, GetBlockEntityData, GetCarriedItem, SetCarriedItem, ShowTip
@@ -46,6 +46,8 @@ def OnCuttingBoardNeighborChanged(args):
     neighborPos = (args["neighborPosX"], args["neighborPosY"], args["neighborPosZ"])
     if neighborPos == (args["posX"], args["posY"] - 1, args["posZ"]) and not _carries(neighborPos, args["dimensionId"], args["toBlockName"]):
         blockPos = (args["posX"], args["posY"], args["posZ"])
+        if Moves.moved(args["dimensionId"], blockPos):
+            return                       # 连同下面那块一起被搬走（机械动力的结构、VBE 的船），只是下面那块先没：板马上也走，拆了就多掉一块
         compFactory.CreateBlockInfo(levelId).SetBlockNew(blockPos, {"name": BoardSupport.AIR}, 1, args["dimensionId"])
 
 

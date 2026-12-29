@@ -19,7 +19,7 @@ import time
 
 from . import HandFrying, PanLook, SkilletItem, SkilletStock
 from .EventRegistry import registerHandler
-from .Helpers import PanContents, Settle
+from .Helpers import Moves, PanContents, Settle
 from .Helpers.BlockItems import DropLegacyDisplays, PublishSkillet
 from .Helpers.Drops import PopFromPan, ScatterItem
 from .Helpers.Engine import compFactory, GetBlockEntityData, GetBlockName, GetCarriedItem, SetCarriedItem, ShowTip
@@ -214,6 +214,9 @@ def OnSkilletRemove(args):
     dimensionId = args["dimension"]
     _pacer.forget((dimensionId, blockPos))
     HandFrying.forget(dimensionId, blockPos)
+    if Moves.moved(dimensionId, blockPos):
+        PublishSkillet(dimensionId, blockPos, None)
+        return                                   # 被机械动力的结构搬走：煎锅和锅里的东西都跟着走
     blockEntityData = GetBlockEntityData(dimensionId, blockPos)
     if blockEntityData:
         DropLegacyDisplays(blockEntityData)

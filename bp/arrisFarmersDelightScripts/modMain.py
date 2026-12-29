@@ -16,6 +16,7 @@ MOD.Client("Client.ModClient")
 # 跨模组联动（对方未安装时静默不做任何事）
 MOD.Server("Compat.Create.CreateRecipes")
 MOD.Server("Compat.Create.PotatoCannonServer")
+MOD.Server("Compat.Create.MovesServer")          # 厨锅、煎锅这些被机械动力的结构搬走时不多掉一份
 MOD.Client("Compat.Create.PotatoCannonClient")
 MOD.Client("Compat.Jei.JeiClient")
 MOD.Server("Compat.Advancements.AdvBoot")          # 成就系统（arrisAdvancements）：JE 的 21 条进度
