@@ -2615,7 +2615,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   本包用网易方块模型又发光的只有还剩几份的闪亮沙拉：`use_ao` 关着，明暗乘进贴图（`py -3 tools/gen_salad_shades.py` 写模型和 `*_shade.png`；`tests/test_lit_shades.py`
   把每个发光的网易方块模型逐面查一遍，新加的忘了做会红）。
 - 方块物品在背包里画成什么：网易方块模型写了 `item_texture` 的画那张图，没写的画缩小的模型——十字形的植物漏写，就是一个小一半的立体十字（2026-12-20 在暇事的野生咖啡丛上看到的）；
-  新格式的方块画方块，要画平图得写 `minecraft:item_visual`；`client_entity` 写了 `hand_model_use_client_entity` 的只能画 `block_icon` 一张图。该是哪种照 JE 的物品模型：
+  新格式的方块画方块，要画平图得写 `minecraft:item_visual`；`client_entity` 写了 `hand_model_use_client_entity` 的只能画 `block_icon` 一张图（砧板的那张是
+  `tools/gen_board_icon.py` 从砧板贴图里裁出来的模型顶面那几块：JE 1.3.4 的贴图第 15 行是侧边的深色一条，整张拿来当图标最底下就多一条）。该是哪种照 JE 的物品模型：
   `item/generated` 的是图，方块模型的是立体的。`tests/test_picture_or_model.py` 列着进创造栏的每个方块，有 `.refs` 时从 JE 反推，漏写、多写、没登记都红；别的几个附属包各有一份一样的。
 - 十字形植物的两片面照 JE 写长：JE 的 14.4 像素带 `rescale`，转 45° 后实际是 20.3647 像素（-2.1823 到 18.1823），原版的花也是这么宽；写成 16 像素就窄两成。长在耕地上的
   （`arris:web_preset` = JE 的 `template_crop_cross`，`arris:crop_with_rope` = `template_crop_with_rope`）从 -1 到 15，JE 用原版 `block/cross` 的（稻子、沃土上的火把花是

@@ -235,6 +235,9 @@
         "arris:cutting_board": {
             "textures": "textures/blocks/cutting_board"
         },
+        "arris:cutting_board_icon": {
+            "textures": "textures/blocks/cutting_board_icon"
+        },
         "arris:dark_oak_cabinet_front": {
             "textures": "textures/blocks/dark_oak_cabinet_front"
         },

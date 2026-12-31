@@ -225,7 +225,7 @@
     },
     "arris:cutting_board": {
         "client_entity": {
-            "block_icon": true,
+            "block_icon": "arris:cutting_board_icon",
             "destroyed_textures": "arris:cutting_board",
             "hand_model_use_client_entity": true,
             "identifier": "arris:cutting_board"

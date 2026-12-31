@@ -35,7 +35,7 @@ MODELS += ["arris:%s_crate" % crop for crop in ("beetroot", "cabbage", "carrot",
 MODELS += ["arris:%s_cabinet" % wood for wood in ("acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak", "spruce", "warped")]
 DIFFERENT = {
     "arris:cooking_pot": ("icon", "方块实体画的，背包里只能是一张图：用的是照 JE 的样子渲好的立体图"),
-    "arris:cutting_board": ("icon", "方块实体画的，背包里只能是一张图：用的是砧板的贴图"),
+    "arris:cutting_board": ("icon", "方块实体画的，背包里只能是一张图：用的是砧板贴图里顶面那几块（tools/gen_board_icon.py）"),
     "arris:rope_fence": ("picture", "JE 画两根柱子加绳子；网易方块模型当物品画时四面都算没连上，只剩一根细柱子，所以照 JE 那个模型的正面拼了一张图"),
 }
 # 图和 JE 1.3.4 的不一样（形状差不多，颜色、细节不同）：JE 后来重画过，这边还是原来的（2026-12-31 起本包没有了）
