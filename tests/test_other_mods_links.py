@@ -77,7 +77,7 @@ def _serverBooted(name, steps, absent):
 
 
 def _clientBooted(name, steps, absent):
-    expected = dict([(station, "ok") for station in STATIONS] + [("table", "skipped" if absent else "ok"), ("settings", "skipped")])
+    expected = dict([(station, "ok") for station in STATIONS] + [("table", "skipped" if absent else "ok"), ("drops", "skipped"), ("settings", "skipped")])
     assert steps == expected, (name, steps)
     assert env.asked["client"].count(L.BOOK_HOOKS) == 1
 

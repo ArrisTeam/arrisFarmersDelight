@@ -11,19 +11,25 @@ JE 1.3.4 的 cutting_board.png 比旧图多了第 15 行：板子四周的侧边
 拿在手里（还有掉在地上、别的生物拿着）引擎只画 client_entity 里叫 default 的几何，不跑渲染控制器、动画和脚本（Strata 引擎研究
 BLOCK_ENTITY_MODEL_ENGINE §7），几何照方块的格子摆：砧板只有最底下 1 像素厚，原来第三人称吊在手下面、第一人称落到画面外。
 所以 default 是抬到方块正中（y 7.5..8.5）的一份 cutting_board_hand.geo.json，和世界里那份只差高度；世界里的两个渲染控制器画 board 那份。
+前置包格子里的砧板也是画这份 default 的掉落物：它自己那一行摆法是照贴底的旧几何量的，主包联动时照抬高的像素数重登一次
+（Compat/Diegesis/DropPoseClientLink）。抬高几像素只写在那个模块里（HAND_LIFT），这里拿两份几何量出来的高度差同时核几何和登的 offset：
+改了一边没改另一边都会红。
 """
 from __future__ import print_function
 
+import ast
 import io
 import json
 import os
 
 import fdtest
 import pngkit
+import prereqdir
 
 GEOMETRY = os.path.join(fdtest.ROOT, "rp", "models", "entity", "cutting_board.geo.json")
 HAND = os.path.join(fdtest.ROOT, "rp", "models", "entity", "cutting_board_hand.geo.json")
-LIFT = 7.5                  # 手里那份抬多高（像素）：1 像素厚的板放到方块正中
+Drops = fdtest.load("Compat.Diegesis.DropPoseClientLink")
+LIFT = Drops.HAND_LIFT      # 手里那份抬多高（像素）：1 像素厚的板放到方块正中；前置包格子里的摆法跟着它
 JE = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "resources", "assets", "farmersdelight", "models", "block", "cutting_board.json")
 SIDES = ("north", "south", "east", "west")
 
@@ -101,6 +107,57 @@ def testTheHandDrawsARaisedCopyAndTheWorldDrawsTheBoard():
     for mine, theirs in zip(hand["bones"][0]["cubes"], world):
         assert mine["size"] == theirs["size"] and mine["uv"] == theirs["uv"], (mine, theirs)
         assert mine["origin"] == [theirs["origin"][0], theirs["origin"][1] + LIFT, theirs["origin"][2]], (mine["origin"], theirs["origin"])
+
+
+def _measuredLift():
+    """两份几何量出来的高度差（像素）：每一块都一样才算数。"""
+    (hand,) = _read(HAND)["minecraft:geometry"]
+    lifts = set(mine["origin"][1] - theirs["origin"][1] for mine, theirs in zip(hand["bones"][0]["cubes"], _board()))
+    assert len(lifts) == 1, ("手里那份每一块抬得一样高", lifts)
+    return lifts.pop()
+
+
+class _Api(object):
+    """前置包客户端接口的替身：只记 registerDropPose 登了什么。"""
+
+    def __init__(self):
+        self.poses = []
+
+    def registerDropPose(self, names, **pose):
+        self.poses.append((names, pose))
+
+
+def testTheGridPoseGoesDownByTheLiftOfTheHandGeometry():
+    lift = _measuredLift()
+    api = _Api()
+    Drops.link(type("Ctx", (object,), {"api": api})())
+    x, y, z = Drops.FLUSH
+    assert api.poses == [("arris:cutting_board", {"lying": True, "scale": Drops.SCALE, "offset": (x, y - lift / 16.0, z)})], \
+        (api.poses, lift, "几何抬了多少，格子里就往下挪多少（offset 的单位是模型棱长，一格 16 像素）")
+    if lift == 7.5:
+        assert api.poses[0][1]["offset"] == (0.5, -0.71875, -0.5), "抬 7.5 像素时测的人在游戏里验过的那个数"
+
+
+def testThePrerequisitesOwnLineIsStillTheOneForTheFlushGeometry():
+    """前置包那一行（Vanilla/Client/ModBlockShapes.dropPoses）要还是照贴底的旧几何量的：主包是在它上面减掉抬高的那段。
+    它改了（比如照抬高的几何重量过），FLUSH / SCALE 跟着核一遍，或者拿掉主包这一步。只读源码，不导入前置包。"""
+    path = os.path.join(prereqdir.SCRIPTS, "Vanilla", "Client", "ModBlockShapes.py") if prereqdir.SCRIPTS else None
+    if path is None or not os.path.isfile(path):
+        print("跳过：找不到前置包工程（或它的 Vanilla/Client/ModBlockShapes.py）")
+        return
+    with io.open(path, "rb") as handle:
+        tree = ast.parse(handle.read())     # 字节：py2 的 ast.parse 不收带编码声明的 unicode
+    lines = [dict((word.arg, ast.literal_eval(word.value)) for word in node.keywords) for node in ast.walk(tree)
+             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "register" and node.args
+             and _literal(node.args[0]) == Drops.NAME]
+    assert lines == [{"lying": True, "scale": Drops.SCALE, "offset": Drops.FLUSH}], lines
+
+
+def _literal(node):
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, TypeError):     # 不是字面量（名字、拼起来的串、列表推导）
+        return None
 
 
 if __name__ == "__main__":

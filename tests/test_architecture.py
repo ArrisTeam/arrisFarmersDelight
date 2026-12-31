@@ -89,6 +89,8 @@ PACKS = {
             "Compat/Diegesis/PotClientLink.py": {"forbid": {"Server"}, "engine": False},
             "Compat/Diegesis/PanClientLink.py": {"forbid": {"Server"}, "engine": False},
             "Compat/Diegesis/GrillClientLink.py": {"forbid": {"Server"}, "engine": False},
+            # 前置包格子里砧板的摆法（drops 步骤）：只有几个数，本包的模块一个也不导入
+            "Compat/Diegesis/DropPoseClientLink.py": {"forbid": {"Server", "Client"}, "engine": False, "only": ()},
             "Compat/Diegesis/BoardView.py": {"forbid": {"Server"}, "engine": True},
             "Compat/Diegesis/BoardDraw.py": {"forbid": {"Server"}, "engine": True},
             "Compat/Diegesis/BoardDrawEvents.py": {"forbid": {"Server"}, "engine": True},

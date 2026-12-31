@@ -23,7 +23,9 @@ DISH_CRAFTS = (L.DIEGESIS + ".DishCrafts", "onCraft")
 SWITCH = {"board": "cutting_board", "pot": "cooking_pot", "pan": "skillet", "grill": "stove"}
 ORDER = ["board", "pot", "pan", "grill"]
 STEPS = ORDER + ["table"]                     # 步骤表：四个站点，然后是前置包原版工作台上的登记
-CLIENT_ONLY = {"settings": "skipped"}         # 只有客户端有的最后一步（玩家开关）：这里的接口替身没有 SETTINGS，记 skipped（登了什么由 test_settings_link.py 管）
+# 只有客户端有的最后两步：格子里砧板的摆法、玩家开关。这里的接口替身没有 BOARD_DROPS、SETTINGS，记 skipped
+# （drops 登了什么见下面 testTheDropsStepRegistersTheBoardPoseOnlyWhenTheApiHasBoardDrops，settings 由 test_settings_link.py 管）
+CLIENT_ONLY = {"drops": "skipped", "settings": "skipped"}
 
 
 def shared(steps):
@@ -165,6 +167,21 @@ def testTheCraftingGridSwitchOnlyTakesTheTableInterceptionAway():
     assert steps == dict((name, "ok") for name in STEPS) and looks["board"] is True, "站点都在，砧板的旁观声音也开着"
     assert dishCrafts is False, "工作台照旧出这些菜"
     assert bootServer()[3] is True
+
+
+def testTheDropsStepRegistersTheBoardPoseOnlyWhenTheApiHasBoardDrops():
+    poses = []
+    register = staticmethod(lambda name, **pose: poses.append((name, pose)))
+    calls, steps, _, _ = bootClient(api=apiOf(FACING_HOOK=True, BOARD_DROPS=True, registerDropPose=register))
+    assert steps["drops"] == "ok" and calls == ORDER, steps
+    assert poses == [("arris:cutting_board", mod("DropPoseClientLink").pose())], poses
+    del poses[:]
+    calls, steps, _, _ = bootClient(api=apiOf(FACING_HOOK=True, registerDropPose=register))
+    assert steps["drops"] == "skipped" and poses == [], "老的前置包没有 BOARD_DROPS：不登"
+    for station in ORDER:
+        calls, steps, _, _ = bootClient(api=apiOf(FACING_HOOK=True, BOARD_DROPS=True, registerDropPose=register), off=(station,))
+        assert steps["drops"] == "ok", "不看哪个站点登上了：格子在前置包自己的界面里"
+    assert bootServer(api=apiOf(FACING_HOOK=True, BOARD_DROPS=True, registerDropPose=register))[1].get("drops") is None, "服务端没有这一步"
 
 
 def testTheGrillStepNeedsTheFacingHookOnTheApiOnBothSides():

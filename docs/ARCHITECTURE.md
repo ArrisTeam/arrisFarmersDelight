@@ -199,6 +199,7 @@ Compat/
                         FryTints（客户端，两个场景共用：朝上那面半熟的件上叠一颗熟色粒子，见「煎锅 / 炉灶上东西朝上那面的熟色」）；
                         DishCrafts（工作台摆出砧板菜的配方时拦下）；三个站点照 JE 的做法见 docs/diegesis/DESIGN.md §11；
                         TableHooksLink（服务端，前置包的原版工作台站点上登补还剩余物（本包的无序配方，别的无序配方按剩余物表）和砧板菜否决，table / board 两步调它）+ TableServerLink / TableClientLink（table 步骤；客户端那一步给前置包配方书的登记口登砧板菜不进书）；
+                        DropPoseClientLink（客户端的 drops 步骤：前置包格子里的砧板照抬高过的手持几何重登一次摆法，见「引擎坑」里方块物品在背包里画成什么那一条）；
                         TouchFeel（客户端，四个站点共用：触屏的轻震、双击间隔、点选的东西飞上站点，问前置包的 view.buzz / view.doubleSeconds / view.flyIn，老版本没有就算了，
                         docs/diegesis/DESIGN.md §9；砧板、煎锅、炉灶在发 place 的地方调 flyIn，只在照客户端的状态放得上去时调，厨锅走内核自己的点击）；
                         FlatSprites（客户端，纯逻辑，四个站点的表现类共用：答前置包的可选钩子 flatSprite，手上拿着的方块物品里哪些引擎画成一张平面图——查 Shared/Data/FlatBlockItems（从四个站点的配方推出来的；下游经 ext.registerFlatDisplay 登的也在里面）；
@@ -663,6 +664,9 @@ JE：原版 `PistonBaseBlock.isPushable` 的最后一句是 `!state.hasBlockEnti
 - **QuModLibs 的监听对晚导入的模块照常生效**：`@Listen` → `LoaderSystem.REG_STATIC_LISTEN_FUNC` → `nativeStaticListen`，只是把"向引擎挂监听"排进加载器系统的 `_callQueue`，系统每个 tick 的 `Update` 清一遍队列
   （两端相同；`@AllowCall` 是立刻写进 `_QCustomAPI` 的），所以步骤在 `LoadClientAddonScriptsAfter` 里才导入的场景模块，监听最迟下一个 tick 挂上。监听按"模块名.函数名"去重，
   所以 `Presence` 两端的事件处理函数是两个不同名字的函数（`onServerLoaded` / `onClientLoaded`）。
+- **前置包格子里砧板的摆法**（客户端 `drops` 一步，只有客户端有，排在 `settings` 前面；`Compat/Diegesis/DropPoseClientLink.py`，条件是接口的 `BOARD_DROPS`）：
+  用前置包的 `registerDropPose` 给 `arris:cutting_board` 重登一次摆法，不看哪个站点登上了（格子在前置包自己的界面里）；为什么要登见「引擎坑」里方块物品在背包里画成什么那一条。
+  老的前置包（1.0.14 以前）没有 `BOARD_DROPS`，格子里也不画掉落物：这一步 `skipped`、什么都不登。
 - **玩家自己的站点开关**（客户端最后一步 `settings`，只有客户端有；`Compat/Diegesis/SettingsClientLink.py`，规则 `Shared/Rules/StationSwitches.py`，条件是接口的 `SETTINGS`）：
   往前置包的设置界面（站点上的齿轮）和网易"通用设置"页里登一组 `farmersdelight`（页签"农夫乐事"）：总开关"全部厨具" + 这一端登记成功的站点各一项（厨锅、砧板、煎锅、炉灶；
   配置里关了的、没登上的不出现，四个都没登上不登、记 `skipped`），每项管着那个站点登记用的站点 id（各站点 `*Station.STATION_ID`）。关了的站点内核在右键时说不开站、不取消，
@@ -2619,7 +2623,15 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   `tools/gen_board_icon.py` 从砧板贴图里裁出来的模型顶面那几块：JE 1.3.4 的贴图第 15 行是侧边的深色一条，整张拿来当图标最底下就多一条）。
   这种方块拿在手里、掉在地上画的是 `client_entity` 里叫 `default` 的几何，不跑渲染控制器、动画和脚本（Strata 引擎研究 BLOCK_ENTITY_MODEL_ENGINE §7），
   几何照方块的格子摆；砧板只有最底下 1 像素厚，第三人称吊在手下面、第一人称落到画面外，所以 `default` 是抬到方块正中的一份
-  `cutting_board_hand.geo.json`，世界里的渲染控制器画 `board` 那份（`tests/test_cutting_board_model.py` 核对两份只差高度）。该是哪种照 JE 的物品模型：
+  `cutting_board_hand.geo.json`，世界里的渲染控制器画 `board` 那份（`tests/test_cutting_board_model.py` 核对两份只差高度）。
+  前置包的格子（背包、创造目录）也是把物品画成掉落物、画的也是这份 `default`，可它给砧板登的摆法（它的 `Vanilla/Client/ModBlockShapes.dropPoses`，
+  `offset` 的 y 是 -0.25）是照贴底的旧几何量的，换了抬高的几何以后格子里的砧板偏到右下（右 3.5、下 5.5 像素）。所以主包在客户端联动的 `drops` 一步
+  用前置包的 `registerDropPose` 重登一次：别的照它那一行，y 再往下挪抬高的那段（`offset` 的单位是模型棱长，7.5 / 16，-0.71875 在游戏里验过；
+  `Compat/Diegesis/DropPoseClientLink.HAND_LIFT`，测试拿两份几何的高度差同时核几何和这个数）。前置包不用改：同一个名字后登的盖掉先登的，
+  它那一行在它的客户端模块（`Vanilla/Client/VanillaClient`）导入时就登了——QuModLibs 在加载器系统头一次 `Update` 里导入各包登记的客户端模块，
+  `LoadClientAddonScriptsAfter` 在那之后才来（两个包挂在这个事件上的监听都是导入时才挂的，游戏里都收得到）——主包这一步在这个事件里才跑，总在后面
+  （这一处先后是从代码推的，没在游戏里单独量过）；格子里画掉落物是前置包 1.0.14 起才有的，更早的版本没有
+  `BOARD_DROPS`，这一步跳过。哪天前置包照新几何改了它那一行，测试会提醒把这一步核一遍或拿掉。该是哪种照 JE 的物品模型：
   `item/generated` 的是图，方块模型的是立体的。`tests/test_picture_or_model.py` 列着进创造栏的每个方块，有 `.refs` 时从 JE 反推，漏写、多写、没登记都红；别的几个附属包各有一份一样的。
 - 十字形植物的两片面照 JE 写长：JE 的 14.4 像素带 `rescale`，转 45° 后实际是 20.3647 像素（-2.1823 到 18.1823），原版的花也是这么宽；写成 16 像素就窄两成。长在耕地上的
   （`arris:web_preset` = JE 的 `template_crop_cross`，`arris:crop_with_rope` = `template_crop_with_rope`）从 -1 到 15，JE 用原版 `block/cross` 的（稻子、沃土上的火把花是
