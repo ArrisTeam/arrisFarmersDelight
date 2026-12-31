@@ -39,7 +39,7 @@ DIFFERENT = {
     "arris:rope_fence": ("picture", "JE 画两根柱子加绳子；网易方块模型当物品画时四面都算没连上，只剩一根细柱子，所以照 JE 那个模型的正面拼了一张图"),
 }
 # 图和 JE 1.3.4 的不一样（形状差不多，颜色、细节不同）：JE 后来重画过，这边还是原来的
-REDRAWN = ["arris:rope", "arris:safety_net", "arris:wild_rice", "arris:honey_glazed_ham_block_stage0", "arris:rice_roll_medley_block_stage0", "arris:stuffed_pumpkin_block_stage0"]
+REDRAWN = ["arris:rope", "arris:wild_rice", "arris:honey_glazed_ham_block_stage0", "arris:rice_roll_medley_block_stage0", "arris:stuffed_pumpkin_block_stage0"]
 
 
 def _assets(space):

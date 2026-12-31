@@ -1,0 +1,65 @@
+# -*- coding: utf-8 -*-
+# runner: both
+"""砧板方块实体的几何（rp/models/entity/cutting_board.geo.json 的 bone）贴图照 JE 1.3.4 的 models/block/cutting_board.json
+
+JE 1.3.4 的 cutting_board.png 比旧图多了第 15 行：板子四周的侧边各面都取这一行（旧图没有这一行，侧面取的是板面边上那几行）。
+这里逐块对 JE 的四个元素（板、把手、把手两边的两小块）：位置一样（文件里 x 取反），JE 写了的面这边也写、没写的这边也不写，
+每个面取贴图上的同一块（只比那一块的范围，不比朝向）。没有 .refs 时只查侧面都取第 15 行。
+描边（board_glow）用的是另一张图，不在这里。
+"""
+from __future__ import print_function
+
+import io
+import json
+import os
+
+import fdtest
+
+GEOMETRY = os.path.join(fdtest.ROOT, "rp", "models", "entity", "cutting_board.geo.json")
+JE = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "resources", "assets", "farmersdelight", "models", "block", "cutting_board.json")
+SIDES = ("north", "south", "east", "west")
+
+
+def _read(path):
+    with io.open(path, encoding="utf-8-sig") as handle:
+        return json.load(handle)
+
+
+def _board():
+    (geometry,) = _read(GEOMETRY)["minecraft:geometry"]
+    (bone,) = [bone for bone in geometry["bones"] if bone["name"] == "bone"]
+    return bone["cubes"]
+
+
+def _area(face):
+    """这一面取贴图上的哪一块：(u 小, v 小, u 大, v 大)。"""
+    (u, v), (w, h) = face["uv"], face["uv_size"]
+    return (min(u, u + w), min(v, v + h), max(u, u + w), max(v, v + h))
+
+
+def testEverySideTakesTheEdgeRow():
+    sides = [face for cube in _board() for name, face in cube["uv"].items() if name in SIDES]
+    assert len(sides) == 12, len(sides)
+    for face in sides:
+        assert _area(face)[1::2] == (15, 16), face
+
+
+def testEveryFaceTakesWhatJavaTakes():
+    if not os.path.isfile(JE):
+        print("跳过：没有 JE 的源码（.refs/FarmersDelight）")
+        return
+    elements = _read(JE)["elements"]
+    cubes = _board()
+    assert len(cubes) == len(elements) == 4
+    for element in elements:
+        start = element["from"]
+        (cube,) = [cube for cube in cubes if [-cube["origin"][0] - cube["size"][0]] + cube["origin"][1:] == start
+                   and cube["size"] == [end - low for end, low in zip(element["to"], start)]]
+        assert sorted(cube["uv"]) == sorted(element["faces"]), element["name"]
+        for name, face in element["faces"].items():
+            u0, v0, u1, v1 = face["uv"]
+            assert _area(cube["uv"][name]) == (min(u0, u1), min(v0, v1), max(u0, u1), max(v0, v1)), (element["name"], name)
+
+
+if __name__ == "__main__":
+    raise SystemExit(fdtest.run(globals()))
