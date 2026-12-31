@@ -2,21 +2,21 @@
   "modules": [
     {
       "type": "resources",
-      "uuid": "2b7a4a8a-37e2-41aa-8aa3-bf06f347070c",
+      "uuid": "33b8186e-b93e-4561-9127-98e61afd8bf2",
       "version": [
         1,
         0,
-        7
+        8
       ],
       "description": "棱花Arris-农夫乐事 前置资源包（全部内容）"
     }
   ],
   "header": {
-    "uuid": "7e81db8a-13ed-42be-baef-a9e50f82b4a7",
+    "uuid": "4116ca81-12eb-4e44-bc83-12bf3b2531fc",
     "version": [
       1,
       0,
-      7
+      8
     ],
     "description": "棱花Arris-农夫乐事 前置资源包（全部内容）",
     "name": "棱花Arris-农夫乐事 前置资源",
