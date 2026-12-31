@@ -1645,29 +1645,37 @@ JE 的刀是 `KnifeItem extends DiggerItem`（材质档 `ModMaterials.FLINT` 和
    官方文档说 `trigger_rate` = 1 时 16 格内几乎每秒触发一次），不合就只调四个方块 JSON 的 `trigger_rate`（`test_gleaming_sparkle.py` 里"概率等于 0.05 × 份数"那条跟着改）。
 6. 无序配方做出整份方块后返回玻璃瓶；砧板一次做多份时 `BoardGive.give` 按堆叠 1 拆开给；创造栏和背包里的方块物品是平面图标（`item_texture`）。
 
-## 贴图照 JE 1.3.4，酿南瓜、寿司拼盘的模型照 JE 1.3.4（对照 JE）
+## 贴图照 JE 1.3.4，盛宴的模型照 JE 1.3.4（对照 JE）
 
 - 资源包里和 JE 同名的贴图都是 JE 1.3.4 的原图：`rp/textures/blocks`、`items`、`entity` 对 JE 的 `textures/block`、`item`、`entity`，整份盛宴、榻榻米垫的物品图
-  JE 放在 `item/` 下、这边放在 `blocks/` 下的也算。2026-12-31 之前有 31 张还是 JE 旧版的图（稻子四个阶段和下半截、砧板、安全网、托盘底 `tray_bottom`、
+  JE 放在 `item/` 下、这边放在 `blocks/` 下的也算。2026-12-31 之前有 31 张同名的还是 JE 旧版的图（稻子四个阶段和下半截、砧板、安全网、托盘底 `tray_bottom`、
   寿司卷 `rice_roll_medley`、牧羊人派三张、酿南瓜四张，整份蜜汁火腿 / 寿司拼盘 / 酿南瓜的物品图，骨头汤、蛋糕片、粗布、鸡汤、炒饭、蜜汁火腿、南瓜汤、
-  生意面、绳子、草秆、酿南瓜、蔬菜汤的物品图），换成了 1.3.4 的原图（许可见 `THIRD_PARTY_NOTICES.md`）。`tests/test_je_textures.py` 有 `.refs` 时逐像素比；
-  同名而有意不是同一张的四张写在它的 `DIFFERENT` 里：`budding_tomatoes_stage3` 这边是地上那株番茄藤 0 龄（JE 的 `tomatoes_stage0`，JE 同名的那张是番茄苗 3 龄，
-  这边叫 `budding_tomatoes_age3`，见「作物生长与耕地」）；`canvas_rug`、`rich_soil_farmland`、`rich_soil_farmland_moist` 是 32 × 32 的拼图（网易方块模型一个模型一张图，
-  模型的 UV 照拼图写），拼图里每一块都是 JE 的原图。名字和 JE 对不上、还是旧版样子的几样见「和 JE 的出入」。
-- 读物品图的生成表跟着重跑：`Shared/Data/FoodColors.py`（`tools/gen_food_colors.py`）、`BrothColors.py`（汤色、碎料色、熟色，`tools/gen_broth_colors.py`），
-  闪亮沙拉的 `tray_bottom_shade.png`（`tools/gen_salad_shades.py`）。砧板刀口的 `ItemMasks` 里没有这几件，方块碎屑的 `CrumbColors` 一直读 JE 的原图，都没变。
-- 酿南瓜（4 级）、寿司拼盘（8 级和空盘）的网易方块模型由 `py -3 tools/gen_feast_models.py` 从 JE 1.3.4 的方块模型转（`je_model_to_netease.convert`；
-  `tests/test_feast_models.py` 用 `--check` 核对）。JE 1.3 换图时连形状也改了：酿南瓜满份 8 像素高（原来 10 像素，顶上斜插一根棍子），每吃一份矮 2 像素，
-  馅只有 1 像素厚，前两级插一片甜浆果叶——没有厚度，只贴斜朝上的那一面（见「引擎坑」），JE 写了 `shade: false`，这边照常按面变暗；寿司拼盘的托盘换成
-  带两条腿的木盘（贴图 `platter.png`，JE 1.3.4 的原图，登记成 `arris:platter`），寿司卷错开摆在盘面上，空盘就是木盘。两样的碰撞盒原来就照 JE 1.3.4 的形状写（见
-  「方块 JSON 照 JE 的方块属性」），这次没动。原来寿司拼盘用的 `tray_top.png` 本包不再用，贴图和登记留着。
-- 牧羊人派只换贴图：JE 1.3.4 的侧面、切面画在第 9..15 行（旧图在第 10..16 行），四个阶段里贴这两张图的面取第 9 行起的 6 行，和 JE 满份的派身一样；
-  托盘没跟着换（见「和 JE 的出入」）。蜜汁火腿、烤鸡、闪亮沙拉只是托盘底那张图换了，排布没变，模型不动。
+  生意面、绳子、草秆、酿南瓜、蔬菜汤的物品图），换成了 1.3.4 的原图（许可见 `THIRD_PARTY_NOTICES.md`）。名字和 JE 不一样的也换了：稻穗
+  `rice_upper_crop_stage0..3` 是 JE 的 `rice_panicles_stage0..3`，野生稻的物品图 `wild_rice_icon` 是 JE 的 `wild_rice_top`（JE 的物品图就是上半截），
+  野生稻 `wild_rice.png` 是 32 × 32 的拼图（这边是一个两格高的十字模型，取第 8..24 列：上半截 JE 的 `wild_rice_top`、下半截 `wild_rice_bottom`）。
+  `tests/test_je_textures.py` 有 `.refs` 时逐像素比（同名的、`RENAMED` 里换了名的、`ATLASES` 里的拼图）；同名而有意不是同一张的四张写在它的 `DIFFERENT` 里：
+  `budding_tomatoes_stage3` 这边是地上那株番茄藤 0 龄（JE 的 `tomatoes_stage0`，JE 同名的那张是番茄苗 3 龄，这边叫 `budding_tomatoes_age3`，见「作物生长与耕地」）；
+  `canvas_rug`、`rich_soil_farmland`、`rich_soil_farmland_moist` 是 32 × 32 的拼图（网易方块模型一个模型一张图，模型的 UV 照拼图写），拼图里每一块都是 JE 的原图。
+- 蜜汁火腿、烤鸡、牧羊人派原来那套托盘和菜的 11 张图（`tray_top`、`tray_top_veggies`、`tray_top_leftover`、`tray_pie_leftover`、`tray_rice_berry_garnish`、
+  `tray_rice_berry_leftover`、`honey_glazed_ham_body`、`honey_glazed_ham_bone`、`roast_chicken_body`、`roast_chicken_eaten`、`roast_chicken_gibs`）和它们在
+  `terrain_texture.json` 里的登记留着，只为照顾可能引用它们的别的包，本包不再用（2026-12-31 用户定的）。
+- 读贴图的生成表跟着重跑：`Shared/Data/FoodColors.py`（`tools/gen_food_colors.py`，物品图和野生稻）、`BrothColors.py`（汤色、碎料色、熟色，
+  `tools/gen_broth_colors.py`），闪亮沙拉的 `tray_bottom_shade.png`（`tools/gen_salad_shades.py`）。砧板刀口的 `ItemMasks` 照重跑、没变（野生稻的实心像素
+  和原来一样），方块碎屑的 `CrumbColors` 一直读 JE 的原图，也没变。
+- 五种盛宴各阶段的网易方块模型都由 `py -3 tools/gen_feast_models.py` 从 JE 1.3.4 的方块模型转（`je_model_to_netease.convert`；`tests/test_feast_models.py` 用
+  `--check` 核对）：酿南瓜 4 级，寿司拼盘 8 级和空盘，蜜汁火腿、烤鸡、牧羊人派各 4 级和空盘。JE 写的 particle 那张排第一（打碎方块时的碎屑用头一张），
+  满份那一级写 `item_texture`。JE 1.3 换图时连形状也改了：
+  - 酿南瓜满份 8 像素高（原来 10 像素，顶上斜插一根棍子），每吃一份矮 2 像素，馅只有 1 像素厚，前两级插一片甜浆果叶；
+  - 寿司拼盘的托盘换成带两条腿的木盘（贴图 `platter.png`，登记成 `arris:platter`），寿司卷错开摆在盘面上，空盘就是木盘；
+  - 蜜汁火腿、烤鸡、牧羊人派的托盘（贴图 `tray.png`）多了一圈 1 像素的边：满份的火腿、派托盘是实心的，吃过一份以后（烤鸡满份就是）托盘中间凹下 1 像素，
+    盘底是各自的 `*_leftovers`；牧羊人派的派身跟着沉进凹槽（从 y 1 起、7 像素高）；配菜、骨头、浆果、叶子做成立体的小块（`*_side_dish`、`*_details`），
+    烤鸡吃过以后露出脊骨和肋骨。
+  没有厚度的面片（甜浆果叶、火腿边上的叶子、烤鸡的脊骨和肋骨）只贴一面（见「引擎坑」）；JE 写了 `shade: false` 的，这边照常按面变暗。
+  碰撞盒原来就照 JE 1.3.4 的形状写（见「方块 JSON 照 JE 的方块属性」），份数、朝向也没动。
 - 砧板（方块实体的几何 `rp/models/entity/cutting_board.geo.json`）：JE 1.3.4 的贴图多了第 15 行，板子四周的侧面都取这一行（旧图没有这一行，侧面取的是板面边上的几行）；
   `tests/test_cutting_board_model.py` 逐面对 JE 的 `cutting_board.json`。
-- 待实机看（Strata 出图核过，没进过游戏；换了贴图、模型要完整重启）：酿南瓜四级（甜浆果叶从前后看、矮下去的南瓜和馅）、寿司拼盘八级和空盘（木盘的两条腿、
-  卷子有没有浮空或陷进盘里）、牧羊人派四级侧面和切面最下一行、砧板四个侧面、稻子四级和下半截、安全网、蜜汁火腿 / 烤鸡 / 闪亮沙拉的托盘侧面和底面，
-  背包里那十五张图。
+- 待实机看（Strata 出图核过，没进过游戏；换了贴图、模型要完整重启）：五种盛宴的每一级（托盘的边和凹槽、立体的配菜和骨头、甜浆果叶和火腿的叶子从前后看、
+  寿司拼盘的两条腿、卷子和派身有没有浮空或陷进去），砧板四个侧面，稻子四级、下半截和上半截的稻穗，野生稻，安全网，闪亮沙拉的底面，背包里的物品图。
 
 ## 盛宴和派的放置条件（对照 JE）
 
@@ -2571,10 +2579,8 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   前置包在场时工作台不出砧板菜，按砧板的菜谱表（`DishList`，写标签的配方按词表的静态成员展开）认：格子里有别的模组并进标签的东西时
   对不上，工作台照出这道菜（砧板也不收它），这个口子先留着（主会话定的，不动 `DishStation` / 前置包那一侧）。2026-11-26 第十一轮实测确实如此：
   带前置包时工作台自检里标签格换成探针包番茄的例子做出来了，农夫乐事自己的成员摆的被拦下。
-- 还是 JE 1.3 之前样子的几样（2026-12-31 用户定的是把和 JE 同名、还在用旧版美术的 31 张图换成 1.3.4 的，见「贴图照 JE 1.3.4」）：蜜汁火腿、烤鸡、牧羊人派的托盘和菜——
-  JE 1.3 连托盘一起重画了（一圈边、中间凹下 1 像素，派身跟着往下 1 像素），贴图换成 `tray`、`*_details`、`*_side_dish`、`*_leftovers` 这些，名字都和这边的
-  `tray_top*`、`tray_pie_leftover`、`tray_rice_berry_*`、`honey_glazed_ham_body / bone`、`roast_chicken_body / eaten / gibs` 对不上；稻子上半截 `rice_upper_crop_stage0..3`
-  （JE 的 `rice_panicles_stage0..3`）、野生稻 `wild_rice` 和它的物品图。这几样没换，模型也没动。
+- 贴图都换成 JE 1.3.4 的（2026-12-31 用户定，见「贴图照 JE 1.3.4」）：先换了和 JE 同名、还是旧版美术的 31 张，看了对照以后名字不一样的 17 张也换了
+  （蜜汁火腿、烤鸡、牧羊人派的托盘和菜跟着照 JE 1.3.4 的模型重转，稻穗、野生稻只换图）；换下来不再用的 11 张旧图留在包里。
 
 2026-11-26 四轮实机量过、照着改了或核过的：刀打一下掉 1 点耐久（和 JE 一样）、拆方块掉 2 点（改回 1 点）、`attack_damage` 加在基础 1 点之上（五把刀各减 1）；
 原版堆肥桶空桶第一件必成、7 层不收不扣（脚本堆肥照做）；原版成熟作物的掉落分布和时运（沃土上的原版作物照它改）；番茄藤放回绳子、舒适回血、
@@ -2597,7 +2603,7 @@ nether_wood，悬挂式告示牌是 hanging_sign 一类，紫水晶块、深板�
   会动的每帧各转各的；本包只有两个炉灶方块是这样。
 - 网易方块模型挂 alpha 层时两面都画（原版 `terrain.material` 里 `terrain_alpha` 关了剔背面，opaque、blend 没关；2026-12-19 在下界乐事里实机看到的），新格式几何的
   `alpha_test` 也是：没有厚度的面片只贴一面，另一面不写，或者写 `"uv_size": [0, 0]`（引擎不出这个面）。照 JE 两面都贴，左右不对称的图就是重影；开着 `use_ao` 时
-  朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物、闪亮沙拉的菜叶、酿南瓜的甜浆果叶都只贴了一面（留哪一面见 `tools/facekit.py`）；沃土上的瓜藤两面都贴，
+  朝着实心方块的那面没有光，是黑的。本包的作物、绳子、沙生灌木、野生作物、闪亮沙拉的菜叶、酿南瓜的甜浆果叶、蜜汁火腿的叶子、烤鸡的脊骨和肋骨都只贴了一面（留哪一面见 `tools/facekit.py`）；沃土上的瓜藤两面都贴，
   但两张图正好重合、两面一样亮（`use_ao` 关着），看不出来。
 - JE 按面变暗（朝上 1、南北 0.8、东西 0.6、朝下 0.5，元素写 `shade: false` 的不变）。网易方块模型开着 `use_ao` 时引擎也按面变暗（侧面都是 0.8），可是面照它朝着的那一格
   的光，没有厚度的面片、贴着别的方块的面会黑；关着就六面一样亮。关着、JE 又变暗的，把明暗乘进贴图：`<名>_shade.png` 是 2 × 2 拼的四份，模型的面取自己那一格。绳子和爬绳番茄藤
@@ -2815,7 +2821,7 @@ FD_GAME_DIR=<不存在的目录>         照 CI 的样子跑：当本机没装�
 - JE 方块模型转网易模型：`test_je_model_convert.py`（转换工具对 JE 烘焙规则逐顶点逐 UV）；闪亮沙拉：`test_gleaming_salad.py`（方块 / 战利品 / 盛菜 / 模型 / 砧板摆盘，
   JE 资源在场时重转空盘的模型比对，`FD_JE_ASSETS` 指定位置）、`test_lit_shades.py`（四个发光的阶段按面变暗）、`test_gleaming_sparkle.py`（闪光的概率 / 位置 / 粒子文件 / 客户端处理，假的 `Listen` 与 `compFactory`）；
   六种盛宴的整份物品堆叠 1：`test_feast_stacks.py`（只有 stage0 进创造栏、做出来和拆下来的整份都是 stage0，`.refs` 在时从 ModBlocks / ModItems 重推）；
-  派和盛宴的"可放置"提示：`test_placeable_tips.py`；酿南瓜、寿司拼盘的模型是 `gen_feast_models.py` 现在写的、牧羊人派的侧面取 1.3.4 的行：`test_feast_models.py`；
+  派和盛宴的"可放置"提示：`test_placeable_tips.py`；五种盛宴的模型是 `gen_feast_models.py` 现在写的、牧羊人派的侧面取 1.3.4 的行：`test_feast_models.py`；
   砧板的几何逐面对 JE：`test_cutting_board_model.py`；和 JE 同名的贴图逐像素是 JE 的原图：`test_je_textures.py`（「贴图照 JE 1.3.4」）。
 - 挖掉以后地上有什么：`test_mined_drops.py`（真的处理函数和注册表在 `fakeengine.py` 上走，`dropkit.py` 管掉落物当场合堆、挖一块的那一串事件）。
 - 篮子 / 绳子 / 安全网 / 炉灶（对照 JE，期望值抄自 JE 代码）：`test_basket_rules.py`（收集区、塞的次序、冷却）、`test_basket_server.py`（接线：事件与轮询两条路、红石、
