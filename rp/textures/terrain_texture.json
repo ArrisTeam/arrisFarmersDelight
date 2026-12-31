@@ -382,6 +382,9 @@
         "arris:organic_compost_stage3": {
             "textures": "textures/blocks/organic_compost_stage3"
         },
+        "arris:platter": {
+            "textures": "textures/blocks/platter"
+        },
         "arris:potato_crate_side": {
             "textures": "textures/blocks/potato_crate_side"
         },
