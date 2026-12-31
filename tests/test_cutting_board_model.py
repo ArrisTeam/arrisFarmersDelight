@@ -8,6 +8,9 @@ JE 1.3.4 的 cutting_board.png 比旧图多了第 15 行：板子四周的侧边
 描边（board_glow）用的是另一张图，不在这里。
 背包图标（blocks.json 的 block_icon，方块实体画的方块背包里只画这一张）是 tools/gen_board_icon.py 从砧板贴图里裁出来的：
 几何里朝上那几面取的那几块原样留着，别处（第 15 行的侧边那一条）透明。
+拿在手里（还有掉在地上、别的生物拿着）引擎只画 client_entity 里叫 default 的几何，不跑渲染控制器、动画和脚本（Strata 引擎研究
+BLOCK_ENTITY_MODEL_ENGINE §7），几何照方块的格子摆：砧板只有最底下 1 像素厚，原来第三人称吊在手下面、第一人称落到画面外。
+所以 default 是抬到方块正中（y 7.5..8.5）的一份 cutting_board_hand.geo.json，和世界里那份只差高度；世界里的两个渲染控制器画 board 那份。
 """
 from __future__ import print_function
 
@@ -19,6 +22,8 @@ import fdtest
 import pngkit
 
 GEOMETRY = os.path.join(fdtest.ROOT, "rp", "models", "entity", "cutting_board.geo.json")
+HAND = os.path.join(fdtest.ROOT, "rp", "models", "entity", "cutting_board_hand.geo.json")
+LIFT = 7.5                  # 手里那份抬多高（像素）：1 像素厚的板放到方块正中
 JE = os.path.join(fdtest.ROOT, ".refs", "FarmersDelight", "src", "main", "resources", "assets", "farmersdelight", "models", "block", "cutting_board.json")
 SIDES = ("north", "south", "east", "west")
 
@@ -81,6 +86,21 @@ def testTheIconIsTheTopOfTheBoardPicture():
             wanted = source[y][x] if inside else None
             assert (pixel == wanted) if inside else pixel[3] == 0, (x, y, pixel, wanted, "先跑 py -3 tools/gen_board_icon.py")
     assert all(pixel[3] == 0 for pixel in icon[15]), "第 15 行是侧边那一条，不进图标"
+
+
+def testTheHandDrawsARaisedCopyAndTheWorldDrawsTheBoard():
+    entity = _json("entity", "cutting_board.json")["minecraft:client_entity"]["description"]
+    assert entity["geometry"] == {"default": "geometry.cutting_board_hand", "board": "geometry.cutting_board"}, entity["geometry"]
+    controllers = _json("render_controllers", "cutting_board.render_controllers.json")["render_controllers"]
+    assert sorted(controllers) == ["controller.render.arris_cutting_board", "controller.render.arris_cutting_board_glow"]
+    assert all(controller["geometry"] == "Geometry.board" for controller in controllers.values()), "世界里画 board 那份，default 只给手里用"
+    (hand,) = _read(HAND)["minecraft:geometry"]
+    assert hand["description"]["identifier"] == "geometry.cutting_board_hand" and [bone["name"] for bone in hand["bones"]] == ["bone"]
+    world = _board()
+    assert len(hand["bones"][0]["cubes"]) == len(world)
+    for mine, theirs in zip(hand["bones"][0]["cubes"], world):
+        assert mine["size"] == theirs["size"] and mine["uv"] == theirs["uv"], (mine, theirs)
+        assert mine["origin"] == [theirs["origin"][0], theirs["origin"][1] + LIFT, theirs["origin"][2]], (mine["origin"], theirs["origin"])
 
 
 if __name__ == "__main__":

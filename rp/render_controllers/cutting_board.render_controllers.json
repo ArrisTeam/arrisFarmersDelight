@@ -2,7 +2,7 @@
 	"format_version": "1.8.0",
 	"render_controllers": {
 		"controller.render.arris_cutting_board": {
-			"geometry": "Geometry.default",
+			"geometry": "Geometry.board",
 			"materials": [
 				{
 					"*": "Material.default"
@@ -18,7 +18,7 @@
 			]
 		},
 		"controller.render.arris_cutting_board_glow": {
-			"geometry": "Geometry.default",
+			"geometry": "Geometry.board",
 			"materials": [
 				{
 					"*": "Material.glow"

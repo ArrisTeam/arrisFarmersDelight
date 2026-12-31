@@ -12,7 +12,8 @@
         "glow": "textures/entity/cooking_pot_glow"
       },
       "geometry": {
-        "default": "geometry.cutting_board"
+        "default": "geometry.cutting_board_hand",
+        "board": "geometry.cutting_board"
       },
       "render_controllers": [
         "controller.render.arris_cutting_board",
