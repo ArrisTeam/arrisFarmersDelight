@@ -4,7 +4,9 @@
 
 本作品整个是 Java 版模组 [Farmer's Delight](https://github.com/vectorwing/FarmersDelight)（MIT，Copyright (c) 2020 vectorwing）的移植：
 玩法照它的源码重写，配方、标签、战利品这些数据照它的数据文件写，随包的部分贴图、声音也取自它的资源（`assets/farmersdelight/`），
-比如橱柜开门的贴图、JEI 分解页的背景。它的许可要求在副本中保留版权声明与许可声明，原文如下（这份文件发版时随包放进 `bp/`）：
+比如橱柜开门的贴图、JEI 分解页的背景；稻子、砧板、安全网、托盘底、寿司拼盘（连同它的木盘 `platter.png`）、牧羊人派、酿南瓜的方块贴图，
+整份盛宴和十二件物品的图标，取自 Farmer's Delight 1.3.4（MIT，vectorwing）的 `assets/farmersdelight/textures/block`、`item`，
+酿南瓜、寿司拼盘的方块模型照它 1.3.4 版的 `models/block` 转写。它的许可要求在副本中保留版权声明与许可声明，原文如下（这份文件发版时随包放进 `bp/`）：
 
 ```text
 MIT License
