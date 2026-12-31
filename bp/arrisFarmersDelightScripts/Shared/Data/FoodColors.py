@@ -114,7 +114,7 @@ FoodColors = {
     'arris:wild_carrots': 0x617F44,
     'arris:wild_onions': 0x808776,
     'arris:wild_potatoes': 0x75696A,
-    'arris:wild_rice': 0x6E5F1D,
+    'arris:wild_rice': 0x5E581D,
     'arris:wild_tomatoes': 0x6B582E,
     'minecraft:apple': 0xBD1C21,
     'minecraft:baked_potato': 0xB3832E,

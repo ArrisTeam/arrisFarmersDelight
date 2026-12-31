@@ -92,7 +92,7 @@ MainColors = {
     'arris:wild_carrots': 0x41B846,
     'arris:wild_onions': 0x49B810,
     'arris:wild_potatoes': 0x981ED8,
-    'arris:wild_rice': 0xB88000,
+    'arris:wild_rice': 0xB88C00,
     'arris:wild_tomatoes': 0x3FB844,
     'arris:wooden_basket': 0xB8792F,
     'minecraft:acacia_boat': 0xB84B11,
