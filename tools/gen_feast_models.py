@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
-"""gen_feast_models - 酿南瓜、寿司拼盘各阶段的网易方块模型照 JE 1.3.4 的方块模型写（开发工具，py -3 运行，要 .refs 里的 JE 源码）
+"""gen_feast_models - 酿南瓜、寿司拼盘、蜜汁火腿、烤鸡、牧羊人派各阶段的网易方块模型照 JE 1.3.4 的方块模型写（开发工具，py -3 运行，要 .refs 里的 JE 源码）
 
-JE 1.3 重画了这两样：贴图的排布整个换了，形状也跟着改——酿南瓜矮了一截（满份 8 像素高）、顶上的馅只有 1 像素厚、斜插的那根棍子换成一片甜浆果叶；
-寿司拼盘的托盘换成带两条腿的木盘（贴图 platter），寿司卷错开摆在盘上。这边照 JE 1.3.4 的 models/block/<名>.json 用
-tools/je_model_to_netease.py 的 convert 转（x 取反、顶面的 uv 倒着写、旋转的正负号……见那个文件），另外：
-- 没有厚度的面片（酿南瓜的甜浆果叶）只留看得见的那一面（tools/facekit.py）：网易方块模型挂 alpha 层时不剔背面，两面都写就叠在同一个平面上；
-- 贴图：JE 的 farmersdelight:block/<名> 换成本包 terrain_texture.json 的短名 arris:<名>，满的那一份（stage0）写 item_texture，背包里画 JE 的物品图；
-- JE 的 shade: false（甜浆果叶）、cullface 网易模型没有对应的写法，丢掉（同转换工具）。
+JE 1.3 重画了这五样：贴图的排布整个换了，形状也跟着改——酿南瓜矮了一截（满份 8 像素高）、顶上的馅只有 1 像素厚、斜插的那根棍子换成一片甜浆果叶；
+寿司拼盘的托盘换成带两条腿的木盘（贴图 platter），寿司卷错开摆在盘上；蜜汁火腿、烤鸡、牧羊人派的托盘（贴图 tray）多了一圈边，
+吃过以后中间凹下 1 像素（盘底是各自的 *_leftovers），配菜、骨头、浆果叶这些做成立体的小块（*_side_dish、*_details）。
+这边照 JE 1.3.4 的 models/block/<名>.json 用 tools/je_model_to_netease.py 的 convert 转（x 取反、顶面的 uv 倒着写、旋转的正负号……见那个文件），另外：
+- 没有厚度的面片（甜浆果叶、火腿边上的叶子、烤鸡的脊骨和肋骨）只留看得见的那一面（tools/facekit.py）：网易方块模型挂 alpha 层时不剔背面，
+  两面都写就叠在同一个平面上；
+- 贴图：JE 的 farmersdelight:block/<名> 换成本包 terrain_texture.json 的短名 arris:<名>；JE 写的 particle 那张排第一（打碎方块时的碎屑用头一张），
+  别的照第一次用到的先后；满的那一份（stage0）写 item_texture，背包里画 JE 的物品图；
+- JE 的 shade: false、cullface 网易模型没有对应的写法，丢掉（同转换工具）。
 碰撞盒、份数、朝向不归这里（方块 JSON 早就照 JE 1.3.4 的形状写了，见 docs/ARCHITECTURE.md「方块 JSON 照 JE 的方块属性」）。
 tests/test_feast_models.py 用 --check 核对入库的是这里写出来的。用法：py -3 tools/gen_feast_models.py [--check]
 """
@@ -30,6 +33,10 @@ MODELS = [("stuffed_pumpkin_block_stage%d" % stage, "stuffed_pumpkin_block_stage
 MODELS += [("rice_roll_medley_block_stage%d" % stage, "rice_roll_medley_block_stage%d" % stage, "arris:rice_roll_medley_block_icon" if stage == 0 else None)
            for stage in range(8)]
 MODELS += [("rice_roll_medley_block_leftover", "rice_roll_medley_block_leftovers", None)]
+for _feast, _icon in (("honey_glazed_ham_block", "arris:honey_glazed_ham_icon"), ("roast_chicken_block", "arris:roast_chicken_block_icon"),
+                      ("shepherds_pie_block", "arris:shepherds_pie_block_icon")):
+    MODELS += [("%s_stage%d" % (_feast, stage), "%s_stage%d" % (_feast, stage), _icon if stage == 0 else None) for stage in range(4)]
+    MODELS += [(_feast + "_leftover", _feast + "_leftovers", None)]
 
 
 def java(name):
@@ -54,13 +61,28 @@ def textureMap(model, terrain):
     return found
 
 
+def particleFirst(made, particle):
+    """JE 写的 particle 那张挪到 description.textures 的第一个，各面的下标跟着改；它没用在哪个面上就报错。"""
+    description = made["netease:block_geometry"]["description"]
+    names = description["textures"]
+    if particle not in names:
+        raise SystemExit("%s 的 particle %s 没用在哪个面上" % (description["identifier"], particle))
+    order = [particle] + [name for name in names if name != particle]
+    for cube in made["netease:block_geometry"]["bones"][0]["cubes"]:
+        for face in cube["uv"].values():
+            face["texture"] = order.index(names[face["texture"]])
+    description["textures"] = order
+
+
 def model(ours, theirs, icon, terrain):
-    """本包的一个网易方块模型（dict）：JE 的转过来，没有厚度的面片去掉看不见的那一面。"""
+    """本包的一个网易方块模型（dict）：JE 的转过来，没有厚度的面片去掉看不见的那一面，JE 的 particle 排第一张。"""
     source = java(theirs)
-    made = Converter.convert(source, "arris:" + ours, icon or "", textureMap(source, terrain))
+    mapping = textureMap(source, terrain)
+    made = Converter.convert(source, "arris:" + ours, icon or "", mapping)
     cubes = made["netease:block_geometry"]["bones"][0]["cubes"]
     for element, cube in zip(source["elements"], cubes):
         cube["uv"].pop(facekit.hidden(element["from"], element["to"], element.get("rotation"), element["faces"]), None)
+    particleFirst(made, mapping["particle"])
     return made
 
 

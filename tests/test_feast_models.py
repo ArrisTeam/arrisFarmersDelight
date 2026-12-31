@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 # runner: py3
-"""酿南瓜、寿司拼盘、牧羊人派的网易方块模型照 JE 1.3.4（2026-12-31 这几样换成 JE 1.3.4 的贴图时跟着改的）
+"""五种盛宴（酿南瓜、寿司拼盘、蜜汁火腿、烤鸡、牧羊人派）各阶段的网易方块模型照 JE 1.3.4（2026-12-31 换成 JE 1.3.4 的贴图时跟着改的）
 
-- 酿南瓜四个阶段、寿司拼盘八个阶段和空盘由 tools/gen_feast_models.py 从 JE 的方块模型转过来（JE 1.3 重画了这两样，贴图的排布和形状都换了）：
-  有 .refs 时生成器 --check 要通过；没有时只查文件本身——标识、背包里的平面图只写在满的那份、贴图都登记了也有文件、
-  没有厚度的面片只贴一面、头一张贴图（打碎时的碎屑用它）是 JE 写的 particle；
-- 牧羊人派只换了贴图：JE 1.3.4 的派侧面、切面画在第 9..15 行（旧图在第 10..16 行），模型里贴这两张图的面取第 9 行起的 6 行，
-  和 JE 满份（stage0，派身 2..8 像素高）一样；托盘还是原来那套（JE 1.3 连托盘也重画了，要 tray.png 这些图，不在这次换的单子上）。
+- 全由 tools/gen_feast_models.py 从 JE 的方块模型转过来（JE 1.3 重画了这几样，贴图的排布和形状都换了）：有 .refs 时生成器 --check 要通过；
+  没有时只查文件本身——标识、背包里的平面图只写在满的那份、贴图都登记了也有文件、没有厚度的面片只贴一面、头一张贴图（打碎时的碎屑用它）
+  是 JE 写的 particle；
+- 牧羊人派的侧面、切面：JE 1.3.4 的图画在第 9..15 行（旧图在第 10..16 行），贴这两张图的面从第 9 行起（满份派身 6 像素高，吃过以后派身
+  往下沉进托盘的凹槽、7 像素高）。
 """
 from __future__ import print_function
 
@@ -21,7 +21,12 @@ sys.path.insert(0, os.path.join(fdtest.ROOT, "tools"))
 import gen_feast_models as Tool  # noqa: E402
 
 SKIP = "跳过：没有 JE 的源码（.refs/FarmersDelight，或者 FD_JE_ASSETS）"
-PARTICLES = {"stuffed_pumpkin": "arris:stuffed_pumpkin_bottom", "rice_roll_medley": "arris:platter"}      # JE 模型里写的 particle
+# JE 模型里写的 particle：(还有份数的那几级, 空盘)
+PARTICLES = {"stuffed_pumpkin": ("arris:stuffed_pumpkin_bottom", None), "rice_roll_medley": ("arris:platter", "arris:platter"),
+             "honey_glazed_ham": ("arris:honey_glazed_ham", "arris:honey_glazed_ham_leftovers"),
+             "roast_chicken": ("arris:roast_chicken", "arris:roast_chicken_leftovers"),
+             "shepherds_pie": ("arris:shepherds_pie_top", "arris:shepherds_pie_leftovers")}
+FEASTS = {"stuffed_pumpkin": 4, "rice_roll_medley": 9, "honey_glazed_ham": 5, "roast_chicken": 5, "shepherds_pie": 5}     # 几个方块（各级加空盘）
 PIE = ("arris:shepherds_pie_side", "arris:shepherds_pie_inner")
 FLAT_PAIRS = (("east", "west"), ("up", "down"), ("north", "south"))
 
@@ -44,8 +49,8 @@ def testTheGeneratedModelsAreCurrent():
 def testEveryStageOfBothFeastsComesFromTheGenerator():
     looks = blockkit.resourceBlocks()
     made = set("arris:" + ours for ours, _theirs, _icon in Tool.MODELS)
-    stages = set(name for name in looks if name.startswith(("arris:stuffed_pumpkin_block_", "arris:rice_roll_medley_block_")))
-    assert stages == made and len(made) == 4 + 9, sorted(stages ^ made)
+    stages = set(name for name in looks if name.startswith(tuple("arris:%s_block_" % feast for feast in FEASTS)))
+    assert stages == made and len(made) == sum(FEASTS.values()), sorted(stages ^ made)
     for name in sorted(made):
         assert looks[name].get("netease_model") == name, name
 
@@ -56,7 +61,9 @@ def testTheGeneratedModelsAreComplete():
         geometry = blockkit.model("arris:" + ours)
         description = geometry["description"]
         assert description.get("item_texture") == icon, (ours, "背包里的平面图只写在满的那份")
-        assert description["textures"][0] == PARTICLES[ours.split("_block_")[0]], (ours, "打碎时的碎屑用头一张：JE 写的 particle")
+        stages, leftover = PARTICLES[ours.split("_block_")[0]]
+        wanted = leftover if ours.endswith("_leftover") else stages
+        assert description["textures"][0] == wanted, (ours, "打碎时的碎屑用头一张：JE 写的 particle")
         assert description["textures_descriptions"] == [{"width": 16, "length": 16}] * len(description["textures"]), ours
         for key in description["textures"] + ([icon] if icon else []):
             assert key in terrain and blockkit.textureFileExists(terrain[key]), (ours, key)
@@ -83,7 +90,8 @@ def testTheShepherdsPieSidesUseTheRowsJavaPaints():
         for cube in _cubes(geometry):
             for direction, face in sorted(cube["uv"].items()):
                 if names[face["texture"]] in PIE:
-                    assert (face["uv"][1], face["uv_size"][1]) == (9, 6), (stage, cube["origin"], direction, face)
+                    top, height = face["uv"][1], face["uv_size"][1]
+                    assert min(top, top + height) == 9 and abs(height) == cube["size"][1] and abs(height) in (6, 7), (stage, cube["origin"], direction, face)
                     seen += 1
         assert seen >= 4, stage
     if not _java():

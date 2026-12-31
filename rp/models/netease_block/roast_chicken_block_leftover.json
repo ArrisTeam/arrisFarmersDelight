@@ -3,19 +3,6 @@
     "netease:block_geometry": {
         "bones": [
             {
-                "name": "roast_chicken",
-                "pivot": [
-                    -8,
-                    0,
-                    8
-                ],
-                "rotation": [
-                    0,
-                    0,
-                    0
-                ]
-            },
-            {
                 "cubes": [
                     {
                         "origin": [
@@ -23,19 +10,9 @@
                             0,
                             1
                         ],
-                        "pivot": [
-                            -8,
-                            0,
-                            8
-                        ],
-                        "rotation": [
-                            0,
-                            0,
-                            0
-                        ],
                         "size": [
                             14,
-                            2,
+                            1,
                             14
                         ],
                         "uv": {
@@ -51,40 +28,40 @@
                                 ]
                             },
                             "east": {
-                                "texture": 1,
+                                "texture": 2,
                                 "uv": [
                                     1,
-                                    11
+                                    15
                                 ],
                                 "uv_size": [
                                     14,
-                                    2
+                                    1
                                 ]
                             },
                             "north": {
-                                "texture": 1,
+                                "texture": 2,
                                 "uv": [
                                     1,
-                                    11
+                                    15
                                 ],
                                 "uv_size": [
                                     14,
-                                    2
+                                    1
                                 ]
                             },
                             "south": {
-                                "texture": 1,
+                                "texture": 2,
                                 "uv": [
                                     1,
-                                    11
+                                    15
                                 ],
                                 "uv_size": [
                                     14,
-                                    2
+                                    1
                                 ]
                             },
                             "up": {
-                                "texture": 2,
+                                "texture": 0,
                                 "uv": [
                                     15,
                                     15
@@ -95,134 +72,246 @@
                                 ]
                             },
                             "west": {
-                                "texture": 1,
+                                "texture": 2,
                                 "uv": [
                                     1,
-                                    11
-                                ],
-                                "uv_size": [
-                                    14,
-                                    2
-                                ]
-                            }
-                        }
-                    }
-                ],
-                "name": "plate",
-                "parent": "roast_chicken",
-                "pivot": [
-                    -8,
-                    8,
-                    8
-                ],
-                "rotation": [
-                    0,
-                    0,
-                    0
-                ]
-            },
-            {
-                "name": "chicken",
-                "parent": "roast_chicken",
-                "pivot": [
-                    -8,
-                    8,
-                    8
-                ],
-                "rotation": [
-                    0,
-                    0,
-                    0
-                ]
-            },
-            {
-                "cubes": [
-                    {
-                        "origin": [
-                            -11,
-                            7.1,
-                            5
-                        ],
-                        "pivot": [
-                            -8,
-                            0,
-                            8
-                        ],
-                        "rotation": [
-                            0,
-                            0,
-                            0
-                        ],
-                        "size": [
-                            6,
-                            0.0,
-                            6
-                        ],
-                        "uv": {
-                            "down": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "east": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "north": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "south": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "up": {
-                                "texture": 0,
-                                "uv": [
-                                    7,
                                     15
                                 ],
                                 "uv_size": [
-                                    -6,
-                                    -6
+                                    14,
+                                    1
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "origin": [
+                            -14,
+                            1,
+                            1
+                        ],
+                        "size": [
+                            12,
+                            1,
+                            1
+                        ],
+                        "uv": {
+                            "north": {
+                                "texture": 2,
+                                "uv": [
+                                    2,
+                                    14
+                                ],
+                                "uv_size": [
+                                    12,
+                                    1
+                                ]
+                            },
+                            "south": {
+                                "texture": 2,
+                                "uv": [
+                                    2,
+                                    14
+                                ],
+                                "uv_size": [
+                                    12,
+                                    1
+                                ]
+                            },
+                            "up": {
+                                "texture": 2,
+                                "uv": [
+                                    14,
+                                    1
+                                ],
+                                "uv_size": [
+                                    -12,
+                                    -1
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "origin": [
+                            -14,
+                            1,
+                            14
+                        ],
+                        "size": [
+                            12,
+                            1,
+                            1
+                        ],
+                        "uv": {
+                            "north": {
+                                "texture": 2,
+                                "uv": [
+                                    2,
+                                    14
+                                ],
+                                "uv_size": [
+                                    12,
+                                    1
+                                ]
+                            },
+                            "south": {
+                                "texture": 2,
+                                "uv": [
+                                    2,
+                                    14
+                                ],
+                                "uv_size": [
+                                    12,
+                                    1
+                                ]
+                            },
+                            "up": {
+                                "texture": 2,
+                                "uv": [
+                                    14,
+                                    14
+                                ],
+                                "uv_size": [
+                                    -12,
+                                    -1
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "origin": [
+                            -2,
+                            1,
+                            1
+                        ],
+                        "size": [
+                            1,
+                            1,
+                            14
+                        ],
+                        "uv": {
+                            "east": {
+                                "texture": 2,
+                                "uv": [
+                                    1,
+                                    14
+                                ],
+                                "uv_size": [
+                                    14,
+                                    1
+                                ]
+                            },
+                            "north": {
+                                "texture": 2,
+                                "uv": [
+                                    14,
+                                    14
+                                ],
+                                "uv_size": [
+                                    1,
+                                    1
+                                ]
+                            },
+                            "south": {
+                                "texture": 2,
+                                "uv": [
+                                    1,
+                                    14
+                                ],
+                                "uv_size": [
+                                    1,
+                                    1
+                                ]
+                            },
+                            "up": {
+                                "texture": 2,
+                                "uv": [
+                                    2,
+                                    14
+                                ],
+                                "uv_size": [
+                                    -1,
+                                    -14
                                 ]
                             },
                             "west": {
-                                "texture": 0,
+                                "texture": 2,
                                 "uv": [
-                                    0,
-                                    0
+                                    1,
+                                    14
                                 ],
                                 "uv_size": [
-                                    0,
-                                    0
+                                    14,
+                                    1
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "origin": [
+                            -15,
+                            1,
+                            1
+                        ],
+                        "size": [
+                            1,
+                            1,
+                            14
+                        ],
+                        "uv": {
+                            "east": {
+                                "texture": 2,
+                                "uv": [
+                                    1,
+                                    14
+                                ],
+                                "uv_size": [
+                                    14,
+                                    1
+                                ]
+                            },
+                            "north": {
+                                "texture": 2,
+                                "uv": [
+                                    1,
+                                    14
+                                ],
+                                "uv_size": [
+                                    1,
+                                    1
+                                ]
+                            },
+                            "south": {
+                                "texture": 2,
+                                "uv": [
+                                    14,
+                                    14
+                                ],
+                                "uv_size": [
+                                    1,
+                                    1
+                                ]
+                            },
+                            "up": {
+                                "texture": 2,
+                                "uv": [
+                                    15,
+                                    14
+                                ],
+                                "uv_size": [
+                                    -1,
+                                    -14
+                                ]
+                            },
+                            "west": {
+                                "texture": 2,
+                                "uv": [
+                                    1,
+                                    14
+                                ],
+                                "uv_size": [
+                                    14,
+                                    1
                                 ]
                             }
                         }
@@ -230,89 +319,24 @@
                     {
                         "origin": [
                             -11,
-                            2.1,
+                            1.1,
                             5
-                        ],
-                        "pivot": [
-                            -8,
-                            0,
-                            8
-                        ],
-                        "rotation": [
-                            0,
-                            0,
-                            0
                         ],
                         "size": [
                             6,
-                            0.0,
+                            0,
                             6
                         ],
                         "uv": {
-                            "down": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "east": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "north": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "south": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
                             "up": {
-                                "texture": 0,
+                                "texture": 3,
                                 "uv": [
-                                    7,
-                                    7
+                                    6,
+                                    6
                                 ],
                                 "uv_size": [
                                     -6,
                                     -6
-                                ]
-                            },
-                            "west": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
                                 ]
                             }
                         }
@@ -320,89 +344,24 @@
                     {
                         "origin": [
                             -5,
-                            2.1,
+                            1.1,
                             5
-                        ],
-                        "pivot": [
-                            -8,
-                            0,
-                            8
-                        ],
-                        "rotation": [
-                            0,
-                            0,
-                            0
                         ],
                         "size": [
                             0,
-                            5.0,
-                            6
+                            5,
+                            5
                         ],
                         "uv": {
-                            "down": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "east": {
-                                "texture": 0,
-                                "uv": [
-                                    15,
-                                    2
-                                ],
-                                "uv_size": [
-                                    -6,
-                                    5
-                                ]
-                            },
-                            "north": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "south": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "up": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
                             "west": {
-                                "texture": 0,
+                                "texture": 3,
                                 "uv": [
                                     0,
-                                    0
+                                    11
                                 ],
                                 "uv_size": [
-                                    0,
-                                    0
+                                    5,
+                                    5
                                 ]
                             }
                         }
@@ -410,100 +369,59 @@
                     {
                         "origin": [
                             -11,
-                            2.1,
+                            1.1,
                             5
-                        ],
-                        "pivot": [
-                            -8,
-                            0,
-                            8
-                        ],
-                        "rotation": [
-                            0,
-                            0,
-                            0
                         ],
                         "size": [
                             0,
-                            5.0,
-                            6
+                            5,
+                            5
                         ],
                         "uv": {
-                            "down": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
                             "east": {
-                                "texture": 0,
+                                "texture": 3,
                                 "uv": [
-                                    0,
-                                    0
+                                    5,
+                                    11
                                 ],
                                 "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "north": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "south": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "up": {
-                                "texture": 0,
-                                "uv": [
-                                    0,
-                                    0
-                                ],
-                                "uv_size": [
-                                    0,
-                                    0
-                                ]
-                            },
-                            "west": {
-                                "texture": 0,
-                                "uv": [
-                                    9,
-                                    2
-                                ],
-                                "uv_size": [
-                                    6,
+                                    -5,
                                     5
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "origin": [
+                            -11,
+                            6.1,
+                            5
+                        ],
+                        "size": [
+                            6,
+                            0,
+                            5
+                        ],
+                        "uv": {
+                            "up": {
+                                "texture": 3,
+                                "uv": [
+                                    6,
+                                    11
+                                ],
+                                "uv_size": [
+                                    -6,
+                                    -5
                                 ]
                             }
                         }
                     }
                 ],
-                "name": "bones",
-                "parent": "chicken",
+                "name": "bone",
                 "pivot": [
-                    -16,
-                    28,
-                    16
+                    0,
+                    0,
+                    0
                 ],
                 "rotation": [
                     0,
@@ -515,11 +433,16 @@
         "description": {
             "identifier": "arris:roast_chicken_block_leftover",
             "textures": [
-                "arris:roast_chicken_gibs",
+                "arris:roast_chicken_leftovers",
                 "arris:tray_bottom",
-                "arris:tray_top_leftover"
+                "arris:tray",
+                "arris:roast_chicken_details"
             ],
             "textures_descriptions": [
+                {
+                    "length": 16,
+                    "width": 16
+                },
                 {
                     "length": 16,
                     "width": 16

@@ -277,6 +277,18 @@
         "arris:gleaming_salad_leftovers": {
             "textures": "textures/blocks/gleaming_salad_leftovers"
         },
+        "arris:honey_glazed_ham": {
+            "textures": "textures/blocks/honey_glazed_ham"
+        },
+        "arris:honey_glazed_ham_details": {
+            "textures": "textures/blocks/honey_glazed_ham_details"
+        },
+        "arris:honey_glazed_ham_leftovers": {
+            "textures": "textures/blocks/honey_glazed_ham_leftovers"
+        },
+        "arris:honey_glazed_ham_side_dish": {
+            "textures": "textures/blocks/honey_glazed_ham_side_dish"
+        },
         "arris:honey_glazed_ham_body": {
             "textures": "textures/blocks/honey_glazed_ham_body"
         },
@@ -541,6 +553,18 @@
         "arris:rich_soil_attached_melon_stem_upper": {
             "textures": "textures/blocks/rich_soil_attached_melon_stem_upper"
         },
+        "arris:roast_chicken": {
+            "textures": "textures/blocks/roast_chicken"
+        },
+        "arris:roast_chicken_details": {
+            "textures": "textures/blocks/roast_chicken_details"
+        },
+        "arris:roast_chicken_leftovers": {
+            "textures": "textures/blocks/roast_chicken_leftovers"
+        },
+        "arris:roast_chicken_side_dish": {
+            "textures": "textures/blocks/roast_chicken_side_dish"
+        },
         "arris:roast_chicken_block_icon": {
             "textures": "textures/blocks/roast_chicken_block"
         },
@@ -588,6 +612,9 @@
         },
         "arris:shepherds_pie_inner": {
             "textures": "textures/blocks/shepherds_pie_inner"
+        },
+        "arris:shepherds_pie_leftovers": {
+            "textures": "textures/blocks/shepherds_pie_leftovers"
         },
         "arris:shepherds_pie_side": {
             "textures": "textures/blocks/shepherds_pie_side"
@@ -747,6 +774,9 @@
         },
         "arris:torchflower_crop_stage1": {
             "textures": "textures/blocks/torchflower_crop_stage_1"
+        },
+        "arris:tray": {
+            "textures": "textures/blocks/tray"
         },
         "arris:tray_bottom": {
             "textures": "textures/blocks/tray_bottom"
